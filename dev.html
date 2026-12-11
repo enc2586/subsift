@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Subsift dev</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        font:
+          14px/1.5 system-ui,
+          sans-serif;
+        margin: 1rem;
+      }
+      table {
+        border-collapse: collapse;
+        margin-top: 1rem;
+        font-size: 12px;
+      }
+      th,
+      td {
+        border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+        padding: 2px 6px;
+        text-align: right;
+        white-space: nowrap;
+      }
+      td:first-child,
+      th:first-child {
+        text-align: left;
+        max-width: 28ch;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      td.spark {
+        font-family: monospace;
+      }
+      pre {
+        white-space: pre-wrap;
+      }
+      .err {
+        color: #c00;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Subsift dev (M1)</h1>
+    <p>파일은 이 기기 밖으로 나가지 않습니다.</p>
+    <p>
+      <input
+        id="files"
+        type="file"
+        multiple
+        accept=".zip,.tgz,.tar,.gz,.json,.csv,.html,application/zip,application/gzip,application/x-gzip,application/x-tar,application/json,text/csv,text/html"
+      />
+      <label><input id="music" type="checkbox" /> Include YouTube Music</label>
+    </p>
+    <p id="status"></p>
+    <pre id="counts"></pre>
+    <div id="out"></div>
+    <script type="module" src="/src/dev.ts"></script>
+  </body>
+</html>

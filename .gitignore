@@ -1,0 +1,49 @@
+# ── Dependencies / build ─────────────────────────────
+node_modules
+dist
+dist-ssr
+coverage
+playwright-report
+test-results
+*.local
+*.log
+
+# ── Editor / OS ─────────────────────────────────────
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.sw?
+
+# ── Secrets ─────────────────────────────────────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+client_secret*.json
+credentials*.json
+
+# ── Real personal data (NEVER commit) ───────────────
+# Put your own Takeout files in ./private/ — the whole folder is ignored.
+private/*
+!private/README.md
+Takeout/
+takeout*/
+*.zip
+*.tgz
+watch-history.json
+search-history.json
+subscriptions.csv
+*시청 기록*
+*검색 기록*
+*구독*.csv
+# Decision exports from the app
+subsift-*.json
+subsift-*.csv
+subsift-*.txt
+
+# Fake fixtures are the only exception
+!tests/fixtures/**
+# …but the generated 100k perf sample stays local
+tests/fixtures/big/

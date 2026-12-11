@@ -1,0 +1,76 @@
+/** Korean display formatting helpers. Pure; no locale-dependent Intl number output. */
+
+const DAY = 86_400_000
+const MONTH_DAYS = 30.44
+
+/**
+ * Relative time in Korean, measured from `from` back to `now` (the reference time, i.e. the
+ * latest watch in history — not the wall clock).
+ *
+ * <1 day → "오늘", 1 → "어제", 2–6 → "N일 전", 7–29 → "N주 전", 30–364 → "N개월 전",
+ * 365+ → "N년 전". A `from` after `now` counts as "오늘".
+ */
+export function relativeKo(from: number, now: number): string {
+  const days = Math.floor((now - from) / DAY)
+  if (days < 1) return '오늘'
+  if (days === 1) return '어제'
+  if (days < 7) return `${days}일 전`
+  if (days < 30) return `${Math.floor(days / 7)}주 전`
+  if (days < 365) return `${Math.max(1, Math.floor(days / MONTH_DAYS))}개월 전`
+  return `${Math.floor(days / 365)}년 전`
+}
+
+/** Integer with thousands separators: 12345 → "12,345". Non-integers are rounded. */
+export function count(n: number): string {
+  if (!Number.isFinite(n)) return '0'
+  const r = Math.round(n)
+  const s = String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  return r < 0 ? `-${s}` : s
+}
+
+/**
+ * Ratio (0..1) as a percentage with one decimal: 0.0213 → "2.1%".
+ * Non-zero values that would round to 0.0 show as "<0.1%".
+ */
+export function pct(x: number): string {
+  if (!Number.isFinite(x) || x <= 0) return '0%'
+  if (x < 0.0005) return '<0.1%'
+  const v = (x * 100).toFixed(1)
+  return `${v.endsWith('.0') ? v.slice(0, -2) : v}%`
+}
+
+const pad = (n: number): string => String(n).padStart(2, '0')
+
+/**
+ * "YYYY-MM-DD". `tzOffsetMinutes` is minutes to add to UTC (e.g. 540 for KST);
+ * defaults to the runtime's local offset at that instant.
+ */
+export function ymd(ms: number, tzOffsetMinutes?: number): string {
+  const off = tzOffsetMinutes ?? -new Date(ms).getTimezoneOffset()
+  const d = new Date(ms + off * 60_000)
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
+}
+
+/** First user-perceived character (grapheme) of a title, uppercased; "?" if blank. */
+export function initial(title: string): string {
+  const t = title.trim()
+  if (!t) return '?'
+  let first: string
+  if (typeof Intl !== 'undefined' && 'Segmenter' in Intl) {
+    const seg = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    first = seg.segment(t)[Symbol.iterator]().next().value?.segment ?? t[0]
+  } else {
+    first = Array.from(t)[0]
+  }
+  return first.toUpperCase()
+}
+
+/** Deterministic hue (0..359) from a string, e.g. a channel ID (FNV-1a). */
+export function hueOf(id: string): number {
+  let h = 0x811c9dc5
+  for (let i = 0; i < id.length; i++) {
+    h ^= id.charCodeAt(i)
+    h = Math.imul(h, 0x01000193)
+  }
+  return (h >>> 0) % 360
+}

@@ -1,0 +1,213 @@
+import { deleteDB, openDB } from 'idb'
+import type { DBSchema, IDBPDatabase } from 'idb'
+import { DEFAULT_THRESHOLDS } from './stats'
+import type { SortMode, Thresholds } from './stats'
+import type { ChannelReport, ParseCounts, WatchEvent } from './types'
+
+export type Decision = 'keep' | 'unsub' | 'skip'
+export interface DecisionRecord {
+  channelId: string
+  decision: Decision
+  at: number
+}
+
+export interface ImportMeta {
+  importedAt: number
+  counts: ParseCounts
+  historyFormat: 'json' | 'html'
+  sources: { history: string | null; subscriptions: string | null }
+  now: number
+  firstAt: number | null
+  totalWatches365d: number
+  subscriptionCount: number
+  eventCount: number
+}
+
+export interface Settings {
+  apiKey: string
+  oauthClientId: string
+  includeMusic: boolean
+  thresholds: Thresholds
+  sortMode: SortMode
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  apiKey: '',
+  oauthClientId: '',
+  includeMusic: false,
+  thresholds: { ...DEFAULT_THRESHOLDS },
+  sortMode: 'suggestion',
+}
+
+export interface HistoryEntry {
+  id?: number
+  channelId: string
+  prev: DecisionRecord | null
+  /** null = the decision was removed (result screen "결정 취소"). */
+  next: DecisionRecord | null
+}
+
+/** unsubQueue rows are written in M5. */
+export interface UnsubQueueItem {
+  channelId: string
+  subscriptionId?: string
+  status: 'pending' | 'done' | 'failed'
+  error?: string
+}
+
+const DB_NAME = 'subsift'
+const DB_VERSION = 1
+const EVENT_CHUNK = 5000
+const META_KEY = 'import'
+const SETTINGS_KEY = 'settings'
+
+interface SubsiftDB extends DBSchema {
+  channels: { key: string; value: ChannelReport }
+  /** Each record is a chunk of up to EVENT_CHUNK events, in import order. */
+  events: { key: number; value: WatchEvent[] }
+  decisions: { key: string; value: DecisionRecord }
+  history: { key: number; value: HistoryEntry }
+  unsubQueue: { key: string; value: UnsubQueueItem }
+  settings: { key: string; value: Settings }
+  meta: { key: string; value: ImportMeta }
+}
+
+let dbPromise: Promise<IDBPDatabase<SubsiftDB>> | null = null
+
+function getDb(): Promise<IDBPDatabase<SubsiftDB>> {
+  dbPromise ??= openDB<SubsiftDB>(DB_NAME, DB_VERSION, {
+    upgrade(db) {
+      db.createObjectStore('channels', { keyPath: 'channelId' })
+      db.createObjectStore('events', { autoIncrement: true })
+      db.createObjectStore('decisions', { keyPath: 'channelId' })
+      db.createObjectStore('history', { keyPath: 'id', autoIncrement: true })
+      db.createObjectStore('unsubQueue', { keyPath: 'channelId' })
+      db.createObjectStore('settings')
+      db.createObjectStore('meta')
+    },
+    blocking() {
+      // Another tab wants to upgrade/delete: release our connection.
+      void closeDb()
+    },
+    terminated() {
+      dbPromise = null
+    },
+  })
+  return dbPromise
+}
+
+async function closeDb(): Promise<void> {
+  const p = dbPromise
+  dbPromise = null
+  if (p) (await p).close()
+}
+
+export async function saveImport(
+  channels: ChannelReport[],
+  events: WatchEvent[],
+  meta: ImportMeta,
+): Promise<void> {
+  const db = await getDb()
+  const tx = db.transaction(['channels', 'events', 'decisions', 'history', 'meta'], 'readwrite')
+  const present = new Set(channels.map((c) => c.channelId))
+
+  const channelStore = tx.objectStore('channels')
+  const eventStore = tx.objectStore('events')
+  const writes: Promise<unknown>[] = [channelStore.clear(), eventStore.clear()]
+  for (const c of channels) writes.push(channelStore.put(c))
+  for (let i = 0; i < events.length; i += EVENT_CHUNK) {
+    writes.push(eventStore.add(events.slice(i, i + EVENT_CHUNK)))
+  }
+  writes.push(tx.objectStore('meta').put(meta, META_KEY))
+
+  for (const store of [tx.objectStore('decisions'), tx.objectStore('history')] as const) {
+    writes.push(
+      (async () => {
+        let cursor = await store.openCursor()
+        while (cursor) {
+          if (!present.has(cursor.value.channelId)) await cursor.delete()
+          cursor = await cursor.continue()
+        }
+      })(),
+    )
+  }
+
+  await Promise.all([...writes, tx.done])
+}
+
+export async function loadImport(): Promise<{
+  channels: ChannelReport[]
+  meta: ImportMeta
+} | null> {
+  const db = await getDb()
+  const meta = await db.get('meta', META_KEY)
+  if (!meta) return null
+  const channels = await db.getAll('channels')
+  return { channels, meta }
+}
+
+export async function loadEvents(): Promise<WatchEvent[]> {
+  const db = await getDb()
+  const chunks = await db.getAll('events')
+  return chunks.flat()
+}
+
+export async function getDecisions(): Promise<Map<string, DecisionRecord>> {
+  const db = await getDb()
+  const all = await db.getAll('decisions')
+  return new Map(all.map((r) => [r.channelId, r]))
+}
+
+export async function putDecision(r: DecisionRecord): Promise<void> {
+  const db = await getDb()
+  await db.put('decisions', r)
+}
+
+export async function deleteDecision(channelId: string): Promise<void> {
+  const db = await getDb()
+  await db.delete('decisions', channelId)
+}
+
+export async function pushHistory(e: HistoryEntry): Promise<void> {
+  const db = await getDb()
+  const rest = { ...e }
+  delete rest.id
+  await db.add('history', rest)
+}
+
+/** Removes and returns the most recent history entry (LIFO). */
+export async function popHistory(): Promise<HistoryEntry | null> {
+  const db = await getDb()
+  const tx = db.transaction('history', 'readwrite')
+  const cursor = await tx.store.openCursor(null, 'prev')
+  const entry = cursor ? cursor.value : null
+  if (cursor) await cursor.delete()
+  await tx.done
+  return entry
+}
+
+export async function historySize(): Promise<number> {
+  const db = await getDb()
+  return db.count('history')
+}
+
+export async function getSettings(): Promise<Settings> {
+  const db = await getDb()
+  const s = await db.get('settings', SETTINGS_KEY)
+  return {
+    ...DEFAULT_SETTINGS,
+    ...s,
+    thresholds: { ...DEFAULT_SETTINGS.thresholds, ...s?.thresholds },
+  }
+}
+
+export async function putSettings(s: Settings): Promise<void> {
+  const db = await getDb()
+  await db.put('settings', s, SETTINGS_KEY)
+}
+
+/** Deletes the whole database. */
+export async function clearAll(): Promise<void> {
+  await closeDb()
+  await deleteDB(DB_NAME)
+}
