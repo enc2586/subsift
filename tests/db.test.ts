@@ -18,6 +18,8 @@ import {
 import type { ImportMeta } from '../src/lib/db'
 import { DeckState } from '../src/lib/deck.svelte'
 import type { WatchEvent } from '../src/lib/types'
+import { unsubLinksText } from '../src/lib/export'
+import { DEFAULT_THRESHOLDS } from '../src/lib/stats'
 import { ch } from './channel-fixture'
 
 function meta(n: number, eventCount = 0): ImportMeta {
@@ -240,5 +242,114 @@ describe('DeckState', () => {
     deck.resort('name')
     expect(deck.channels.map((c) => c.channelId)).toEqual(ids)
     expect(order(deck)).toEqual(['b', 'c', 'd'])
+  })
+})
+
+describe('DeckState import/export/thresholds', () => {
+  const ids = ['a', 'b', 'c', 'd']
+  const setup = async (chs = ids.map(ch)) => {
+    await saveImport(chs, [], meta(chs.length))
+    const deck = await DeckState.load()
+    if (!deck) throw new Error('no deck')
+    return deck
+  }
+  const rec = (id: string, decision: 'keep' | 'unsub' | 'skip', at: number) => ({
+    channelId: id,
+    decision,
+    at,
+  })
+
+  it('importDecisions merges, counts ignored, persists, clears history', async () => {
+    const deck = await setup()
+    await deck.decide('keep')
+    await deck.decide('unsub')
+    expect(deck.canUndo).toBe(true)
+    const res = await deck.importDecisions(
+      [rec('b', 'keep', 50), rec('c', 'unsub', 60), rec('zz', 'keep', 1)],
+      'merge',
+    )
+    expect(res).toEqual({ applied: 2, ignored: 1 })
+    expect(deck.canUndo).toBe(false)
+    expect(await historySize()).toBe(0)
+    expect(deck.decisionOf('a')?.decision).toBe('keep')
+    expect(deck.decisionOf('b')?.decision).toBe('keep')
+    expect(deck.current?.channelId).toBe('d')
+    const reloaded = await DeckState.load()
+    expect(reloaded?.decisions.size).toBe(3)
+    expect(reloaded?.decisionOf('c')).toEqual(rec('c', 'unsub', 60))
+    expect(reloaded?.canUndo).toBe(false)
+  })
+
+  it('importDecisions replace drops existing decisions', async () => {
+    const deck = await setup()
+    await deck.decide('keep')
+    await deck.decide('keep')
+    const res = await deck.importDecisions([rec('d', 'unsub', 9)], 'replace')
+    expect(res).toEqual({ applied: 1, ignored: 0 })
+    expect([...deck.decisions.keys()]).toEqual(['d'])
+    expect(deck.current?.channelId).toBe('a')
+    const persisted = await getDecisions()
+    expect([...persisted.keys()]).toEqual(['d'])
+  })
+
+  it('applyThresholds changes suggestions and order, persists, keeps decided cards out', async () => {
+    const now = 100 * 86_400_000
+    const mk = (id: string, watches365d: number, last: number) => {
+      const c = ch(id)
+      c.stats = {
+        ...c.stats,
+        totalWatches: watches365d,
+        watches365d,
+        lastWatchedAt: last,
+        rank365d: 99,
+      }
+      c.suggestion = watches365d <= 2 ? 'rare' : 'neutral'
+      return c
+    }
+    const chs = [mk('a', 1, now - 1), mk('b', 3, now - 2), mk('c', 5, now - 3), mk('d', 2, now - 4)]
+    await saveImport(chs, [], { ...meta(4), now })
+    const deck = await DeckState.load()
+    if (!deck) throw new Error('no deck')
+    expect(deck.channels.map((c) => c.suggestion)).toEqual(['rare', 'rare', 'neutral', 'neutral'])
+    await deck.decide('keep') // decides the current first card
+    const decided = deck.channels.find((c) => deck.decisionOf(c.channelId))?.channelId
+    await deck.applyThresholds({ ...DEFAULT_THRESHOLDS, rareMax: 4 })
+    const bySug = Object.fromEntries(deck.channels.map((c) => [c.channelId, c.suggestion]))
+    expect(bySug).toEqual({ a: 'rare', b: 'rare', c: 'neutral', d: 'rare' })
+    expect(deck.channels.slice(0, 3).every((c) => c.suggestion === 'rare')).toBe(true)
+    expect(deck.channels[3]?.channelId).toBe('c')
+    expect(deck.counts.remaining).toBe(3)
+    expect(deck.current?.channelId).not.toBe(decided)
+    expect(deck.decisionOf(decided ?? '')?.decision).toBe('keep')
+    const reloaded = await DeckState.load()
+    expect(reloaded?.channels.map((c) => c.channelId)).toEqual(
+      deck.channels.map((c) => c.channelId),
+    )
+    expect(reloaded?.channels.find((c) => c.channelId === 'd')?.suggestion).toBe('rare')
+  })
+
+  it('link export equals exactly the unsub set after undo and setDecision changes', async () => {
+    const deck = await setup()
+    await deck.decide('unsub') // a
+    await deck.decide('unsub') // b
+    await deck.decide('keep') // c
+    await deck.decide('unsub') // d
+    await deck.undo() // d undecided again
+    await deck.setDecision('a', 'keep')
+    await deck.setDecision('c', 'unsub')
+    await deck.setDecision('d', 'unsub')
+    await deck.setDecision('d', null)
+    await deck.undo() // d -> unsub again
+    const expected = ids.filter((id) => deck.decisionOf(id)?.decision === 'unsub')
+    expect(expected).toEqual(['b', 'c', 'd'])
+    const lines = unsubLinksText(deck.channels, deck.decisions).trim().split('\n')
+    expect(lines.slice().sort()).toEqual(
+      expected.map((id) => `https://www.youtube.com/channel/${id}`).sort(),
+    )
+    expect(deck.unsubscribed.map((c) => c.channelId).sort()).toEqual(expected)
+    const reloaded = await DeckState.load()
+    expect(reloaded && unsubLinksText(reloaded.channels, reloaded.decisions)).toBe(
+      unsubLinksText(deck.channels, deck.decisions),
+    )
   })
 })

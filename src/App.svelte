@@ -4,19 +4,26 @@
   import type { ImportMeta } from './lib/db'
   import { DeckState } from './lib/deck.svelte'
   import Deck from './ui/Deck.svelte'
-  import Done from './ui/Done.svelte'
   import Import from './ui/Import.svelte'
+  import Result from './ui/Result.svelte'
+  import Settings from './ui/Settings.svelte'
   import Summary from './ui/Summary.svelte'
 
-  type Screen = 'loading' | 'import' | 'summary' | 'deck' | 'done'
+  type Screen = 'loading' | 'import' | 'summary' | 'deck' | 'result' | 'settings'
 
   let screen = $state<Screen>('loading')
   let deck = $state.raw<DeckState | null>(null)
   let meta = $state.raw<ImportMeta | null>(null)
   let loadError = $state('')
 
-  /** Screens reachable via the URL hash (back button); 'done' is derived from the deck. */
-  const HASHED: Screen[] = ['import', 'summary', 'deck']
+  /** Screens reachable via the URL hash (back button). */
+  const HASHED: Screen[] = ['import', 'summary', 'deck', 'result', 'settings']
+  let settingsFrom: Screen = 'summary'
+
+  function openSettings() {
+    if (screen !== 'settings') settingsFrom = screen
+    go('settings')
+  }
 
   function go(next: Screen) {
     screen = next
@@ -37,7 +44,13 @@
         const has = await reload()
         const hash = location.hash.slice(1)
         // Always land on a valid screen: a deck needs data, otherwise import.
-        const target: Screen = !has ? 'import' : hash === 'deck' && !deck?.done ? 'deck' : 'summary'
+        const target: Screen = !has
+          ? 'import'
+          : hash === 'deck' && !deck?.done
+            ? 'deck'
+            : hash === 'result'
+              ? 'result'
+              : 'summary'
         screen = target
         history.replaceState(null, '', `#${target}`)
       } catch (e) {
@@ -81,15 +94,23 @@
   <Summary
     {deck}
     {meta}
-    onstart={() => go(deck?.done ? 'done' : 'deck')}
+    onstart={() => go(deck?.done ? 'result' : 'deck')}
     onreimport={() => go('import')}
-    oncleared={cleared}
-    onsortchange={async () => void (await reload())}
+    onresult={() => go('result')}
+    onsettings={openSettings}
   />
 {:else if screen === 'deck' && deck && meta}
-  <Deck {deck} now={meta.now} onfinish={() => go('done')} />
-{:else if screen === 'done' && deck}
-  <Done {deck} onback={() => go('summary')} />
+  <Deck {deck} now={meta.now} onfinish={() => go('result')} onsettings={openSettings} />
+{:else if screen === 'result' && deck && meta}
+  <Result
+    {deck}
+    now={meta.now}
+    onback={() => go('summary')}
+    oncontinue={() => go('deck')}
+    onsettings={openSettings}
+  />
+{:else if screen === 'settings' && deck}
+  <Settings {deck} onback={() => go(settingsFrom)} oncleared={cleared} />
 {/if}
 
 <style>

@@ -1,8 +1,6 @@
 <script lang="ts">
-  import { clearAll, getSettings, putSettings } from '../lib/db'
   import type { ImportMeta } from '../lib/db'
   import type { DeckState } from '../lib/deck.svelte'
-  import type { SortMode } from '../lib/stats'
   import type { Suggestion } from '../lib/types'
   import Header from './Header.svelte'
 
@@ -11,15 +9,15 @@
     meta,
     onstart,
     onreimport,
-    oncleared,
-    onsortchange,
+    onresult,
+    onsettings,
   }: {
     deck: DeckState
     meta: ImportMeta
     onstart: () => void
     onreimport: () => void
-    oncleared: () => void
-    onsortchange: () => void | Promise<void>
+    onresult: () => void
+    onsettings: () => void
   } = $props()
 
   const LABELS: [Suggestion, string][] = [
@@ -28,11 +26,6 @@
     ['rare', '뜸함'],
     ['neutral', '보통'],
     ['frequent', '자주 봄'],
-  ]
-  const SORTS: [SortMode, string][] = [
-    ['suggestion', '취소 가능성 순'],
-    ['name', '이름순'],
-    ['most', '시청 많은 순'],
   ]
 
   const rows = $derived.by(() => {
@@ -45,23 +38,6 @@
   const started = $derived(counts.decided > 0)
 
   const ymd = (ms: number | null) => (ms == null ? '' : new Date(ms).toISOString().slice(0, 10))
-
-  let sortMode = $state<SortMode>('suggestion')
-  $effect(() => {
-    void getSettings().then((s) => (sortMode = s.sortMode))
-  })
-
-  async function changeSort() {
-    const s = await getSettings()
-    await putSettings({ ...s, sortMode })
-    await onsortchange()
-  }
-
-  async function wipe() {
-    if (!confirm('이 기기에 저장된 Subsift 데이터를 모두 삭제할까요? 되돌릴 수 없습니다.')) return
-    await clearAll()
-    oncleared()
-  }
 </script>
 
 <main class="screen">
@@ -84,13 +60,6 @@
     </ul>
   </section>
 
-  <label class="sort">
-    <span>정렬</span>
-    <select bind:value={sortMode} onchange={changeSort}>
-      {#each SORTS as [v, l] (v)}<option value={v}>{l}</option>{/each}
-    </select>
-  </label>
-
   {#if started && !deck.done}
     <p class="muted progress">{counts.decided} / {counts.total} 완료</p>
   {/if}
@@ -98,7 +67,8 @@
     {started ? '이어하기' : '시작하기'}
   </button>
   <button class="btn" onclick={onreimport}>다른 파일 불러오기</button>
-  <button class="btn btn-danger" onclick={wipe}>이 기기의 Subsift 데이터 모두 삭제</button>
+  <button class="btn" onclick={onresult} disabled={!started}>결과 보기</button>
+  <button class="btn" onclick={onsettings}>설정</button>
 </main>
 
 <style>
@@ -149,19 +119,6 @@
     text-align: right;
     font-variant-numeric: tabular-nums;
     font-weight: 600;
-  }
-  .sort {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-  }
-  select {
-    min-height: 48px;
-    padding: 0 0.75rem;
-    border-radius: 12px;
-    border: 1px solid var(--border);
-    background: var(--surface);
   }
   .progress {
     margin: 0;

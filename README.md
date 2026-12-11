@@ -7,7 +7,7 @@ keep / unsubscribe를 고르는 개인용 웹앱입니다.
 - 실제 구독 취소는 맨 마지막에 본인이 직접 승인할 때만 합니다.
 - 상세 기획: [docs/SPEC.md](docs/SPEC.md)
 
-> 🚧 개발 중 — 현재 M2(불러오기·요약·카드 덱)까지 구현되어 있습니다.
+> 🚧 개발 중 — 현재 M3(카드 덱, 정리 결과, 링크·CSV 내보내기, 결정 백업, 설정)까지 구현되어 있습니다. 썸네일(M4)과 YouTube 일괄 취소(M5)는 준비 중입니다.
 
 ## 1. Takeout 받기
 
@@ -46,7 +46,8 @@ API 키와 OAuth 클라이언트 ID는 앱 설정 화면에 입력하며 브라�
 ## 4. 개발
 
 ```bash
-npm test              # Vitest (파서·통계)
+npm test              # Vitest (파서·통계·저장)
+npm run e2e           # Playwright (불러오기→스와이프→결과 전체 흐름, 태블릿 가로·세로)
 npm run check         # 타입 검사
 npm run lint          # ESLint
 npm run format        # Prettier

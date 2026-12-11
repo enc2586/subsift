@@ -168,6 +168,26 @@ export async function deleteDecision(channelId: string): Promise<void> {
   await db.delete('decisions', channelId)
 }
 
+/** Writes decisions in one transaction; `replace` removes all existing ones first. */
+export async function putDecisions(records: DecisionRecord[], replace: boolean): Promise<void> {
+  const db = await getDb()
+  const tx = db.transaction('decisions', 'readwrite')
+  if (replace) await tx.store.clear()
+  await Promise.all([...records.map((r) => tx.store.put(r)), tx.done])
+}
+
+/** Rewrites the channels store only (events and decisions are untouched). */
+export async function putChannels(channels: ChannelReport[]): Promise<void> {
+  const db = await getDb()
+  const tx = db.transaction('channels', 'readwrite')
+  await Promise.all([...channels.map((c) => tx.store.put(c)), tx.done])
+}
+
+export async function clearHistory(): Promise<void> {
+  const db = await getDb()
+  await db.clear('history')
+}
+
 export async function pushHistory(e: HistoryEntry): Promise<void> {
   const db = await getDb()
   const rest = { ...e }

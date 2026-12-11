@@ -35,7 +35,9 @@
   let timer: ReturnType<typeof setInterval> | undefined
 
   onMount(async () => {
-    includeMusic = (await getSettings()).includeMusic
+    // Without stored data there is nothing to read; opening the DB would re-create it right
+    // after "delete all data".
+    if (hasData) includeMusic = (await getSettings()).includeMusic
   })
   onDestroy(() => clearInterval(timer))
 

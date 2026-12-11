@@ -6,7 +6,16 @@ import globals from 'globals'
 import svelteConfig from './svelte.config.js'
 
 export default ts.config(
-  { ignores: ['dist', 'node_modules', 'tests/fixtures', 'private'] },
+  {
+    ignores: [
+      'dist',
+      'node_modules',
+      'tests/fixtures',
+      'private',
+      'playwright-report',
+      'test-results',
+    ],
+  },
   js.configs.recommended,
   ...ts.configs.recommended,
   ...svelte.configs.recommended,

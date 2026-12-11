@@ -7,13 +7,17 @@ import {
   loadImport,
   popHistory,
   pushHistory,
+  putChannels,
   putDecision,
+  putDecisions,
+  clearHistory,
 } from './db'
 import type { Decision, DecisionRecord } from './db'
+import { unsubChannels } from './export'
 import { buildQueue, countDecisions } from './deck-logic'
 import type { DeckCounts } from './deck-logic'
-import { sortChannels } from './stats'
-import type { SortMode } from './stats'
+import { sortChannels, suggest } from './stats'
+import type { SortMode, Thresholds } from './stats'
 import type { ChannelReport } from './types'
 
 export class DeckState {
@@ -22,6 +26,8 @@ export class DeckState {
   #decisions = $state.raw(new Map<string, DecisionRecord>())
   #queue = $state.raw<string[]>([])
   #historyCount = $state(0)
+  #sortMode: SortMode
+  #now: number
   /** Serialises persistence so writes and undo pops hit IndexedDB in call order. */
   #chain: Promise<unknown> = Promise.resolve()
 
@@ -29,7 +35,11 @@ export class DeckState {
     channels: ChannelReport[],
     decisions: Map<string, DecisionRecord>,
     sortMode: SortMode = 'suggestion',
+    now?: number,
   ) {
+    this.#sortMode = sortMode
+    this.#now =
+      now ?? (channels.reduce((m, c) => Math.max(m, c.stats.lastWatchedAt ?? 0), 0) || Date.now())
     this.#byId = new Map(channels.map((c) => [c.channelId, c]))
     this.#channels = sortChannels(channels, sortMode)
     this.#decisions = new Map(decisions)
@@ -44,13 +54,21 @@ export class DeckState {
       getSettings(),
       historySize(),
     ])
-    const deck = new DeckState(imp.channels, decisions, settings.sortMode)
+    const deck = new DeckState(imp.channels, decisions, settings.sortMode, imp.meta.now)
     deck.#historyCount = hist
     return deck
   }
 
   get channels(): ChannelReport[] {
     return this.#channels
+  }
+
+  get decisions(): Map<string, DecisionRecord> {
+    return this.#decisions
+  }
+
+  get unsubscribed(): ChannelReport[] {
+    return unsubChannels(this.#channels, this.#decisions)
   }
 
   get current(): ChannelReport | null {
@@ -142,7 +160,45 @@ export class DeckState {
     return this.#byId.get(entry.channelId) ?? null
   }
 
+  /**
+   * Imports decisions for channels present in this deck; others count as ignored.
+   * 'merge' lets imported records overwrite existing ones; 'replace' drops all existing
+   * decisions first. The undo history is cleared either way (it would no longer match).
+   */
+  importDecisions(
+    records: DecisionRecord[],
+    mode: 'merge' | 'replace',
+  ): Promise<{ applied: number; ignored: number }> {
+    const valid = records.filter((r) => this.#byId.has(r.channelId))
+    const decisions =
+      mode === 'replace' ? new Map<string, DecisionRecord>() : new Map(this.#decisions)
+    for (const r of valid) decisions.set(r.channelId, { ...r })
+    this.#decisions = decisions
+    this.#queue = buildQueue(this.#channels, decisions)
+    this.#historyCount = 0
+    const result = { applied: valid.length, ignored: records.length - valid.length }
+    return this.#enqueue(async () => {
+      await putDecisions(valid, mode === 'replace')
+      await clearHistory()
+      return result
+    })
+  }
+
+  /** Recomputes suggestions with new thresholds; decisions are kept. */
+  applyThresholds(t: Thresholds): Promise<void> {
+    const total = this.#channels.length
+    const updated = this.#channels.map((c) => ({
+      ...c,
+      suggestion: suggest(c.stats, total, this.#now, t),
+    }))
+    this.#byId = new Map(updated.map((c) => [c.channelId, c]))
+    this.#channels = sortChannels(updated, this.#sortMode)
+    this.#queue = buildQueue(this.#channels, this.#decisions)
+    return this.#enqueue(() => putChannels(updated))
+  }
+
   resort(mode: SortMode): void {
+    this.#sortMode = mode
     this.#channels = sortChannels(this.#channels, mode)
     this.#queue = buildQueue(this.#channels, this.#decisions)
   }
