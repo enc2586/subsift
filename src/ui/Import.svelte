@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { onDestroy, onMount } from 'svelte'
   import type { ServerStatus } from '../lib/analysis'
   import { getSettings, putSettings, saveImport } from '../lib/db'
@@ -111,14 +112,6 @@
     result = null
   }
 
-  const ic = {
-    fill: 'none',
-    stroke: 'currentColor',
-    'stroke-width': 1.75,
-    'stroke-linecap': 'round',
-    'stroke-linejoin': 'round',
-  } as const
-
   const pct = $derived(progress?.percent)
 </script>
 
@@ -126,10 +119,7 @@
   <Header title="Subsift" subtitle="유튜브 구독을 스와이프로 정리" />
 
   <p class="privacy muted small">
-    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
-      <rect x="3" y="7" width="10" height="6.5" rx="1.5" {...ic} />
-      <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" {...ic} />
-    </svg>
+    <Icon name="lock" size={14} />
     <span>
       {server ? '분석은 내 Mac 안에서만 합니다' : '파일은 이 기기 밖으로 나가지 않습니다'}
     </span>
@@ -180,12 +170,7 @@
       {ondrop}
     >
       <input type="file" multiple accept={ACCEPT} onchange={onpick} />
-      <svg class="up" width="28" height="28" viewBox="0 0 20 20" aria-hidden="true">
-        <path
-          d="M10 13V3.5M6.5 7 10 3.5 13.5 7M4 12v3.5A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5V12"
-          {...ic}
-        />
-      </svg>
+      <Icon name="upload" size={28} class="up" />
       <span class="big">Takeout 파일을 끌어다 놓거나 눌러서 선택하세요</span>
       <span class="muted small">.zip · .tgz · .json · .html · .csv (여러 개 가능)</span>
     </label>
@@ -200,9 +185,7 @@
     <details class="howto">
       <summary>
         Takeout 파일은 어떻게 받나요?
-        <svg class="chevron" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-          <path d="m4 6 4 4 4-4" {...ic} />
-        </svg>
+        <Icon name="chevron-down" size={16} class="chevron" />
       </summary>
       <ol>
         <li>
@@ -267,7 +250,7 @@
     margin: -0.5rem 0 0;
     padding: 0 0.25rem;
   }
-  .privacy svg {
+  .privacy :global(svg) {
     flex: none;
   }
   .drop {
@@ -287,7 +270,7 @@
       border-color var(--dur-fast) ease-out,
       background-color var(--dur-fast) ease-out;
   }
-  .up {
+  .drop :global(.up) {
     color: var(--muted);
     margin-bottom: 0.5rem;
   }
@@ -297,9 +280,9 @@
     border-color: var(--accent);
     background: color-mix(in srgb, var(--accent) 5%, var(--surface));
   }
-  .drop:hover .up,
-  .drop.dragging .up,
-  .drop:focus-within .up {
+  .drop:hover :global(.up),
+  .drop.dragging :global(.up),
+  .drop:focus-within :global(.up) {
     color: var(--accent);
   }
   .drop input {
@@ -338,10 +321,10 @@
   .howto summary::-webkit-details-marker {
     display: none;
   }
-  .howto .chevron {
+  .howto :global(.chevron) {
     transition: transform var(--dur) var(--ease-out);
   }
-  .howto[open] .chevron {
+  .howto[open] :global(.chevron) {
     transform: rotate(180deg);
   }
   .howto ol {
@@ -400,7 +383,7 @@
       width: 100%;
       opacity: 0.4;
     }
-    .howto .chevron {
+    .howto :global(.chevron) {
       transition: none;
     }
   }

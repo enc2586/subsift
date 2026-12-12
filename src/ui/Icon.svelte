@@ -1,0 +1,79 @@
+<script module lang="ts">
+  /** Outline icons, each drawn on the grid it was designed for: [viewBox size, path]. */
+  const circle = (cx: number, cy: number, r: number) =>
+    `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`
+
+  const ICONS = {
+    check: [24, 'M5 12.5l4.5 4.5L19 7.5'],
+    x: [24, 'M6.5 6.5l11 11M17.5 6.5l-11 11'],
+    clock: [24, `${circle(12, 12, 8.5)}M12 7.5V12l3 2`],
+    undo: [24, 'M9 14l-5-5 5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11'],
+    alert: [24, `${circle(12, 12, 9)}M12 7.5v5M12 16.25v.25`],
+    tap: [24, `${circle(12, 12, 3.5)}${circle(12, 12, 8.5)}`],
+    'arrow-left': [24, 'M19 12H5M11 6l-6 6 6 6'],
+    'arrow-right': [24, 'M5 12h14M13 6l6 6-6 6'],
+    'arrow-up': [24, 'M12 19V5M6 11l6-6 6 6'],
+    external: [24, 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'],
+    settings: [
+      24,
+      `M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z${circle(12, 12, 3)}`,
+    ],
+    'chevron-left': [20, 'M12.5 4.5 7 10l5.5 5.5'],
+    'chevron-right': [16, 'm6 3.5 4.5 4.5L6 12.5'],
+    'chevron-down': [16, 'm4 6 4 4 4-4'],
+    plus: [16, 'M8 3.5v9M3.5 8h9'],
+    minus: [16, 'M3.5 8h9'],
+    lock: [
+      16,
+      'M4.5 7h7A1.5 1.5 0 0 1 13 8.5V12a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 3 12V8.5A1.5 1.5 0 0 1 4.5 7M5.5 7V5a2.5 2.5 0 0 1 5 0v2',
+    ],
+    upload: [
+      20,
+      'M10 13V3.5M6.5 7 10 3.5 13.5 7M4 12v3.5A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5V12',
+    ],
+    bars: [20, 'M4 16.5V10M10 16.5V4M16 16.5v-4.5'],
+    list: [20, 'M5 4.5h10M5 10h10M5 15.5h6'],
+    sliders: [
+      20,
+      `M3.5 6h8M15 6h1.5M3.5 14h1.5M8.5 14h8${circle(13, 6, 1.75)}${circle(6.75, 14, 1.75)}`,
+    ],
+  } as const
+
+  export type IconName = keyof typeof ICONS
+</script>
+
+<script lang="ts">
+  let {
+    name,
+    size = 20,
+    class: className = '',
+  }: { name: IconName; size?: number; class?: string } = $props()
+
+  const icon = $derived(ICONS[name])
+</script>
+
+<!-- Always decorative: the control or text next to it carries the meaning. -->
+<svg
+  class={['icon', className]}
+  width={size}
+  height={size}
+  viewBox="0 0 {icon[0]} {icon[0]}"
+  aria-hidden="true"
+  focusable="false"
+>
+  <path d={icon[1]} />
+</svg>
+
+<style>
+  .icon {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  /* The same line weight on screen, whatever grid or size the icon uses. */
+  path {
+    vector-effect: non-scaling-stroke;
+  }
+</style>

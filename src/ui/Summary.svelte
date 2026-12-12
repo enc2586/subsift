@@ -2,6 +2,7 @@
   import type { ImportMeta } from '../lib/db'
   import type { DeckState } from '../lib/deck.svelte'
   import type { ServerStatus } from '../lib/analysis'
+  import Icon from './Icon.svelte'
   import { ymd } from '../lib/format'
   import type { Suggestion } from '../lib/types'
   import Header from './Header.svelte'
@@ -62,14 +63,6 @@
   })
   const counts = $derived(deck.counts)
   const started = $derived(counts.decided > 0)
-
-  const ic = {
-    fill: 'none',
-    stroke: 'currentColor',
-    'stroke-width': 1.75,
-    'stroke-linecap': 'round',
-    'stroke-linejoin': 'round',
-  } as const
 
   const day = (ms: number | null) => (ms == null ? '' : new Date(ms).toISOString().slice(0, 10))
 </script>
@@ -139,12 +132,7 @@
   <ul class="list nav">
     <li>
       <button class="row-action" onclick={onreimport}>
-        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" class="lead">
-          <path
-            d="M10 13V3.5M6.5 7 10 3.5 13.5 7M4 12v3.5A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5V12"
-            {...ic}
-          />
-        </svg>
+        <Icon name="upload" class="lead" />
         {isServer ? '파일 직접 불러오기' : '다른 파일 불러오기'}
         {@render chev()}
       </button>
@@ -152,9 +140,7 @@
     {#if oninsights}
       <li>
         <button class="row-action" onclick={oninsights}>
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" class="lead">
-            <path d="M4 16.5V10M10 16.5V4M16 16.5v-4.5" {...ic} />
-          </svg>
+          <Icon name="bars" class="lead" />
           내 시청 통계
           {@render chev()}
         </button>
@@ -162,20 +148,14 @@
     {/if}
     <li>
       <button class="row-action" onclick={onresult} disabled={!started}>
-        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" class="lead">
-          <path d="M5 4.5h10M5 10h10M5 15.5h6" {...ic} />
-        </svg>
+        <Icon name="list" class="lead" />
         결과 보기
         {@render chev()}
       </button>
     </li>
     <li>
       <button class="row-action" onclick={onsettings}>
-        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" class="lead">
-          <path d="M3.5 6h8M15 6h1.5M3.5 14h1.5M8.5 14h8" {...ic} />
-          <circle cx="13" cy="6" r="1.75" {...ic} />
-          <circle cx="6.75" cy="14" r="1.75" {...ic} />
-        </svg>
+        <Icon name="sliders" class="lead" />
         설정
         {@render chev()}
       </button>
@@ -184,9 +164,7 @@
 </main>
 
 {#snippet chev()}
-  <svg class="chevron" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-    <path d="m6 3.5 4.5 4.5L6 12.5" {...ic} />
-  </svg>
+  <Icon name="chevron-right" size={16} class="chevron" />
 {/snippet}
 
 <style>
@@ -268,7 +246,7 @@
     margin: 0;
     padding: 0 0.25rem;
   }
-  .lead {
+  .row-action :global(.lead) {
     color: var(--muted);
     flex: none;
   }

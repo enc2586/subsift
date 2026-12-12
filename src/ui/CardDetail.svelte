@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { onMount } from 'svelte'
   import type { UploadedVideo } from '../lib/analysis'
   import type { Assessment } from '../lib/assess'
@@ -229,9 +230,7 @@
     {#if asSheet}<span class="grabber" aria-hidden="true"></span>{/if}
     <h2 id={titleId} bind:this={titleEl} tabindex="-1">{report.title}</h2>
     <button class="btn btn-ghost btn-icon close" type="button" aria-label="닫기" onclick={close}>
-      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-        <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />
-      </svg>
+      <Icon name="x" />
     </button>
   </header>
 
@@ -379,14 +378,7 @@
 
     <a class="btn btn-block open" href={report.url} target="_blank" rel="noopener noreferrer">
       채널 열기
-      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-        <path
-          d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"
-          stroke="currentColor"
-          stroke-width="2"
-          fill="none"
-        />
-      </svg>
+      <Icon name="external" size={16} />
       <span class="sr-only">(새 탭)</span>
     </a>
   </div>
@@ -482,12 +474,6 @@
     flex: none;
     color: var(--muted);
     border-radius: 50%;
-  }
-  .close svg {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
   }
 
   .inner {
@@ -657,12 +643,5 @@
     margin-top: 1.75rem;
     text-decoration: none;
     color: var(--fg);
-  }
-  .open svg {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
   }
 </style>

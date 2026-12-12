@@ -18,6 +18,7 @@
 </script>
 
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { onMount, tick, untrack } from 'svelte'
   import { getSettings, putSettings } from '../lib/db'
   import type { DeckState } from '../lib/deck.svelte'
@@ -273,6 +274,7 @@
     { dir: 'up', kind: 'skip', label: '나중에' },
   ]
   const KIND_OF: Record<SwipeDir, SwipeDecision> = DECISION_OF
+  const ICON_OF = { keep: 'check', unsub: 'x', skip: 'clock' } as const
 
   const VERB: Record<SwipeDir, string> = { right: 'keep', left: '구독 취소', up: '나중에' }
 
@@ -742,34 +744,6 @@
 
 <svelte:window {onkeydown} />
 
-{#snippet icon(kind: SwipeDecision | 'undo')}
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    {#if kind === 'keep'}
-      <path d="M5 12.5l4.5 4.5L19 7.5" />
-    {:else if kind === 'unsub'}
-      <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />
-    {:else if kind === 'skip'}
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M12 7.5V12l3 2" />
-    {:else}
-      <path d="M9 14l-5-5 5-5" />
-      <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
-    {/if}
-  </svg>
-{/snippet}
-
-{#snippet arrow(dir: SwipeDir)}
-  <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true">
-    {#if dir === 'left'}
-      <path d="M19 12H5M11 6l-6 6 6 6" />
-    {:else if dir === 'right'}
-      <path d="M5 12h14M13 6l6 6-6 6" />
-    {:else}
-      <path d="M12 19V5M6 11l6-6 6 6" />
-    {/if}
-  </svg>
-{/snippet}
-
 {#snippet cardFor(c: ChannelReport)}
   {@const info = extra?.(c.channelId)}
   <Card
@@ -799,14 +773,9 @@
         >
           {#if saveLabel}
             {#if saveState === 'failed'}
-              <svg viewBox="0 0 24 24" width="14" height="14">
-                <circle cx="12" cy="12" r="9" />
-                <path d="M12 7.5v5M12 16.25v.25" />
-              </svg>
+              <Icon name="alert" size={14} />
             {:else}
-              <svg viewBox="0 0 24 24" width="14" height="14">
-                <path d="M5 12.5l4.5 4.5L19 7.5" />
-              </svg>
+              <Icon name="check" size={14} />
             {/if}
             {saveLabel}
           {/if}
@@ -814,15 +783,15 @@
       </div>
       <ul class="tally" aria-label="결정 현황">
         <li class="keep" aria-label="keep {counts.keep}개">
-          {@render icon('keep')}
+          <Icon name="check" size={16} />
           <span class="n">{count(counts.keep)}</span>
         </li>
         <li class="unsub" aria-label="구독 취소 {counts.unsub}개">
-          {@render icon('unsub')}
+          <Icon name="x" size={16} />
           <span class="n">{count(counts.unsub)}</span>
         </li>
         <li class="skip" aria-label="나중에 {counts.skip}개">
-          {@render icon('skip')}
+          <Icon name="clock" size={16} />
           <span class="n">{count(counts.skip)}</span>
         </li>
       </ul>
@@ -833,12 +802,7 @@
           aria-label="설정"
           onclick={() => onsettings?.()}
         >
-          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-            <path
-              d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
-            />
-            <circle cx="12" cy="12" r="3" />
-          </svg>
+          <Icon name="settings" size={22} />
         </button>
       {/if}
     </div>
@@ -892,7 +856,7 @@
             {#if top}
               {#each CHOICES as ch (ch.dir)}
                 <span class="wash {ch.kind}" style:opacity={stamps[ch.dir]} aria-hidden="true">
-                  {@render icon(ch.kind)}
+                  <Icon name={ICON_OF[ch.kind]} />
                   <span class="wash-label">{ch.label}</span>
                 </span>
               {/each}
@@ -916,7 +880,7 @@
                   ? 1
                   : clamp01(progress(g.x, g.y, size.width, size.height)[g.dir])}
               >
-                {@render icon(KIND_OF[g.dir])}
+                <Icon name={ICON_OF[KIND_OF[g.dir]]} />
                 <span class="wash-label">{ch.label}</span>
               </span>
             {/if}
@@ -931,7 +895,7 @@
         disabled={!deck.current}
         onclick={() => commit('left')}
       >
-        <span class="disc">{@render icon('unsub')}</span>
+        <span class="disc"><Icon name="x" size={28} /></span>
         <span class="cap">구독 취소</span>
       </button>
       <button
@@ -941,7 +905,7 @@
         disabled={!deck.canUndo}
         onclick={() => void undo()}
       >
-        <span class="disc">{@render icon('undo')}</span>
+        <span class="disc"><Icon name="undo" size={24} /></span>
         <span class="cap">되돌리기</span>
       </button>
       <button
@@ -951,7 +915,7 @@
         disabled={!deck.current}
         onclick={() => commit('up')}
       >
-        <span class="disc">{@render icon('skip')}</span>
+        <span class="disc"><Icon name="clock" size={24} /></span>
         <span class="cap">나중에</span>
       </button>
       <button
@@ -961,7 +925,7 @@
         disabled={!deck.current}
         onclick={() => commit('right')}
       >
-        <span class="disc">{@render icon('keep')}</span>
+        <span class="disc"><Icon name="check" size={28} /></span>
         <span class="cap">keep</span>
       </button>
     </div>
@@ -1003,7 +967,7 @@
           style:right={roomL ? `${box.vw - box.l + 16}px` : undefined}
           style:top="{ty}px"
         >
-          {@render arrow('left')} 구독 취소
+          <Icon name="arrow-left" size={18} class="arrow" /> 구독 취소
         </span>
         <span
           class="hint right"
@@ -1012,7 +976,7 @@
           style:left={roomR ? `${box.r + 16}px` : `${box.r}px`}
           style:top="{ty}px"
         >
-          keep {@render arrow('right')}
+          keep <Icon name="arrow-right" size={18} class="arrow" />
         </span>
         <span
           class="hint up"
@@ -1020,7 +984,7 @@
           style:left="{(box.l + box.r) / 2}px"
           style:top="{box.t}px"
         >
-          {@render arrow('up')} 나중에
+          <Icon name="arrow-up" size={18} class="arrow" /> 나중에
         </span>
       {/if}
       <div
@@ -1034,23 +998,20 @@
         <h2>카드를 밀어서 정리해요</h2>
         <ul class="legend">
           <li>
-            <span class="dir unsub">{@render arrow('left')}</span>
+            <span class="dir unsub"><Icon name="arrow-left" size={18} class="arrow" /></span>
             <span><b>구독 취소</b> <span class="muted">왼쪽으로 밀기</span></span>
           </li>
           <li>
-            <span class="dir keep">{@render arrow('right')}</span>
+            <span class="dir keep"><Icon name="arrow-right" size={18} class="arrow" /></span>
             <span><b>keep</b> <span class="muted">오른쪽으로 밀기</span></span>
           </li>
           <li>
-            <span class="dir skip">{@render arrow('up')}</span>
+            <span class="dir skip"><Icon name="arrow-up" size={18} class="arrow" /></span>
             <span><b>나중에</b> <span class="muted">위로 밀기</span></span>
           </li>
           <li>
             <span class="dir tap">
-              <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="12" cy="12" r="3.5" />
-                <circle cx="12" cy="12" r="8.5" />
-              </svg>
+              <Icon name="tap" size={18} class="arrow" />
             </span>
             <span><b>상세 보기</b> <span class="muted">누르기</span></span>
           </li>
@@ -1219,17 +1180,6 @@
     color: var(--unsub);
     font-weight: 600;
   }
-  .save svg,
-  .settings svg {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  .settings svg {
-    stroke-width: 1.75;
-  }
   .tally {
     display: flex;
     gap: 1rem;
@@ -1245,22 +1195,13 @@
     align-items: center;
     gap: 0.3rem;
   }
-  .tally svg {
-    width: 1rem;
-    height: 1rem;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  .tally .keep svg {
+  .tally .keep :global(svg) {
     color: var(--keep);
   }
-  .tally .unsub svg {
+  .tally .unsub :global(svg) {
     color: var(--unsub);
   }
-  .tally .skip svg {
+  .tally .skip :global(svg) {
     color: var(--skip);
   }
   .settings {
@@ -1434,15 +1375,15 @@
     /* White is too faint on amber. */
     color: #231a05;
   }
-  .wash svg {
+  /* The big mark under a dragged card keeps its weight in proportion to its size. */
+  .wash :global(svg) {
     width: clamp(4.5rem, 22%, 7rem);
     height: auto;
     aspect-ratio: 1;
-    fill: none;
-    stroke: currentColor;
     stroke-width: 1.75;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+  }
+  .wash :global(path) {
+    vector-effect: none;
   }
   .wash-label {
     font-size: clamp(2rem, 8vw, 3rem);
@@ -1484,20 +1425,6 @@
     transition:
       transform 320ms var(--ease-out),
       background-color var(--dur) ease-out;
-  }
-  .disc svg {
-    width: 24px;
-    height: 24px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  .act.primary .disc svg {
-    width: 28px;
-    height: 28px;
-    stroke-width: 2.25;
   }
   .act.unsub {
     grid-area: unsub;
@@ -1615,26 +1542,17 @@
   .hint.up {
     translate: -50% -50%;
   }
-  .hint.left .arrow {
+  .hint.left :global(.arrow) {
     color: var(--unsub);
     animation: nudge-left 1.6s var(--ease-out) infinite;
   }
-  .hint.right .arrow {
+  .hint.right :global(.arrow) {
     color: var(--keep);
     animation: nudge-right 1.6s var(--ease-out) infinite;
   }
-  .hint.up .arrow {
+  .hint.up :global(.arrow) {
     color: var(--skip);
     animation: nudge-up 1.6s var(--ease-out) infinite;
-  }
-  .arrow {
-    width: 1.125rem;
-    height: 1.125rem;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
   }
   @keyframes nudge-left {
     40% {
@@ -1835,7 +1753,7 @@
     .act:active:not(:disabled) .disc {
       transform: none;
     }
-    .arrow {
+    .hint :global(.arrow) {
       animation: none !important;
     }
   }

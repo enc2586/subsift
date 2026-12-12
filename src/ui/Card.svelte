@@ -21,6 +21,7 @@
 </script>
 
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import type { UploadedVideo } from '../lib/analysis'
   import { cardReasons, VERDICT_LABEL } from '../lib/assess'
@@ -134,13 +135,7 @@
     <ul class="why" aria-label="추천 근거">
       {#each reasons as r, i (i)}
         <li class:plus={r.points > 0} class:minus={r.points < 0}>
-          <svg class="sign" viewBox="0 0 16 16" aria-hidden="true">
-            {#if r.points > 0}
-              <path d="M8 3.5v9M3.5 8h9" />
-            {:else}
-              <path d="M3.5 8h9" />
-            {/if}
-          </svg>
+          <Icon name={r.points > 0 ? 'plus' : 'minus'} size={16} class="sign" />
           <span class="sr-only">{r.points > 0 ? '유지 근거:' : '해지 근거:'}</span>
           <span class="text">{r.text}</span>
         </li>
@@ -318,21 +313,16 @@
     gap: 0.5rem;
     min-width: 0;
   }
-  .sign {
+  .why :global(.sign) {
     flex: none;
-    width: 1rem;
-    height: 1rem;
     margin-top: 0.15rem;
-    fill: none;
-    stroke: var(--muted);
-    stroke-width: 1.75;
-    stroke-linecap: round;
+    color: var(--muted);
   }
-  .plus .sign {
-    stroke: var(--keep);
+  .plus :global(.sign) {
+    color: var(--keep);
   }
-  .minus .sign {
-    stroke: var(--unsub);
+  .minus :global(.sign) {
+    color: var(--unsub);
   }
   .why .text {
     min-width: 0;

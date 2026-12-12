@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { onMount } from 'svelte'
   import { loadEvents } from '../lib/db'
   import type { ImportMeta } from '../lib/db'
@@ -223,16 +224,7 @@
         <details>
           <summary>
             표로 보기
-            <svg class="chev" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-              <path
-                d="M4 6l4 4 4-4"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.75"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
+            <Icon name="chevron-down" size={16} class="chev" />
           </summary>
           <div class="table-wrap">
             <table>
@@ -502,11 +494,11 @@
   summary::-webkit-details-marker {
     display: none;
   }
-  .chev {
+  details :global(.chev) {
     color: var(--muted);
     transition: transform var(--dur-fast) ease-out;
   }
-  details[open] .chev {
+  details[open] :global(.chev) {
     transform: rotate(180deg);
   }
   .table-wrap {
