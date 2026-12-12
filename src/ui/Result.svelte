@@ -206,11 +206,14 @@
               <p class="title">{ch.title}</p>
               <p class="meta small">
                 <span class="badge">{t(SUGGESTION_KEY[ch.suggestion])}</span>
-                <span class="muted">
-                  {ch.stats.lastWatchedAt === null
-                    ? t('result.lastNever')
-                    : t('assess.lastWatched', { ago: l().relative(ch.stats.lastWatchedAt, now) })}
-                </span>
+                <!-- "본 적 없음" already says it; only a real date adds anything. -->
+                {#if ch.stats.lastWatchedAt !== null}
+                  <span class="muted">
+                    {t('assess.lastWatched', { ago: l().relative(ch.stats.lastWatchedAt, now) })}
+                  </span>
+                {:else if ch.suggestion !== 'never'}
+                  <span class="muted">{t('result.lastNever')}</span>
+                {/if}
               </p>
             </div>
             <div class="actions">
@@ -239,7 +242,7 @@
                 {/if}
                 {#if !manual.has(ch.channelId)}
                   <button
-                    class="btn btn-secondary"
+                    class="btn btn-ghost undo"
                     onclick={() => void deck.setDecision(ch.channelId, null)}
                   >
                     {t('result.undoDecision')}
@@ -474,6 +477,9 @@
   }
   .manual {
     gap: 0.375rem;
+  }
+  .undo {
+    color: var(--muted);
   }
   .grow {
     flex: 1;
