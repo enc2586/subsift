@@ -17,7 +17,7 @@ export const DAY = 86_400_000
  * Bump when ChannelStats gains fields: stored server imports with an older version are
  * re-imported automatically (decisions are kept).
  */
-export const STATS_VERSION = 4
+export const STATS_VERSION = 5
 
 export interface Thresholds {
   /** Last watch older than this many days → 'stale'. */
@@ -80,6 +80,7 @@ interface Acc {
   days365: Set<number>
   hist: number[]
   histSec: number[]
+  histShortSec: number[]
   known: number
   formats: { short: number; long: number; short365d: number; long365d: number }
 }
@@ -157,6 +158,7 @@ export function computeStats(
       days365: new Set(),
       hist: new Array<number>(histLen).fill(0),
       histSec: new Array<number>(histLen).fill(0),
+      histShortSec: new Array<number>(histLen).fill(0),
       known: 0,
       formats: { short: 0, long: 0, short365d: 0, long365d: 0 },
     })
@@ -198,7 +200,11 @@ export function computeStats(
         if (hi >= 0 && hi < histLen) a.histSec[hi] += d
       }
     }
-    const format = formatOf(e, e.videoId === null ? null : durations?.[e.videoId])
+    const len = e.videoId === null ? null : durations?.[e.videoId]
+    const format = formatOf(e, len)
+    if (format === 'short' && typeof len === 'number' && hi >= 0 && hi < histLen) {
+      a.histShortSec[hi] += len
+    }
     if (format !== 'unknown') {
       a.formats[format]++
       if (in365) a.formats[`${format}365d`]++
@@ -208,7 +214,7 @@ export function computeStats(
     if (a.last === null || t > a.last) a.last = t
     const idx = MONTHS - 1 - (nowMonth - mk)
     if (idx >= 0 && idx < MONTHS) a.monthly[idx]++
-    pushRecent(a.recent, e, e.videoId === null ? null : durations?.[e.videoId])
+    pushRecent(a.recent, e, len)
   }
 
   const list = [...accs.values()]
@@ -243,7 +249,11 @@ export function computeStats(
       watches30d: a.w30,
       watchesPrev365d: a.wPrev365,
       activeDays365d: a.days365.size,
-      history: { start: histStart, counts: a.hist, ...(durations ? { sec: a.histSec } : {}) },
+      history: {
+        start: histStart,
+        counts: a.hist,
+        ...(durations ? { sec: a.histSec, shortSec: a.histShortSec } : {}),
+      },
     }
     if (durations) {
       stats.watchTimeSec = a.wt

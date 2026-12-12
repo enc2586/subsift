@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   assess,
-  cardReasons,
-  CARD_REASONS,
+  dormancyAlert,
   monthLabel,
   passionOf,
   passionStreak,
@@ -82,6 +81,10 @@ describe('computeStats: version 2 fields', () => {
     expect(h.counts.reduce((x, y) => x + y, 0)).toBe(6)
     expect(h.sec!.reduce((x, y) => x + y, 0)).toBe(60 + 60 + 600 + 3000 + 600 + 600)
     expect(h.counts.at(-1)).toBe(2)
+    // v1 (60 s) is the only Short; the current month holds both of its watches.
+    expect(h.shortSec!.reduce((x, y) => x + y, 0)).toBe(120)
+    expect(h.shortSec!.at(-1)).toBe(120)
+    expect(h.sec!.at(-1)).toBe(120)
   })
 
   it('history spans the whole history but at most HISTORY_MONTHS_MAX months', () => {
@@ -91,6 +94,7 @@ describe('computeStats: version 2 fields', () => {
     for (const c of r.channels) {
       expect(c.stats.history!.counts).toHaveLength(HISTORY_MONTHS_MAX)
       expect(c.stats.history!.sec).toBeUndefined()
+      expect(c.stats.history!.shortSec).toBeUndefined()
     }
     // Too old for the series; still counted in the totals.
     const b = r.channels.find((c) => c.channelId === cid('b'))!
@@ -208,12 +212,12 @@ describe('assess', () => {
     expect(a.verdict).toBe('keep')
     expect(a.trend).toBe(2.5)
     const texts = a.reasons.map((r) => r.text)
-    expect(texts).toContain('최근 90일 9회 시청')
+    expect(texts).toContain('지난 90일 9회 시청')
     expect(texts).toContain('구독 10개 중 시청 1위 (상위 10%)')
     expect(texts).toContain('1년 전보다 늘었어요 (8회 → 20회)')
     expect(texts).toContain('이번 달에도 월 4회 이상 시청')
-    expect(texts).toContain('최근 1년 중 15일 시청')
-    expect(texts).toContain('최근 1년 약 5시간 시청')
+    expect(texts).toContain('지난 1년 중 15일 시청')
+    expect(texts).toContain('지난 1년 약 5시간 시청')
     expect(texts).toContain('채널 최근 영상 6개 중 3개 시청')
     // Strongest first.
     const pts = a.reasons.map((r) => Math.abs(r.points))
@@ -331,8 +335,11 @@ describe('highlights', () => {
     expect(a.highlights[0]).toMatchObject({ key: 'inactive', value: '2년째 없음', tone: 'bad' })
     const none = assess(report(baseStats({ totalWatches: 3 }), act({ lastUploadAt: null })), NOW)
     expect(none.highlights.find((h) => h.key === 'inactive')?.value).toBe('영상 없음')
-    // Said outright, and first on the card.
-    expect(cardReasons(none)[0]?.text).toBe('공개 영상이 없어 활동을 멈춘 채널 같아요')
+    // Said outright, and marked on the card's tiles.
+    expect(none.reasons.find((r) => r.pinned)?.text).toBe(
+      '공개 영상이 없어 활동을 멈춘 채널 같아요',
+    )
+    expect(none.tiles.find((x) => x.key === 'inactive')?.tone).toBe('bad')
   })
 
   it('recent uploads ignored / watched', () => {
@@ -400,18 +407,93 @@ describe('highlights', () => {
   })
 })
 
-describe('cardReasons', () => {
-  it('the strongest non-neutral reasons, at most CARD_REASONS', () => {
-    const a = {
-      reasons: [
-        { points: -3, text: 'a' },
-        { points: 2, text: 'b' },
-        { points: 0, text: 'info' },
-        { points: -1, text: 'c' },
-        { points: 1, text: 'd' },
-      ],
-    } as Parameters<typeof cardReasons>[0]
-    expect(cardReasons(a).map((r) => r.text)).toEqual(['a', 'b', 'c'])
-    expect(CARD_REASONS).toBe(3)
+describe('tiles', () => {
+  const tone = (a: ReturnType<typeof assess>, key: string) =>
+    a.tiles.find((x) => x.key === key)?.tone
+
+  it('the same sides as the reasons: busy and recent speak for keeping', () => {
+    const a = assess(
+      report(
+        baseStats({
+          totalWatches: 40,
+          watches90d: 12,
+          watches365d: 30,
+          lastWatchedAt: NOW - DAY,
+          activeDays365d: 20,
+        }),
+      ),
+      NOW,
+    )
+    expect(tone(a, '90d')).toBe('good')
+    expect(tone(a, '365d')).toBe('good')
+    expect(tone(a, 'last')).toBe('good')
+  })
+
+  it('stale and rare speak for unsubscribing', () => {
+    const a = assess(
+      report(
+        baseStats({
+          totalWatches: 3,
+          watches365d: 0,
+          lastWatchedAt: NOW - 800 * DAY,
+          firstWatchedAt: NOW - 900 * DAY,
+        }),
+      ),
+      NOW,
+    )
+    expect(tone(a, 'last')).toBe('bad')
+    expect(tone(a, '365d')).toBe('bad')
+  })
+
+  it('never watched: the totals are marked as well', () => {
+    const a = assess(report(baseStats()), NOW)
+    expect(tone(a, 'last')).toBe('bad')
+    expect(tone(a, 'all')).toBe('bad')
+  })
+
+  it('always 4 or 6 tiles with unique keys', () => {
+    for (const st of [
+      baseStats(),
+      baseStats({ totalWatches: 3, watches90d: 1, watches365d: 3, lastWatchedAt: NOW }),
+      baseStats({
+        totalWatches: 90,
+        watches90d: 30,
+        watches365d: 80,
+        lastWatchedAt: NOW,
+        rank365d: 1,
+      }),
+    ]) {
+      const a = assess(report(st), NOW, DEFAULT_THRESHOLDS, 100)
+      expect([4, 6]).toContain(a.tiles.length)
+      expect(new Set(a.tiles.map((x) => x.key)).size).toBe(a.tiles.length)
+    }
+  })
+})
+
+describe('dormancyAlert', () => {
+  const asOf = Date.UTC(2026, 11, 1)
+  const act = (lastUploadAt: number | null, videoCount?: number) => ({
+    lastUploadAt,
+    uploads90d: 0,
+    uploads365d: 0,
+    asOf,
+    ...(videoCount !== undefined ? { videoCount } : {}),
+  })
+
+  it('says nothing without activity or with a recent upload', () => {
+    expect(dormancyAlert(undefined)).toBeNull()
+    expect(dormancyAlert(act(asOf - 10 * DAY))).toBeNull()
+    expect(dormancyAlert(act(asOf - 91 * DAY))).toBeNull()
+  })
+
+  it('flags a channel with no videos left', () => {
+    expect(dormancyAlert(act(null))).toBe('영상이 없거나 모두 삭제된 채널')
+    expect(dormancyAlert(act(asOf - 400 * DAY, 0))).toBe('영상이 없거나 모두 삭제된 채널')
+  })
+
+  it('flags three months or more without an upload, in months then years', () => {
+    expect(dormancyAlert(act(asOf - 92 * DAY))).toBe('마지막 업로드가 3개월 전인 채널')
+    expect(dormancyAlert(act(asOf - 200 * DAY))).toBe('마지막 업로드가 6개월 전인 채널')
+    expect(dormancyAlert(act(asOf - 800 * DAY))).toBe('마지막 업로드가 2년 전인 채널')
   })
 })

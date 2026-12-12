@@ -11,7 +11,7 @@ Subsift 화면을 만들거나 고칠 때 따르는 기준이다. 시각 언어�
 | `--border` `--border-strong`                             | 구분선(hairline), 입력·버튼 테두리                           |
 | `--primary` `--primary-fg`                               | 주 동작 버튼(라이트는 거의 검정, 다크는 거의 흰색)           |
 | `--accent` `--accent-fg` `--ring`                        | 링크, 포커스, 차트, 뒤로 버튼                                |
-| `--short` `--long` | 숏폼·롱폼 구분(칩, 비율 막대). `--long`은 `--accent`와 같다 |
+| `--short` `--long` | 숏폼·롱폼 구분(칩, 비율 막대, 월별 시청 시간 막대). 숏폼은 주황, `--long`은 `--accent`(파랑)와 같다 |
 | `--keep` `--unsub` `--skip`                              | 결정 색. 결정과 직접 관련된 곳(스와이프, 결정 버튼)에만 쓴다 |
 | `--keep-fg` `--unsub-fg` | 결정 색으로 채운 면 위의 아이콘·글자. 덱의 `유지`·`구독 취소` 버튼은 채운 원이다 |
 | `--material` `--scrim`                                   | 떠 있는 반투명 막(`.material`), 모달 뒤 어둡게               |
@@ -19,6 +19,8 @@ Subsift 화면을 만들거나 고칠 때 따르는 기준이다. 시각 언어�
 | `--shadow` `--shadow-lg`                                 | 카드(거의 없음), 떠 있는 것(모달, 스와이프 카드)             |
 | `--shadow-side` | 넓은 화면의 분석 패널. 카드보다 위에 있어 넘긴 카드가 그 아래로 들어간다 |
 | `--ease-out` `--dur-fast` `--dur`                        | 제스처가 아닌 짧은 전환                                      |
+
+색 토큰은 `light-dark(라이트, 다크)`로 정의한다. 기본은 기기 설정(`prefers-color-scheme`)을 따르고, 설정의 "테마"에서 라이트·다크를 고르면 `src/lib/theme.ts`가 `<html data-theme>`로 `color-scheme`을 고정한다(localStorage에 저장, 첫 렌더 전에 적용). 컴포넌트에서 `@media (prefers-color-scheme)`를 쓰지 말고 `light-dark()`를 쓴다.
 
 간격은 4px 단위(0.25rem)만 쓴다. 터치 대상은 48px 이상이다.
 
@@ -29,6 +31,7 @@ Subsift 화면을 만들거나 고칠 때 따르는 기준이다. 시각 언어�
 - `.list` 인셋 그룹 리스트(iOS 설정). 행은 `li`, 행 전체가 버튼·링크면 `.row-action`, 끝의 꺾쇠는 `.chevron`.
 - `.btn` 기본(outline), `.btn-primary`, `.btn-secondary`, `.btn-ghost`, `.btn-danger`(빨간 글자), `.btn-destructive`(빨간 면), `.btn-block`, `.btn-icon`
 - `.badge` + `.badge-keep` / `.badge-unsub` / `.badge-skip` / `.badge-short` / `.badge-long`
+- `.alert` + `.alert-destructive` 경고 한 줄(아이콘 + 문장). 경고에만 쓴다. 예: 영상이 없거나 3개월 넘게 업로드가 없는 채널(카드, 상세 시트)
 - `.modal-scrim` + `.modal-surface` 모달
 - `.material` 반투명 막
 - `.muted` `.small` `.tnum`(고정폭 숫자) `.sr-only`
@@ -44,7 +47,7 @@ Subsift 화면을 만들거나 고칠 때 따르는 기준이다. 시각 언어�
 6. 그라데이션, 빛나는 효과, 색 그림자. 예외는 하나: 고정 높이 카드에서 내용이 넘칠 때 아래 모서리를 면 색으로 흐리는 것(`Card.svelte`)
 7. 굳이 없어도 되는 설명 문장, "자세히 보기 · " 같은 머리말, 같은 안내 반복
 8. 채도 높은 무지개 아바타. 글자 아바타는 채도를 낮춘다.
-9. 숫자마다 의미 색 칠하기. 색은 행동과 직접 이어질 때만.
+9. 숫자마다 의미 색 칠하기. 색은 행동과 직접 이어질 때만. 예외: 덱 카드의 통계 칸은 유지 근거면 초록, 구독 취소 근거면 빨강으로 값을 칠하고 라벨 옆에 +/− 기호를 함께 둔다(색에만 기대지 않기). 중립인 칸은 칠하지 않는다.
 10. 무엇이든 가운데 정렬하기. 본문과 목록은 왼쪽 정렬.
 
 ## 글자

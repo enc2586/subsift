@@ -24,7 +24,7 @@
   import Icon from './Icon.svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import type { UploadedVideo } from '../lib/analysis'
-  import { cardReasons, VERDICT_LABEL } from '../lib/assess'
+  import { dormancyAlert, VERDICT_LABEL } from '../lib/assess'
   import type { Assessment } from '../lib/assess'
   import type { ChannelReport } from '../lib/types'
   import { clock, compactKo, count, hueOf, initial, relativeKo, shortDuration } from '../lib/format'
@@ -60,30 +60,52 @@
   const time = (sec: number | undefined) => (sec === undefined ? null : shortDuration(sec))
 
   const s = $derived(report.stats)
+  /** The channel itself stopped uploading (or has nothing left): said before any number. */
+  const dormant = $derived(dormancyAlert(report.activity))
   const hue = $derived(hueOf(report.channelId))
   let imgFailed = $state(false)
   const showImg = $derived(!!thumbnailUrl && !imgFailed)
-  /** The most dramatic facts for this channel (assessment), else the plain 1-year / total tiles. */
-  const highlights = $derived.by(() => {
-    if (assessment) return assessment.highlights.slice(0, 2)
+  /**
+   * The numbers of this channel. With an assessment each is toned by the side it speaks for (the
+   * reasons live in these numbers); without one they are plain.
+   */
+  const tiles = $derived.by(() => {
+    if (assessment) return assessment.tiles
     return [
       {
         key: 'year',
-        label: '최근 1년',
+        label: '지난 1년 시청',
         value: `${count(s.watches365d)}회`,
         sub: time(s.watchTime365dSec),
         tone: 'neutral',
       },
       {
+        key: '90d',
+        label: '지난 90일 시청',
+        value: `${count(s.watches90d)}회`,
+        sub: time(s.watchTime90dSec),
+        tone: 'neutral',
+      },
+      {
+        key: 'last',
+        label: '마지막 시청',
+        value: s.lastWatchedAt === null ? '없음' : relativeKo(s.lastWatchedAt, now),
+        sub: report.activity
+          ? report.activity.lastUploadAt === null
+            ? '업로드 없음'
+            : `업로드 ${relativeKo(report.activity.lastUploadAt, report.activity.asOf)}`
+          : null,
+        tone: 'neutral',
+      },
+      {
         key: 'total',
-        label: '전체',
+        label: '전체 시청',
         value: `${count(s.totalWatches)}회`,
         sub: time(s.watchTimeSec),
         tone: 'neutral',
       },
     ] as { key: string; label: string; value: string; sub?: string | null; tone: string }[]
   })
-  const reasons = $derived(assessment ? cardReasons(assessment) : [])
   /** Shorts vs long-form: the last year, else the whole history. Hidden when lengths are unknown. */
   const split = $derived.by(() => {
     const f = s.formats
@@ -91,7 +113,7 @@
     const year = f.short365d + f.long365d > 0
     const c = year ? { short: f.short365d, long: f.long365d } : { short: f.short, long: f.long }
     const lean = formatLean(c)
-    return lean && { ...c, lean, period: year ? '최근 1년' : '전체' }
+    return lean && { ...c, lean, period: year ? '지난 1년' : '전체' }
   })
   const LEAN_SHORT = { short: '숏폼 위주', long: '롱폼 위주', even: '반반' }
   /** One badge: the verdict when there is an assessment, else the suggestion. */
@@ -157,50 +179,37 @@
             {SUGGESTION_LABEL[report.suggestion]}
           </span>
         {/if}
-        {#if handle}<span class="part handle">{handle}</span>{/if}
+        {#if handle}<span class="part handle" title={handle}><span>{handle}</span></span>{/if}
         {#if subscriberCount !== undefined}
-          <span class="part subs">구독자 {compactKo(subscriberCount)}명</span>
+          <span class="part subs">
+            <span class="sr-only">구독자 </span>{compactKo(subscriberCount)}명
+          </span>
         {/if}
       </p>
     </div>
   </header>
 
-  {#if reasons.length > 0}
-    <ul class="why" aria-label="추천 근거">
-      {#each reasons as r, i (i)}
-        <li class:plus={r.points > 0} class:minus={r.points < 0}>
-          <Icon name={r.points > 0 ? 'plus' : 'minus'} size={16} class="sign" />
-          <span class="sr-only">{r.points > 0 ? '유지 근거:' : '구독 취소 근거:'}</span>
-          <span class="text">{r.text}</span>
-        </li>
-      {/each}
-    </ul>
+  {#if dormant}
+    <p class="alert alert-destructive dormant">
+      <Icon name="alert" size={16} />
+      <span>{dormant}</span>
+    </p>
   {/if}
 
-  <dl class="tiles">
-    {#each highlights as h (h.key)}
-      <div data-key={h.key}>
-        <dt>{h.label}</dt>
+  <dl class="tiles" aria-label="시청 통계">
+    {#each tiles as h (h.key)}
+      <div class={h.tone} data-key={h.key}>
+        <dt>
+          {#if h.tone !== 'neutral'}
+            <Icon name={h.tone === 'good' ? 'plus' : 'minus'} size={12} class="sign" />
+            <span class="sr-only">{h.tone === 'good' ? '유지 근거:' : '구독 취소 근거:'}</span>
+          {/if}
+          <span class="label">{h.label}</span>
+        </dt>
         <dd>{h.value}</dd>
         {#if h.sub}<dd class="sub">{h.sub}</dd>{/if}
       </div>
     {/each}
-    <div>
-      <dt>최근 90일</dt>
-      <dd>{count(s.watches90d)}회</dd>
-      {#if time(s.watchTime90dSec)}<dd class="sub">{time(s.watchTime90dSec)}</dd>{/if}
-    </div>
-    <div>
-      <dt>마지막 시청</dt>
-      <dd>{s.lastWatchedAt === null ? '없음' : relativeKo(s.lastWatchedAt, now)}</dd>
-      {#if report.activity}
-        <dd class="sub">
-          {report.activity.lastUploadAt === null
-            ? '업로드 없음'
-            : `업로드 ${relativeKo(report.activity.lastUploadAt, report.activity.asOf)}`}
-        </dd>
-      {/if}
-    </div>
   </dl>
 
   {#if split}
@@ -298,17 +307,11 @@
     display: grid;
     place-items: center;
     overflow: hidden;
-    background: hsl(var(--hue) 22% 56%);
-    color: #fff;
+    background: light-dark(hsl(var(--hue) 22% 56%), hsl(var(--hue) 16% 34%));
+    color: light-dark(#fff, hsl(var(--hue) 20% 92%));
     font-size: clamp(1.25rem, 5.5cqw, 1.75rem);
     font-weight: 600;
     line-height: 1;
-  }
-  @media (prefers-color-scheme: dark) {
-    .avatar {
-      background: hsl(var(--hue) 16% 34%);
-      color: hsl(var(--hue) 20% 92%);
-    }
   }
   .avatar img {
     width: 100%;
@@ -333,13 +336,14 @@
     overflow: hidden;
     overflow-wrap: anywhere;
   }
+  /* One line whatever the handle's length, so the header never grows and the content below it
+     never shifts: the handle shrinks and ends in an ellipsis, the other parts keep their size. */
   .byline {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    row-gap: 0.25rem;
-    /* Every item is indented by the separator's room; the first one of each line is pulled back
-       out, and its dot is clipped away. */
+    min-width: 0;
+    white-space: nowrap;
+    /* Every item is indented by the separator's room; the first one is pulled back out. */
     margin-left: -0.875rem;
     clip-path: inset(0 0 0 0.875rem);
     font-size: 0.8125rem;
@@ -348,6 +352,7 @@
   }
   .byline > * {
     position: relative;
+    flex: none;
     margin-left: 0.875rem;
   }
   /* Plain text parts separated by a middle dot (none before the first one after the badge). */
@@ -358,64 +363,69 @@
     width: 0.875rem;
     text-align: center;
   }
-  .handle {
-    overflow-wrap: anywhere;
-  }
-
-  /* Reasons: a calm list, the sign carries the decision colour. */
-  .why {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: 0.375rem;
-    font-size: 0.9375rem;
-    line-height: 1.4;
-  }
-  .why li {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.5rem;
+  .byline > .handle {
+    flex: 0 1 auto;
     min-width: 0;
   }
-  .why :global(.sign) {
-    flex: none;
-    margin-top: 0.15rem;
-    color: var(--muted);
-  }
-  .plus :global(.sign) {
-    color: var(--keep);
-  }
-  .minus :global(.sign) {
-    color: var(--unsub);
-  }
-  .why .text {
-    min-width: 0;
+  /* Inner span clips, so the separator dot outside the handle stays visible. */
+  .handle > span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
-  /* Numbers: one row separated by hairlines, no boxes. */
+  /* Numbers: a grid separated by hairlines, no boxes. The value's colour is the decision it
+     speaks for (green keep, red unsubscribe); the sign beside the label says the same without
+     colour. */
   .tiles {
     margin: 0;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     border-block: 1px solid var(--border);
     font-variant-numeric: tabular-nums;
   }
   .tiles div {
     min-width: 0;
-    padding: 0.75rem 0.75rem 0.75rem 0;
-  }
-  .tiles div + div {
-    padding-left: 0.875rem;
+    padding: 0.625rem 0.75rem 0.625rem 0.875rem;
+    border-top: 1px solid var(--border);
     border-left: 1px solid var(--border);
   }
+  .tiles div:nth-child(3n + 1) {
+    padding-left: 0;
+    border-left: 0;
+  }
+  .tiles div:nth-child(-n + 3) {
+    border-top: 0;
+  }
   .tiles dt {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
     font-size: 0.75rem;
     letter-spacing: 0.01em;
     color: var(--muted);
+  }
+  .tiles .label {
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .tiles dt :global(.sign) {
+    flex: none;
+  }
+  .tiles .good dt :global(.sign) {
+    color: var(--keep);
+  }
+  .tiles .bad dt :global(.sign) {
+    color: var(--unsub);
+  }
+  /* A little toward the text colour, so the value reads well on both themes. */
+  .tiles .good dd:not(.sub) {
+    color: color-mix(in srgb, var(--keep) 82%, var(--fg));
+  }
+  .tiles .bad dd:not(.sub) {
+    color: color-mix(in srgb, var(--unsub) 82%, var(--fg));
   }
   .tiles dd {
     margin: 0.125rem 0 0;
@@ -527,16 +537,24 @@
     text-overflow: ellipsis;
   }
 
+  /* Narrow cards: two columns. */
   @container card (max-width: 380px) {
     .tiles {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .tiles div:nth-child(3n + 1) {
+      padding-left: 0.875rem;
+      border-left: 1px solid var(--border);
     }
     .tiles div:nth-child(odd) {
       padding-left: 0;
       border-left: 0;
     }
-    .tiles div:nth-child(n + 3) {
+    .tiles div:nth-child(-n + 3) {
       border-top: 1px solid var(--border);
+    }
+    .tiles div:nth-child(-n + 2) {
+      border-top: 0;
     }
   }
 
@@ -547,7 +565,7 @@
     }
   }
   @container card (max-height: 480px) {
-    .why li:nth-child(3) {
+    .tiles div:nth-child(n + 5) {
       display: none;
     }
     .chart :global(figcaption) {
@@ -562,7 +580,6 @@
   }
   @container card (max-height: 300px) {
     .formats,
-    .why,
     .part {
       display: none;
     }

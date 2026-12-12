@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  armedDir,
   DECISION_OF,
   DIR_OF,
   flyOutOffset,
@@ -132,5 +133,24 @@ describe('direction mapping', () => {
   it('right=keep, left=unsub, up=skip and back', () => {
     expect(DECISION_OF).toEqual({ right: 'keep', left: 'unsub', up: 'skip' })
     for (const [dir, d] of Object.entries(DECISION_OF)) expect(DIR_OF[d]).toBe(dir)
+  })
+})
+
+describe('armedDir (feedback at the threshold while held)', () => {
+  it('arms at the commit line in each direction, not before', () => {
+    expect(armedDir(W * 0.29, 0, W, H)).toBeNull()
+    expect(armedDir(W * 0.31, 0, W, H)).toBe('right')
+    expect(armedDir(-W * 0.31, 0, W, H)).toBe('left')
+    expect(armedDir(0, -H * 0.31, W, H)).toBe('up')
+    expect(armedDir(0, H * 0.5, W, H)).toBeNull()
+  })
+  it('stays armed a little way back, so a trembling finger on the line is quiet', () => {
+    const line = W * 0.3
+    expect(armedDir(line * 0.95, 0, W, H, 'right')).toBe('right')
+    expect(armedDir(line * 0.95, 0, W, H, null)).toBeNull()
+    expect(armedDir(line * 0.85, 0, W, H, 'right')).toBeNull()
+  })
+  it('moves to the other direction without passing through disarmed', () => {
+    expect(armedDir(0, -H * 0.4, W, H, 'right')).toBe('up')
   })
 })

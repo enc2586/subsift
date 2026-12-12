@@ -12,7 +12,8 @@ import type { Plugin, ResolvedConfig } from 'vite'
 
 /** Files that are built but are not part of the installed app. */
 function isShell(path: string): boolean {
-  if (path === 'sw.js' || path.endsWith('.map')) return false
+  // version.json is how the app asks the server what is current; it must never come from the cache.
+  if (path === 'sw.js' || path === 'version.json' || path.endsWith('.map')) return false
   if (path === 'dev.html' || /^assets\/dev-[\w-]+\.js$/.test(path)) return false
   return true
 }

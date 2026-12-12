@@ -5,8 +5,8 @@
 
 import { DAY, DEFAULT_THRESHOLDS } from './stats'
 import type { Thresholds } from './stats'
-import type { ChannelReport, MonthlyHistory } from './types'
-import { count, formatDuration, pct, relativeKo, shortDuration } from './format'
+import type { ChannelActivity, ChannelReport, MonthlyHistory } from './types'
+import { count, formatDuration, MONTH_DAYS, pct, relativeKo, shortDuration } from './format'
 
 export type Verdict = 'keep' | 'unsub' | 'hold'
 
@@ -62,23 +62,17 @@ export interface Assessment {
   trend: number | null
   /** Tiles worth showing for this channel, most dramatic first (always at least two). */
   highlights: Highlight[]
+  /**
+   * The stat tiles of the card: 4 or 6, each toned by the side it speaks for, so the numbers
+   * themselves show what argues for keeping and what for unsubscribing.
+   */
+  tiles: Highlight[]
 }
 
 /** "열심히 본 달": at least this many watches in a calendar month (about once a week). */
 export const PASSION_MIN = 4
 /** Score at or above → keep; at or below the negative → unsubscribe. */
 export const VERDICT_CUT = 2
-
-/** How many reasons the card itself shows; the wide-screen side panel shows the rest. */
-export const CARD_REASONS = 3
-
-/** The reasons shown on the card: the strongest non-neutral ones. */
-export function cardReasons(a: Assessment): Reason[] {
-  return a.reasons
-    .filter((r) => r.points !== 0)
-    .sort((x, y) => Number(!!y.pinned) - Number(!!x.pinned))
-    .slice(0, CARD_REASONS)
-}
 
 export const monthLabel = (k: number): string => `${Math.floor(k / 12)}년 ${(k % 12) + 1}월`
 export const monthShort = (k: number): string =>
@@ -153,12 +147,12 @@ export function assess(
     add(-3, `마지막 시청 ${relativeKo(s.lastWatchedAt, now)}`)
   } else {
     if (s.watches90d >= t.frequent90d) {
-      add(2, `최근 90일 ${count(s.watches90d)}회 시청`)
+      add(2, `지난 90일 ${count(s.watches90d)}회 시청`)
     } else if (s.watches90d === 0) {
-      add(-1, '최근 90일 시청 0회')
+      add(-1, '지난 90일 시청 0회')
     }
     if (s.watches365d >= 1 && s.watches365d <= t.rareMax) {
-      add(-1, `최근 1년 시청 ${count(s.watches365d)}회뿐`)
+      add(-1, `지난 1년 시청 ${count(s.watches365d)}회뿐`)
     }
     const top = subCount > 0 ? Math.ceil(subCount * t.frequentTopRatio) : 0
     if (s.watches365d > 0 && top > 0 && s.rank365d <= top) {
@@ -196,10 +190,10 @@ export function assess(
   }
 
   if (s.activeDays365d !== undefined && s.activeDays365d >= 12) {
-    add(1, `최근 1년 중 ${count(s.activeDays365d)}일 시청`)
+    add(1, `지난 1년 중 ${count(s.activeDays365d)}일 시청`)
   }
   if (s.watchTime365dSec !== undefined && s.watchTime365dSec >= 3600) {
-    add(1, `최근 1년 약 ${formatDuration(s.watchTime365dSec)} 시청`)
+    add(1, `지난 1년 약 ${formatDuration(s.watchTime365dSec)} 시청`)
   }
 
   // The channel side.
@@ -226,7 +220,106 @@ export function assess(
       Number(Math.sign(y.points) === side) - Number(Math.sign(x.points) === side),
   )
   const highlights = highlightsOf(r, now, t, subCount, nowMonth, peak, passion, trend)
-  return { verdict, score, reasons, peak, passion, trend, highlights }
+  const tiles = tilesOf(r, now, t, highlights)
+  return { verdict, score, reasons, peak, passion, trend, highlights, tiles }
+}
+
+/**
+ * The card's stat tiles. The three basic numbers come first and carry the same tone as the
+ * reasons about them (so the score's plus and minus points are visible on the numbers), then the
+ * channel's most dramatic highlights, then plain totals. 6 tiles when there is enough to say, else 4.
+ */
+function tilesOf(
+  r: ChannelReport,
+  now: number,
+  t: Thresholds,
+  highlights: Highlight[],
+): Highlight[] {
+  const s = r.stats
+  const a = r.activity
+  const timeOf = (sec: number | undefined) => (sec === undefined ? undefined : shortDuration(sec))
+  const join = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(' · ') || undefined
+  const tile = (h: Omit<Highlight, 'weight'>): Highlight => ({ ...h, weight: 0 })
+  const tileOf = (key: string, label: string, value: string, tone: Tone, sub?: string) =>
+    tile({ key, label, value, tone, ...(sub ? { sub } : {}) })
+
+  const out: Highlight[] = []
+  const stale = s.lastWatchedAt !== null && s.lastWatchedAt < now - t.staleDays * DAY
+  const seen = s.totalWatches > 0
+
+  out.push(
+    tileOf(
+      '90d',
+      '지난 90일 시청',
+      `${count(s.watches90d)}회`,
+      s.watches90d >= t.frequent90d
+        ? 'good'
+        : s.watches90d === 0 && seen && !stale
+          ? 'bad'
+          : 'neutral',
+      timeOf(s.watchTime90dSec),
+    ),
+  )
+  const rare = s.watches365d <= t.rareMax
+  const busy =
+    (s.activeDays365d ?? 0) >= 12 ||
+    (s.watchTime365dSec !== undefined && s.watchTime365dSec >= 3600)
+  out.push(
+    tileOf(
+      '365d',
+      '지난 1년 시청',
+      `${count(s.watches365d)}회`,
+      seen && rare ? 'bad' : busy ? 'good' : 'neutral',
+      join(
+        s.activeDays365d !== undefined && s.activeDays365d > 0
+          ? `${count(s.activeDays365d)}일`
+          : undefined,
+        timeOf(s.watchTime365dSec),
+      ),
+    ),
+  )
+  const recent = s.lastWatchedAt !== null && s.lastWatchedAt >= now - 30 * DAY && s.watches90d > 1
+  out.push(
+    tileOf(
+      'last',
+      '마지막 시청',
+      s.lastWatchedAt === null ? '없음' : relativeKo(s.lastWatchedAt, now),
+      !seen || stale ? 'bad' : recent ? 'good' : 'neutral',
+      a
+        ? a.lastUploadAt === null
+          ? '업로드 없음'
+          : `업로드 ${relativeKo(a.lastUploadAt, a.asOf)}`
+        : undefined,
+    ),
+  )
+
+  // Fallbacks are the plain year / total tiles; the first three already cover those.
+  const rest = highlights.filter((h) => h.key !== 'year' && h.key !== 'total' && h.key !== 'never')
+  const want = rest.length >= 3 ? 6 : 4
+  for (const h of rest) if (out.length < want) out.push(h)
+  if (out.length < want) {
+    out.push(
+      tileOf(
+        'all',
+        '전체 시청',
+        `${count(s.totalWatches)}회`,
+        seen ? 'neutral' : 'bad',
+        timeOf(s.watchTimeSec),
+      ),
+    )
+  }
+  if (out.length < want && s.firstWatchedAt !== null) {
+    out.push(
+      tileOf(
+        'first',
+        '첫 시청',
+        relativeKo(s.firstWatchedAt, now),
+        'neutral',
+        monthLabel(monthKeyOf(s.firstWatchedAt)),
+      ),
+    )
+  }
+  return out.slice(0, out.length >= 6 ? 6 : 4)
 }
 
 /** Consecutive months with at least `min` watches, ending this month or last month. */
@@ -283,7 +376,7 @@ function highlightsOf(
       change = true
       add({
         key: 'drop',
-        label: '1년 전 대비',
+        label: '1년 전 대비 시청',
         value: `↓${d}%`,
         sub,
         tone: 'bad',
@@ -292,7 +385,14 @@ function highlightsOf(
     } else if (s.watches365d >= 6 && s.watches365d >= prev * 1.5) {
       const d = Math.min(999, Math.round((trend - 1) * 100))
       change = true
-      add({ key: 'rise', label: '1년 전 대비', value: `↑${d}%`, sub, tone: 'good', weight: 60 })
+      add({
+        key: 'rise',
+        label: '1년 전 대비 시청',
+        value: `↑${d}%`,
+        sub,
+        tone: 'good',
+        weight: 60,
+      })
     }
   }
 
@@ -301,7 +401,7 @@ function highlightsOf(
     if (s.rank365d <= 3 || s.rank365d <= top) {
       add({
         key: 'rank',
-        label: '구독 중 순위',
+        label: '구독 중 시청 순위',
         value: `${count(s.rank365d)}위`,
         sub: `상위 ${pct(s.rank365d / subCount)}`,
         tone: 'good',
@@ -315,7 +415,7 @@ function highlightsOf(
       key: 'share',
       label: '내 시청 비중',
       value: pct(s.share365d),
-      sub: '최근 1년 전체 중',
+      sub: '지난 1년 전체 중',
       tone: 'good',
       weight: Math.min(80, 50 + s.share365d * 100),
     })
@@ -366,7 +466,7 @@ function highlightsOf(
       if (w === 0 || w >= 3) {
         add({
           key: 'recent-uploads',
-          label: '최근 업로드',
+          label: '최근 업로드 시청',
           value: `${w}/${a.recentTotal} 시청`,
           sub: '최근 영상 중',
           tone: w === 0 ? 'bad' : 'good',
@@ -393,7 +493,7 @@ function highlightsOf(
   if (s.totalWatches >= 5 && s.shortsRatio >= 0.8) {
     add({
       key: 'shorts',
-      label: '숏폼 비중',
+      label: '숏폼 시청 비중',
       value: pct(s.shortsRatio),
       sub: '대부분 짧은 영상',
       tone: 'neutral',
@@ -428,7 +528,7 @@ function highlightsOf(
     const sub = timeOf(s.watchTime365dSec)
     add({
       key: 'year',
-      label: '최근 1년',
+      label: '지난 1년',
       value: `${count(s.watches365d)}회`,
       ...(sub ? { sub } : {}),
       tone: 'neutral',
@@ -447,4 +547,19 @@ function highlightsOf(
     })
   }
   return out.sort((x, y) => y.weight - x.weight)
+}
+
+/** Months without an upload before the card warns that the channel has gone quiet. */
+export const DORMANT_MONTHS = 3
+
+/**
+ * Warning about the channel itself (server analysis only): no public videos at all, or no upload
+ * for DORMANT_MONTHS or more. Null when the channel is active or its activity is unknown.
+ */
+export function dormancyAlert(a: ChannelActivity | undefined): string | null {
+  if (!a) return null
+  if (a.lastUploadAt === null || a.videoCount === 0) return '영상이 없거나 모두 삭제된 채널'
+  const days = Math.floor((a.asOf - a.lastUploadAt) / DAY)
+  if (days / MONTH_DAYS < DORMANT_MONTHS) return null
+  return `마지막 업로드가 ${relativeKo(a.lastUploadAt, a.asOf)}인 채널`
 }

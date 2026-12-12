@@ -126,3 +126,30 @@ test('service worker: a 5xx from a proxy in front (server down) still opens the 
   await page.reload()
   await expect(page.locator('input[type=file]').first()).toBeAttached()
 })
+
+test('version.json matches the running build, is not cached, and Settings reports it', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await waitForController(page)
+  const served = await page.evaluate(async () => (await fetch('./version.json')).json())
+  expect(served.id).toMatch(/^\S+-[0-9a-z]+$/)
+
+  const cached = await page.evaluate(async () => {
+    const urls: string[] = []
+    for (const key of await caches.keys()) {
+      for (const req of await (await caches.open(key)).keys()) urls.push(req.url)
+    }
+    return urls
+  })
+  expect(cached.filter((u) => /version\.json/.test(u))).toEqual([])
+
+  await page.locator('input[type=file]').first().setInputFiles(KO_ZIP)
+  await expect(page.getByRole('heading', { name: '불러오기 완료' })).toBeVisible({
+    timeout: 30_000,
+  })
+  await page.getByRole('button', { name: '다음' }).click()
+  await page.getByRole('button', { name: '설정' }).click()
+  await expect(page.getByTestId('build')).toContainText(served.commit)
+  await expect(page.getByText('최신 버전이에요.')).toBeVisible()
+})

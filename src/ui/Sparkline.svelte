@@ -18,8 +18,8 @@
   const active = $derived(values.filter((v) => v > 0).length)
   const label = $derived(
     total === 0
-      ? `최근 ${values.length}개월 동안 시청 기록이 없어요`
-      : `최근 ${values.length}개월 월별 시청: 합계 ${count(total)}회, 시청한 달 ${active}개, ` +
+      ? `지난 ${values.length}개월 동안 시청 기록이 없어요`
+      : `지난 ${values.length}개월 월별 시청: 합계 ${count(total)}회, 시청한 달 ${active}개, ` +
           `가장 많은 달 ${count(max)}회, 이번 달 ${count(values.at(-1) ?? 0)}회`,
   )
   const bars = $derived(

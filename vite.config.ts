@@ -3,6 +3,7 @@ import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 import { CSP_META } from './build/csp.ts'
 import { serviceWorker } from './build/pwa.ts'
+import { version } from './build/version.ts'
 
 /**
  * Puts the CSP <meta> right after <meta charset> (before any script) on every page, in the dev
@@ -26,7 +27,7 @@ function csp(): Plugin {
 export default defineConfig({
   // Relative URLs so the build works from any folder (e.g. https://host/subsift/).
   base: './',
-  plugins: [svelte(), csp(), serviceWorker()],
+  plugins: [svelte(), csp(), version(), serviceWorker()],
   build: {
     rollupOptions: {
       input: { main: 'index.html', dev: 'dev.html' },

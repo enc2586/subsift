@@ -1,12 +1,5 @@
 <script lang="ts">
-  import {
-    cardReasons,
-    monthLabel,
-    PASSION_MIN,
-    VERDICT_CUT,
-    VERDICT_LABEL,
-    yearlyOf,
-  } from '../lib/assess'
+  import { monthLabel, PASSION_MIN, VERDICT_CUT, VERDICT_LABEL, yearlyOf } from '../lib/assess'
   import type { Assessment } from '../lib/assess'
   import { DAY } from '../lib/stats'
   import type { ChannelReport } from '../lib/types'
@@ -20,8 +13,8 @@
     now: number
     assessment?: Assessment
     /**
-     * Side panel next to the card (wide screens): leaves out what the card already shows (its
-     * reasons, the timeline) and adds what the card has no room for.
+     * Side panel next to the card (wide screens): leaves out what the card already shows (the
+     * timeline) and adds what the card has no room for.
      */
     compact?: boolean
   }
@@ -45,13 +38,13 @@
       })
     }
     rows.push({
-      label: '최근 90일',
+      label: '지난 90일',
       n: s.watches90d,
       sec: s.watchTime90dSec,
       perMonth: (s.watches90d * MONTH) / 90,
     })
     rows.push({
-      label: '최근 1년',
+      label: '지난 1년',
       n: s.watches365d,
       sec: s.watchTime365dSec,
       perMonth: s.watches365d / 12,
@@ -78,19 +71,14 @@
   const hasTime = $derived(s.watchTimeSec !== undefined)
   const years = $derived(s.history ? yearlyOf(s.history) : [])
   const yearMax = $derived(Math.max(0, ...years.map((y) => y.count)))
-  /** Side panel: only the reasons that are not on the card. */
-  const reasons = $derived.by(() => {
-    if (!assessment) return []
-    if (!compact) return assessment.reasons
-    const shown = new Set(cardReasons(assessment))
-    return assessment.reasons.filter((r) => !shown.has(r))
-  })
+  /** Score breakdown: the card shows the numbers toned; the reasons with their points go here. */
+  const reasons = $derived(assessment?.reasons ?? [])
   const a = $derived(report.activity)
   const formatRows = $derived(
     s.formats
       ? [
           {
-            label: '최근 1년',
+            label: '지난 1년',
             short: s.formats.short365d,
             long: s.formats.long365d,
             total: s.watches365d,

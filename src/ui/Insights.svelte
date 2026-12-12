@@ -161,7 +161,7 @@
         <FormatSplit
           rows={[
             {
-              label: '최근 1년',
+              label: '지난 1년',
               ...ins.formats.last365d,
               total: ins.watches365d,
             },

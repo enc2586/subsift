@@ -17,76 +17,63 @@
   line-height: 1.5;
   font-feature-settings: 'ss06';
 
-  /* Surfaces */
-  --bg: #fafafa;
-  --surface: #ffffff;
-  --surface-2: #f4f4f5;
-  --fg: #09090b;
-  --muted: #71717a;
-  --border: #e4e4e7;
-  --border-strong: #d4d4d8;
+  /* Surfaces. light-dark() follows color-scheme: the system, or the theme set in 설정 (theme.ts). */
+  --bg: light-dark(#fafafa, #09090b);
+  --surface: light-dark(#ffffff, #141416);
+  --surface-2: light-dark(#f4f4f5, #1f1f23);
+  --fg: light-dark(#09090b, #fafafa);
+  --muted: light-dark(#71717a, #a1a1aa);
+  --border: light-dark(#e4e4e7, #27272a);
+  --border-strong: light-dark(#d4d4d8, #3f3f46);
 
   /* Primary action (shadcn default: near-black). Accent is for links, focus and charts. */
-  --primary: #18181b;
-  --primary-fg: #fafafa;
-  --accent: #2563eb;
-  --accent-fg: #ffffff;
+  --primary: light-dark(#18181b, #fafafa);
+  --primary-fg: light-dark(#fafafa, #18181b);
+  --accent: light-dark(#2563eb, #5b8def);
+  --accent-fg: light-dark(#ffffff, #0b0f19);
   --ring: color-mix(in srgb, var(--accent) 55%, transparent);
 
   /* Video formats: chips and charts */
-  --short: #7c3aed;
+  --short: light-dark(#c2410c, #fb923c);
   --long: var(--accent);
 
   /* Decisions */
-  --keep: #16a34a;
-  --unsub: #dc2626;
-  --skip: #d97706;
+  --keep: light-dark(#16a34a, #22c55e);
+  --unsub: light-dark(#dc2626, #f05252);
+  --skip: light-dark(#d97706, #f59e0b);
   /* Icons and text on a filled decision colour */
-  --keep-fg: #ffffff;
-  --unsub-fg: #ffffff;
+  --keep-fg: light-dark(#ffffff, #09090b);
+  --unsub-fg: light-dark(#ffffff, #09090b);
+  /* White is too faint on amber. */
+  --skip-fg: #231a05;
 
   /* Material for floating chrome (backdrop-filter layers) */
-  --material: rgb(250 250 250 / 0.8);
-  --scrim: rgb(9 9 11 / 0.4);
+  --material: light-dark(rgb(250 250 250 / 0.8), rgb(9 9 11 / 0.75));
+  --scrim: light-dark(rgb(9 9 11 / 0.4), rgb(0 0 0 / 0.6));
 
   --radius: 12px;
   --radius-sm: 8px;
   --radius-lg: 16px;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.04);
-  --shadow-lg: 0 1px 2px rgb(0 0 0 / 0.06), 0 12px 32px -8px rgb(0 0 0 / 0.16);
+  --shadow: 0 1px 2px light-dark(rgb(0 0 0 / 0.04), rgb(0 0 0 / 0.3));
+  --shadow-lg:
+    0 1px 2px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.4)),
+    0 12px 32px -8px light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.6));
   /* A raised side panel: cast to its left, onto what slides underneath */
-  --shadow-side: -2px 0 6px rgb(0 0 0 / 0.06), -16px 0 40px -8px rgb(0 0 0 / 0.18);
+  --shadow-side:
+    -2px 0 6px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.4)),
+    -16px 0 40px -8px light-dark(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.7));
 
   /* Non-gesture transitions. Gesture-driven motion uses springs (src/lib/spring.ts). */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-fast: 120ms;
   --dur: 220ms;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #09090b;
-    --surface: #141416;
-    --surface-2: #1f1f23;
-    --fg: #fafafa;
-    --muted: #a1a1aa;
-    --border: #27272a;
-    --border-strong: #3f3f46;
-    --primary: #fafafa;
-    --primary-fg: #18181b;
-    --accent: #5b8def;
-    --accent-fg: #0b0f19;
-    --short: #a78bfa;
-    --keep: #22c55e;
-    --unsub: #f05252;
-    --skip: #f59e0b;
-    --keep-fg: #09090b;
-    --unsub-fg: #09090b;
-    --material: rgb(9 9 11 / 0.75);
-    --scrim: rgb(0 0 0 / 0.6);
-    --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
-    --shadow-lg: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 40px -8px rgb(0 0 0 / 0.6);
-    --shadow-side: -2px 0 6px rgb(0 0 0 / 0.4), -20px 0 48px -8px rgb(0 0 0 / 0.7);
-  }
+/* A theme chosen in 설정 overrides the system one (src/lib/theme.ts sets data-theme). */
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
 }
 @media (prefers-reduced-transparency: reduce) {
   :root {
@@ -211,6 +198,29 @@ p {
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   padding: 1.25rem;
+}
+
+/* Alert (shadcn): icon + one line of text. Only for warnings; .alert-destructive is the red one. */
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 0.875rem;
+  font-weight: 550;
+  line-height: 1.4;
+}
+.alert > svg {
+  flex: none;
+  margin-top: 0.125rem;
+}
+.alert-destructive {
+  color: var(--unsub);
+  border-color: color-mix(in srgb, var(--unsub) 45%, transparent);
+  background: color-mix(in srgb, var(--unsub) 8%, transparent);
 }
 
 /* Inset grouped list (iOS Settings). Rows are separated by hairlines, not boxes. */

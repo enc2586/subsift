@@ -3,6 +3,10 @@ import { mount } from 'svelte'
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import './app.css'
 import App from './App.svelte'
+import { applyTheme, getTheme } from './lib/theme'
+
+// Before mounting, so the first frame already has the chosen theme.
+applyTheme(getTheme())
 
 const app = mount(App, {
   target: document.getElementById('app')!,

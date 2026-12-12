@@ -1,7 +1,7 @@
 /** Korean display formatting helpers. Pure; no locale-dependent Intl number output. */
 
 const DAY = 86_400_000
-const MONTH_DAYS = 30.44
+export const MONTH_DAYS = 30.44
 
 /**
  * Relative time in Korean, measured from `from` back to `now` (the reference time, i.e. the

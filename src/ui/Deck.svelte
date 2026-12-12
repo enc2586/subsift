@@ -1,26 +1,11 @@
-<script module lang="ts">
-  /**
-   * Break-nudge bookkeeping for this page load. Module level so leaving the deck (settings,
-   * summary) and coming back keeps counting.
-   */
-  const session = {
-    /** Decisions made this page load (undo takes one back). */
-    decided: 0,
-    /** Decisions since the last nudge (or since the time window started). */
-    sinceNudge: 0,
-    /** Start of the current time window: first deck visit, last nudge, or return from a break. */
-    windowStart: 0,
-    /** session.decided when the last nudge showed, so undo + redo cannot repeat it. */
-    nudgedAt: 0,
-    /** When the deck was last left (0 = never). */
-    leftAt: 0,
-  }
-</script>
-
 <script lang="ts">
   import Icon from './Icon.svelte'
   import { onMount, tick, untrack } from 'svelte'
+  import { fade } from 'svelte/transition'
+  import { cubicOut } from 'svelte/easing'
   import { getSettings, putSettings } from '../lib/db'
+  import { breakSession as session, saveBreakSession as saveSession } from '../lib/break-session'
+  import { buzz } from '../lib/haptics'
   import type { DeckState } from '../lib/deck.svelte'
   import type { ChannelReport } from '../lib/types'
   import { count } from '../lib/format'
@@ -31,6 +16,7 @@
     flyOutOffset,
     isDrag,
     progress,
+    armedDir,
     resolveRelease,
     rotationFor,
     stampOpacity,
@@ -80,8 +66,6 @@
   let breakEvery = $state(0)
   /** Off until the setting is read. */
   let haptics = false
-  /** Milliseconds: a tap, not a buzz. */
-  const HAPTIC_MS = 15
   /** First-run swipe guide over the card (non-blocking: the card stays usable underneath). */
   let coach = $state(false)
   let saveState = $state<'idle' | 'saved' | 'failed'>('idle')
@@ -166,6 +150,18 @@
       session.windowStart = t
       session.sinceNudge = 0
     }
+    session.leftAt = 0
+    saveSession()
+    // A reload or closed tab does not unmount: note the time so being away still counts.
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') session.leftAt = Date.now()
+      else if (session.leftAt) {
+        if (Date.now() - session.leftAt >= AWAY_MS && nudge === null) restartWindow()
+        session.leftAt = 0
+      }
+      saveSession()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
     let alive = true
     getSettings()
       .then((s) => {
@@ -177,35 +173,42 @@
       .catch(() => undefined)
     return () => {
       alive = false
+      document.removeEventListener('visibilitychange', onVisibility)
       session.leftAt = Date.now()
+      saveSession()
       clearTimeout(saveTimer)
       cancelAnimationFrame(raf)
       for (const t of fadeTimers) clearTimeout(t)
       fadeTimers.length = 0
+      clearTimeout(holdTimer)
     }
   })
 
   function countDecision() {
     session.decided++
     session.sinceNudge++
+    saveSession()
     if (breakEvery <= 0 || deck.done || detail || help || nudge !== null) return
-    if (session.sinceNudge < Math.min(BREAK_MIN, breakEvery)) return
-    const n = session.decided
-    const byCount = n % breakEvery === 0 && n > session.nudgedAt
-    const byTime = Date.now() - session.windowStart >= BREAK_AFTER_MS
+    // Counted since the last nudge or break, so a missed exact multiple (a break in between,
+    // undo, a reload) cannot push the next nudge a whole round later.
+    const byCount = session.sinceNudge >= breakEvery
+    const byTime =
+      session.sinceNudge >= Math.min(BREAK_MIN, breakEvery) &&
+      Date.now() - session.windowStart >= BREAK_AFTER_MS
     if (!byCount && !byTime) return
-    session.nudgedAt = n
-    nudge = n
+    nudge = session.decided
   }
 
   function uncountDecision() {
     session.decided = Math.max(0, session.decided - 1)
     session.sinceNudge = Math.max(0, session.sinceNudge - 1)
+    saveSession()
   }
 
   function restartWindow() {
     session.windowStart = Date.now()
     session.sinceNudge = 0
+    saveSession()
   }
 
   function closeHelp() {
@@ -483,8 +486,9 @@
     endCoach()
     const card = deck.current
     if (!card) return
-    // Absent on iOS Safari; a no-op on devices without a vibration motor.
-    if (haptics) navigator.vibrate?.(HAPTIC_MS)
+    // A drag already ticked when it crossed the line; a button, key or flick has not ticked yet.
+    if (haptics && armed !== dir) buzz()
+    armed = null
     measure()
     const hadFocus = !!stageEl?.contains(document.activeElement)
 
@@ -527,6 +531,8 @@
       run()
     }
     resetTop()
+    holdToast = ''
+    clearTimeout(holdTimer)
 
     dirStack.push(dir)
     announce = `${VERB[dir]}: ${card.title}`
@@ -609,6 +615,39 @@
   }
   let ptr: Track | null = null
   let suppressClick = false
+  /** The direction the held card is past the commit line in; it ticks when this changes. */
+  let armed: SwipeDir | null = null
+
+  /**
+   * This long after a card was first picked up, if it is still undecided, suggest swiping it
+   * up to decide later. Whether it is still held does not matter.
+   */
+  const HOLD_HINT_MS = 5000
+  /** The hint eases in and out instead of switching on and off. */
+  const LATER_IN = { duration: 450, easing: cubicOut }
+  const LATER_OUT = { duration: 320, easing: cubicOut }
+  let holdTimer: ReturnType<typeof setTimeout> | undefined
+  let holdToast = $state('')
+  /** The card the timer runs for (or the hint was shown for): at most once per card. */
+  let holdId: string | null = null
+
+  // The hint stays until its card leaves the top, however that happens (swipe, button, undo).
+  $effect(() => {
+    if (holdToast && deck.current?.channelId !== holdId) holdToast = ''
+  })
+
+  function startHold() {
+    const id = deck.current?.channelId
+    if (!id || id === holdId) return
+    clearTimeout(holdTimer)
+    holdId = id
+    holdTimer = setTimeout(() => {
+      // Decided already, reading the detail, or pulling it up right now: no need.
+      if (deck.current?.channelId !== id || detail || help || (ptr && armed === 'up')) return
+      holdToast = "고민되면 위로 올려서 '나중에' 정해도 돼요"
+      announce = holdToast
+    }, HOLD_HINT_MS)
+  }
 
   function onpointerdown(e: PointerEvent) {
     if (ptr || detail || undoing) return
@@ -633,6 +672,7 @@
       dragging: caught,
     }
     if (caught) {
+      startHold()
       dragging = true
       measure()
     }
@@ -645,12 +685,18 @@
       if (!isDrag(e.clientX - p.startX, e.clientY - p.startY)) return
       p.dragging = true
       dragging = true
+      startHold()
       measure()
     }
     p.samples.push({ x: e.clientX, y: e.clientY, t: e.timeStamp })
     while (p.samples.length > 2 && e.timeStamp - p.samples[0].t > 150) p.samples.shift()
     x = e.clientX - p.ox
     y = e.clientY - p.oy
+    const now = armedDir(x, y, size.width, size.height, armed)
+    if (now !== armed) {
+      armed = now
+      if (haptics) buzz()
+    }
   }
 
   function onpointerup(e: PointerEvent) {
@@ -664,6 +710,7 @@
     const dir = resolveRelease(x, y, v.vx, v.vy, size.width, size.height)
     if (dir) commit(dir, v)
     else springTo0(v.vx, v.vy)
+    armed = null
   }
 
   function onpointercancel(e: PointerEvent) {
@@ -672,6 +719,7 @@
     ptr = null
     if (!p.dragging) return
     dragging = false
+    armed = null
     springTo0(0, 0)
   }
 
@@ -785,7 +833,7 @@
             {:else}
               <Icon name="check" size={14} />
             {/if}
-            {saveLabel}
+            <span class="save-label">{saveLabel}</span>
           {/if}
         </span>
       </div>
@@ -825,6 +873,14 @@
     >
       <div class="fill" style:width="{pctDone}%"></div>
     </div>
+    <!-- "Decide later" hint, narrow screens: the bar fills with the skip colour. -->
+    {#if holdToast && !wide}
+      <div class="later-bar later-hint" aria-hidden="true" in:fade={LATER_IN} out:fade={LATER_OUT}>
+        <Icon name={ICON_OF.skip} size={18} />
+        <span>{holdToast}</span>
+        <span class="cue"><Icon name="arrow-up" size={18} /></span>
+      </div>
+    {/if}
   </header>
 
   <div class="body">
@@ -835,6 +891,18 @@
         style:transform={coach && coachScale < 1 ? `scale(${coachScale})` : undefined}
         style:z-index={coach ? 8 : undefined}
       >
+        <!-- "Decide later" hint, wide screens: a glow at the card's top corners, text beside it. -->
+        {#if holdToast && wide}
+          <div class="later-wide" aria-hidden="true" in:fade={LATER_IN} out:fade={LATER_OUT}>
+            <span class="later-glow l"></span>
+            <span class="later-glow r"></span>
+            <span class="later-arrow cue"><Icon name="arrow-up" size={22} /></span>
+            <p class="later-side later-hint">
+              <span class="later-arrow cue"><Icon name="arrow-up" size={22} /></span>
+              {holdToast}
+            </p>
+          </div>
+        {/if}
         {#each stack as c, i (c.channelId)}
           {@const top = i === 0}
           <!-- Enter/Space on the focused card is handled by the window keydown listener. -->
@@ -1057,6 +1125,7 @@
     report={detail}
     {now}
     assessment={deck.assess(detail)}
+    thumbnailUrl={info?.thumbnailUrl}
     handle={info?.handle}
     description={info?.description}
     uploads={info?.recentUploads}
@@ -1127,6 +1196,9 @@
     height: 100vh;
     height: 100dvh;
     display: grid;
+    /* The column is the screen's width. With an auto column, the top bar's one-line content
+       (counts grow to three digits) could widen the whole deck past a phone's screen. */
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
     overflow: clip;
     padding-bottom: env(safe-area-inset-bottom);
@@ -1180,15 +1252,135 @@
     background: var(--primary);
     transition: width var(--dur) var(--ease-out);
   }
-  .save {
-    display: inline-flex;
+  /* ---- "decide later" hint ---- */
+  .later-bar {
+    position: absolute;
+    inset: 0 0 2px;
+    z-index: 1;
+    display: flex;
     align-items: center;
-    gap: 0.25rem;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: env(safe-area-inset-top) 1rem 0;
+    background: var(--skip);
+    color: var(--skip-fg);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.25;
+    text-align: center;
+    text-wrap: balance;
+    pointer-events: none;
+  }
+  .later-bar :global(svg) {
+    flex: none;
+  }
+  .later-wide {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+  /* A soft round glow centred on each top corner of the card. */
+  .later-glow {
+    position: absolute;
+    z-index: 0;
+    top: -6rem;
+    width: 12rem;
+    height: 12rem;
+    border-radius: 50%;
+    background: radial-gradient(
+      closest-side,
+      color-mix(in srgb, var(--skip) 50%, transparent),
+      transparent
+    );
+    pointer-events: none;
+    animation: later-breathe 1.8s 500ms ease-in-out infinite alternate;
+  }
+  .later-glow.l {
+    left: -6rem;
+  }
+  .later-glow.r {
+    right: -6rem;
+  }
+  @keyframes later-breathe {
+    to {
+      opacity: 0.6;
+    }
+  }
+  .later-arrow {
+    color: var(--skip);
+  }
+  .later-wide > .later-arrow {
+    position: absolute;
+    z-index: 0;
+    top: 0.25rem;
+    right: calc(100% + 0.75rem);
+  }
+  .later-side {
+    position: absolute;
+    z-index: 0;
+    top: 0.25rem;
+    left: calc(100% + 0.75rem);
+    /* The free column beside the card, short of the panel. */
+    width: max(7rem, (100cqw - var(--card-w)) / 2 - 2rem);
+    max-width: 16rem;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.35;
+    word-break: keep-all;
+    color: var(--fg);
+    pointer-events: none;
+  }
+  .cue {
+    display: inline-flex;
+    animation: cue-up 1.1s var(--ease-out) infinite;
+  }
+  @keyframes cue-up {
+    0%,
+    100% {
+      transform: translateY(0.125rem);
+      opacity: 0.55;
+    }
+    45% {
+      transform: translateY(-0.25rem);
+      opacity: 1;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .later-glow,
+    .cue {
+      animation: none;
+    }
+  }
+  /* Short of room (a phone with three-digit counts), only the icon shows: the label wraps to a
+     second line that is clipped away. The bar never grows past the screen. */
+  .save {
+    min-width: 14px;
+    height: 1.25rem;
+    overflow: clip;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.25rem;
+    line-height: 1.25rem;
     font-size: 0.8125rem;
     color: var(--muted);
     white-space: nowrap;
     opacity: 0;
     transition: opacity 400ms ease-out;
+  }
+  /* As tall as the line (14px + 2 × 3px), so a wrapped label starts below the clip. */
+  .save :global(svg) {
+    flex: none;
+    margin-block: 3px;
+  }
+  .save-label {
+    white-space: nowrap;
   }
   .save.on {
     opacity: 1;
@@ -1427,8 +1619,7 @@
   }
   .wash.skip {
     background: var(--skip);
-    /* White is too faint on amber. */
-    color: #231a05;
+    color: var(--skip-fg);
   }
   /* The big mark under a dragged card keeps its weight in proportion to its size. */
   .wash :global(svg) {
@@ -1564,6 +1755,95 @@
     .act.primary {
       --disc: 52px;
       --act-box: 52px;
+    }
+  }
+
+  /* Phone portrait: the buttons are a low row of rounded rectangles (48px, the touch minimum)
+     instead of tall discs with captions, so the card gets the room. The two decisions carry
+     their label and are wider; undo and later show only their icon (aria-label has the name). */
+  @media (orientation: portrait) and (max-width: 599px) {
+    .main {
+      grid-template-columns: 1.7fr 1fr 1fr 1.7fr;
+      justify-content: stretch;
+      padding: 1rem 0 0.75rem;
+      column-gap: 0.5rem;
+      row-gap: 0.75rem;
+    }
+    .act,
+    .act.primary {
+      --disc: 20px;
+      --act-box: 48px;
+      grid-template-rows: none;
+      grid-auto-flow: column;
+      justify-content: center;
+      gap: 0.5rem;
+      min-width: 0;
+      height: 48px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      color: var(--fg);
+      font-size: 0.9375rem;
+      font-weight: 600;
+    }
+    .act.primary {
+      color: var(--tone-fg);
+      background: var(--tone);
+      border-color: var(--tone);
+    }
+    .act.undo,
+    .act.skip {
+      color: var(--fg);
+    }
+    .act.skip .disc {
+      color: var(--skip);
+    }
+    .act.undo .cap,
+    .act.skip .cap {
+      display: none;
+    }
+    /* The disc is only an icon holder here; the whole button is the face. */
+    .act .disc,
+    .act.primary .disc,
+    .act:active:not(:disabled) .disc,
+    .act.primary:active:not(:disabled) .disc {
+      width: auto;
+      height: auto;
+      border: 0;
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+      color: inherit;
+      transform: none;
+    }
+    .act.skip .disc {
+      color: var(--skip);
+    }
+    .act .disc :global(svg) {
+      width: 20px;
+      height: 20px;
+    }
+    .act:active:not(:disabled) {
+      background: var(--surface-2);
+    }
+    .act.primary:active:not(:disabled) {
+      background: color-mix(in srgb, var(--tone) 82%, var(--bg));
+    }
+    .act:disabled {
+      opacity: 0.4;
+      box-shadow: none;
+    }
+    .act:disabled .disc,
+    .act:disabled .cap {
+      opacity: 1;
+    }
+    .act:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .act:focus-visible .disc {
+      outline: none;
     }
   }
 

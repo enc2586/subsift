@@ -74,7 +74,7 @@ test.describe('thumbnails (API key)', () => {
 
     const card = page.locator('[data-top]')
     await expect(card.locator('img')).toBeVisible()
-    await expect(card.getByText('구독자 1.2만명')).toBeVisible()
+    await expect(card.getByText('1.2만명')).toBeVisible()
     await expect.poll(() => calls.length).toBeGreaterThan(0)
 
     // 1 validation call (part=id) + ceil(40/50) = 1 batch call.

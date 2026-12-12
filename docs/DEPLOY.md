@@ -126,6 +126,7 @@ npm run build        # → dist/
 - `index.html` — CSP가 `<meta http-equiv="Content-Security-Policy">`로 이미 들어 있습니다.
 - `assets/` — 해시가 붙은 JS·CSS와 파싱 Web Worker
 - `sw.js` — 오프라인용 service worker (빌드할 때 앱 셸 목록과 함께 생성)
+- `version.json` — 빌드마다 바뀌는 버전 기록. 설정 화면의 "앱 버전"이 이 파일로 새 버전이 있는지 확인합니다(캐시하지 않고 매번 서버에서 받습니다).
 - `manifest.webmanifest`, `icons/` — 홈 화면 추가용
 - `dev.html` — 개발용 통계 표 페이지입니다. 올리지 않아도 되고, service worker도 캐시하지 않습니다.
 
@@ -244,6 +245,8 @@ Caddy를 쓴다면 `*.ts.net` 이름의 인증서를 tailscaled에서 자동으�
 ### 2-4. 업데이트
 
 `dist/`를 새로 빌드해 같은 폴더에 덮어씁니다. 앱은 HTML을 네트워크에서 먼저 받으므로(오프라인일 때만 캐시) 새로고침하면 새 버전이 뜹니다. 새 service worker는 열려 있는 Subsift 탭을 모두 닫은 뒤 활성화되고, 그때 이전 캐시를 지웁니다.
+
+탭을 닫지 않고 바로 받으려면 앱의 **설정 → 앱 버전**에서 "업데이트 확인" 후 "새 버전으로 업데이트"를 누릅니다. service worker와 앱 셸 캐시를 지우고 다시 불러오며, 저장된 결정과 설정(IndexedDB)은 그대로입니다. 화면에 보이는 버전이 서버의 `version.json`과 다르면 새 버전이 있는 것입니다. 확인하지 못했다고 나오면 서버가 꺼져 있어서 저장된 사본을 보고 있을 수 있습니다.
 
 ## 3. Termux에서 localhost로 쓰기 (태블릿 단독)
 

@@ -114,6 +114,8 @@ export interface MonthlyHistory {
   counts: number[]
   /** Server analysis only: sum of known video lengths per month, seconds. */
   sec?: number[]
+  /** Server analysis only (stats version 5): the part of `sec` that is Shorts. */
+  shortSec?: number[]
 }
 
 /** Channel activity from the YouTube Data API (server analysis only). */

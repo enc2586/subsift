@@ -255,6 +255,40 @@ test.describe('deck gestures', () => {
     expect(await titleOrNull(page)).not.toBe(t2)
   })
 
+  test('5s after a card was first picked up, the header or card edges suggest "나중에"', async ({
+    page,
+  }) => {
+    await startDeck(page)
+    const hint = page.locator('.later-hint', { hasText: '나중에' })
+    // Pick it up briefly and let it spring back: the timer keeps running.
+    const t0 = await titleOrNull(page)
+    await drag(page, 0.1, 0)
+    await page.waitForTimeout(3500)
+    await expect(hint).toHaveCount(0)
+    await expect(hint).toBeVisible({ timeout: 3000 })
+    expect(await titleOrNull(page)).toBe(t0)
+    // Over the header on narrow screens, beside the card's top on wide ones: never on the card.
+    const hb = await hint.boundingBox()
+    const cb = await topCard(page).boundingBox()
+    if (!hb || !cb) throw new Error('no box')
+    expect(hb.y + hb.height <= cb.y || hb.x >= cb.x + cb.width).toBe(true)
+    await expect(hint.locator('.cue')).toBeVisible()
+    // It stays until the card is moved.
+    await page.waitForTimeout(5500)
+    await expect(hint).toBeVisible()
+    // Swiping it up defers the card and clears the hint.
+    await drag(page, 0, -0.6)
+    await waitCardChange(page, t0)
+    await expect(hint).toHaveCount(0)
+    await expect.poll(() => tally(page)).toEqual({ keep: 0, unsub: 0, skip: 1 })
+  })
+
+  test('no "나중에" hint for a card that was never picked up', async ({ page }) => {
+    await startDeck(page)
+    await page.waitForTimeout(5600)
+    await expect(page.locator('.later-hint')).toHaveCount(0)
+  })
+
   test('buttons and keyboard record decisions; undo back to zero', async ({ page }) => {
     await startDeck(page)
     const seen: (string | null)[] = []
@@ -504,6 +538,35 @@ test.describe('result, export, settings', () => {
     await expect.poll(seed).not.toBe(first)
   })
 
+  test('settings: theme overrides the system scheme and persists across reloads', async ({
+    page,
+  }) => {
+    const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+    const DARK = 'rgb(9, 9, 11)'
+    const LIGHT = 'rgb(250, 250, 250)'
+    await page.emulateMedia({ colorScheme: 'light' })
+    await startDeck(page)
+    expect(await bg()).toBe(LIGHT)
+
+    await page.getByRole('button', { name: '설정' }).click()
+    const select = page.getByLabel('테마')
+    await expect(select).toHaveValue('system')
+    await select.selectOption('dark')
+    await expect.poll(bg).toBe(DARK)
+
+    await page.reload()
+    await expect.poll(bg).toBe(DARK)
+    await page.getByRole('button', { name: '설정' }).click()
+    await expect(page.getByLabel('테마')).toHaveValue('dark')
+
+    // A pinned light theme wins over a dark system; 'system' follows it again.
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await page.getByLabel('테마').selectOption('light')
+    await expect.poll(bg).toBe(LIGHT)
+    await page.getByLabel('테마').selectOption('system')
+    await expect.poll(bg).toBe(DARK)
+  })
+
   test('settings: change threshold and save; wipe all data', async ({ page }) => {
     await startDeck(page)
     await page.keyboard.press('ArrowRight')
@@ -523,6 +586,7 @@ test.describe('result, export, settings', () => {
     await page.reload()
     await page.getByRole('button', { name: '설정' }).click()
     await expect(page.locator('input[type=number]').first()).toHaveValue('400')
+    await page.getByLabel('테마').selectOption('dark') // stored in localStorage; wiped below
 
     page.once('dialog', (d) => void d.accept())
     await page.getByRole('button', { name: /데이터 모두 삭제/ }).click()
@@ -578,10 +642,17 @@ test.describe('keyboard, breaks, wide layout', () => {
     await expect(topCard(page)).toBeVisible()
 
     const nudge = page.getByRole('dialog', { name: '잠깐 쉬어 갈까요?' })
-    for (let i = 0; i < 24; i++) {
-      await page.keyboard.press('ArrowUp')
-      await expect.poll(async () => decided(await tally(page))).toBe(i + 1)
+    const swipeUp = async (from: number, to: number) => {
+      for (let i = from; i < to; i++) {
+        await page.keyboard.press('ArrowUp')
+        await expect.poll(async () => decided(await tally(page))).toBe(i + 1)
+      }
     }
+    await swipeUp(0, 20)
+    // A reload (or Chrome discarding the tab) keeps the count: 5 more cards, not 25.
+    await page.reload()
+    await expect(topCard(page)).toBeVisible()
+    await swipeUp(20, 24)
     await expect(nudge).toHaveCount(0)
     await page.keyboard.press('ArrowUp')
     await expect(nudge).toBeVisible()
@@ -615,16 +686,9 @@ test.describe('keyboard, breaks, wide layout', () => {
       await expect(side.locator('.periods')).toBeVisible()
       await expect(side).toContainText('최근 본 영상')
       await expect(side).toContainText('그 밖의 수치')
-      // No reason appears both on the card and in the panel.
-      const onCard = await topCard(page).locator('.why li').allInnerTexts()
-      const inPanel = await side.locator('.reasons li').allInnerTexts()
-      for (const r of onCard) {
-        const text = r
-          .replace(/^[+−]\s*/, '')
-          .replace(/^(유지|구독 취소) 근거:\s*/, '')
-          .trim()
-        for (const p of inPanel) expect(p).not.toContain(text)
-      }
+      // The card shows the numbers toned by side; the reasons with their points live in the panel.
+      await expect(topCard(page).locator('.why')).toHaveCount(0)
+      await expect(topCard(page).locator('.tiles')).toBeVisible()
       const first = await titleOrNull(page)
       await expect(side).toContainText(first ?? '')
       const card = (await topCard(page).boundingBox())!

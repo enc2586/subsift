@@ -1,10 +1,17 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
+  import { BUILD, buildLabel, checkForUpdate, installUpdate } from '../lib/app-update'
+  import type { UpdateStatus } from '../lib/app-update'
   import { channelInfo } from '../lib/channel-info.svelte'
   import { DEFAULT_SETTINGS, clearAll, getSettings, putSettings } from '../lib/db'
   import type { DeckState } from '../lib/deck.svelte'
   import { validateApiKey } from '../lib/youtube'
   import { DEFAULT_THRESHOLDS } from '../lib/stats'
   import type { SortMode, Thresholds } from '../lib/stats'
+  import { buzz } from '../lib/haptics'
+  import { clearTheme, getTheme, setTheme } from '../lib/theme'
+  import { clearBreakSession } from '../lib/break-session'
+  import type { Theme } from '../lib/theme'
   import Header from './Header.svelte'
   import Toast from './Toast.svelte'
 
@@ -38,6 +45,13 @@
     [100, '100장마다'],
   ]
 
+  const THEMES: [Theme, string][] = [
+    ['system', '기기 설정에 맞춤'],
+    ['light', '라이트'],
+    ['dark', '다크'],
+  ]
+
+  let theme = $state<Theme>(getTheme())
   let loaded = $state(false)
   let sortMode = $state<SortMode>('suggestion')
   let includeMusic = $state(false)
@@ -53,6 +67,27 @@
   let showKey = $state(false)
   let keyBusy = $state(false)
   let keyMsg = $state<{ ok: boolean; text: string } | null>(null)
+  /** null until the first check has finished. */
+  let update = $state<UpdateStatus | null>(null)
+  let updateBusy = $state<'check' | 'install' | null>(null)
+
+  async function checkUpdate() {
+    updateBusy = 'check'
+    update = await checkForUpdate()
+    updateBusy = null
+  }
+
+  async function runUpdate() {
+    updateBusy = 'install'
+    try {
+      await installUpdate()
+    } catch {
+      updateBusy = null
+      toast = '업데이트하지 못했어요'
+    }
+  }
+
+  onMount(checkUpdate)
 
   function fill(t: Thresholds) {
     staleDays = t.staleDays
@@ -124,6 +159,8 @@
   }
 
   async function changeHaptics() {
+    // Turning it on lets the user feel it right away.
+    if (haptics) buzz()
     try {
       const s = await getSettings()
       await putSettings({ ...s, haptics })
@@ -174,6 +211,8 @@
   async function wipe() {
     if (!confirm('이 기기에 저장된 Subsift 데이터를 모두 삭제할까요? 되돌릴 수 없어요.')) return
     await clearAll()
+    clearTheme()
+    clearBreakSession()
     oncleared()
   }
 </script>
@@ -203,7 +242,7 @@
       </li>
       <li>
         <label>
-          <span>뜸함: 최근 365일 n회 이하</span>
+          <span>뜸함: 지난 365일 n회 이하</span>
           <input
             type="number"
             inputmode="numeric"
@@ -216,7 +255,7 @@
       </li>
       <li>
         <label>
-          <span>자주 봄: 최근 90일 n회 이상</span>
+          <span>자주 봄: 지난 90일 n회 이상</span>
           <input
             type="number"
             inputmode="numeric"
@@ -267,6 +306,20 @@
   </section>
 
   <section class="section">
+    <h2 class="section-title">화면</h2>
+    <ul class="list">
+      <li>
+        <label>
+          <span>테마</span>
+          <select bind:value={theme} onchange={() => setTheme(theme)}>
+            {#each THEMES as [v, l] (v)}<option value={v}>{l}</option>{/each}
+          </select>
+        </label>
+      </li>
+    </ul>
+  </section>
+
+  <section class="section">
     <h2 class="section-title">쉬어 가기 알림</h2>
     <ul class="list">
       <li>
@@ -298,7 +351,10 @@
         </label>
       </li>
     </ul>
-    <p class="note">진동을 지원하는 기기에서만 울려요. iPhone은 지원하지 않아요.</p>
+    <p class="note">
+      카드를 끌어 결정 위치를 넘을 때와 되돌아올 때, 버튼·키로 정할 때 짧게 울려요. 켤 때도 한 번
+      울려요. 안 울리면 폰이 무음·방해 금지 모드인지 확인해 주세요. iPhone은 지원하지 않아요.
+    </p>
   </section>
 
   <section class="section">
@@ -399,6 +455,44 @@
   {/if}
 
   <section class="section">
+    <h2 class="section-title">앱 버전</h2>
+    <ul class="list">
+      <li>
+        <span>현재 버전</span>
+        <span class="value" data-testid="build">{buildLabel(BUILD)}</span>
+      </li>
+      <li>
+        <button
+          class="row-action"
+          onclick={update?.kind === 'available' ? runUpdate : checkUpdate}
+          disabled={updateBusy !== null}
+        >
+          {#if updateBusy === 'check'}
+            확인 중…
+          {:else if updateBusy === 'install'}
+            업데이트 중…
+          {:else if update?.kind === 'available'}
+            새 버전으로 업데이트
+          {:else}
+            업데이트 확인
+          {/if}
+        </button>
+      </li>
+    </ul>
+    <p class="note" role="status">
+      {#if update?.kind === 'available'}
+        새 버전이 있어요 ({buildLabel(update.latest)}). 업데이트하면 앱이 다시 시작돼요. 저장된
+        데이터는 그대로예요.
+      {:else if update?.kind === 'current'}
+        최신 버전이에요.
+      {:else if update?.kind === 'unknown'}
+        최신 버전을 확인하지 못했어요. 오프라인이거나 서버가 꺼져 있을 수 있어요. 지금 화면이 저장된
+        사본일 수도 있어요.
+      {/if}
+    </p>
+  </section>
+
+  <section class="section">
     <h2 class="section-title">개인정보</h2>
     <p class="note">모든 데이터는 이 브라우저(IndexedDB)에만 저장되고 서버로 전송되지 않아요.</p>
     <ul class="list">
@@ -429,6 +523,11 @@
   }
   .list > li:has(label) {
     padding-block: 0.375rem;
+  }
+  .value {
+    margin-left: auto;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
   }
   .list > li.stack {
     flex-direction: column;

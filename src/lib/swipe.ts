@@ -70,6 +70,27 @@ export function dominant(dx: number, dy: number, width: number, height: number):
   return h
 }
 
+/** An armed swipe disarms only below this progress, so a trembling finger on the line is quiet. */
+export const DISARM_PROGRESS = 0.9
+
+/**
+ * The direction a drag has committed to *while still held*: the stamp is at full strength. Used
+ * for the feedback at the threshold (`was` is the previous answer, for the hysteresis).
+ */
+export function armedDir(
+  dx: number,
+  dy: number,
+  width: number,
+  height: number,
+  was: SwipeDir | null = null,
+): SwipeDir | null {
+  const d = dominant(dx, dy, width, height)
+  if (!d) return null
+  const p = progress(dx, dy, width, height)[d]
+  if (was === d) return p >= DISARM_PROGRESS ? d : null
+  return p >= 1 ? d : null
+}
+
 /** Stamp opacities (0..1). Only the dominant direction's stamp shows; full at the threshold. */
 export function stampOpacity(
   dx: number,

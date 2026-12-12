@@ -2,9 +2,20 @@
   import Icon from './Icon.svelte'
   import { onMount } from 'svelte'
   import type { UploadedVideo } from '../lib/analysis'
+  import { dormancyAlert } from '../lib/assess'
   import type { Assessment } from '../lib/assess'
   import type { ChannelReport } from '../lib/types'
-  import { clock, compactKo, count, formatDuration, pct, relativeKo, ymd } from '../lib/format'
+  import {
+    clock,
+    compactKo,
+    count,
+    formatDuration,
+    hueOf,
+    initial,
+    pct,
+    relativeKo,
+    ymd,
+  } from '../lib/format'
   import { advance, MOMENTUM, project, releaseVelocity, rubberband, SHEET } from '../lib/spring'
   import type { Sample, SpringParams, SpringState } from '../lib/spring'
   import { SUGGESTION_LABEL } from './Card.svelte'
@@ -14,6 +25,8 @@
     report: ChannelReport
     now: number
     assessment?: Assessment
+    /** Channel avatar (YouTube API). Falls back to a letter avatar. */
+    thumbnailUrl?: string
     handle?: string
     /** Untrusted: rendered as text only. */
     description?: string
@@ -21,7 +34,8 @@
     onclose: () => void
   }
 
-  let { report, now, assessment, handle, description, uploads, onclose }: Props = $props()
+  let { report, now, assessment, thumbnailUrl, handle, description, uploads, onclose }: Props =
+    $props()
   const today = Date.now()
   const uploadMeta = (v: UploadedVideo) =>
     v.viewCount === undefined
@@ -32,6 +46,10 @@
   let titleEl: HTMLHeadingElement
   const s = $derived(report.stats)
   const a = $derived(report.activity)
+  const dormant = $derived(dormancyAlert(a))
+  const hue = $derived(hueOf(report.channelId))
+  let imgFailed = $state(false)
+  const showImg = $derived(!!thumbnailUrl && !imgFailed)
   const titleId = `detail-title-${Math.random().toString(36).slice(2, 8)}`
 
   /**
@@ -249,95 +267,44 @@
     onlostpointercapture={onpointercancel}
   >
     {#if asSheet}<span class="grabber" aria-hidden="true"></span>{/if}
-    <h2 id={titleId} bind:this={titleEl} tabindex="-1">{report.title}</h2>
+    <div class="avatar" style:--hue={hue} aria-hidden="true">
+      {#if showImg}
+        <img
+          src={thumbnailUrl}
+          alt=""
+          referrerpolicy="no-referrer"
+          draggable="false"
+          onerror={() => (imgFailed = true)}
+        />
+      {:else}
+        {initial(report.title)}
+      {/if}
+    </div>
+    <div class="titles">
+      <h2 id={titleId} bind:this={titleEl} tabindex="-1">{report.title}</h2>
+      <p class="label">{handle ? `${handle} · ` : ''}{SUGGESTION_LABEL[report.suggestion]}</p>
+    </div>
     <button class="btn btn-ghost btn-icon close" type="button" aria-label="닫기" onclick={close}>
       <Icon name="x" />
     </button>
   </header>
 
   <div class="inner">
-    <p class="label">{handle ? `${handle} · ` : ''}{SUGGESTION_LABEL[report.suggestion]}</p>
+    {#if dormant}
+      <p class="alert alert-destructive dormant">
+        <Icon name="alert" size={16} />
+        <span>{dormant}</span>
+      </p>
+    {/if}
 
     {#if description}
       <p class="desc">{description}</p>
     {/if}
 
-    <ChannelInsight {report} {now} {assessment} />
-
-    <h3>세부 수치</h3>
-    <dl class="facts">
-      <div>
-        <dt>총 시청</dt>
-        <dd>{count(s.totalWatches)}회</dd>
-      </div>
-      <div>
-        <dt>본 영상 수</dt>
-        <dd>{count(s.uniqueVideos)}개</dd>
-      </div>
-      <div>
-        <dt>최근 90일</dt>
-        <dd>{count(s.watches90d)}회</dd>
-      </div>
-      <div>
-        <dt>최근 365일</dt>
-        <dd>{count(s.watches365d)}회</dd>
-      </div>
-      <div>
-        <dt>내 시청 비율 (365일)</dt>
-        <dd>{pct(s.share365d)}</dd>
-      </div>
-      <div>
-        <dt>구독 중 순위 (365일)</dt>
-        <dd>{s.watches365d > 0 ? `${count(s.rank365d)}위` : '—'}</dd>
-      </div>
-      <div>
-        <dt>첫 시청</dt>
-        <dd>{date(s.firstWatchedAt)}</dd>
-      </div>
-      <div>
-        <dt>마지막 시청</dt>
-        <dd>{date(s.lastWatchedAt)}{ago(s.lastWatchedAt)}</dd>
-      </div>
-      {#if s.watchTimeSec !== undefined}
-        <div>
-          <dt>시청 시간 (전체)</dt>
-          <dd>약 {formatDuration(s.watchTimeSec)}</dd>
-        </div>
-        <div>
-          <dt>시청 시간 (365일)</dt>
-          <dd>약 {formatDuration(s.watchTime365dSec ?? 0)}</dd>
-        </div>
-        <div>
-          <dt>영상 길이 확인</dt>
-          <dd>{pct(s.durationCoverage ?? 0)}</dd>
-        </div>
-      {/if}
-      {#if a}
-        <div>
-          <dt>마지막 업로드</dt>
-          <dd>
-            {a.lastUploadAt === null
-              ? '업로드 없음'
-              : `${ymd(a.lastUploadAt)} (${relativeKo(a.lastUploadAt, a.asOf)})`}
-          </dd>
-        </div>
-        <div>
-          <dt>업로드 (90일 / 365일)</dt>
-          <dd>{count(a.uploads90d)}개 / {count(a.uploads365d)}개</dd>
-        </div>
-        {#if a.videoCount !== undefined}
-          <div>
-            <dt>채널 영상 수</dt>
-            <dd>{count(a.videoCount)}개</dd>
-          </div>
-        {/if}
-      {/if}
-    </dl>
-
     {#if uploads && uploads.length > 0}
       <h3>최근 업로드</h3>
       <ul class="uploads">
-        {#each uploads as v (v.id)}
+        {#each uploads.slice(0, 6) as v (v.id)}
           <li>
             <a
               href="https://www.youtube.com/watch?v={encodeURIComponent(v.id)}"
@@ -390,6 +357,54 @@
         {/each}
       </ol>
     {/if}
+
+    <ChannelInsight {report} {now} {assessment} />
+
+    <h3>세부 수치</h3>
+    <dl class="facts">
+      <div>
+        <dt>총 시청</dt>
+        <dd>{count(s.totalWatches)}회</dd>
+      </div>
+      <div>
+        <dt>본 영상 수</dt>
+        <dd>{count(s.uniqueVideos)}개</dd>
+      </div>
+      <div>
+        <dt>지난 90일</dt>
+        <dd>{count(s.watches90d)}회</dd>
+      </div>
+      <div>
+        <dt>지난 365일</dt>
+        <dd>{count(s.watches365d)}회</dd>
+      </div>
+      <div>
+        <dt>내 시청 비율 (365일)</dt>
+        <dd>{pct(s.share365d)}</dd>
+      </div>
+      <div>
+        <dt>구독 중 순위 (365일)</dt>
+        <dd>{s.watches365d > 0 ? `${count(s.rank365d)}위` : '—'}</dd>
+      </div>
+      <div>
+        <dt>첫 시청</dt>
+        <dd>{date(s.firstWatchedAt)}</dd>
+      </div>
+      <div>
+        <dt>마지막 시청</dt>
+        <dd>{date(s.lastWatchedAt)}{ago(s.lastWatchedAt)}</dd>
+      </div>
+      {#if s.watchTimeSec !== undefined}
+        <div>
+          <dt>시청 시간 (전체)</dt>
+          <dd>약 {formatDuration(s.watchTimeSec)}</dd>
+        </div>
+        <div>
+          <dt>시청 시간 (365일)</dt>
+          <dd>약 {formatDuration(s.watchTime365dSec ?? 0)}</dd>
+        </div>
+      {/if}
+    </dl>
 
     <a class="btn btn-block open" href={report.url} target="_blank" rel="noopener noreferrer">
       채널 열기
@@ -472,10 +487,32 @@
     border-radius: 999px;
     background: var(--border-strong);
   }
-  h2 {
+  .avatar {
+    flex: none;
+    width: 3rem;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    background: light-dark(hsl(var(--hue) 22% 56%), hsl(var(--hue) 16% 34%));
+    color: light-dark(#fff, hsl(var(--hue) 20% 92%));
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1;
+  }
+  .avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+  }
+  .titles {
     flex: 1;
     min-width: 0;
-    margin-top: 0.625rem;
+    align-self: center;
+  }
+  h2 {
     font-size: 1.375rem;
     line-height: 1.2;
     letter-spacing: -0.02em;
@@ -496,16 +533,19 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
-    padding: 0 1.5rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
+    padding: 1rem 1.5rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  }
+  .dormant {
+    margin: 0 0 1.25rem;
   }
   .label {
-    margin: 0 0 1.25rem;
+    margin: 0.125rem 0 0;
     color: var(--muted);
     font-size: 0.875rem;
   }
 
   .desc {
-    margin: -0.5rem 0 1.25rem;
+    margin: 0 0 1.25rem;
     font-size: 0.875rem;
     line-height: 1.5;
     color: var(--muted);
