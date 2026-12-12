@@ -350,6 +350,10 @@ const en = {
   'result.markDone': 'Unsubscribed',
   'result.manualProgress': '{done} of {total} unsubscribed',
   'result.support': 'Support Subsift',
+  'result.share': 'Tell a friend',
+  'result.shareText':
+    'I cleared {unsub} of my {total} YouTube subscriptions. Subsift uses your watch history to find the ones you never watch.',
+  'result.shareCopied': 'Link copied',
   'result.backup': 'Back up decisions',
   'result.exportJson': 'Export JSON',
   'result.importJson': 'Import JSON',

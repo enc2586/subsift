@@ -150,6 +150,21 @@ test('hosted without OAuth: manual steps, a reversible checklist and the support
   await expect(page.getByText('2개 중 1개 취소함')).toBeVisible()
   await page.getByRole('button', { name: '취소했어요', pressed: true }).click()
   await expect(page.getByText('2개 중 1개 취소함')).toHaveCount(0)
+  // Sharing carries counts and the address only, never channel names.
+  await page.evaluate(() => {
+    ;(window as unknown as { shared: unknown[] }).shared = []
+    navigator.share = async (d?: ShareData) => {
+      ;(window as unknown as { shared: unknown[] }).shared.push(d)
+    }
+  })
+  await page.getByRole('button', { name: '친구에게 알려 주기' }).click()
+  const shared = (await page.evaluate(
+    () => (window as unknown as { shared: ShareData[] }).shared,
+  )) as ShareData[]
+  expect(shared).toHaveLength(1)
+  expect(shared[0].text).toContain('2개를 정리했어요')
+  expect(shared[0].url).not.toContain('#')
+  expect(shared[0].text).not.toMatch(/채널/)
   await expect(page.getByRole('link', { name: '도움이 됐다면 후원하기' })).toHaveAttribute(
     'href',
     'https://example.com/tip',

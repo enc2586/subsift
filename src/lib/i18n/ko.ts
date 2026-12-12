@@ -323,6 +323,10 @@ const ko = {
   'result.markDone': '취소했어요',
   'result.manualProgress': '{total}개 중 {done}개 취소함',
   'result.support': '도움이 됐다면 후원하기',
+  'result.share': '친구에게 알려 주기',
+  'result.shareText':
+    '유튜브 구독 {total}개 중 {unsub}개를 정리했어요. 내 시청 기록으로 안 보는 구독을 찾아 줘요.',
+  'result.shareCopied': '링크를 복사했어요',
   'result.backup': '결정 백업',
   'result.exportJson': 'JSON 내보내기',
   'result.importJson': 'JSON 가져오기',

@@ -107,6 +107,21 @@
     }
   }
 
+  /** Counts and the app's address only: nothing about which channels. */
+  async function share() {
+    const url = `${location.origin}${location.pathname}`
+    const text = t('result.shareText', { total: c.total, unsub: c.unsub })
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: 'Subsift', text, url })
+        return
+      } catch (e) {
+        if (e instanceof DOMException && e.name === 'AbortError') return
+      }
+    }
+    toast = (await copyText(`${text} ${url}`)) ? t('result.shareCopied') : t('result.copyFailed')
+  }
+
   async function pick(e: Event) {
     const input = e.currentTarget as HTMLInputElement
     const file = input.files?.[0]
@@ -313,14 +328,24 @@
       </button>
     </li>
   </ul>
-  {#if support}
+  {#if c.unsub > 0 || support}
     <ul class="list">
-      <li>
-        <a class="row-action" href={support} target="_blank" rel="noopener noreferrer">
-          <span class="grow">{t('result.support')}</span>
-          <Icon name="external" size={16} class="chevron" />
-        </a>
-      </li>
+      {#if c.unsub > 0}
+        <li>
+          <button class="row-action" type="button" onclick={() => void share()}>
+            <span class="grow">{t('result.share')}</span>
+            <Icon name="share" size={18} class="chevron" />
+          </button>
+        </li>
+      {/if}
+      {#if support}
+        <li>
+          <a class="row-action" href={support} target="_blank" rel="noopener noreferrer">
+            <span class="grow">{t('result.support')}</span>
+            <Icon name="external" size={16} class="chevron" />
+          </a>
+        </li>
+      {/if}
     </ul>
   {/if}
   <AdSlot placement="result" />
