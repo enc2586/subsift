@@ -112,3 +112,17 @@ test('service worker: app shell works offline, only same-origin shell is cached'
   expect(cached.filter((u) => !u.startsWith(ORIGIN))).toEqual([])
   expect(cached.filter((u) => /dev\.html|\/dev-|\.map$/.test(u))).toEqual([])
 })
+
+test('service worker: a 5xx from a proxy in front (server down) still opens the app', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/')
+  await waitForController(page)
+  // What tailscale serve / nginx return when the app server behind them is not running.
+  await context.route(`${ORIGIN}/`, (route) =>
+    route.fulfill({ status: 502, contentType: 'text/plain', body: 'Bad Gateway' }),
+  )
+  await page.reload()
+  await expect(page.locator('input[type=file]').first()).toBeAttached()
+})

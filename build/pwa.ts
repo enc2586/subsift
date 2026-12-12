@@ -56,9 +56,13 @@ self.addEventListener('fetch', (event) => {
   // Google APIs, thumbnails, GIS: let the browser handle them; never cache.
   if (new URL(req.url).origin !== self.location.origin) return
   if (req.mode === 'navigate') {
-    // Network first so a redeploy shows up; the cached shell when offline.
+    // Network first so a redeploy shows up; the cached shell when offline, or when a reverse
+    // proxy (tailscale serve, nginx) answers 5xx because the app server behind it is down.
+    const shell = () => caches.match('./', { ignoreSearch: true, ignoreVary: true })
     event.respondWith(
-      fetch(req).catch(() => caches.match('./', { ignoreSearch: true, ignoreVary: true })),
+      fetch(req)
+        .then((res) => (res.status >= 500 ? shell().then((hit) => hit || res) : res))
+        .catch(shell),
     )
     return
   }
