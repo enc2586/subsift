@@ -109,4 +109,6 @@ export interface CloudConfig {
   /** OAuth client for bulk unsubscribe (GIS token client). Empty = the feature is hidden. */
   oauthClientId: string
   ads: AdsConfig
+  /** Operator's tip/support page (https:), shown after the result. Empty = hidden. Optional for older servers. */
+  supportUrl?: string
 }

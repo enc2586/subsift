@@ -37,6 +37,7 @@ Node 24 이상이 필요하다. 빌드 단계 없이 TypeScript를 바로 실행
 | `PORT` / `HOST` | `8787` / `127.0.0.1` | 듣는 주소. 컨테이너에서는 `0.0.0.0` (Dockerfile에 설정됨) |
 | `YT_API_KEY` | 없음 | YouTube Data API 키. 없으면 상세 정보만 꺼지고 앱은 동작한다. 브라우저로 보내지 않는다 |
 | `OAUTH_CLIENT_ID` | 없음 | 일괄 구독 취소용 OAuth 클라이언트 ID. 없으면 기능을 숨긴다 |
+| `SUPPORT_URL` | 없음 | 결과 화면의 후원 링크(`https:`만). 없으면 숨긴다 |
 | `DATA_DIR` | `./data` | SQLite 파일(`cloud.sqlite`) 위치. 쓰기 권한이 필요하다 |
 | `DIST_DIR` | `dist` | 빌드한 앱 |
 | `DAILY_QUOTA` | `9000` | 서버 전체가 하루(태평양 시간)에 쓰는 할당량 |

@@ -189,6 +189,7 @@ export function createApp(deps: AppDeps): Hono<Env> {
       enrichment,
       oauthClientId: config.oauthClientId,
       ads,
+      ...(config.supportUrl ? { supportUrl: config.supportUrl } : {}),
     }
     return c.json(body)
   })

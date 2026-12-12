@@ -8,6 +8,8 @@ export interface AppConfig {
   /** YouTube Data API key. Empty = enrichment off. Never sent to the browser. */
   apiKey: string
   oauthClientId: string
+  /** https: tip/support page shown in the app; empty = none. */
+  supportUrl: string
   /** Quota units the whole server may spend per Pacific day. */
   dailyQuota: number
   /** Quota units one client may spend per Pacific day. */
@@ -23,6 +25,19 @@ export interface AppConfig {
   hsts: boolean
   distDir: string
   ads: AdsConfig
+}
+
+/** An https: URL from the environment, or '' (with a warning when set but invalid). */
+function httpsUrl(env: Env, name: string, warnings: string[]): string {
+  const v = env[name]?.trim() ?? ''
+  if (!v) return ''
+  try {
+    if (new URL(v).protocol === 'https:') return v
+  } catch {
+    // fall through
+  }
+  warnings.push(`${name} must be an https: URL; ignored`)
+  return ''
 }
 
 export interface ServerEnvConfig {
@@ -143,6 +158,7 @@ export function loadConfig(env: Env): { config: ServerEnvConfig; warnings: strin
       // Fake mode never talks to YouTube, so a real key is never used there.
       apiKey: fake ? 'fake' : (env.YT_API_KEY?.trim() ?? ''),
       oauthClientId: env.OAUTH_CLIENT_ID?.trim() ?? '',
+      supportUrl: httpsUrl(env, 'SUPPORT_URL', warnings),
       dailyQuota: integer(env, 'DAILY_QUOTA', 9000, warnings),
       clientDailyUnits: integer(env, 'CLIENT_DAILY_UNITS', 1500, warnings),
       ratePerMinute: integer(env, 'RATE_PER_MINUTE', 60, warnings) || 60,

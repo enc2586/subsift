@@ -70,6 +70,9 @@ export async function getCloudConfig(
       enrichment: j.enrichment === true,
       oauthClientId: typeof j.oauthClientId === 'string' ? j.oauthClientId : '',
       ads: parseAds(j.ads),
+      ...(typeof j.supportUrl === 'string' && /^https:\/\//.test(j.supportUrl)
+        ? { supportUrl: j.supportUrl }
+        : {}),
     }
   } catch {
     return null

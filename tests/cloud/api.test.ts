@@ -325,3 +325,14 @@ describe('logging', () => {
     expect(s.logs.join()).not.toContain('UC0')
   })
 })
+
+describe('support link', () => {
+  it('passes an https SUPPORT_URL through and drops anything else', async () => {
+    const on = setup({ SUPPORT_URL: 'https://example.com/tip' })
+    const a = (await (await on.app.request('/api/v1/config')).json()) as CloudConfig
+    expect(a.supportUrl).toBe('https://example.com/tip')
+    const bad = setup({ SUPPORT_URL: 'javascript:alert(1)' })
+    const b = (await (await bad.app.request('/api/v1/config')).json()) as CloudConfig
+    expect(b.supportUrl).toBeUndefined()
+  })
+})
