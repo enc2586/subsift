@@ -14,9 +14,10 @@ import type { ParseCounts, Subscription, WatchEvent } from './types'
 export const ANALYSIS_VERSION = 1
 /**
  * Bumped when parsing extracts more from the same Takeout, so the server re-parses an existing
- * analysis file. 2: WatchEvent.channelTitle.
+ * analysis file. 2: WatchEvent.channelTitle. 3: none in parsing; video lengths now cover
+ * unsubscribed channels too, so a finished analysis has to be enriched again.
  */
-export const PARSER_REVISION = 2
+export const PARSER_REVISION = 3
 
 /** Relative URLs of the server API (resolved against the page URL). */
 export const API_PATHS = {
