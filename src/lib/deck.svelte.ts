@@ -18,6 +18,7 @@ import { getDoneChannelIds } from './unsub-queue'
 import { buildQueue, countDecisions } from './deck-logic'
 import type { DeckCounts } from './deck-logic'
 import { assess } from './assess'
+import { l } from './i18n.svelte'
 import type { Assessment } from './assess'
 import { DEFAULT_THRESHOLDS, sortChannels, suggest } from './stats'
 import type { SortMode, Thresholds } from './stats'
@@ -93,6 +94,7 @@ export class DeckState {
       this.#thresholds,
       this.#channels.length,
       -new Date().getTimezoneOffset(),
+      l(),
     )
   }
 

@@ -9,6 +9,8 @@ import {
   unsubLinksText,
 } from '../src/lib/export'
 import { ch } from './channel-fixture'
+// LocalizedError.message reads Korean once the catalog is loaded (the app always loads it).
+import '../src/lib/i18n/core'
 
 const uc = (n: number) => 'UC' + String(n).padStart(22, '0')
 const rec = (id: string, decision: DecisionRecord['decision'], at: number): DecisionRecord => ({

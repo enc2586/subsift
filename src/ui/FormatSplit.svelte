@@ -1,7 +1,8 @@
 <script lang="ts">
   import { SHORTS_MAX_SECONDS } from '../lib/analysis'
-  import { count, pct } from '../lib/format'
-  import { formatLean, LEAN_LABEL } from '../lib/format-split'
+  import { pct } from '../lib/format'
+  import { formatLean, LEAN_KEY } from '../lib/format-split'
+  import { t } from '../lib/i18n.svelte'
   import type { FormatCounts } from '../lib/types'
 
   interface Props {
@@ -18,16 +19,18 @@
 
 <div class="split">
   {#if lead && lean}
-    <p class="headline">{lead.label}에는 {LEAN_LABEL[lean]}.</p>
+    <p class="headline">{t('split.headline', { label: lead.label, lean: t(LEAN_KEY[lean]) })}</p>
     <ul>
       {#each rows as r (r.label)}
         {@const known = r.short + r.long}
         <li>
           <span class="label">{r.label}</span>
           <span class="nums">
-            <span><i class="s"></i>숏폼 {count(r.short)}회</span>
-            <span><i class="l"></i>롱폼 {count(r.long)}회</span>
-            {#if unknown(r) > 0}<span class="muted">모름 {count(unknown(r))}회</span>{/if}
+            <span><i class="s"></i>{t('split.short', { n: r.short })}</span>
+            <span><i class="l"></i>{t('split.long', { n: r.long })}</span>
+            {#if unknown(r) > 0}<span class="muted">
+                {t('split.unknown', { n: unknown(r) })}
+              </span>{/if}
           </span>
           <span class="bar" aria-hidden="true">
             {#if known > 0}
@@ -35,15 +38,15 @@
               <span class="l" style:width="{(r.long / known) * 100}%"></span>
             {/if}
           </span>
-          {#if known > 0}<span class="sr-only">숏폼 비율 {pct(r.short / known)}</span>{/if}
+          {#if known > 0}<span class="sr-only">
+              {t('split.ratio', { pct: pct(r.short / known) })}
+            </span>{/if}
         </li>
       {/each}
     </ul>
-    <p class="note">{SHORTS_MAX_SECONDS / 60}분 이하 영상을 숏폼으로 세요.</p>
+    <p class="note">{t('split.rule', { n: SHORTS_MAX_SECONDS / 60 })}</p>
   {:else}
-    <p class="note">
-      영상 길이를 몰라서 숏폼과 롱폼을 나눌 수 없어요. API 키로 상세 분석을 하면 나와요.
-    </p>
+    <p class="note">{t('split.noLengths')}</p>
   {/if}
 </div>
 

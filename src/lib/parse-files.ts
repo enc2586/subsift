@@ -1,7 +1,9 @@
 // Turns user-supplied inputs (Takeout .zip/.tgz/.tar archives and/or loose JSON/HTML/CSV files)
 // into ParsedTakeout. Inputs are streamed: only the files we need are buffered.
 // No DOM APIs: runs in a Worker and in Node.
-import { MSG_TRUNCATED, MSG_UNKNOWN_FORMAT, sniffFormat, walkArchive } from './archive'
+import { sniffFormat, walkArchive } from './archive'
+import { LocalizedError, msg } from './i18n/msg'
+import type { Msg } from './i18n/msg'
 import type { ArchiveEntry } from './archive'
 import {
   kindFromName,
@@ -41,15 +43,8 @@ export type HistoryFormat = 'json' | 'html'
 export interface ParseResult extends ParsedTakeout {
   historyFormat: HistoryFormat
   /** Things worth telling the user (e.g. "HTML history ignored because JSON exists"). */
-  notes: string[]
+  notes: Msg[]
 }
-
-const MSG_NO_HISTORY =
-  '시청 기록 파일(watch-history.json 또는 시청 기록.html)을 찾지 못했어요. Takeout에서 "YouTube 및 YouTube Music"의 "기록"을 포함해 내보냈는지 확인하세요.'
-const MSG_NO_SUBS =
-  '구독 정보 파일(subscriptions.csv 또는 구독정보.csv)을 찾지 못했어요. Takeout에서 "구독정보"를 포함해 내보냈는지 확인하세요.'
-const NOTE_BOTH_FORMATS =
-  '시청 기록이 JSON과 HTML 두 형식으로 들어 있어 JSON만 사용했어요. (중복 집계 방지)'
 
 const TEXT_EXT_RE = /\.(json|csv|html?)$/i
 const SEARCH_RE = /search|검색/i
@@ -94,20 +89,19 @@ async function readAll(
   return o === out.length ? out : out.subarray(0, o)
 }
 
-const OWN_ERRORS = new Set([MSG_TRUNCATED, MSG_UNKNOWN_FORMAT])
-
 function inputError(input: InputSource, e: unknown): Error {
-  const msg = e instanceof Error ? e.message : String(e)
-  return new Error(
-    OWN_ERRORS.has(msg) ? `${input.name}: ${msg}` : `${input.name}: ${MSG_TRUNCATED} (${msg})`,
-  )
+  const name = input.name
+  if (e instanceof LocalizedError)
+    return new LocalizedError(msg('parse.fileError', { name, reason: e.msg }))
+  const detail = e instanceof Error ? e.message : String(e)
+  return new LocalizedError(msg('parse.fileCorrupt', { name, detail }))
 }
 
 /** Read one input into its kept entries. Retries gzip with fflate if the native decoder fails. */
 async function collect(
   input: InputSource,
   onBytes: (n: number) => void,
-  notes: string[],
+  notes: Msg[],
 ): Promise<ArchiveEntry[]> {
   const format = await sniffFormat(input.stream())
   if (!format) {
@@ -124,12 +118,12 @@ async function collect(
   try {
     return await run('native')
   } catch (e) {
-    const msg = e instanceof Error ? e.message : ''
+    const text = e instanceof Error ? e.message : ''
     // Native decoders (Chrome, Node) reject concatenated gzip members as "trailing junk".
     // fflate handles them; other errors are real corruption, so don't read the file twice.
-    if (format !== 'gzip' || OWN_ERRORS.has(msg) || !/junk|trailing/i.test(msg))
+    if (format !== 'gzip' || e instanceof LocalizedError || !/junk|trailing/i.test(text))
       throw inputError(input, e)
-    notes.push(`${input.name}: 기본 gzip 해제에 실패해 다른 방식으로 다시 읽었어요.`)
+    notes.push(msg('parse.gzipRetry', { name: input.name }))
     try {
       return await run('fflate')
     } catch (e2) {
@@ -151,7 +145,7 @@ export async function parseInputs(
 ): Promise<ParseResult> {
   const report = (p: Progress) => onProgress?.(p)
   const decoder = new TextDecoder('utf-8')
-  const notes: string[] = []
+  const notes: Msg[] = []
 
   const jsonHistory: { path: string; data: unknown }[] = []
   const htmlHistory: { path: string; bytes: Uint8Array | null }[] = []
@@ -188,7 +182,7 @@ export async function parseInputs(
         try {
           data = JSON.parse(decoder.decode(bytes))
         } catch {
-          if (kind === 'history') throw new Error(`${path} 파일이 올바른 JSON이 아니에요.`)
+          if (kind === 'history') throw new LocalizedError(msg('parse.badJson', { path }))
           continue
         }
         if (kind === 'history' || looksLikeWatchHistory(data)) jsonHistory.push({ path, data })
@@ -210,9 +204,9 @@ export async function parseInputs(
     : htmlHistory.length
       ? 'html'
       : null
-  if (!historyFormat) throw new Error(MSG_NO_HISTORY)
+  if (!historyFormat) throw new LocalizedError(msg('parse.noHistory'))
   const subs = namedSubs[0] ?? sniffedSubs[0]
-  if (!subs) throw new Error(MSG_NO_SUBS)
+  if (!subs) throw new LocalizedError(msg('parse.noSubs'))
 
   const events: WatchEvent[] = []
   const counts: Counts = { total: 0, kept: 0, ads: 0, music: 0, nonWatch: 0, unknownChannel: 0 }
@@ -223,7 +217,7 @@ export async function parseInputs(
   }
 
   if (historyFormat === 'json') {
-    if (htmlHistory.length) notes.push(NOTE_BOTH_FORMATS)
+    if (htmlHistory.length) notes.push(msg('parse.bothFormats'))
     htmlHistory.length = 0
     for (const h of jsonHistory) {
       report({ stage: 'history', detail: h.path })

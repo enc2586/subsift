@@ -15,6 +15,8 @@
   import type { Progress } from '../lib/parse-files'
   import type { DoneMessage } from '../workers/messages'
   import Header from './Header.svelte'
+  import { errorText, t, tm } from '../lib/i18n.svelte'
+  import type { PlainKey } from '../lib/i18n.svelte'
 
   let {
     hasData = false,
@@ -38,11 +40,11 @@
   const ACCEPT =
     '.zip,.tgz,.tar,.gz,.json,.csv,.html,application/zip,application/gzip,application/x-gzip,application/x-tar,application/json,text/csv,text/html'
 
-  const STAGES: Record<Progress['stage'], string> = {
-    read: '파일 읽는 중',
-    history: '시청 기록 분석 중',
-    subscriptions: '구독 목록 분석 중',
-    done: '통계 계산 중',
+  const STAGES: Record<Progress['stage'], PlainKey> = {
+    read: 'upload.stageRead',
+    history: 'upload.stageHistory',
+    subscriptions: 'upload.stageSubs',
+    done: 'upload.stageDone',
   }
 
   type Phase = 'idle' | 'working' | 'done' | 'error'
@@ -82,7 +84,7 @@
     timer = setInterval(() => (elapsed = Math.floor((performance.now() - t0) / 1000)), 500)
     try {
       const done = await parseInWorker(files, { includeMusic }, (p) => (progress = p))
-      progress = { stage: 'done', detail: '저장 중' }
+      progress = { stage: 'done', detail: t('upload.saving') }
       const { parsed, stats } = done
       const meta: ImportMeta = {
         importedAt: Date.now(),
@@ -102,7 +104,7 @@
       result = parsed
       phase = 'done'
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e)
+      error = errorText(e)
       phase = 'error'
     } finally {
       clearInterval(timer)
@@ -134,19 +136,19 @@
 
 <main class="screen">
   {#if server && !hasData}
-    <Header title="Subsift" subtitle="유튜브 구독을 스와이프로 정리" />
+    <Header title="Subsift" subtitle={t('app.tagline')} />
   {:else}
     <Header
-      title={hasData ? '다른 파일 불러오기' : '테이크아웃 파일 고르기'}
+      title={hasData ? t('summary.importOther') : t('upload.title')}
       {back}
-      backLabel={hasData ? '요약' : '뒤로'}
+      backLabel={hasData ? t('summary.subtitle') : t('common.back')}
     />
   {/if}
 
   {#if server && (server.state === 'analyzing' || server.state === 'enriching' || server.state === 'error' || !server.analysis)}
     <div class="panel server" class:err={server.state === 'error'} aria-live="polite">
       {#if server.state === 'analyzing' || server.state === 'enriching'}
-        <strong>{server.message ?? '분석 중…'}</strong>
+        <strong>{server.message ?? t('upload.analyzing')}</strong>
         <div class="bar" class:indet={server.percent == null}>
           <div
             style:width={server.percent != null ? `${Math.min(100, server.percent)}%` : undefined}
@@ -156,14 +158,14 @@
             {Math.round(server.percent)}%
           </p>{/if}
       {:else if server.state === 'error'}
-        <strong>분석하지 못했어요</strong>
+        <strong>{t('upload.analyzeFailed')}</strong>
         <p>{server.message ?? ''}</p>
       {:else if !server.inboxHasTakeout}
         <p>
-          Mac의 <code>{server.inbox}</code> 폴더에 Takeout 파일(.zip/.tgz)을 넣으면 자동으로 분석해요
+          {t('upload.inbox1')}<code>{server.inbox}</code>{t('upload.inbox2')}
         </p>
       {:else}
-        <strong>분석을 기다리는 중…</strong>
+        <strong>{t('upload.waiting')}</strong>
       {/if}
     </div>
   {/if}
@@ -171,9 +173,9 @@
   {#if phase === 'idle' || phase === 'error'}
     {#if phase === 'error'}
       <div class="panel err" role="alert">
-        <strong>불러오지 못했어요</strong>
+        <strong>{t('upload.failed')}</strong>
         <p>{error}</p>
-        <button class="btn" onclick={() => run(lastFiles)}>다시 시도</button>
+        <button class="btn" onclick={() => run(lastFiles)}>{t('common.retry')}</button>
       </div>
     {/if}
 
@@ -190,21 +192,19 @@
       <input type="file" multiple accept={ACCEPT} onchange={onpick} />
       <span class="drop-icon"><Icon name="upload" size={26} /></span>
       <span class="big">
-        <span class="touch">파일 고르기</span>
-        <span class="fine">파일을 끌어다 놓거나 눌러서 고르세요</span>
+        <span class="touch">{t('upload.pick')}</span>
+        <span class="fine">{t('upload.pickFine')}</span>
       </span>
       <span class="muted hint">
-        Google에서 받은 <b>takeout-</b>으로 시작하는 .zip 파일이에요.
+        {t('upload.hint1')}<b>takeout-</b>{t('upload.hint2')}
       </span>
-      <span class="muted small types">.zip · .tgz, 압축을 푼 .json · .html · .csv도 돼요</span>
+      <span class="muted small types">{t('upload.types')}</span>
     </label>
 
     <p class="privacy muted small">
       <Icon name="lock" size={14} />
       <span>
-        {server
-          ? '분석은 내 Mac 안에서만 해요'
-          : '파일은 이 기기에서만 열어요. 어디에도 올리지 않아요.'}
+        {server ? t('upload.privacyServer') : t('upload.privacy')}
       </span>
     </p>
 
@@ -212,28 +212,28 @@
       <li>
         <label class="check">
           <input type="checkbox" bind:checked={includeMusic} onchange={toggleMusic} />
-          YouTube Music 시청 기록 포함
+          {t('settings.includeMusic')}
         </label>
       </li>
       <li>
         <details class="where">
           <summary>
-            파일이 어디 있는지 모르겠어요
+            {t('upload.where')}
             <Icon name="chevron-down" size={16} class="chevron" />
           </summary>
           <dl class="small">
             <dt>Android</dt>
-            <dd>‘내 파일’이나 ‘파일’ 앱의 다운로드 폴더에 있어요.</dd>
+            <dd>{t('upload.whereAndroid')}</dd>
             <dt>iPhone</dt>
-            <dd>‘파일’ 앱의 다운로드 폴더나, Safari 다운로드 목록에서 찾을 수 있어요.</dd>
+            <dd>{t('upload.whereIphone')}</dd>
           </dl>
         </details>
       </li>
       {#if onboarding && onguide}
         <li>
           <button class="row-action" type="button" onclick={onguide}>
-            아직 파일이 없어요
-            <span class="muted row-hint">받는 방법</span>
+            {t('upload.noFile')}
+            <span class="muted row-hint">{t('upload.howToGet')}</span>
             <Icon name="chevron-right" size={16} class="chevron" />
           </button>
         </li>
@@ -241,7 +241,7 @@
     </ul>
   {:else if phase === 'working'}
     <div class="panel" aria-live="polite">
-      <strong>{STAGES[progress?.stage ?? 'read']}…</strong>
+      <strong>{t(STAGES[progress?.stage ?? 'read'])}…</strong>
       <div class="bar" class:indet={pct == null}>
         <div style:width={pct != null ? `${Math.min(100, pct)}%` : undefined}></div>
       </div>
@@ -252,31 +252,35 @@
             · {mb(progress.bytesRead)} / {mb(progress.totalBytes)} MB
           {/if}
         </span>
-        <span>{elapsed}초 경과</span>
+        <span>{t('upload.elapsed', { n: elapsed })}</span>
       </div>
       {#if progress?.detail}<p class="muted small detail">{progress.detail}</p>{/if}
-      <p class="muted small">큰 파일은 1분 넘게 걸리기도 해요. 그동안 화면을 켜 두세요.</p>
+      <p class="muted small">{t('upload.slow')}</p>
     </div>
   {:else if result}
     <div class="panel done" aria-live="polite">
       <div class="done-head">
         <span class="done-icon"><Icon name="check" size={20} /></span>
-        <h2>불러오기 완료</h2>
+        <h2>{t('upload.done')}</h2>
       </div>
       <p class="tnum">
-        시청 {result.eventCount.toLocaleString()}건, 구독 {result.subscriptionCount.toLocaleString()}개
+        {t('upload.doneCounts', { events: result.eventCount, subs: result.subscriptionCount })}
       </p>
       <p class="muted small tnum">
-        제외: Music {result.counts.music.toLocaleString()} · 광고 {result.counts.ads.toLocaleString()}
-        · 시청 외 활동 {result.counts.nonWatch.toLocaleString()} · 채널 불명 {result.counts.unknownChannel.toLocaleString()}
+        {t('upload.excluded', {
+          music: result.counts.music,
+          ads: result.counts.ads,
+          nonWatch: result.counts.nonWatch,
+          unknown: result.counts.unknownChannel,
+        })}
       </p>
-      {#each result.notes as note (note)}
-        <p class="muted small">{note}</p>
+      {#each result.notes as note, i (i)}
+        <p class="muted small">{tm(note)}</p>
       {/each}
     </div>
     <div class="actions">
-      <button class="btn btn-primary btn-block" onclick={onimported}>다음</button>
-      <button class="btn btn-ghost btn-block" onclick={reset}>다른 파일 고르기</button>
+      <button class="btn btn-primary btn-block" onclick={onimported}>{t('common.next')}</button>
+      <button class="btn btn-ghost btn-block" onclick={reset}>{t('upload.pickAnother')}</button>
     </div>
   {/if}
 </main>

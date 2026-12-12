@@ -11,6 +11,8 @@
   import type { DeckState } from '../lib/deck.svelte'
   import type { ChannelReport } from '../lib/types'
   import { count } from '../lib/format'
+  import { t } from '../lib/i18n.svelte'
+  import type { PlainKey } from '../lib/i18n.svelte'
   import { advance, MOMENTUM, MOVE, project, releaseVelocity } from '../lib/spring'
   import type { Sample, SpringParams, SpringState } from '../lib/spring'
   import {
@@ -51,6 +53,12 @@
   }
 
   let { deck, now, extra, onfinish, onsettings, onpause }: Props = $props()
+
+  /**
+   * Decision names that need the whole button on a phone ("Unsubscribe"): the low button row
+   * drops their icons rather than clip the label. Korean ("구독 취소", "유지") keeps them.
+   */
+  const longLabels = $derived(t('verdict.unsub').length + t('verdict.keep').length > 10)
 
   /** Top card offset from its resting place (px): the on-screen (presentation) value. */
   let x = $state(0)
@@ -263,7 +271,7 @@
   function saved() {
     const seq = ++saveSeq
     clearTimeout(saveTimer)
-    saveLabel = '자동 저장됨'
+    saveLabel = t('deck.autosaved')
     saveState = 'saved'
     saveTimer = setTimeout(() => {
       if (seq === saveSeq) saveState = 'idle'
@@ -273,20 +281,20 @@
   function saveFailed() {
     saveSeq++
     clearTimeout(saveTimer)
-    saveLabel = '저장 실패'
+    saveLabel = t('deck.saveFailed')
     saveState = 'failed'
   }
 
   /** The colour wash that fills the top card while it leans toward a choice. */
-  const CHOICES: { dir: SwipeDir; kind: SwipeDecision; label: string }[] = [
-    { dir: 'right', kind: 'keep', label: '유지' },
-    { dir: 'left', kind: 'unsub', label: '구독 취소' },
-    { dir: 'up', kind: 'skip', label: '나중에' },
+  const CHOICES: { dir: SwipeDir; kind: SwipeDecision; label: PlainKey }[] = [
+    { dir: 'right', kind: 'keep', label: 'verdict.keep' },
+    { dir: 'left', kind: 'unsub', label: 'verdict.unsub' },
+    { dir: 'up', kind: 'skip', label: 'decision.skip' },
   ]
   const KIND_OF: Record<SwipeDir, SwipeDecision> = DECISION_OF
   const ICON_OF = { keep: 'check', unsub: 'x', skip: 'clock' } as const
 
-  const VERB: Record<SwipeDir, string> = { right: '유지', left: '구독 취소', up: '나중에' }
+  const VERB = { right: 'verdict.keep', left: 'verdict.unsub', up: 'decision.skip' } as const
 
   const reducedMq =
     typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null
@@ -537,11 +545,11 @@
     clearTimeout(holdTimer)
 
     dirStack.push(dir)
-    announce = `${VERB[dir]}: ${card.title}`
+    announce = `${t(VERB[dir])}: ${card.title}`
     deck.decide(DECISION_OF[dir]).then(saved, (err: unknown) => {
       console.error(err)
       saveFailed()
-      announce = `저장하지 못했어요: ${card.title}`
+      announce = t('deck.announceSaveFailed', { title: card.title })
     })
     countDecision()
     if (hadFocus && nudge === null) void tick().then(() => topEl()?.focus({ preventScroll: true }))
@@ -568,10 +576,10 @@
     }
     if (!back) {
       if (dir) dirStack.push(dir)
-      announce = '되돌리지 못했어요'
+      announce = t('deck.undoFailed')
       return
     }
-    announce = `되돌림: ${back.title}`
+    announce = t('deck.undone', { title: back.title })
     // It comes back the way it left. Still flying? Catch it where it is, with its momentum.
     const g = ghosts.findLast((h) => h.card.channelId === back.channelId)
     const gs = g ? ghostSprings[g.key] : undefined
@@ -646,7 +654,7 @@
     holdTimer = setTimeout(() => {
       // Decided already, reading the detail, or pulling it up right now: no need.
       if (deck.current?.channelId !== id || detail || help || (ptr && armed === 'up')) return
-      holdToast = "고민되면 위로 올려서 '나중에' 정해도 돼요"
+      holdToast = t('deck.holdHint')
       announce = holdToast
     }, HOLD_HINT_MS)
   }
@@ -785,14 +793,14 @@
     }
   }
 
-  const KEYS: [string, string][] = [
-    ['←', '구독 취소'],
-    ['→', '유지'],
-    ['↑', '나중에'],
-    ['Z / Backspace', '되돌리기'],
-    ['Enter / Space / I', '상세 보기'],
-    ['Esc', '상세·도움말 닫기'],
-    ['?', '이 도움말 열기·닫기'],
+  const KEYS: [string, PlainKey][] = [
+    ['←', 'verdict.unsub'],
+    ['→', 'verdict.keep'],
+    ['↑', 'decision.skip'],
+    ['Z / Backspace', 'deck.undo'],
+    ['Enter / Space / I', 'deck.showDetail'],
+    ['Esc', 'deck.keyClose'],
+    ['?', 'deck.keyHelp'],
   ]
 
   const pctDone = $derived(counts.total > 0 ? (counts.decided / counts.total) * 100 : 0)
@@ -814,7 +822,7 @@
   />
 {/snippet}
 
-<section class="deck" class:wide aria-label="카드 덱">
+<section class="deck" class:wide aria-label={t('deck.label')}>
   <!-- Wide: above the cards like the panel, except under the guide's scrim. -->
   <header class="bar material" class:raised={wide && !coach}>
     <div class="bar-inner">
@@ -839,16 +847,16 @@
           {/if}
         </span>
       </div>
-      <ul class="tally" aria-label="결정 현황">
-        <li class="keep" aria-label="유지 {counts.keep}개">
+      <ul class="tally" aria-label={t('deck.tally')}>
+        <li class="keep" aria-label={t('deck.tallyKeep', { n: counts.keep })}>
           <Icon name="check" size={16} />
           <span class="n">{count(counts.keep)}</span>
         </li>
-        <li class="unsub" aria-label="구독 취소 {counts.unsub}개">
+        <li class="unsub" aria-label={t('deck.tallyUnsub', { n: counts.unsub })}>
           <Icon name="x" size={16} />
           <span class="n">{count(counts.unsub)}</span>
         </li>
-        <li class="skip" aria-label="나중에 {counts.skip}개">
+        <li class="skip" aria-label={t('deck.tallySkip', { n: counts.skip })}>
           <Icon name="clock" size={16} />
           <span class="n">{count(counts.skip)}</span>
         </li>
@@ -857,7 +865,7 @@
         <button
           class="btn btn-ghost btn-icon settings"
           type="button"
-          aria-label="설정"
+          aria-label={t('nav.settings')}
           onclick={() => onsettings?.()}
         >
           <Icon name="settings" size={22} />
@@ -867,11 +875,11 @@
     <div
       class="track"
       role="progressbar"
-      aria-label="결정한 채널"
+      aria-label={t('deck.progress')}
       aria-valuemin={0}
       aria-valuemax={counts.total}
       aria-valuenow={counts.decided}
-      aria-valuetext="{counts.total}개 중 {counts.decided}개 결정"
+      aria-valuetext={t('deck.progressText', { total: counts.total, n: counts.decided })}
     >
       <div class="fill" style:width="{pctDone}%"></div>
     </div>
@@ -886,7 +894,7 @@
   </header>
 
   <div class="body">
-    <div class="main">
+    <div class="main" class:long-labels={longLabels}>
       <div
         class="stage"
         bind:this={stageEl}
@@ -935,7 +943,7 @@
               {#each CHOICES as ch (ch.dir)}
                 <span class="wash {ch.kind}" style:opacity={stamps[ch.dir]} aria-hidden="true">
                   <Icon name={ICON_OF[ch.kind]} />
-                  <span class="wash-label">{ch.label}</span>
+                  <span class="wash-label">{t(ch.label)}</span>
                 </span>
               {/each}
             {/if}
@@ -959,7 +967,7 @@
                   : clamp01(progress(g.x, g.y, size.width, size.height)[g.dir])}
               >
                 <Icon name={ICON_OF[KIND_OF[g.dir]]} />
-                <span class="wash-label">{ch.label}</span>
+                <span class="wash-label">{t(ch.label)}</span>
               </span>
             {/if}
           </div>
@@ -969,42 +977,42 @@
       <button
         class="act unsub primary"
         type="button"
-        aria-label="구독 취소 (왼쪽 화살표)"
+        aria-label={t('deck.ariaUnsub')}
         disabled={!deck.current}
         onclick={() => commit('left')}
       >
         <span class="disc"><Icon name="x" size={28} /></span>
-        <span class="cap">구독 취소</span>
+        <span class="cap">{t('verdict.unsub')}</span>
       </button>
       <button
         class="act undo"
         type="button"
-        aria-label="되돌리기 (Z)"
+        aria-label={t('deck.ariaUndo')}
         disabled={!deck.canUndo}
         onclick={() => void undo()}
       >
         <span class="disc"><Icon name="undo" size={24} /></span>
-        <span class="cap">되돌리기</span>
+        <span class="cap">{t('deck.undo')}</span>
       </button>
       <button
         class="act skip"
         type="button"
-        aria-label="나중에 (위쪽 화살표)"
+        aria-label={t('deck.ariaSkip')}
         disabled={!deck.current}
         onclick={() => commit('up')}
       >
         <span class="disc"><Icon name="clock" size={24} /></span>
-        <span class="cap">나중에</span>
+        <span class="cap">{t('decision.skip')}</span>
       </button>
       <button
         class="act keep primary"
         type="button"
-        aria-label="유지 (오른쪽 화살표)"
+        aria-label={t('deck.ariaKeep')}
         disabled={!deck.current}
         onclick={() => commit('right')}
       >
         <span class="disc"><Icon name="check" size={28} /></span>
-        <span class="cap">유지</span>
+        <span class="cap">{t('verdict.keep')}</span>
       </button>
     </div>
   </div>
@@ -1015,7 +1023,7 @@
       class="side"
       class:dimmed={coach && deck.current}
       class:faded={dragging}
-      aria-label="채널 분석"
+      aria-label={t('deck.analysis')}
     >
       <div class="side-scroll" bind:this={sideEl}>
         {#if deck.current}
@@ -1029,12 +1037,12 @@
 
   <!-- Keyboard hint: mouse/keyboard devices and landscape tablets (CSS decides). -->
   <p class="keys" aria-hidden="true">
-    <span><kbd>←</kbd> 구독 취소</span>
-    <span><kbd>→</kbd> 유지</span>
-    <span><kbd>↑</kbd> 나중에</span>
-    <span><kbd>Z</kbd> 되돌리기</span>
-    <span><kbd>Enter</kbd> 상세</span>
-    <span><kbd>?</kbd> 도움말</span>
+    <span><kbd>←</kbd> {t('verdict.unsub')}</span>
+    <span><kbd>→</kbd> {t('verdict.keep')}</span>
+    <span><kbd>↑</kbd> {t('decision.skip')}</span>
+    <span><kbd>Z</kbd> {t('deck.undo')}</span>
+    <span><kbd>Enter</kbd> {t('deck.detailShort')}</span>
+    <span><kbd>?</kbd> {t('deck.help')}</span>
   </p>
 
   {#if coach && deck.current}
@@ -1055,7 +1063,8 @@
           style:right={roomL ? `${box.vw - box.l + 16}px` : undefined}
           style:top="{ty}px"
         >
-          <Icon name="arrow-left" size={18} class="arrow" /> 구독 취소
+          <Icon name="arrow-left" size={18} class="arrow" />
+          {t('verdict.unsub')}
         </span>
         <span
           class="hint right"
@@ -1064,7 +1073,8 @@
           style:left={roomR ? `${box.r + 16}px` : `${box.r}px`}
           style:top="{ty}px"
         >
-          유지 <Icon name="arrow-right" size={18} class="arrow" />
+          {t('verdict.keep')}
+          <Icon name="arrow-right" size={18} class="arrow" />
         </span>
         <span
           class="hint up"
@@ -1072,7 +1082,8 @@
           style:left="{(box.l + box.r) / 2}px"
           style:top="{box.t}px"
         >
-          <Icon name="arrow-up" size={18} class="arrow" /> 나중에
+          <Icon name="arrow-up" size={18} class="arrow" />
+          {t('decision.skip')}
         </span>
       {/if}
       <div
@@ -1081,43 +1092,43 @@
         class:below={!wide && box !== null && box.l < 340 && box.t < coachPanelH + 76}
         bind:offsetHeight={coachPanelH}
         role="note"
-        aria-label="사용 방법"
+        aria-label={t('deck.howTo')}
       >
-        <h2>카드를 밀어서 정리해요</h2>
+        <h2>{t('deck.coachTitle')}</h2>
         <ul class="legend">
           <li>
             <span class="dir unsub"><Icon name="arrow-left" size={18} class="arrow" /></span>
-            <span><b>구독 취소</b> <span class="muted">왼쪽으로 밀기</span></span>
+            <span>
+              <b>{t('verdict.unsub')}</b> <span class="muted">{t('deck.swipeLeft')}</span>
+            </span>
           </li>
           <li>
             <span class="dir keep"><Icon name="arrow-right" size={18} class="arrow" /></span>
-            <span><b>유지</b> <span class="muted">오른쪽으로 밀기</span></span>
+            <span>
+              <b>{t('verdict.keep')}</b> <span class="muted">{t('deck.swipeRight')}</span>
+            </span>
           </li>
           <li>
             <span class="dir skip"><Icon name="arrow-up" size={18} class="arrow" /></span>
-            <span><b>나중에</b> <span class="muted">위로 밀기</span></span>
+            <span><b>{t('decision.skip')}</b> <span class="muted">{t('deck.swipeUp')}</span></span>
           </li>
           <li>
             <span class="dir tap">
               <Icon name="tap" size={18} class="arrow" />
             </span>
-            <span><b>상세 보기</b> <span class="muted">누르기</span></span>
+            <span><b>{t('deck.showDetail')}</b> <span class="muted">{t('deck.tap')}</span></span>
           </li>
         </ul>
-        <p class="coach-important">
-          왼쪽으로 넘겨도 바로 취소되지 않아요. 다 고른 뒤 결과 화면에서 YouTube 구독을 정리해요.
-        </p>
-        <p class="coach-keys">키보드: ← 구독 취소 · → 유지 · ↑ 나중에 · Enter 상세 · ? 도움말</p>
-        <button class="btn btn-primary coach-ok" type="button" onclick={endCoach}>알겠어요</button>
+        <p class="coach-important">{t('deck.coachImportant')}</p>
+        <p class="coach-keys">{t('deck.coachKeys')}</p>
+        <button class="btn btn-primary coach-ok" type="button" onclick={endCoach}>
+          {t('common.gotIt')}
+        </button>
       </div>
     </div>
   {/if}
 
-  <p id="deck-hint" class="sr-only">
-    누르면 상세 보기. 오른쪽으로 밀면 유지, 왼쪽은 구독 취소, 위는 나중에. 키보드: 오른쪽 화살표
-    유지, 왼쪽 화살표 구독 취소, 위쪽 화살표 나중에, Z로 되돌리기, Enter나 I로 상세 보기, 물음표로
-    단축키 도움말.
-  </p>
+  <p id="deck-hint" class="sr-only">{t('deck.srHint')}</p>
   <p class="sr-only" role="status" aria-live="polite">{announce}</p>
 </section>
 
@@ -1144,19 +1155,19 @@
     onclick={onBackdrop(closeHelp)}
   >
     <div class="modal-inner">
-      <h2 id="keys-title">키보드 단축키</h2>
+      <h2 id="keys-title">{t('deck.keysTitle')}</h2>
       <dl class="keymap">
         {#each KEYS as [k, what] (k)}
           <div>
             <dt><kbd>{k}</kbd></dt>
-            <dd>{what}</dd>
+            <dd>{t(what)}</dd>
           </div>
         {/each}
       </dl>
       <div class="modal-actions">
-        <button class="btn" type="button" onclick={showCoach}>처음 안내 다시 보기</button>
+        <button class="btn" type="button" onclick={showCoach}>{t('deck.replayCoach')}</button>
         <button class="btn btn-primary" type="button" data-autofocus onclick={closeHelp}>
-          닫기
+          {t('common.close')}
         </button>
       </div>
     </div>
@@ -1173,19 +1184,22 @@
     onclick={onBackdrop(keepGoing)}
   >
     <div class="modal-inner">
-      <h2 id="break-title">잠깐 쉬어 갈까요?</h2>
+      <h2 id="break-title">{t('deck.breakTitle')}</h2>
       <div id="break-body">
         <p>
-          이번에 카드 {count(nudge)}장을 정리했어요. 전체 {count(counts.total)}개 중
-          {count(counts.decided)}개 완료, {count(counts.remaining)}개 남았어요. 결정은 자동
-          저장돼요.
+          {t('deck.breakBody', {
+            n: nudge,
+            total: counts.total,
+            decided: counts.decided,
+            remaining: counts.remaining,
+          })}
         </p>
       </div>
       {#if breakAdDue(nudge, ads.config.breakEvery)}<AdSlot placement="deck-break" />{/if}
       <div class="modal-actions">
-        <button class="btn" type="button" onclick={keepGoing}>계속하기</button>
+        <button class="btn" type="button" onclick={keepGoing}>{t('deck.keepGoing')}</button>
         <button class="btn btn-primary" type="button" data-autofocus onclick={takeBreak}>
-          쉬었다 올게요
+          {t('deck.takeBreak')}
         </button>
       </div>
     </div>
@@ -1804,6 +1818,9 @@
     }
     .act.undo .cap,
     .act.skip .cap {
+      display: none;
+    }
+    .long-labels .act.primary .disc {
       display: none;
     }
     /* The disc is only an icon holder here; the whole button is the face. */

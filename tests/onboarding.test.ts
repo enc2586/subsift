@@ -13,7 +13,7 @@ import {
   saveProgress,
   serializeProgress,
   settlePage,
-  sinceKo,
+  since,
   visitStep,
   homeScreenTip,
 } from '../src/lib/onboarding'
@@ -86,13 +86,13 @@ describe('visitStep and isWaiting', () => {
   })
 })
 
-describe('sinceKo', () => {
+describe('since', () => {
   const now = 1_700_000_000_000
   it('says how long ago, coarsely', () => {
-    expect(sinceKo(now - 20_000, now)).toBe('방금')
-    expect(sinceKo(now - 12 * 60_000, now)).toBe('12분 전')
-    expect(sinceKo(now - 3 * 3_600_000, now)).toBe('3시간 전')
-    expect(sinceKo(now - 50 * 3_600_000, now)).toBe('2일 전')
+    expect(since(now - 20_000, now)).toBe('방금')
+    expect(since(now - 12 * 60_000, now)).toBe('12분 전')
+    expect(since(now - 3 * 3_600_000, now)).toBe('3시간 전')
+    expect(since(now - 50 * 3_600_000, now)).toBe('2일 전')
   })
 })
 

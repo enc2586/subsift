@@ -8,11 +8,16 @@
    */
   import type { GuideStep } from '../../lib/onboarding'
   import { pauseWhenHidden } from './motion.svelte'
+  import { locale, t } from '../../lib/i18n.svelte'
 
   let { step, playing = true }: { step: GuideStep; playing?: boolean } = $props()
 
   /** Checkbox tick inside a 14px box whose top-left is (x, y). */
   const tick = (x: number, y: number) => `M${x + 3.5} ${y + 7.2}l2.6 2.6 4.6-5.2`
+
+  /** English labels run longer than Korean; these spots get wider boxes or a fitted length. */
+  const en = $derived(locale() === 'en')
+  const CHOOSE = ['art.subscriptions', 'art.history', 'art.videos', 'art.playlists'] as const
 </script>
 
 {#snippet checkbox(x: number, y: number, cls: string)}
@@ -38,15 +43,15 @@
     {#if step === 'open'}
       <rect class="ph" x="42" y="26" width="236" height="22" rx="11" />
       <text class="mut" x="56" y="41" font-size="10">takeout.google.com</text>
-      <text class="fg" x="42" y="76" font-size="14" font-weight="700">새 내보내기 만들기</text>
+      <text class="fg" x="42" y="76" font-size="14" font-weight="700">{t('art.newExport')}</text>
       <circle class="avatar" cx="262" cy="71" r="10" />
       <circle class="mark open-acct" cx="262" cy="71" r="15" />
-      <text class="mut" x="42" y="95" font-size="10">포함할 데이터 선택</text>
+      <text class="mut" x="42" y="95" font-size="10">{t('art.selectData')}</text>
       <line class="hair" x1="42" x2="278" y1="108" y2="108" />
       <rect class="mark-box open-row" x="36" y="112" width="248" height="30" rx="8" />
       {@render checkbox(46, 120, 'lit')}
       <text class="fg" x="70" y="131" font-size="11.5" font-weight="600">
-        YouTube 및 YouTube Music
+        {t('art.youtube')}
       </text>
       <line class="hair" x1="42" x2="278" y1="146" y2="146" />
       <g class="dim">
@@ -58,34 +63,58 @@
       </g>
       {@render finger('tap-open')}
     {:else if step === 'choose'}
-      <text class="fg" x="42" y="42" font-size="13" font-weight="700">콘텐츠 옵션</text>
-      <text class="mut" x="42" y="58" font-size="10">YouTube 및 YouTube Music</text>
-      <text class="link choose-clear" x="42" y="82" font-size="10.5" font-weight="600">
-        모두 선택 해제
+      <text class="fg" x="42" y="42" font-size="13" font-weight="700">
+        {t('art.contentOptions')}
       </text>
-      {#each ['구독정보', '기록', '동영상', '재생목록'] as label, i (label)}
+      <text class="mut" x="42" y="58" font-size="10">{t('art.youtube')}</text>
+      <text class="link choose-clear" x="42" y="82" font-size="10.5" font-weight="600">
+        {t('art.deselectAll')}
+      </text>
+      {#each CHOOSE as label, i (label)}
         {@const y = 94 + i * 24}
         {@render checkbox(42, y + 4, i === 0 ? 'keep' : i === 1 ? 'keep2' : 'drop')}
         <text class="fg" x="66" y={y + 15} font-size="11" font-weight={i < 2 ? 600 : 400}>
-          {label}
+          {t(label)}
         </text>
       {/each}
-      <text class="link" x="186" y="207" font-size="11" font-weight="600">취소</text>
+      <text class="link" x="209" y="207" font-size="11" font-weight="600" text-anchor="end">
+        {t('art.cancel')}
+      </text>
       <g class="press choose-ok">
         <rect class="btn" x="222" y="192" width="56" height="22" rx="6" />
-        <text class="btn-label" x="250" y="207" font-size="11" text-anchor="middle">확인</text>
+        <text class="btn-label" x="250" y="207" font-size="11" text-anchor="middle">
+          {t('art.ok')}
+        </text>
       </g>
       {@render finger('tap-choose')}
     {:else if step === 'format'}
       {@render checkbox(42, 30, '')}
       <text class="fg" x="64" y="41" font-size="11.5" font-weight="600">
-        YouTube 및 YouTube Music
+        {t('art.youtube')}
       </text>
-      <rect class="chip-btn" x="64" y="54" width="70" height="24" rx="6" />
-      <text class="link" x="99" y="70" font-size="10" text-anchor="middle">여러 형식</text>
-      <rect class="chip-btn" x="140" y="54" width="138" height="24" rx="6" />
-      <text class="link" x="209" y="70" font-size="10" text-anchor="middle">
-        모든 YouTube 데이터 포함됨
+      <rect class="chip-btn" x="64" y="54" width={en ? 86 : 70} height="24" rx="6" />
+      <text
+        class="link"
+        x={en ? 107 : 99}
+        y="70"
+        font-size={en ? 9.5 : 10}
+        text-anchor="middle"
+        textLength={en ? 76 : undefined}
+        lengthAdjust="spacingAndGlyphs"
+      >
+        {t('art.multipleFormats')}
+      </text>
+      <rect class="chip-btn" x={en ? 156 : 140} y="54" width={en ? 122 : 138} height="24" rx="6" />
+      <text
+        class="link"
+        x={en ? 217 : 209}
+        y="70"
+        font-size={en ? 9.5 : 10}
+        text-anchor="middle"
+        textLength={en ? 112 : undefined}
+        lengthAdjust="spacingAndGlyphs"
+      >
+        {t('art.allData')}
       </text>
       <g class="dim">
         <line class="hair" x1="42" x2="278" y1="94" y2="94" />
@@ -98,28 +127,32 @@
       <g class="sheet format-sheet">
         <rect class="scrim" x="28" y="14" width="264" height="240" rx="16" />
         <rect class="dialog" x="48" y="92" width="224" height="122" rx="12" />
-        <text class="fg" x="64" y="116" font-size="12" font-weight="700">여러 형식</text>
-        <text class="fg" x="64" y="147" font-size="11">기록</text>
+        <text class="fg" x="64" y="116" font-size="12" font-weight="700">
+          {t('art.multipleFormats')}
+        </text>
+        <text class="fg" x="64" y="147" font-size="11">{t('art.history')}</text>
         <rect class="select" x="166" y="132" width="90" height="22" rx="6" />
         <text class="fg format-html" x="176" y="147" font-size="10.5">HTML</text>
         <text class="fg format-json" x="176" y="147" font-size="10.5" font-weight="600">JSON</text>
         <path class="caret" d="M238 141l4 4 4-4" />
         <g class="press format-ok">
           <rect class="btn" x="214" y="180" width="42" height="22" rx="6" />
-          <text class="btn-label" x="235" y="195" font-size="11" text-anchor="middle">확인</text>
+          <text class="btn-label" x="235" y="195" font-size="11" text-anchor="middle">
+            {t('art.ok')}
+          </text>
         </g>
       </g>
       {@render finger('tap-format')}
     {:else if step === 'create'}
-      <text class="mut" x="42" y="38" font-size="9.5">전송 방법</text>
-      <text class="fg" x="42" y="54" font-size="11">이메일로 다운로드 링크 전송</text>
-      <text class="mut" x="42" y="78" font-size="9.5">빈도</text>
+      <text class="mut" x="42" y="38" font-size="9.5">{t('art.destination')}</text>
+      <text class="fg" x="42" y="54" font-size="11">{t('art.sendLink')}</text>
+      <text class="mut" x="42" y="78" font-size="9.5">{t('art.frequency')}</text>
       <circle class="radio" cx="49" cy="93" r="6" />
       <circle class="radio-on" cx="49" cy="93" r="3" />
-      <text class="fg" x="62" y="97" font-size="11" font-weight="600">한 번 내보내기</text>
+      <text class="fg" x="62" y="97" font-size="11" font-weight="600">{t('art.exportOnce')}</text>
       <circle class="radio" cx="49" cy="113" r="6" />
-      <text class="mut" x="62" y="117" font-size="11">2개월마다 1년간</text>
-      <text class="mut" x="42" y="142" font-size="9.5">파일 형식 및 크기</text>
+      <text class="mut" x="62" y="117" font-size="11">{t('art.everyTwoMonths')}</text>
+      <text class="mut" x="42" y="142" font-size="9.5">{t('art.fileType')}</text>
       <rect class="select" x="42" y="150" width="62" height="22" rx="6" />
       <text class="fg" x="52" y="165" font-size="10.5" font-weight="600">.zip</text>
       <path class="caret" d="M88 159l4 4 4-4" />
@@ -129,24 +162,22 @@
       <g class="press create-go">
         <rect class="btn create-btn" x="160" y="188" width="118" height="26" rx="6" />
         <text class="btn-label create-label" x="219" y="205" font-size="11" text-anchor="middle">
-          내보내기 생성
+          {t('art.createExport')}
         </text>
         <rect class="chip-btn create-busy" x="160" y="188" width="118" height="26" rx="6" />
         <text class="mut create-busy" x="219" y="205" font-size="10.5" text-anchor="middle">
-          내보내기 진행 중…
+          {t('art.inProgress')}
         </text>
       </g>
       {@render finger('tap-create')}
     {:else}
       <g class="email-inbox">
-        <text class="fg" x="42" y="42" font-size="13" font-weight="700">받은편지함</text>
+        <text class="fg" x="42" y="42" font-size="13" font-weight="700">{t('art.inbox')}</text>
         <g class="email-new">
           <rect class="mark-box lit-row" x="34" y="54" width="252" height="40" rx="8" />
           <circle class="avatar" cx="54" cy="74" r="10" />
           <text class="fg" x="72" y="70" font-size="10.5" font-weight="700">Google</text>
-          <text class="fg" x="72" y="85" font-size="9.5">
-            Google 데이터를 다운로드할 수 있습니다
-          </text>
+          <text class="fg" x="72" y="85" font-size="9.5">{t('art.ready')}</text>
         </g>
         <g class="dim email-rest">
           {#each [0, 1, 2] as i (i)}
@@ -160,23 +191,31 @@
       </g>
       <g class="email-open">
         <rect class="scr-fill" x="29" y="15" width="262" height="238" rx="15" />
-        <text class="fg" x="42" y="44" font-size="12" font-weight="700">
-          Google 데이터를 다운로드할 수 있습니다
+        <text
+          class="fg"
+          x="42"
+          y="44"
+          font-size={en ? 11 : 12}
+          font-weight="700"
+          textLength={en ? 226 : undefined}
+          lengthAdjust="spacingAndGlyphs"
+        >
+          {t('art.ready')}
         </text>
         <rect class="ph" x="42" y="62" width="220" height="7" rx="3.5" />
         <rect class="ph" x="42" y="76" width="188" height="7" rx="3.5" />
         <rect class="ph" x="42" y="90" width="204" height="7" rx="3.5" />
         <g class="press email-btn">
-          <rect class="btn" x="42" y="110" width="96" height="26" rx="6" />
-          <text class="btn-label" x="90" y="127" font-size="11" text-anchor="middle">
-            파일 다운로드
+          <rect class="btn" x="42" y="110" width={en ? 116 : 96} height="26" rx="6" />
+          <text class="btn-label" x={en ? 100 : 90} y="127" font-size="11" text-anchor="middle">
+            {t('art.download')}
           </text>
         </g>
         <g class="email-done">
           <rect class="ph" x="42" y="176" width="236" height="34" rx="9" />
           <path class="dl" d="M58 186v10m-4-4 4 4 4-4m-8 7h8" />
           <text class="fg" x="74" y="191" font-size="10" font-weight="600">takeout-….zip</text>
-          <text class="mut" x="74" y="204" font-size="9">다운로드 완료 · 내 파일 › 다운로드</text>
+          <text class="mut" x="74" y="204" font-size="9">{t('art.downloaded')}</text>
         </g>
       </g>
       {@render finger('tap-email')}

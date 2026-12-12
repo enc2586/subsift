@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { monthLabel, PASSION_MIN } from '../lib/assess'
+  import { PASSION_MIN } from '../lib/assess'
   import type { Assessment } from '../lib/assess'
-  import { count, formatDuration, shortDuration } from '../lib/format'
+  import { l, t } from '../lib/i18n.svelte'
   import type { MonthlyHistory } from '../lib/types'
 
   interface Props {
@@ -67,19 +67,33 @@
     }
     return out
   })
-  const label = $derived(
-    time
-      ? `${monthLabel(history.start)}부터 월별 시청 시간(영상 길이 합계). 숏폼 ` +
-          `${formatDuration(time.short)}, 롱폼 ${formatDuration(time.long)}. 가장 오래 본 달 ` +
-          `${monthLabel(time.peak.month)} ${formatDuration(time.peak.sec)}.`
-      : max === 0
-        ? `${monthLabel(history.start)}부터 시청 기록이 없어요`
-        : `${monthLabel(history.start)}부터 월별 시청. 가장 많이 본 달 ` +
-          `${peak ? `${monthLabel(peak.month)} ${count(peak.count)}회` : '없음'}. ` +
-          (passion
-            ? `월 ${PASSION_MIN}회 이상 본 달 ${passion.months}개, 마지막 ${monthLabel(passion.to)}.`
-            : `월 ${PASSION_MIN}회 이상 본 달이 없어요.`),
-  )
+  const label = $derived.by(() => {
+    const { month, duration } = l()
+    const from = month(history.start)
+    if (time)
+      return t('timeline.timeLabel', {
+        from,
+        short: duration(time.short),
+        long: duration(time.long),
+        peak: month(time.peak.month),
+        peakTime: duration(time.peak.sec),
+      })
+    if (max === 0) return t('timeline.empty', { from })
+    const head = t('timeline.countLabel', {
+      from,
+      peak: peak
+        ? t('timeline.peakValue', { month: month(peak.month), n: peak.count })
+        : t('tile.never'),
+    })
+    const tail = passion
+      ? t('timeline.passionLabel', {
+          min: PASSION_MIN,
+          n: passion.months,
+          month: month(passion.to),
+        })
+      : t('timeline.noPassionLabel', { min: PASSION_MIN })
+    return `${head} ${tail}`
+  })
 </script>
 
 <figure class="timeline">
@@ -123,19 +137,32 @@
     <figcaption>
       {#if time}
         <!-- The passion line counts watches, so it stays out of the watch-time chart. -->
-        <span><i class="key short"></i>숏폼</span>
-        <span><i class="key long"></i>롱폼</span>
-        <span>최고 {monthLabel(time.peak.month)} {shortDuration(time.peak.sec)}</span>
+        <span><i class="key short"></i>{t('common.shorts')}</span>
+        <span><i class="key long"></i>{t('common.longForm')}</span>
+        <span>
+          {t('timeline.best', {
+            month: l().month(time.peak.month),
+            value: l().shortDuration(time.peak.sec),
+          })}
+        </span>
       {:else}
         {#if peak}
-          <span><i class="key peak"></i>최고 {monthLabel(peak.month)} {count(peak.count)}회</span>
+          <span>
+            <i class="key peak"></i>{t('timeline.best', {
+              month: l().month(peak.month),
+              value: t('unit.watches', { n: peak.count }),
+            })}
+          </span>
         {/if}
         {#if passion}
           <span>
-            <i class="key hot"></i>월 {PASSION_MIN}회↑ 마지막 {monthLabel(passion.to)}
+            <i class="key hot"></i>{t('timeline.passionKey', {
+              min: PASSION_MIN,
+              month: l().month(passion.to),
+            })}
           </span>
         {:else if max > 0}
-          <span>월 {PASSION_MIN}회 넘게 본 달이 없어요</span>
+          <span>{t('timeline.noPassion', { min: PASSION_MIN })}</span>
         {/if}
       {/if}
     </figcaption>

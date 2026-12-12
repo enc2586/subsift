@@ -9,6 +9,7 @@
 // the sizes in the local header, and for data-descriptor entries only accepts a descriptor whose
 // compressed-size field equals the number of bytes actually seen.
 import { Gunzip, inflateSync } from 'fflate'
+import { LocalizedError, msg } from './i18n/msg'
 
 export type ArchiveFormat = 'zip' | 'tar' | 'gzip'
 
@@ -39,8 +40,8 @@ export interface WalkOptions {
 
 export type KeepFn = (path: string, size: number | undefined) => boolean
 
-export const MSG_TRUNCATED = '압축 파일이 손상됐거나 중간에 잘렸어요.'
-export const MSG_UNKNOWN_FORMAT = '지원하지 않는 압축 형식이에요. (.zip, .tgz, .tar만 지원)'
+/** Thrown for a cut-off or damaged archive. */
+const truncated = () => new LocalizedError(msg('archive.truncated'))
 
 // ── Byte source ──────────────────────────────────────────────────────────
 
@@ -113,7 +114,7 @@ class ByteSource {
   async readInto(dst: Uint8Array): Promise<void> {
     let o = 0
     while (o < dst.length) {
-      if (this.qBytes === 0 && !(await this.pull())) throw new Error(MSG_TRUNCATED)
+      if (this.qBytes === 0 && !(await this.pull())) throw truncated()
       const c = this.q[0]
       const take = Math.min(c.length, dst.length - o)
       dst.set(c.subarray(0, take), o)
@@ -132,7 +133,7 @@ class ByteSource {
   /** Discard n bytes without keeping them. */
   async skip(n: number): Promise<void> {
     while (n > 0) {
-      if (this.qBytes === 0 && !(await this.pull())) throw new Error(MSG_TRUNCATED)
+      if (this.qBytes === 0 && !(await this.pull())) throw truncated()
       const take = Math.min(this.qBytes, n)
       this.drop(take)
       n -= take
@@ -295,7 +296,7 @@ async function* walkTar(
 
   for (;;) {
     if (!(await src.ensure(512))) {
-      if (src.buffered > 0) throw new Error(MSG_TRUNCATED)
+      if (src.buffered > 0) throw truncated()
       return
     }
     const h = await src.read(512)
@@ -306,12 +307,12 @@ async function* walkTar(
     }
     if (!tarChecksumOk(h)) {
       if (sawEnd) return // trailing junk after the end-of-archive marker
-      throw new Error(MSG_TRUNCATED)
+      throw truncated()
     }
 
     const type = h[156] === 0 ? '0' : String.fromCharCode(h[156])
     let size = parseTarNumber(h, 124, 12)
-    if (size < 0) throw new Error(MSG_TRUNCATED)
+    if (size < 0) throw truncated()
 
     if (type === 'x' || type === 'g') {
       const recs = parsePaxRecords(await src.read(size))
@@ -479,7 +480,7 @@ async function readUntilDescriptor(
       src.unshift(buf.subarray(i + descLen))
       return { parts, csize, usize }
     }
-    if (eof) throw new Error(MSG_TRUNCATED)
+    if (eof) throw truncated()
     const cut = unresolved === -1 ? buf.length : unresolved
     if (collect && cut > 0) parts.push(buf.slice(0, cut))
     consumed += cut
@@ -512,7 +513,7 @@ async function* walkZip(
       continue
     }
     if (sig === SIG_CENTRAL || sig === SIG_END || sig === SIG_END64 || sig === SIG_END64_LOC) return
-    if (sig !== SIG_LOCAL) throw new Error(MSG_TRUNCATED)
+    if (sig !== SIG_LOCAL) throw truncated()
 
     const h = await src.read(30)
     const flags = u16(h, 6)
@@ -616,7 +617,7 @@ function counted(
 
 /**
  * Walk a .zip / .tar / .tgz stream and yield the entries `keep` accepts, fully buffered.
- * Rejected entries are skipped without being buffered. Throws MSG_UNKNOWN_FORMAT when the
+ * Rejected entries are skipped without being buffered. Throws `archive.unknownFormat` when the
  * stream is not an archive (use sniffFormat first for loose files).
  */
 export async function* walkArchive(
@@ -638,7 +639,7 @@ export async function* walkArchive(
     }
     if (format === 'tar') yield* walkTar(src, keep, opts)
     else if (format === 'zip') yield* walkZip(src, keep, opts)
-    else throw new Error(MSG_UNKNOWN_FORMAT)
+    else throw new LocalizedError(msg('archive.unknownFormat'))
   } finally {
     for (const s of sources.reverse()) s.cancel()
   }

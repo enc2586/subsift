@@ -4,11 +4,12 @@
    * back button (top-left, always the way out) in a translucent bar that stays on top.
    */
   import Icon from './Icon.svelte'
+  import { t } from '../lib/i18n.svelte'
   let {
     title,
     subtitle = '',
     back,
-    backLabel = '뒤로',
+    backLabel,
   }: {
     title: string
     subtitle?: string
@@ -21,7 +22,7 @@
   <div class="bar material">
     <button class="back" type="button" onclick={back}>
       <Icon name="chevron-left" />
-      {backLabel}
+      {backLabel ?? t('common.back')}
     </button>
   </div>
 {/if}

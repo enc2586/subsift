@@ -6,14 +6,16 @@
    */
   import Icon from '../Icon.svelte'
   import { hueOf } from '../../lib/format'
+  import { t } from '../../lib/i18n.svelte'
+  import type { PlainKey } from '../../lib/i18n.svelte'
   import { pauseWhenHidden, reducedMotion } from './motion.svelte'
 
   interface DemoCard {
-    title: string
+    title: PlainKey
     verdict: 'keep' | 'unsub'
-    year: string
-    last: string
-    total: string
+    year: number
+    last: () => string
+    total: number
     /** Watches per month, oldest first (a tiny bar chart, like the card's). */
     months: number[]
   }
@@ -21,51 +23,52 @@
   /** Made-up channels; a keep and an unsubscribe in turn so the loop alternates sides. */
   const CARDS: DemoCard[] = [
     {
-      title: '주말 요리 연구소',
+      title: 'demo.channel1',
       verdict: 'keep',
-      year: '48회',
-      last: '3일 전',
-      total: '212회',
+      year: 48,
+      last: () => t('time.daysAgo', { n: 3 }),
+      total: 212,
       months: [3, 5, 2, 4, 6, 3, 5, 7, 4, 6, 5, 8],
     },
     {
-      title: '옛날 게임 리뷰',
+      title: 'demo.channel2',
       verdict: 'unsub',
-      year: '0회',
-      last: '2년 전',
-      total: '6회',
+      year: 0,
+      last: () => t('time.yearsAgo', { n: 2 }),
+      total: 6,
       months: [4, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     },
     {
-      title: '하루 10분 영어',
+      title: 'demo.channel3',
       verdict: 'keep',
-      year: '31회',
-      last: '어제',
-      total: '97회',
+      year: 31,
+      last: () => t('time.yesterday'),
+      total: 97,
       months: [1, 2, 2, 3, 2, 4, 3, 2, 4, 3, 2, 3],
     },
     {
-      title: '새벽 코딩 라이브',
+      title: 'demo.channel4',
       verdict: 'unsub',
-      year: '1회',
-      last: '11개월 전',
-      total: '2회',
+      year: 1,
+      last: () => t('time.monthsAgo', { n: 11 }),
+      total: 2,
       months: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     },
   ]
-  const CHIP = { keep: '유지 추천', unsub: '구독 취소 추천' }
-  const WASH = { keep: '유지', unsub: '구독 취소' }
+  const CHIP = { keep: 'card.recommendKeep', unsub: 'card.recommendUnsub' } as const
+  const WASH = { keep: 'verdict.keep', unsub: 'verdict.unsub' } as const
 </script>
 
 <div class="demo" aria-hidden="true">
   <div class="stage" class:still={reducedMotion.current} {@attach pauseWhenHidden}>
     {#each CARDS as c, i (c.title)}
+      {@const title = t(c.title)}
       <div class="card" style:--lag={(4 - i) % 4} style:--dir={c.verdict === 'keep' ? 1 : -1}>
         <div class="head">
-          <span class="avatar" style:--hue={hueOf(c.title)}>{c.title[0]}</span>
+          <span class="avatar" style:--hue={hueOf(c.title)}>{title[0]}</span>
           <div class="who">
-            <span class="title">{c.title}</span>
-            <span class="badge badge-{c.verdict}">{CHIP[c.verdict]}</span>
+            <span class="title">{title}</span>
+            <span class="badge badge-{c.verdict}">{t(CHIP[c.verdict])}</span>
           </div>
         </div>
         <div class="bars">
@@ -75,28 +78,28 @@
         </div>
         <dl class="stats">
           <div>
-            <dt>1년 시청</dt>
-            <dd>{c.year}</dd>
+            <dt>{t('demo.year')}</dt>
+            <dd>{t('unit.watches', { n: c.year })}</dd>
           </div>
           <div>
-            <dt>마지막 시청</dt>
-            <dd>{c.last}</dd>
+            <dt>{t('tile.last')}</dt>
+            <dd>{c.last()}</dd>
           </div>
           <div>
-            <dt>전체</dt>
-            <dd>{c.total}</dd>
+            <dt>{t('hl.total')}</dt>
+            <dd>{t('unit.watches', { n: c.total })}</dd>
           </div>
         </dl>
         <span class="wash {c.verdict}">
           <Icon name={c.verdict === 'keep' ? 'check' : 'x'} size={28} />
-          <span>{WASH[c.verdict]}</span>
+          <span>{t(WASH[c.verdict])}</span>
         </span>
       </div>
     {/each}
   </div>
   <p class="legend small muted">
-    <span><Icon name="arrow-left" size={14} /> 구독 취소</span>
-    <span>유지 <Icon name="arrow-right" size={14} /></span>
+    <span><Icon name="arrow-left" size={14} /> {t('verdict.unsub')}</span>
+    <span>{t('verdict.keep')} <Icon name="arrow-right" size={14} /></span>
   </p>
 </div>
 

@@ -4,6 +4,8 @@
  * DOM-free and IndexedDB-free so it runs in Node tests; persistence is in cloud-sync.svelte.ts.
  */
 import type { ChannelEnrichment } from './analysis'
+import { msg } from './i18n/msg'
+import type { Msg } from './i18n/msg'
 import {
   ADS_OFF,
   CHANNEL_ID_RE,
@@ -104,7 +106,7 @@ async function post<T>(path: string, ids: string[], fetchFn: FetchFn, signal?: A
     })
   } catch (e) {
     if (signal?.aborted) throw e
-    throw new CloudError('unavailable', '네트워크 오류')
+    throw new CloudError('unavailable', 'network error')
   }
   let body: unknown = null
   try {
@@ -295,14 +297,14 @@ export async function runLookups(
   return out
 }
 
-/** Korean status line for a stopped run. */
-export function cloudErrorMessage(code: CloudErrorCode): string {
+/** Status line for a stopped run. */
+export function cloudErrorMessage(code: CloudErrorCode): Msg {
   switch (code) {
     case 'quota':
-      return '오늘 조회할 수 있는 양을 다 썼어요. 내일 이어서 받아요'
+      return msg('cloud.quota')
     case 'rate_limited':
-      return '요청이 많아 잠시 쉬었다가 이어서 받아요'
+      return msg('cloud.rateLimited')
     case 'unavailable':
-      return '채널 정보를 지금은 받을 수 없어요. 통계는 그대로 볼 수 있어요'
+      return msg('cloud.unavailable')
   }
 }

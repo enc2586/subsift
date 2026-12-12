@@ -1,4 +1,5 @@
 import type { Progress } from './parse-files'
+import { LocalizedError } from './i18n/msg'
 import type { DoneMessage, ParseRequest, WorkerResponse } from '../workers/messages'
 
 export function parseInWorker(
@@ -19,7 +20,7 @@ export function parseInWorker(
         resolve(m)
       } else {
         finish()
-        reject(new Error(m.message))
+        reject(m.msg ? new LocalizedError(m.msg) : new Error(m.message))
       }
     }
     worker.onerror = (ev) => {

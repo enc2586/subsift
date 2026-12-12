@@ -9,6 +9,7 @@
  * from other devices only through `tailscale serve` (tailnet only). It never leaves the machine.
  */
 import type { HistoryFormat } from './parse-files'
+import type { Msg } from './i18n/msg'
 import type { ParseCounts, Subscription, WatchEvent } from './types'
 
 export const ANALYSIS_VERSION = 1
@@ -86,8 +87,11 @@ export interface EnrichmentStatus {
   pendingVideos: number
   /** Quota units spent today (Pacific time day, like the API quota). */
   unitsUsedToday: number
-  /** Korean message for the UI, e.g. quota exceeded or invalid key. */
-  error?: string
+  /**
+   * Message for the UI, e.g. quota exceeded or invalid key: Korean text from the local server, a
+   * catalog message in hosted mode.
+   */
+  error?: string | Msg
 }
 
 export interface Analysis {
@@ -103,7 +107,8 @@ export interface Analysis {
   historyFormat: HistoryFormat
   counts: ParseCounts
   sources: { history: string | null; subscriptions: string | null }
-  notes: string[]
+  /** Catalog messages (older analysis files have plain Korean strings). */
+  notes: (Msg | string)[]
   includeMusic: boolean
   subscriptions: Subscription[]
   events: WatchEvent[]
