@@ -20,6 +20,8 @@ export interface Reason {
   /** Points: > 0 speaks for keeping, < 0 for unsubscribing, 0 = context only. */
   points: number
   text: string
+  /** Always shown on the card, above the other reasons. */
+  pinned?: boolean
 }
 
 /** A run of months, as month keys (`year * 12 + month0`). */
@@ -72,7 +74,10 @@ export const CARD_REASONS = 3
 
 /** The reasons shown on the card: the strongest non-neutral ones. */
 export function cardReasons(a: Assessment): Reason[] {
-  return a.reasons.filter((r) => r.points !== 0).slice(0, CARD_REASONS)
+  return a.reasons
+    .filter((r) => r.points !== 0)
+    .sort((x, y) => Number(!!y.pinned) - Number(!!x.pinned))
+    .slice(0, CARD_REASONS)
 }
 
 export const monthLabel = (k: number): string => `${Math.floor(k / 12)}년 ${(k % 12) + 1}월`
@@ -133,7 +138,8 @@ export function assess(
   const s = r.stats
   const a = r.activity
   const reasons: Reason[] = []
-  const add = (points: number, text: string) => reasons.push({ points, text })
+  const add = (points: number, text: string, pinned?: boolean) =>
+    reasons.push({ points, text, ...(pinned ? { pinned } : {}) })
 
   const peak = peakOf(s.history)
   const passion = passionOf(s.history)
@@ -144,15 +150,15 @@ export function assess(
   if (s.totalWatches === 0) {
     add(-4, '시청 기록에 이 채널 영상이 없어요')
   } else if (s.lastWatchedAt !== null && s.lastWatchedAt < now - t.staleDays * DAY) {
-    add(-3, `마지막 시청 ${relativeKo(s.lastWatchedAt, now)} (기준 ${count(t.staleDays)}일)`)
+    add(-3, `마지막 시청 ${relativeKo(s.lastWatchedAt, now)}`)
   } else {
     if (s.watches90d >= t.frequent90d) {
-      add(2, `최근 90일 ${count(s.watches90d)}회 시청 (기준 ${t.frequent90d}회 이상)`)
+      add(2, `최근 90일 ${count(s.watches90d)}회 시청`)
     } else if (s.watches90d === 0) {
       add(-1, '최근 90일 시청 0회')
     }
     if (s.watches365d >= 1 && s.watches365d <= t.rareMax) {
-      add(-1, `최근 1년 ${count(s.watches365d)}회뿐 (기준 ${t.rareMax}회 이하)`)
+      add(-1, `최근 1년 시청 ${count(s.watches365d)}회뿐`)
     }
     const top = subCount > 0 ? Math.ceil(subCount * t.frequentTopRatio) : 0
     if (s.watches365d > 0 && top > 0 && s.rank365d <= top) {
@@ -199,7 +205,7 @@ export function assess(
   // The channel side.
   if (a) {
     const inactive = a.lastUploadAt === null || a.lastUploadAt < a.asOf - t.staleDays * DAY
-    if (a.lastUploadAt === null) add(-2, '채널에 공개 영상이 없어요')
+    if (a.lastUploadAt === null) add(-2, '공개 영상이 없어 활동을 멈춘 채널 같아요', true)
     else if (inactive) add(-2, `채널 마지막 업로드 ${relativeKo(a.lastUploadAt, a.asOf)}`)
     if (!inactive && a.recentTotal !== undefined && a.recentTotal >= 3) {
       const w = a.recentWatched ?? 0

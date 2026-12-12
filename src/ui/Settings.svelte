@@ -41,6 +41,7 @@
   let loaded = $state(false)
   let sortMode = $state<SortMode>('suggestion')
   let includeMusic = $state(false)
+  let haptics = $state(DEFAULT_SETTINGS.haptics)
   let breakEvery = $state(DEFAULT_SETTINGS.breakEvery)
   let staleDays = $state(DEFAULT_THRESHOLDS.staleDays)
   let rareMax = $state(DEFAULT_THRESHOLDS.rareMax)
@@ -65,6 +66,7 @@
       sortMode = s.sortMode
       includeMusic = s.includeMusic
       breakEvery = s.breakEvery
+      haptics = s.haptics
       apiKey = s.apiKey
       oauthClientId = s.oauthClientId
       fill(s.thresholds)
@@ -116,6 +118,15 @@
       await putSettings({ ...s, breakEvery })
       toast =
         breakEvery > 0 ? `${breakEvery}장마다 쉬어 가기를 알려 드려요` : '쉬어 가기 알림을 껐어요'
+    } catch {
+      toast = '저장하지 못했어요'
+    }
+  }
+
+  async function changeHaptics() {
+    try {
+      const s = await getSettings()
+      await putSettings({ ...s, haptics })
     } catch {
       toast = '저장하지 못했어요'
     }
@@ -268,6 +279,26 @@
       </li>
     </ul>
     <p class="note">정한 장수를 정리했거나 20분이 지나면 알려 줘요.</p>
+  </section>
+
+  <section class="section">
+    <h2 class="section-title">진동</h2>
+    <ul class="list">
+      <li>
+        <label>
+          <span>카드 넘길 때 진동</span>
+          <input
+            class="switch"
+            type="checkbox"
+            role="switch"
+            bind:checked={haptics}
+            onchange={changeHaptics}
+            disabled={!loaded}
+          />
+        </label>
+      </li>
+    </ul>
+    <p class="note">진동을 지원하는 기기에서만 울려요. iPhone은 지원하지 않아요.</p>
   </section>
 
   <section class="section">

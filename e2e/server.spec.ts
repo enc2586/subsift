@@ -223,7 +223,7 @@ test('server analysis is imported automatically and enriches the cards', async (
   await expect(top.locator('.title')).toHaveText('채널 B')
   await expect(top).toContainText('채널 활동 중단')
   // Recommendation with numeric reasons.
-  await expect(top.locator('.verdict')).toHaveText('구독 취소')
+  await expect(top.locator('.verdict')).toHaveText('구독 취소 추천')
   await expect(top.locator('.why')).toContainText('채널 마지막 업로드 2년 전')
   // Period tiles with watch time, and the channel's last upload.
   await expect(top.locator('.tiles')).toContainText('1시간')
@@ -247,7 +247,7 @@ test('server analysis is imported automatically and enriches the cards', async (
   await expect(top).toContainText('@channel-a')
   await expect(top).toContainText('구독자 4.3천명')
   await expect(top.locator('.tiles')).toContainText('1.3시간')
-  await expect(top.locator('.verdict')).toHaveText('유지')
+  await expect(top.locator('.verdict')).toHaveText('유지 추천')
   // Newest uploads: views, relative date, length. Hidden on short cards, never clipped.
   const uploads = top.locator('.uploads')
   await expect(uploads).toContainText('최근 영상 하나')

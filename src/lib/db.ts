@@ -45,6 +45,8 @@ export interface Settings {
   shuffleSeed: number
   /** Deck break nudge every n decisions in a session (also after a long stretch); 0 = off. */
   breakEvery: number
+  /** A short vibration when a card is decided (devices that support it). */
+  haptics: boolean
   /** The deck's first-run swipe guide was dismissed (or a first decision was made). */
   onboarded: boolean
 }
@@ -57,6 +59,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sortMode: 'suggestion',
   shuffleSeed: 0,
   breakEvery: 50,
+  haptics: true,
   onboarded: false,
 }
 

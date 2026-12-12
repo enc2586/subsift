@@ -33,6 +33,10 @@
   --accent-fg: #ffffff;
   --ring: color-mix(in srgb, var(--accent) 55%, transparent);
 
+  /* Video formats: chips and charts */
+  --short: #7c3aed;
+  --long: var(--accent);
+
   /* Decisions */
   --keep: #16a34a;
   --unsub: #dc2626;
@@ -71,6 +75,7 @@
     --primary-fg: #18181b;
     --accent: #5b8def;
     --accent-fg: #0b0f19;
+    --short: #a78bfa;
     --keep: #22c55e;
     --unsub: #f05252;
     --skip: #f59e0b;
@@ -353,6 +358,14 @@ p {
 .badge-skip {
   color: var(--skip);
   background: color-mix(in srgb, var(--skip) 14%, transparent);
+}
+.badge-short {
+  color: var(--short);
+  background: color-mix(in srgb, var(--short) 12%, transparent);
+}
+.badge-long {
+  color: var(--long);
+  background: color-mix(in srgb, var(--long) 12%, transparent);
 }
 
 /* ---- Form controls ---- */

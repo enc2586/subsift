@@ -11,6 +11,7 @@ Subsift 화면을 만들거나 고칠 때 따르는 기준이다. 시각 언어�
 | `--border` `--border-strong`                             | 구분선(hairline), 입력·버튼 테두리                           |
 | `--primary` `--primary-fg`                               | 주 동작 버튼(라이트는 거의 검정, 다크는 거의 흰색)           |
 | `--accent` `--accent-fg` `--ring`                        | 링크, 포커스, 차트, 뒤로 버튼                                |
+| `--short` `--long` | 숏폼·롱폼 구분(칩, 비율 막대). `--long`은 `--accent`와 같다 |
 | `--keep` `--unsub` `--skip`                              | 결정 색. 결정과 직접 관련된 곳(스와이프, 결정 버튼)에만 쓴다 |
 | `--keep-fg` `--unsub-fg` | 결정 색으로 채운 면 위의 아이콘·글자. 덱의 `유지`·`구독 취소` 버튼은 채운 원이다 |
 | `--material` `--scrim`                                   | 떠 있는 반투명 막(`.material`), 모달 뒤 어둡게               |
@@ -27,7 +28,7 @@ Subsift 화면을 만들거나 고칠 때 따르는 기준이다. 시각 언어�
 - `.panel` 카드. **카드 안에 카드를 넣지 않는다.** 안쪽 구획은 구분선이나 여백으로 나눈다.
 - `.list` 인셋 그룹 리스트(iOS 설정). 행은 `li`, 행 전체가 버튼·링크면 `.row-action`, 끝의 꺾쇠는 `.chevron`.
 - `.btn` 기본(outline), `.btn-primary`, `.btn-secondary`, `.btn-ghost`, `.btn-danger`(빨간 글자), `.btn-destructive`(빨간 면), `.btn-block`, `.btn-icon`
-- `.badge` + `.badge-keep` / `.badge-unsub` / `.badge-skip`
+- `.badge` + `.badge-keep` / `.badge-unsub` / `.badge-skip` / `.badge-short` / `.badge-long`
 - `.modal-scrim` + `.modal-surface` 모달
 - `.material` 반투명 막
 - `.muted` `.small` `.tnum`(고정폭 숫자) `.sr-only`
@@ -40,7 +41,7 @@ Subsift 화면을 만들거나 고칠 때 따르는 기준이다. 시각 언어�
 3. 모든 것을 그림자 진 둥근 카드에 담기, 카드 안의 카드, 라벨·값·부연 세 줄짜리 타일을 격자로 늘어놓기
 4. 알약 모양(999px) 버튼, 같은 무게의 버튼을 세로로 여러 개 쌓기. 주 동작은 하나만 `.btn-primary`, 나머지는 리스트 행이나 보조 버튼으로.
 5. 배지·칩을 두세 개씩 붙이기. 한 곳에 하나.
-6. 그라데이션, 빛나는 효과, 색 그림자
+6. 그라데이션, 빛나는 효과, 색 그림자. 예외는 하나: 고정 높이 카드에서 내용이 넘칠 때 아래 모서리를 면 색으로 흐리는 것(`Card.svelte`)
 7. 굳이 없어도 되는 설명 문장, "자세히 보기 · " 같은 머리말, 같은 안내 반복
 8. 채도 높은 무지개 아바타. 글자 아바타는 채도를 낮춘다.
 9. 숫자마다 의미 색 칠하기. 색은 행동과 직접 이어질 때만.

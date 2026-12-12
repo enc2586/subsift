@@ -169,7 +169,7 @@ describe('assess', () => {
     expect(a.verdict).toBe('unsub')
     expect(a.score).toBe(-3 - 1 - 2)
     expect(a.reasons.map((r) => r.text)).toEqual([
-      '마지막 시청 1년 전 (기준 365일)',
+      '마지막 시청 1년 전',
       '채널 마지막 업로드 2년 전',
       expect.stringMatching(/^열심히 본 마지막 달 2023년 \d+월 \(\d+년 넘게 지남\)$/) as string,
     ])
@@ -208,7 +208,7 @@ describe('assess', () => {
     expect(a.verdict).toBe('keep')
     expect(a.trend).toBe(2.5)
     const texts = a.reasons.map((r) => r.text)
-    expect(texts).toContain('최근 90일 9회 시청 (기준 5회 이상)')
+    expect(texts).toContain('최근 90일 9회 시청')
     expect(texts).toContain('구독 10개 중 시청 1위 (상위 10%)')
     expect(texts).toContain('1년 전보다 늘었어요 (8회 → 20회)')
     expect(texts).toContain('이번 달에도 월 4회 이상 시청')
@@ -331,6 +331,8 @@ describe('highlights', () => {
     expect(a.highlights[0]).toMatchObject({ key: 'inactive', value: '2년째 없음', tone: 'bad' })
     const none = assess(report(baseStats({ totalWatches: 3 }), act({ lastUploadAt: null })), NOW)
     expect(none.highlights.find((h) => h.key === 'inactive')?.value).toBe('영상 없음')
+    // Said outright, and first on the card.
+    expect(cardReasons(none)[0]?.text).toBe('공개 영상이 없어 활동을 멈춘 채널 같아요')
   })
 
   it('recent uploads ignored / watched', () => {

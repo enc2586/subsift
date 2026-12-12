@@ -97,10 +97,10 @@
     background: var(--surface-2);
   }
   .s {
-    background: var(--accent);
+    background: var(--short);
   }
   .l {
-    background: var(--muted);
+    background: var(--long);
   }
   .note {
     margin: 0.5rem 0 0;

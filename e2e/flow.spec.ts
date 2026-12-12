@@ -339,6 +339,57 @@ test.describe('deck gestures', () => {
     expect(await titleOrNull(page)).toBe(title)
   })
 
+  test('a decision vibrates once by default, and not after turning the setting off', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { buzzes: number }
+      w.buzzes = 0
+      navigator.vibrate = () => (++w.buzzes, true)
+    })
+    const buzzes = () => page.evaluate(() => (window as unknown as { buzzes: number }).buzzes)
+    const decide = async () => {
+      const prev = await titleOrNull(page)
+      await page.getByRole('button', { name: /^유지/ }).click()
+      await waitCardChange(page, prev)
+    }
+    await startDeck(page)
+    await decide()
+    expect(await buzzes()).toBe(1)
+
+    await page.getByRole('button', { name: '설정' }).click()
+    const toggle = page.getByRole('switch', { name: '카드 넘길 때 진동' })
+    await expect(toggle).toBeChecked()
+    await toggle.uncheck()
+    await page.getByRole('button', { name: '돌아가기' }).click()
+    await expect(topCard(page)).toBeVisible()
+    await decide()
+    expect(await buzzes()).toBe(1)
+  })
+
+  test('back button closes the detail and stays on the deck', async ({ page }) => {
+    await startDeck(page)
+    const title = await titleOrNull(page)
+    const dialog = page.getByRole('dialog')
+
+    await topCard(page).click()
+    await expect(dialog).toBeVisible()
+    await page.goBack()
+    await expect(dialog).toHaveCount(0)
+    await expect(page).toHaveURL(/#deck$/)
+    expect(await titleOrNull(page)).toBe(title)
+
+    // Closed another way, the sheet leaves no entry behind: back leaves the deck at once.
+    await topCard(page).click()
+    await expect(dialog).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    // Removing the entry is asynchronous; wait for it before pressing back.
+    await expect.poll(() => page.evaluate(() => history.state)).toBeNull()
+    await page.goBack()
+    await expect(page).toHaveURL(/#summary$/)
+  })
+
   test('layout: top card and action buttons are fully inside the viewport', async ({ page }) => {
     await startDeck(page)
     const vp = page.viewportSize()

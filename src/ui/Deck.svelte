@@ -78,6 +78,10 @@
   /** Open break nudge: decisions made this session when it opened. */
   let nudge = $state<number | null>(null)
   let breakEvery = $state(0)
+  /** Off until the setting is read. */
+  let haptics = false
+  /** Milliseconds: a tap, not a buzz. */
+  const HAPTIC_MS = 15
   /** First-run swipe guide over the card (non-blocking: the card stays usable underneath). */
   let coach = $state(false)
   let saveState = $state<'idle' | 'saved' | 'failed'>('idle')
@@ -167,6 +171,7 @@
       .then((s) => {
         if (!alive) return
         breakEvery = s.breakEvery
+        haptics = s.haptics
         if (!s.onboarded) coach = true
       })
       .catch(() => undefined)
@@ -478,6 +483,8 @@
     endCoach()
     const card = deck.current
     if (!card) return
+    // Absent on iOS Safari; a no-op on devices without a vibration motor.
+    if (haptics) navigator.vibrate?.(HAPTIC_MS)
     measure()
     const hadFocus = !!stageEl?.contains(document.activeElement)
 

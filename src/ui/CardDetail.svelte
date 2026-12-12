@@ -85,7 +85,24 @@
     raf = 0
   }
 
+  // ---- back button ----------------------------------------------------------------------------
+
+  /**
+   * The open sheet owns one history entry (same URL), so the phone's back button or gesture closes
+   * it instead of leaving the deck. Closing it any other way removes the entry again.
+   */
+  const entry = titleId
+  const ownsEntry = () => history.state?.detail === entry
+  function claimBack() {
+    if (!ownsEntry()) history.pushState({ detail: entry }, '')
+  }
+  function onpopstate() {
+    if (!ownsEntry()) close()
+  }
+
   onMount(() => {
+    claimBack()
+    window.addEventListener('popstate', onpopstate)
     // Native modal dialog: traps focus, makes the page inert, Esc fires `cancel`.
     if (!dialog.open) dialog.showModal()
     // Start reading at the title (not on the close button, which would wear a focus ring).
@@ -98,6 +115,8 @@
     return () => {
       stop()
       if (dialog.open) dialog.close()
+      window.removeEventListener('popstate', onpopstate)
+      if (ownsEntry()) history.back()
     }
   })
 
@@ -140,6 +159,8 @@
     // Interruptible: catch the sheet wherever it is, even mid-dismiss.
     stop()
     leaving = false
+    // Caught while the back button was closing it: the entry is gone, so take a new one.
+    claimBack()
     try {
       ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
     } catch {

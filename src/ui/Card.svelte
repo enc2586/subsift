@@ -95,6 +95,23 @@
   })
   const LEAN_SHORT = { short: '숏폼 위주', long: '롱폼 위주', even: '반반' }
   /** One badge: the verdict when there is an assessment, else the suggestion. */
+  /**
+   * The card has a fixed height and never scrolls. When the content is taller (phones), the bottom
+   * edge fades out instead of cutting through it.
+   */
+  let clipped = $state(false)
+  function watchOverflow(el: HTMLElement) {
+    const ro = new ResizeObserver(() => (clipped = el.scrollHeight > el.clientHeight + 1))
+    ro.observe(el)
+    for (const child of el.children) ro.observe(child)
+    return () => ro.disconnect()
+  }
+  /** On the card the verdict stands alone, so it says that it is a recommendation. */
+  const VERDICT_CHIP = {
+    keep: `${VERDICT_LABEL.keep} 추천`,
+    unsub: `${VERDICT_LABEL.unsub} 추천`,
+    hold: VERDICT_LABEL.hold,
+  }
   const TONE: Record<string, string> = {
     keep: 'badge-keep',
     unsub: 'badge-unsub',
@@ -105,7 +122,13 @@
   }
 </script>
 
-<article class="card" data-suggestion={report.suggestion} data-verdict={assessment?.verdict}>
+<article
+  class="card"
+  class:clipped
+  data-suggestion={report.suggestion}
+  data-verdict={assessment?.verdict}
+  {@attach watchOverflow}
+>
   <header>
     <div class="avatar" style:--hue={hue} aria-hidden="true">
       {#if showImg}
@@ -126,7 +149,7 @@
       <p class="byline">
         {#if assessment}
           <span class="badge verdict {TONE[assessment.verdict] ?? ''}">
-            {VERDICT_LABEL[assessment.verdict]}
+            {VERDICT_CHIP[assessment.verdict]}
           </span>
           <span class="part">{SUGGESTION_LABEL[report.suggestion]}</span>
         {:else}
@@ -182,7 +205,9 @@
 
   {#if split}
     <p class="formats">
-      <b>{LEAN_SHORT[split.lean]}</b>
+      <b class="badge {split.lean === 'even' ? '' : `badge-${split.lean}`}">
+        {LEAN_SHORT[split.lean]}
+      </b>
       <span>{split.period} 숏폼 {count(split.short)}회 · 롱폼 {count(split.long)}회</span>
     </p>
   {/if}
@@ -228,6 +253,7 @@
 
 <style>
   .card {
+    position: relative;
     box-sizing: border-box;
     height: 100%;
     display: flex;
@@ -243,6 +269,19 @@
     container: card / size;
     user-select: none;
     -webkit-user-select: none;
+  }
+
+  /* Content keeps its own height (no squeezing into each other); the overflow is clipped. */
+  .card > * {
+    flex-shrink: 0;
+  }
+  .card.clipped::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 4.5rem;
+    background: linear-gradient(to bottom, transparent, var(--surface) 90%);
+    pointer-events: none;
   }
 
   header {
@@ -298,18 +337,26 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.25rem 0.5rem;
+    row-gap: 0.25rem;
+    /* Every item is indented by the separator's room; the first one of each line is pulled back
+       out, and its dot is clipped away. */
+    margin-left: -0.875rem;
+    clip-path: inset(0 0 0 0.875rem);
     font-size: 0.8125rem;
     letter-spacing: 0.005em;
     color: var(--muted);
   }
-  .byline .badge {
-    margin-right: 0.125rem;
+  .byline > * {
+    position: relative;
+    margin-left: 0.875rem;
   }
   /* Plain text parts separated by a middle dot (none before the first one after the badge). */
   .part + .part::before {
     content: '·';
-    margin-right: 0.5rem;
+    position: absolute;
+    right: 100%;
+    width: 0.875rem;
+    text-align: center;
   }
   .handle {
     overflow-wrap: anywhere;
@@ -391,25 +438,31 @@
     margin: 0;
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.125rem 0.625rem;
+    align-items: center;
+    gap: 0.25rem 0.625rem;
     font-size: 0.875rem;
     font-variant-numeric: tabular-nums;
-  }
-  .formats b {
-    font-weight: 650;
   }
   .formats span {
     color: var(--muted);
   }
 
-  /* The chart takes the room the card has left (it is its own size container). */
+  /* The chart takes the room the card has left, and is never shorter than its own parts (a legend
+     that wraps onto two lines included). */
   .chart {
-    flex: 1 1 0;
-    min-height: 5rem;
-    container-type: size;
-    --timeline-height: clamp(2.5rem, 100cqh - 2.75rem, 60rem);
-    --spark-height: clamp(2rem, 100cqh - 1rem, 40rem);
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .chart :global(figure),
+  .chart :global(.plot) {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .chart :global(svg) {
+    flex: 1 0 2.5rem;
+    height: 0;
   }
   .uploads ul {
     list-style: none;
