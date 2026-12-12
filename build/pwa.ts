@@ -14,6 +14,8 @@ import type { Plugin, ResolvedConfig } from 'vite'
 function isShell(path: string): boolean {
   // version.json is how the app asks the server what is current; it must never come from the cache.
   if (path === 'sw.js' || path === 'version.json' || path.endsWith('.map')) return false
+  // Link-preview image: only crawlers fetch it.
+  if (path === 'og.png') return false
   if (path === 'dev.html' || /^assets\/dev-[\w-]+\.js$/.test(path)) return false
   return true
 }

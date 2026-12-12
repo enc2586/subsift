@@ -26,10 +26,50 @@ function csp(): Plugin {
   }
 }
 
+/**
+ * Link-preview and search metadata on the app page. Crawlers need absolute URLs for the image,
+ * so og:url/og:image are added only when the build knows its public origin.
+ */
+function seo(): Plugin {
+  const TITLE = 'Subsift'
+  const DESC =
+    '내 유튜브 시청 기록으로 구독 채널마다 얼마나 봤는지 보고, 카드를 넘기면서 안 보는 구독을 정리해요. 시청 기록 파일은 기기에서만 열어요.'
+  const origin = (process.env.SUBSIFT_PUBLIC_ORIGIN ?? '').replace(/\/+$/, '')
+  const valid = /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(origin)
+  const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+  const meta = [
+    `<meta name="description" content="${esc(DESC)}" />`,
+    `<meta property="og:type" content="website" />`,
+    `<meta property="og:site_name" content="${TITLE}" />`,
+    `<meta property="og:title" content="${esc('Subsift — 안 보는 구독, 넘기면서 정리해요')}" />`,
+    `<meta property="og:description" content="${esc(DESC)}" />`,
+    `<meta name="twitter:card" content="summary_large_image" />`,
+    ...(valid
+      ? [
+          `<meta property="og:url" content="${origin}/" />`,
+          `<meta property="og:image" content="${origin}/og.png" />`,
+          `<meta property="og:image:width" content="1200" />`,
+          `<meta property="og:image:height" content="630" />`,
+          `<link rel="canonical" href="${origin}/" />`,
+        ]
+      : []),
+  ].join('\n    ')
+  return {
+    name: 'subsift:seo',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        if (!ctx.filename.endsWith('index.html')) return html
+        return html.replace('</title>', `</title>\n    ${meta}`)
+      },
+    },
+  }
+}
+
 export default defineConfig({
   // Relative URLs so the build works from any folder (e.g. https://host/subsift/).
   base: './',
-  plugins: [svelte(), csp(), version(), serviceWorker()],
+  plugins: [svelte(), csp(), seo(), version(), serviceWorker()],
   build: {
     rollupOptions: {
       input: { main: 'index.html', dev: 'dev.html' },
