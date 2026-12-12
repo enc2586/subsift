@@ -7,8 +7,8 @@ AI 코딩 에이전트가 이 저장소에서 작업할 때 지켜야 할 규칙
 Subsift는 Google Takeout의 YouTube 시청 기록으로 구독 채널별 통계를 내고, 카드를 스와이프해서 keep / unsubscribe를 고르는 개인용 정적 웹앱이다. 서버 없이 브라우저 안에서만 동작한다. 주 사용 기기는 갤럭시탭 S10 Ultra의 Chrome(터치, 가로·세로)이고, 데스크톱 키보드도 지원한다. 저장소는 **public**이다.
 
 - 스택: Vite 8, TypeScript (strict), Svelte 5 (runes), `fflate`, `idb`
-- 테스트: Vitest (`tests/`), Playwright (`e2e/`; 프로젝트는 tablet-portrait, tablet-landscape, desktop)
-- 진행 상황: M0~M5 완료. **남은 것은 M6** (CSP 헤더, PWA, 배포 문서). 마일스톤과 인수 조건은 SPEC에 있다.
+- 테스트: Vitest (`tests/`), Playwright (`e2e/`; 프로젝트는 tablet-portrait, tablet-landscape, desktop. `pwa.spec.ts`는 빌드 결과물을 `vite preview` 4174 포트로 띄워 검사)
+- 진행 상황: M0~M6 완료. 마일스톤과 인수 조건은 SPEC에, 배포 방법은 [docs/DEPLOY.md](docs/DEPLOY.md)에 있다.
 
 ## 명령
 
@@ -21,6 +21,7 @@ npm run lint         # ESLint
 npx prettier --check .
 npm run fixtures     # 가짜 Takeout 샘플 재생성 (결정적 출력)
 npm run guard -- --all   # 민감 파일·키 검사를 저장소 전체에 실행
+node build/print-csp.ts  # 서버 헤더용 CSP 값 출력
 ```
 
 작업을 끝냈다고 하기 전에 test, check, lint, prettier, `npx vite build`, e2e를 모두 통과시킨다. CI(`.github/workflows/ci.yml`)도 같은 순서로 돌린다.
@@ -38,21 +39,23 @@ npm run guard -- --all   # 민감 파일·키 검사를 저장소 전체에 실�
 
 ## 구조
 
-| 경로                                                    | 역할                                                                                                                                                                  |
-| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/lib/archive.ts`                                    | tgz·tar·zip 스트리밍 리더. 필요한 파일만 버퍼에 담고 동영상은 건너뛴다. tar는 PAX·GNU 긴 이름을, zip은 Zip64와 data descriptor를 처리한다.                            |
-| `src/lib/parse-files.ts`                                | 입력(압축 파일이나 낱개 파일, 분할 압축 포함)을 받아 `ParsedTakeout`을 만든다. 파일 종류는 이름으로 먼저 판별하고, 모르면 내용으로 판별한다.                          |
-| `src/lib/takeout.ts`                                    | 파싱 규칙: JSON 시청 기록, HTML 시청 기록(`parseHistoryHtml`), CSV, 제목 문구 제거, 날짜·시간대 처리                                                                  |
-| `src/lib/stats.ts`                                      | `computeStats`, `suggest`, `sortChannels`                                                                                                                             |
-| `src/workers/`                                          | 파싱 Web Worker와 메시지 타입. UI는 `src/lib/parse-client.ts`를 통해 쓴다.                                                                                            |
-| `src/lib/db.ts`                                         | IndexedDB(`subsift` v2). 저장소: channels, events(5000건 단위 청크), decisions, history, unsubQueue, settings, meta, channelInfo. 다른 모듈은 `getDb()`를 쓴다.       |
-| `src/lib/deck.svelte.ts`                                | `DeckState`: 카드 큐, 결정, 되돌리기(제한 없음, 새로고침 후에도 유지), 결정 가져오기, 기준값 재적용. YouTube에서 실제로 취소한 채널은 되돌리거나 바꿀 수 없다.        |
-| `src/lib/youtube.ts`, `channel-info*.ts`                | M4: API 키로 `channels.list`를 50개씩 호출하고 캐시한다.                                                                                                              |
-| `src/lib/auth.ts`, `youtube-oauth.ts`, `unsub-queue.ts` | M5: GIS 토큰 클라이언트, 구독 목록 매핑과 삭제, 저장되는 취소 큐                                                                                                      |
-| `src/ui/`                                               | 화면: Import, Summary, Deck(Card, CardDetail, Sparkline), Result(UnsubscribePanel), Settings. 화면 전환은 `App.svelte`의 상태 기계와 URL hash로 한다.                 |
-| `dev.html`, `src/dev.ts`                                | 개발용 통계 표 페이지                                                                                                                                                 |
-| `scripts/make-fixtures.ts`                              | 가짜 Takeout 생성기. 결과물은 `tests/fixtures/`(ko·en, JSON·HTML, zip, `expected.json`). `--big` 옵션은 10만 건 샘플을 git에서 제외된 `tests/fixtures/big/`에 만든다. |
-| `scripts/check-sensitive.mjs`, `.githooks/pre-commit`   | 개인 데이터와 Google 키·토큰이 커밋되는 것을 막는다(`npm install` 시 `core.hooksPath` 설정).                                                                          |
+| 경로                                                    | 역할                                                                                                                                                                                     |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/lib/archive.ts`                                    | tgz·tar·zip 스트리밍 리더. 필요한 파일만 버퍼에 담고 동영상은 건너뛴다. tar는 PAX·GNU 긴 이름을, zip은 Zip64와 data descriptor를 처리한다.                                               |
+| `src/lib/parse-files.ts`                                | 입력(압축 파일이나 낱개 파일, 분할 압축 포함)을 받아 `ParsedTakeout`을 만든다. 파일 종류는 이름으로 먼저 판별하고, 모르면 내용으로 판별한다.                                             |
+| `src/lib/takeout.ts`                                    | 파싱 규칙: JSON 시청 기록, HTML 시청 기록(`parseHistoryHtml`), CSV, 제목 문구 제거, 날짜·시간대 처리                                                                                     |
+| `src/lib/stats.ts`                                      | `computeStats`, `suggest`, `sortChannels`                                                                                                                                                |
+| `src/workers/`                                          | 파싱 Web Worker와 메시지 타입. UI는 `src/lib/parse-client.ts`를 통해 쓴다.                                                                                                               |
+| `src/lib/db.ts`                                         | IndexedDB(`subsift` v2). 저장소: channels, events(5000건 단위 청크), decisions, history, unsubQueue, settings, meta, channelInfo. 다른 모듈은 `getDb()`를 쓴다.                          |
+| `src/lib/deck.svelte.ts`                                | `DeckState`: 카드 큐, 결정, 되돌리기(제한 없음, 새로고침 후에도 유지), 결정 가져오기, 기준값 재적용. YouTube에서 실제로 취소한 채널은 되돌리거나 바꿀 수 없다.                           |
+| `src/lib/youtube.ts`, `channel-info*.ts`                | M4: API 키로 `channels.list`를 50개씩 호출하고 캐시한다.                                                                                                                                 |
+| `src/lib/auth.ts`, `youtube-oauth.ts`, `unsub-queue.ts` | M5: GIS 토큰 클라이언트, 구독 목록 매핑과 삭제, 저장되는 취소 큐                                                                                                                         |
+| `src/ui/`                                               | 화면: Import, Summary, Deck(Card, CardDetail, Sparkline), Result(UnsubscribePanel), Settings. 화면 전환은 `App.svelte`의 상태 기계와 URL hash로 한다.                                    |
+| `build/csp.ts`, `build/pwa.ts`                          | CSP 정책(단일 출처: `vite.config.ts`가 모든 HTML에 meta로 넣고 `docs/DEPLOY.md`의 헤더 예시와 테스트로 맞춘다), 빌드 후 `dist/sw.js` 생성(앱 셸만 캐시, 다른 출처 요청은 가로채지 않음). |
+| `public/manifest.webmanifest`, `public/icons/`          | PWA manifest와 아이콘(`node scripts/make-icons.ts`로 재생성).                                                                                                                            |
+| `dev.html`, `src/dev.ts`                                | 개발용 통계 표 페이지                                                                                                                                                                    |
+| `scripts/make-fixtures.ts`                              | 가짜 Takeout 생성기. 결과물은 `tests/fixtures/`(ko·en, JSON·HTML, zip, `expected.json`). `--big` 옵션은 10만 건 샘플을 git에서 제외된 `tests/fixtures/big/`에 만든다.                    |
+| `scripts/check-sensitive.mjs`, `.githooks/pre-commit`   | 개인 데이터와 Google 키·토큰이 커밋되는 것을 막는다(`npm install` 시 `core.hooksPath` 설정).                                                                                             |
 
 ## 개인정보와 보안 (반드시 지킬 것)
 

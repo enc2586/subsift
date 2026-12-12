@@ -15,12 +15,21 @@ export default defineConfig({
     // The flow downloads files and uses a confirm() dialog; keep browser defaults otherwise.
     acceptDownloads: true,
   },
-  webServer: {
-    command: 'npx vite --port 4173 --strictPort',
-    url: 'http://localhost:4173',
-    reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      command: 'npx vite --port 4173 --strictPort',
+      url: 'http://localhost:4173',
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+    {
+      // Production build for e2e/pwa.spec.ts (CSP meta, service worker, offline).
+      command: 'npx vite build && npx vite preview --port 4174 --strictPort',
+      url: 'http://localhost:4174',
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+  ],
   projects: [
     {
       name: 'tablet-portrait',

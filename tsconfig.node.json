@@ -21,6 +21,7 @@
   },
   "include": [
     "vite.config.ts",
+    "build/**/*.ts",
     "playwright.config.ts",
     "e2e/**/*.ts",
     "scripts/**/*.ts",

@@ -21,15 +21,24 @@ function assertSameOrigin(urls: string[]) {
   expect(external, 'external network requests').toEqual([])
 }
 
-/** Every request of the test's context; asserted to be same-origin afterwards. */
+/**
+ * Every request of the test's context, asserted to be same-origin afterwards. CSP violations
+ * (Chrome logs them as console errors) fail the test too: the dev server serves the same CSP.
+ */
 const test = base.extend<{ requests: string[] }>({
   requests: [
     async ({ context, page }, use) => {
       void page // the page must exist so the context has traffic
       const urls: string[] = []
+      const violations: string[] = []
       context.on('request', (r) => urls.push(r.url()))
+      context.on('console', (m) => {
+        if (m.type() === 'error' && /Content Security Policy/i.test(m.text()))
+          violations.push(m.text())
+      })
       await use(urls)
       assertSameOrigin(urls)
+      expect(violations, 'CSP violations').toEqual([])
     },
     { auto: true },
   ],
@@ -398,7 +407,12 @@ test.describe('result, export, settings', () => {
     await page.getByRole('button', { name: /데이터 모두 삭제/ }).click()
     await expect(page.locator('input[type=file]').first()).toBeVisible()
 
-    const names = await page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name))
-    expect(names).not.toContain('subsift')
+    // Nothing of ours is left on the device: no databases at all, no web storage.
+    const left = await page.evaluate(async () => ({
+      databases: (await indexedDB.databases()).map((d) => d.name),
+      localStorage: localStorage.length,
+      sessionStorage: sessionStorage.length,
+    }))
+    expect(left).toEqual({ databases: [], localStorage: 0, sessionStorage: 0 })
   })
 })

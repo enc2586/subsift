@@ -7,7 +7,7 @@ keep / unsubscribe를 고르는 개인용 웹앱입니다.
 - 실제 구독 취소는 맨 마지막에 본인이 직접 승인할 때만 합니다.
 - 상세 기획: [docs/SPEC.md](docs/SPEC.md)
 
-> 🚧 개발 중 — M0~M5 구현 완료: 카드 덱, 정리 결과, 링크·CSV 내보내기, 결정 백업, 설정, 썸네일·구독자 수(API 키 선택), YouTube 일괄 취소(OAuth 선택, [설정 방법](docs/OAUTH.md)). 남은 것: M6(CSP·PWA·배포 문서).
+기능: 카드 덱, 정리 결과, 링크·CSV 내보내기, 결정 백업, 설정, 썸네일·구독자 수(API 키 선택), YouTube 일괄 취소(OAuth 선택, [설정 방법](docs/OAUTH.md)), 홈 화면 추가·오프라인(PWA), CSP.
 
 ## 1. Takeout 받기
 
@@ -27,6 +27,12 @@ npm run dev
 - <http://localhost:5173> 에서 Takeout 파일을 넣으면 됩니다.
 - 태블릿에서 쓰려면 `npm run dev -- --host` 후 같은 네트워크(또는 Tailscale)에서 PC 주소로 접속합니다.
 - 개발용 통계 표 페이지: <http://localhost:5173/dev.html>
+
+### 배포 (홈서버·태블릿)
+
+`npm run build`로 만든 `dist/`를 정적 파일 서버에 올립니다. 태블릿에서 홈 화면 추가·오프라인·OAuth를 쓰려면
+HTTPS나 `localhost`가 필요합니다. nginx·`tailscale serve`·`tailscale cert`·Termux 방법은
+[docs/DEPLOY.md](docs/DEPLOY.md)에 있습니다.
 
 ## 3. 내 데이터는 어디에 두나요?
 

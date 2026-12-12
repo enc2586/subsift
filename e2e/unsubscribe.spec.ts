@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { expect, test } from '@playwright/test'
+import { expect, test as base } from '@playwright/test'
 import type { Page, Route } from '@playwright/test'
 
 const FIXTURES = new URL('../tests/fixtures/', import.meta.url).pathname
@@ -13,6 +13,29 @@ const FAKE_CLIENT_ID = 'test-client.apps.googleusercontent.com'
 const GIS_URL = 'https://accounts.google.com/gsi/client'
 const SUBS_URL = 'https://www.googleapis.com/youtube/v3/subscriptions'
 const SCOPE = 'https://www.googleapis.com/auth/youtube'
+
+/** Origins the OAuth flow may reach (SPEC 개인정보 제약 2). Asserted after every test. */
+const ALLOWED = new Set([
+  'http://localhost:4173',
+  'https://accounts.google.com',
+  'https://www.googleapis.com',
+  'https://oauth2.googleapis.com',
+])
+
+const test = base.extend<{ origins: string[] }>({
+  origins: [
+    async ({ context, page }, use) => {
+      void page
+      const origins: string[] = []
+      context.on('request', (r) => {
+        if (!/^(data|blob|about):/.test(r.url())) origins.push(new URL(r.url()).origin)
+      })
+      await use(origins)
+      expect([...new Set(origins)].filter((o) => !ALLOWED.has(o))).toEqual([])
+    },
+    { auto: true },
+  ],
+})
 
 declare global {
   interface Window {

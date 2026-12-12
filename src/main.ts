@@ -6,4 +6,11 @@ const app = mount(App, {
   target: document.getElementById('app')!,
 })
 
+// Offline app shell (built sw.js only; needs https or localhost). Never in the dev server.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {})
+  })
+}
+
 export default app
