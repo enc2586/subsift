@@ -54,6 +54,15 @@ Node 24 이상이 필요하다. 빌드 단계 없이 TypeScript를 바로 실행
 
 광고 설정이 하나라도 잘못되면 광고만 끄고 시작하면서 이유를 로그에 남긴다.
 
+### 빌드할 때 넣는 값
+
+| 변수 | 예 | 설명 |
+| --- | --- | --- |
+| `SUBSIFT_PUBLIC_ORIGIN` | `https://subsift.example.com` | 링크 미리보기(`og:image`, `og:url`, canonical)를 절대 주소로 넣는다. 없으면 미리보기 이미지가 빠진다 |
+| `VITE_CONTACT_URL` | `mailto:hello@example.com` | 개인정보 안내 화면의 "운영자에게 문의" (`mailto:`나 `https://`만) |
+
+Docker에서는 `docker build --build-arg SUBSIFT_PUBLIC_ORIGIN=… --build-arg VITE_CONTACT_URL=… .`로 넣는다. 링크 미리보기 이미지는 `node scripts/make-og.ts`로 다시 만든다.
+
 ## 할당량 계산
 
 YouTube Data API 기본 할당량은 **프로젝트당 하루 10,000 units**이고, 태평양 시간 자정(한국 시간 오후 4시, 겨울에는 5시)에 초기화된다.

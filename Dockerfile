@@ -4,7 +4,10 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-RUN npm run build
+# Build-time only: absolute link-preview URLs and the operator contact on the privacy screen.
+ARG SUBSIFT_PUBLIC_ORIGIN=""
+ARG VITE_CONTACT_URL=""
+RUN SUBSIFT_PUBLIC_ORIGIN="$SUBSIFT_PUBLIC_ORIGIN" VITE_CONTACT_URL="$VITE_CONTACT_URL" npm run build
 
 FROM node:24-slim
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8787 DATA_DIR=/data DIST_DIR=/app/dist
