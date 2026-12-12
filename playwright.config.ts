@@ -11,6 +11,8 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: 'http://localhost:4173',
+    // The UI follows the browser language; the existing specs check Korean copy.
+    locale: 'ko-KR',
     trace: 'retain-on-failure',
     // The flow downloads files and uses a confirm() dialog; keep browser defaults otherwise.
     acceptDownloads: true,
@@ -46,7 +48,7 @@ export default defineConfig({
     {
       // A typical phone (the public app's main audience). Runs the first-run flow.
       name: 'phone',
-      testMatch: /(onboarding|hosted)\.spec\.ts/,
+      testMatch: /(onboarding|hosted|i18n)\.spec\.ts/,
       use: {
         browserName: 'chromium',
         viewport: { width: 390, height: 844 },
