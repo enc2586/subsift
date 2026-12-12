@@ -75,7 +75,7 @@ async function fraction(page: Page): Promise<string> {
 }
 
 async function importFile(page: Page, file: string) {
-  await page.goto('/')
+  await page.goto('/#upload')
   await page.locator('input[type=file]').first().setInputFiles(file)
   await expect(page.getByRole('heading', { name: '불러오기 완료' })).toBeVisible({
     timeout: 30_000,
@@ -590,7 +590,9 @@ test.describe('result, export, settings', () => {
 
     page.once('dialog', (d) => void d.accept())
     await page.getByRole('button', { name: /데이터 모두 삭제/ }).click()
-    await expect(page.locator('input[type=file]').first()).toBeVisible()
+    // Back to the first-run welcome.
+    await expect(page).toHaveURL(/#welcome$/)
+    await expect(page.getByRole('button', { name: '시작하기' })).toBeVisible()
 
     // Nothing of ours is left on the device: no databases at all, no web storage.
     const left = await page.evaluate(async () => ({

@@ -15,12 +15,26 @@
   } from './lib/local-server'
   import Deck from './ui/Deck.svelte'
   import Import from './ui/Import.svelte'
+  import Guide from './ui/onboarding/Guide.svelte'
+  import Welcome from './ui/onboarding/Welcome.svelte'
   import Insights from './ui/Insights.svelte'
   import Result from './ui/Result.svelte'
   import Settings from './ui/Settings.svelte'
   import Summary from './ui/Summary.svelte'
 
-  type Screen = 'loading' | 'import' | 'summary' | 'deck' | 'result' | 'settings' | 'insights'
+  type Screen =
+    | 'loading'
+    | 'welcome'
+    | 'guide'
+    | 'upload'
+    | 'summary'
+    | 'deck'
+    | 'result'
+    | 'settings'
+    | 'insights'
+
+  /** Screens that work without data: the onboarding and the file picker. */
+  const NO_DATA: Screen[] = ['welcome', 'guide', 'upload']
 
   let screen = $state<Screen>('loading')
   let deck = $state.raw<DeckState | null>(null)
@@ -71,7 +85,7 @@
       go('summary')
       kick()
     } else if (prev === 'loading') {
-      screen = 'import'
+      screen = 'upload'
     }
   }
 
@@ -87,7 +101,7 @@
       const s = await getServerStatus()
       if (!s) return
       server = s
-      if (!deck && s.analysis && !importing && screen === 'import') await autoImport()
+      if (!deck && s.analysis && !importing && NO_DATA.includes(screen)) await autoImport()
     } finally {
       polling = false
     }
@@ -120,7 +134,33 @@
   }
 
   /** Screens reachable via the URL hash (back button). */
-  const HASHED: Screen[] = ['import', 'summary', 'deck', 'result', 'settings', 'insights']
+  const HASHED: Screen[] = [...NO_DATA, 'summary', 'deck', 'result', 'settings', 'insights']
+
+  /** A hash as a screen; `#import` (older links) is the file picker. */
+  const screenOf = (hash: string): string => (hash === 'import' ? 'upload' : hash)
+
+  /**
+   * Where to go without data: the server mode has its own status on the file picker; otherwise the
+   * onboarding screen the URL asks for, or the welcome.
+   */
+  function noDataScreen(hash = ''): Screen {
+    if (server) return 'upload'
+    const h = screenOf(hash) as Screen
+    return NO_DATA.includes(h) ? h : 'welcome'
+  }
+
+  /**
+   * In-app back within the onboarding: the browser's back when this history entry was pushed by
+   * go() (so the one before it is ours too), and the two never disagree; else replace it with
+   * `fallback` (a deep link has nothing of ours behind it).
+   */
+  function back(fallback: Screen) {
+    if ((history.state as { app?: boolean } | null)?.app) history.back()
+    else {
+      screen = fallback
+      history.replaceState(null, '', `#${fallback}`)
+    }
+  }
   let settingsFrom: Screen = 'summary'
 
   function openSettings() {
@@ -133,7 +173,9 @@
     screen = next
     if (toResult) kick()
     const want = HASHED.includes(next) ? `#${next}` : ''
-    if (want && location.hash !== want) history.pushState(null, '', want)
+    // Onboarding entries are marked so their in-app back can use the browser's (see back()).
+    if (want && location.hash !== want)
+      history.pushState(NO_DATA.includes(next) ? { app: true } : null, '', want)
   }
 
   async function reload(): Promise<boolean> {
@@ -167,9 +209,9 @@
           await importFromServer()
         }
         const hash = location.hash.slice(1)
-        // Always land on a valid screen: a deck needs data, otherwise import.
+        // Always land on a valid screen: a deck needs data, otherwise the onboarding.
         const target: Screen = !has
-          ? 'import'
+          ? noDataScreen(hash)
           : hash === 'deck' && !deck?.done
             ? 'deck'
             : hash === 'result' || hash === 'insights'
@@ -180,7 +222,7 @@
         kick()
       } catch (e) {
         loadError = e instanceof Error ? e.message : String(e)
-        screen = 'import'
+        screen = noDataScreen()
       }
     })()
 
@@ -189,9 +231,11 @@
     }
     document.addEventListener('visibilitychange', onvisible)
     const onhash = () => {
-      const h = location.hash.slice(1) as Screen
+      const h = screenOf(location.hash.slice(1)) as Screen
       if (screen === 'loading' || !HASHED.includes(h)) return
-      if (h !== 'import' && !deck) screen = 'import'
+      if (!deck) screen = noDataScreen(h)
+      // With data the onboarding is behind us; its old history entries lead to the summary.
+      else if (h === 'welcome' || h === 'guide') screen = 'summary'
       else screen = h
     }
     window.addEventListener('hashchange', onhash)
@@ -205,7 +249,7 @@
 
   async function imported() {
     await reload()
-    go(deck ? 'summary' : 'import')
+    go(deck ? 'summary' : noDataScreen())
     kick()
   }
 
@@ -214,21 +258,34 @@
     apiKey = ''
     deck = null
     meta = null
-    go('import')
+    go(noDataScreen())
   }
 </script>
 
 {#if screen === 'loading' || (importing && !deck)}
   <p class="boot muted">{importing ? 'Mac의 분석 결과를 불러오는 중…' : '불러오는 중…'}</p>
-{:else if screen === 'import'}
-  {#if loadError}<p class="boot err">저장된 데이터를 읽지 못했어요: {loadError}</p>{/if}
-  <Import hasData={deck !== null} {server} onimported={imported} oncancel={() => go('summary')} />
+{:else if NO_DATA.includes(screen)}
+  {#if loadError && !deck}<p class="boot err">저장된 데이터를 읽지 못했어요: {loadError}</p>{/if}
+  {#if screen === 'welcome'}
+    <Welcome onguide={() => go('guide')} onupload={() => go('upload')} />
+  {:else if screen === 'guide'}
+    <Guide onback={() => back('welcome')} onupload={() => go('upload')} />
+  {:else}
+    <Import
+      hasData={deck !== null}
+      {server}
+      onimported={imported}
+      oncancel={() => go('summary')}
+      onback={() => back('welcome')}
+      onguide={() => go('guide')}
+    />
+  {/if}
 {:else if screen === 'summary' && deck && meta}
   <Summary
     {deck}
     {meta}
     onstart={() => go(deck?.done ? 'result' : 'deck')}
-    onreimport={() => go('import')}
+    onreimport={() => go('upload')}
     onresult={() => go('result')}
     onsettings={openSettings}
     oninsights={() => go('insights')}

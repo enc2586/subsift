@@ -1,9 +1,15 @@
 <script lang="ts">
+  /**
+   * Picking the Takeout file: the last step of the onboarding, and "다른 파일 불러오기" from the
+   * summary. Parses in the worker, saves, then shows what was read. In server mode it also shows
+   * the server's own analysis status.
+   */
   import Icon from './Icon.svelte'
   import { onDestroy, onMount } from 'svelte'
   import type { ServerStatus } from '../lib/analysis'
   import { getSettings, putSettings, saveImport } from '../lib/db'
   import type { ImportMeta } from '../lib/db'
+  import { clearProgress } from '../lib/onboarding'
   import { parseInWorker } from '../lib/parse-client'
   import { STATS_VERSION } from '../lib/stats'
   import type { Progress } from '../lib/parse-files'
@@ -15,11 +21,18 @@
     server = null,
     onimported,
     oncancel,
+    onback,
+    onguide,
   }: {
     hasData?: boolean
     server?: ServerStatus | null
     onimported: () => void
+    /** Back to the summary (when there is data). */
     oncancel?: () => void
+    /** Back to the onboarding (no data yet). */
+    onback?: () => void
+    /** "No file yet": the Takeout guide. */
+    onguide?: () => void
   } = $props()
 
   const ACCEPT =
@@ -84,6 +97,8 @@
         eventCount: parsed.eventCount,
       }
       await saveImport(stats.channels, done.events, meta)
+      // The guide's job is done; next time the app opens on the summary.
+      clearProgress()
       result = parsed
       phase = 'done'
     } catch (e) {
@@ -113,17 +128,20 @@
   }
 
   const pct = $derived(progress?.percent)
+  const onboarding = $derived(!hasData && !server)
+  const back = $derived(hasData ? oncancel : onback)
 </script>
 
 <main class="screen">
-  <Header title="Subsift" subtitle="유튜브 구독을 스와이프로 정리" />
-
-  <p class="privacy muted small">
-    <Icon name="lock" size={14} />
-    <span>
-      {server ? '분석은 내 Mac 안에서만 해요' : '파일은 이 기기 밖으로 나가지 않아요'}
-    </span>
-  </p>
+  {#if server && !hasData}
+    <Header title="Subsift" subtitle="유튜브 구독을 스와이프로 정리" />
+  {:else}
+    <Header
+      title={hasData ? '다른 파일 불러오기' : '테이크아웃 파일 고르기'}
+      {back}
+      backLabel={hasData ? '요약' : '뒤로'}
+    />
+  {/if}
 
   {#if server && (server.state === 'analyzing' || server.state === 'enriching' || server.state === 'error' || !server.analysis)}
     <div class="panel server" class:err={server.state === 'error'} aria-live="polite">
@@ -170,39 +188,57 @@
       {ondrop}
     >
       <input type="file" multiple accept={ACCEPT} onchange={onpick} />
-      <Icon name="upload" size={28} class="up" />
-      <span class="big">Takeout 파일을 끌어다 놓거나 눌러서 선택하세요</span>
-      <span class="muted small">.zip · .tgz · .json · .html · .csv (여러 개 가능)</span>
+      <span class="drop-icon"><Icon name="upload" size={26} /></span>
+      <span class="big">
+        <span class="touch">파일 고르기</span>
+        <span class="fine">파일을 끌어다 놓거나 눌러서 고르세요</span>
+      </span>
+      <span class="muted hint">
+        Google에서 받은 <b>takeout-</b>으로 시작하는 .zip 파일이에요.
+      </span>
+      <span class="muted small types">.zip · .tgz, 압축을 푼 .json · .html · .csv도 돼요</span>
     </label>
 
-    <div class="list opts">
-      <label class="row-item check">
-        <input type="checkbox" bind:checked={includeMusic} onchange={toggleMusic} />
-        YouTube Music 시청 기록 포함
-      </label>
-    </div>
+    <p class="privacy muted small">
+      <Icon name="lock" size={14} />
+      <span>
+        {server
+          ? '분석은 내 Mac 안에서만 해요'
+          : '파일은 이 기기에서만 열어요. 어디에도 올리지 않아요.'}
+      </span>
+    </p>
 
-    <details class="howto">
-      <summary>
-        Takeout 파일은 어떻게 받나요?
-        <Icon name="chevron-down" size={16} class="chevron" />
-      </summary>
-      <ol>
+    <ul class="list opts">
+      <li>
+        <label class="check">
+          <input type="checkbox" bind:checked={includeMusic} onchange={toggleMusic} />
+          YouTube Music 시청 기록 포함
+        </label>
+      </li>
+      <li>
+        <details class="where">
+          <summary>
+            파일이 어디 있는지 모르겠어요
+            <Icon name="chevron-down" size={16} class="chevron" />
+          </summary>
+          <dl class="small">
+            <dt>Android</dt>
+            <dd>‘내 파일’이나 ‘파일’ 앱의 다운로드 폴더에 있어요.</dd>
+            <dt>iPhone</dt>
+            <dd>‘파일’ 앱의 다운로드 폴더나, Safari 다운로드 목록에서 찾을 수 있어요.</dd>
+          </dl>
+        </details>
+      </li>
+      {#if onboarding && onguide}
         <li>
-          Google Takeout(takeout.google.com)에서 <b>YouTube 및 YouTube Music</b>만 선택하세요.
+          <button class="row-action" type="button" onclick={onguide}>
+            아직 파일이 없어요
+            <span class="muted row-hint">받는 방법</span>
+            <Icon name="chevron-right" size={16} class="chevron" />
+          </button>
         </li>
-        <li>
-          "모든 YouTube 데이터 포함"에서 <b>시청 기록</b>과 <b>구독정보</b>만 고르고, 용량이 큰
-          <b>동영상</b>은 제외하세요.
-        </li>
-        <li>기록 형식은 JSON, HTML 모두 괜찮아요.</li>
-        <li>내보내기가 끝나면 받은 zip 또는 tgz 파일을 여기에 올리면 돼요.</li>
-      </ol>
-    </details>
-
-    {#if hasData}
-      <button class="btn btn-block" onclick={oncancel}>취소하고 요약으로</button>
-    {/if}
+      {/if}
+    </ul>
   {:else if phase === 'working'}
     <div class="panel" aria-live="polite">
       <strong>{STAGES[progress?.stage ?? 'read']}…</strong>
@@ -219,11 +255,14 @@
         <span>{elapsed}초 경과</span>
       </div>
       {#if progress?.detail}<p class="muted small detail">{progress.detail}</p>{/if}
-      <p class="muted small">큰 파일은 태블릿에서 1분 이상 걸릴 수 있어요. 화면을 켜 두세요.</p>
+      <p class="muted small">큰 파일은 1분 넘게 걸리기도 해요. 그동안 화면을 켜 두세요.</p>
     </div>
   {:else if result}
-    <div class="panel">
-      <h2>불러오기 완료</h2>
+    <div class="panel done" aria-live="polite">
+      <div class="done-head">
+        <span class="done-icon"><Icon name="check" size={20} /></span>
+        <h2>불러오기 완료</h2>
+      </div>
       <p class="tnum">
         시청 {result.eventCount.toLocaleString()}건, 구독 {result.subscriptionCount.toLocaleString()}개
       </p>
@@ -237,53 +276,61 @@
     </div>
     <div class="actions">
       <button class="btn btn-primary btn-block" onclick={onimported}>다음</button>
-      <button class="btn btn-ghost btn-block" onclick={reset}>다른 파일 선택</button>
+      <button class="btn btn-ghost btn-block" onclick={reset}>다른 파일 고르기</button>
     </div>
   {/if}
 </main>
 
 <style>
-  .privacy {
-    display: flex;
-    align-items: center;
-    gap: 0.375rem;
-    margin: -0.5rem 0 0;
-    padding: 0 0.25rem;
-  }
-  .privacy :global(svg) {
-    flex: none;
-  }
   .drop {
     position: relative;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     justify-content: center;
-    gap: 0.25rem;
-    min-height: 9rem;
-    padding: 1.25rem 1.25rem 1.25rem;
+    gap: 0.375rem;
+    min-height: 13rem;
+    padding: 1.5rem 1.25rem;
     border: 1px dashed var(--border-strong);
-    border-radius: var(--radius);
+    border-radius: var(--radius-lg);
     background: var(--surface);
     cursor: pointer;
     transition:
       border-color var(--dur-fast) ease-out,
-      background-color var(--dur-fast) ease-out;
+      background-color var(--dur-fast) ease-out,
+      transform var(--dur) var(--ease-out);
   }
-  .drop :global(.up) {
-    color: var(--muted);
+  /* The whole area is the button: it answers the press at once. */
+  .drop:active {
+    transform: scale(0.985);
+    background: var(--surface-2);
+    transition: none;
+  }
+  .drop-icon {
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
     margin-bottom: 0.5rem;
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    color: var(--fg);
   }
-  .drop:hover,
   .drop.dragging,
   .drop:focus-within {
     border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 5%, var(--surface));
   }
-  .drop:hover :global(.up),
-  .drop.dragging :global(.up),
-  .drop:focus-within :global(.up) {
+  .drop.dragging .drop-icon,
+  .drop:focus-within .drop-icon {
     color: var(--accent);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .drop:hover {
+      border-color: var(--accent);
+    }
+    .drop:hover .drop-icon {
+      color: var(--accent);
+    }
   }
   .drop input {
     position: absolute;
@@ -294,21 +341,77 @@
     height: 100%;
   }
   .big {
-    font-size: 1.0625rem;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    line-height: 1.35;
+    font-size: 1.25rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    line-height: 1.3;
+    word-break: keep-all;
   }
-  .opts .check {
+  /* Touch screens can't drag files in: just "pick". */
+  .fine {
+    display: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .touch {
+      display: none;
+    }
+    .fine {
+      display: inline;
+    }
+  }
+  .hint {
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    word-break: keep-all;
+  }
+  .hint b {
+    color: var(--fg);
+    font-weight: 600;
+  }
+  .types {
+    word-break: keep-all;
+  }
+
+  .privacy {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.375rem;
+    margin: -0.75rem 0 0;
+    padding: 0 0.25rem;
+    line-height: 1.45;
+  }
+  .privacy :global(svg) {
+    flex: none;
+    margin-top: 0.125rem;
+  }
+
+  .opts > li {
+    display: block;
+    padding: 0;
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 52px;
+    padding: 0.625rem 1rem;
     cursor: pointer;
   }
-  .howto {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    overflow: hidden;
+  .check input {
+    flex: none;
   }
-  .howto summary {
+  .opts .row-action {
+    margin: 0;
+    box-sizing: border-box;
+  }
+  .row-hint {
+    margin-left: auto;
+    font-size: 0.9375rem;
+  }
+  .row-hint + :global(.chevron) {
+    margin-left: 0;
+  }
+  .where summary {
     display: flex;
     align-items: center;
     gap: 0.75rem;
@@ -316,31 +419,36 @@
     padding: 0.625rem 1rem;
     cursor: pointer;
     list-style: none;
-    font-weight: 550;
   }
-  .howto summary::-webkit-details-marker {
+  .where summary::-webkit-details-marker {
     display: none;
   }
-  .howto :global(.chevron) {
+  .where summary:active {
+    background: var(--surface-2);
+  }
+  .where :global(.chevron) {
     transition: transform var(--dur) var(--ease-out);
   }
-  .howto[open] :global(.chevron) {
+  .where[open] :global(.chevron) {
     transform: rotate(180deg);
   }
-  .howto ol {
+  .where dl {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.375rem 0.75rem;
     margin: 0;
-    padding: 0.75rem 1rem 1rem 2.25rem;
-    border-top: 1px solid var(--border);
-    color: var(--muted);
-    font-size: 0.9375rem;
+    padding: 0 1rem 0.875rem;
+    line-height: 1.5;
   }
-  .howto li + li {
-    margin-top: 0.375rem;
-  }
-  .howto b {
-    color: var(--fg);
+  .where dt {
     font-weight: 600;
   }
+  .where dd {
+    margin: 0;
+    color: var(--muted);
+    word-break: keep-all;
+  }
+
   .server p {
     margin: 0;
   }
@@ -377,16 +485,6 @@
       transform: translateX(185%);
     }
   }
-  @media (prefers-reduced-motion: reduce) {
-    .bar.indet div {
-      animation: none;
-      width: 100%;
-      opacity: 0.4;
-    }
-    .howto :global(.chevron) {
-      transition: none;
-    }
-  }
   .row {
     display: flex;
     justify-content: space-between;
@@ -399,9 +497,54 @@
   .panel p {
     margin-top: 0.5rem;
   }
+
+  .done-head {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+  }
+  .done-icon {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background: var(--primary);
+    color: var(--primary-fg);
+    animation: pop var(--dur) var(--ease-out);
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.9);
+    }
+  }
   .actions {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bar.indet div {
+      animation: none;
+      width: 100%;
+      opacity: 0.4;
+    }
+    .where :global(.chevron),
+    .drop {
+      transition: none;
+    }
+    .drop:active {
+      transform: none;
+    }
+    .done-icon {
+      animation-name: fade;
+    }
+    @keyframes fade {
+      from {
+        opacity: 0;
+      }
+    }
   }
 </style>
