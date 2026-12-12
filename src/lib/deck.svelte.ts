@@ -17,7 +17,9 @@ import { unsubChannels } from './export'
 import { getDoneChannelIds } from './unsub-queue'
 import { buildQueue, countDecisions } from './deck-logic'
 import type { DeckCounts } from './deck-logic'
-import { sortChannels, suggest } from './stats'
+import { assess } from './assess'
+import type { Assessment } from './assess'
+import { DEFAULT_THRESHOLDS, sortChannels, suggest } from './stats'
 import type { SortMode, Thresholds } from './stats'
 import type { ChannelReport } from './types'
 
@@ -27,6 +29,7 @@ export class DeckState {
   #decisions = $state.raw(new Map<string, DecisionRecord>())
   #queue = $state.raw<string[]>([])
   #historyCount = $state(0)
+  #thresholds = $state.raw<Thresholds>(DEFAULT_THRESHOLDS)
   /**
    * Channels actually unsubscribed on YouTube (unsubQueue status 'done'). Their decision is final:
    * setDecision refuses them, importDecisions keeps their 'unsub', and undo discards history
@@ -34,6 +37,7 @@ export class DeckState {
    */
   #unsubscribed = $state.raw(new Set<string>())
   #sortMode: SortMode
+  #seed: number
   #now: number
   /** Serialises persistence so writes and undo pops hit IndexedDB in call order. */
   #chain: Promise<unknown> = Promise.resolve()
@@ -43,12 +47,14 @@ export class DeckState {
     decisions: Map<string, DecisionRecord>,
     sortMode: SortMode = 'suggestion',
     now?: number,
+    seed = 0,
   ) {
     this.#sortMode = sortMode
+    this.#seed = seed
     this.#now =
       now ?? (channels.reduce((m, c) => Math.max(m, c.stats.lastWatchedAt ?? 0), 0) || Date.now())
     this.#byId = new Map(channels.map((c) => [c.channelId, c]))
-    this.#channels = sortChannels(channels, sortMode)
+    this.#channels = sortChannels(channels, sortMode, seed)
     this.#decisions = new Map(decisions)
     this.#queue = buildQueue(this.#channels, this.#decisions)
   }
@@ -62,10 +68,32 @@ export class DeckState {
       historySize(),
       getDoneChannelIds(),
     ])
-    const deck = new DeckState(imp.channels, decisions, settings.sortMode, imp.meta.now)
+    const deck = new DeckState(
+      imp.channels,
+      decisions,
+      settings.sortMode,
+      imp.meta.now,
+      settings.shuffleSeed,
+    )
     deck.#historyCount = hist
     deck.#unsubscribed = done
+    deck.#thresholds = settings.thresholds
     return deck
+  }
+
+  get now(): number {
+    return this.#now
+  }
+
+  /** Keep / unsubscribe recommendation with reasons, under the current thresholds. */
+  assess(c: ChannelReport): Assessment {
+    return assess(
+      c,
+      this.#now,
+      this.#thresholds,
+      this.#channels.length,
+      -new Date().getTimezoneOffset(),
+    )
   }
 
   get channels(): ChannelReport[] {
@@ -229,20 +257,22 @@ export class DeckState {
 
   /** Recomputes suggestions with new thresholds; decisions are kept. */
   applyThresholds(t: Thresholds): Promise<void> {
+    this.#thresholds = t
     const total = this.#channels.length
     const updated = this.#channels.map((c) => ({
       ...c,
       suggestion: suggest(c.stats, total, this.#now, t, c.activity),
     }))
     this.#byId = new Map(updated.map((c) => [c.channelId, c]))
-    this.#channels = sortChannels(updated, this.#sortMode)
+    this.#channels = sortChannels(updated, this.#sortMode, this.#seed)
     this.#queue = buildQueue(this.#channels, this.#decisions)
     return this.#enqueue(() => putChannels(updated))
   }
 
-  resort(mode: SortMode): void {
+  resort(mode: SortMode, seed = this.#seed): void {
     this.#sortMode = mode
-    this.#channels = sortChannels(this.#channels, mode)
+    this.#seed = seed
+    this.#channels = sortChannels(this.#channels, mode, seed)
     this.#queue = buildQueue(this.#channels, this.#decisions)
   }
 }

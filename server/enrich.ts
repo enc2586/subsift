@@ -1,15 +1,46 @@
 // YouTube enrichment with an on-disk cache and a per-Pacific-day quota ledger.
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import type { ChannelEnrichment } from '../src/lib/analysis.ts'
-import { classifyError, fetchChannels, fetchUploads, fetchVideoDurations } from './youtube.ts'
+import { RECENT_UPLOADS } from '../src/lib/analysis.ts'
+import type { ChannelEnrichment, UploadedVideo } from '../src/lib/analysis.ts'
+import {
+  classifyError,
+  fetchChannels,
+  fetchUploads,
+  fetchVideoDurations,
+  fetchVideoStats,
+} from './youtube.ts'
 import type { FetchFn } from './youtube.ts'
 
 export const CHANNEL_TTL_MS = 7 * 86400_000
 export const NULL_VIDEO_TTL_MS = 30 * 86400_000
 const DAY_MS = 86400_000
 
-export type CachedChannel = ChannelEnrichment & { uploadsAt?: number }
+/**
+ * Bumped when channels.list starts storing new fields, so older cache entries are re-listed.
+ * 2: handle, description.
+ */
+export const CHANNEL_SCHEMA = 2
+
+export type CachedChannel = ChannelEnrichment & {
+  /** CHANNEL_SCHEMA of the channels.list data. */
+  v?: number
+  /** Time of the uploads playlist fetch. */
+  uploadsAt?: number
+  /** Time of the videos.list call for recentUploads (views, durations). */
+  statsAt?: number
+}
+
+/** Cache entry → the public part (drops bookkeeping fields). */
+export function toEnrichment(c: CachedChannel): ChannelEnrichment {
+  const out: CachedChannel = { ...c }
+  delete out.v
+  delete out.uploadsAt
+  delete out.statsAt
+  // uploads90d/365d are counted relative to the uploads fetch time
+  out.fetchedAt = c.uploadsAt ?? c.fetchedAt
+  return out
+}
 
 export interface YtCache {
   version: 1
@@ -76,15 +107,25 @@ export function saveCache(file: string, cache: YtCache): Promise<void> {
 }
 
 const channelFresh = (c: CachedChannel | undefined, now: number) =>
-  !!c && now - c.fetchedAt < CHANNEL_TTL_MS
+  !!c && (c.found === false || c.v === CHANNEL_SCHEMA) && now - c.fetchedAt < CHANNEL_TTL_MS
 const uploadsFresh = (c: CachedChannel | undefined, now: number) =>
-  !!c && c.uploadsAt !== undefined && now - c.uploadsAt < CHANNEL_TTL_MS
+  !!c &&
+  c.uploadsAt !== undefined &&
+  c.recentUploads !== undefined &&
+  now - c.uploadsAt < CHANNEL_TTL_MS
+/** Views/durations of recentUploads are as new as the uploads list. */
+const statsFresh = (c: CachedChannel | undefined) =>
+  !!c &&
+  (c.recentUploads?.length === 0 ||
+    (c.statsAt !== undefined && c.uploadsAt !== undefined && c.statsAt >= c.uploadsAt))
 const videoFresh = (v: YtCache['videos'][string] | undefined, now: number) =>
   !!v && (v.d !== null || now - v.at < NULL_VIDEO_TTL_MS)
 
 export interface PendingWork {
   channelsToList: string[]
   uploadsToFetch: string[]
+  /** Channels whose recentUploads still need views/durations (includes uploadsToFetch). */
+  statsToFetch: string[]
   videosToFetch: string[]
   pendingChannels: number
   pendingVideos: number
@@ -104,11 +145,17 @@ export function pendingWork(
     if (listed.has(id)) return true
     return c?.found !== false && !uploadsFresh(c, now)
   })
-  const pendingChannels = new Set([...channelsToList, ...uploadsToFetch]).size
+  const uploading = new Set(uploadsToFetch)
+  const statsToFetch = channelIds.filter(
+    (id) =>
+      uploading.has(id) || (cache.channels[id]?.found !== false && !statsFresh(cache.channels[id])),
+  )
+  const pendingChannels = new Set([...channelsToList, ...uploadsToFetch, ...statsToFetch]).size
   const videosToFetch = videoIds.filter((id) => !videoFresh(cache.videos[id], now))
   return {
     channelsToList,
     uploadsToFetch,
+    statsToFetch,
     videosToFetch,
     pendingChannels,
     pendingVideos: videosToFetch.length,
@@ -116,7 +163,7 @@ export function pendingWork(
 }
 
 export interface EnrichProgress {
-  phase: 'channels' | 'uploads' | 'videos'
+  phase: 'channels' | 'uploads' | 'recent' | 'videos'
   done: number
   total: number
 }
@@ -221,7 +268,7 @@ export async function runEnrichment(o: EnrichOptions): Promise<EnrichResult> {
         for (const id of ids) {
           const item = found.get(id)
           if (!item) {
-            cache.channels[id] = { found: false, fetchedAt: t }
+            cache.channels[id] = { found: false, fetchedAt: t, v: CHANNEL_SCHEMA }
             continue
           }
           const s = item.statistics
@@ -229,10 +276,15 @@ export async function runEnrichment(o: EnrichOptions): Promise<EnrichResult> {
           const videos = Number(s?.videoCount)
           const created = Date.parse(item.snippet?.publishedAt ?? '')
           const th = item.snippet?.thumbnails
+          const handle = item.snippet?.customUrl
+          const description = item.snippet?.description?.trim()
           cache.channels[id] = {
             ...cache.channels[id],
+            v: CHANNEL_SCHEMA,
             found: true,
             thumbnailUrl: th?.medium?.url ?? th?.default?.url,
+            handle: handle ? (handle.startsWith('@') ? handle : `@${handle}`) : undefined,
+            description: description || undefined,
             subscriberCount: Number.isFinite(subs) ? subs : undefined,
             videoCount: Number.isFinite(videos) ? videos : undefined,
             createdAt: Number.isFinite(created) ? created : undefined,
@@ -257,23 +309,26 @@ export async function runEnrichment(o: EnrichOptions): Promise<EnrichResult> {
     await pool(todo, async (id) => {
       if (!reserve()) return
       try {
-        const times = await fetchUploads(id, o.apiKey, fetchFn)
+        const uploads = await fetchUploads(id, o.apiKey, fetchFn)
         const t = nowFn()
         const prev = cache.channels[id] ?? { found: true, fetchedAt: t }
-        if (times === null || times.length === 0) {
+        if (uploads === null || uploads.length === 0) {
           cache.channels[id] = {
             ...prev,
             lastUploadAt: null,
             uploads90d: 0,
             uploads365d: 0,
+            recentUploads: [],
             uploadsAt: t,
           }
         } else {
+          const times = uploads.map((u) => u.publishedAt)
           cache.channels[id] = {
             ...prev,
             lastUploadAt: Math.max(...times),
             uploads90d: times.filter((x) => x >= t - 90 * DAY_MS).length,
             uploads365d: times.filter((x) => x >= t - 365 * DAY_MS).length,
+            recentUploads: uploads.slice(0, RECENT_UPLOADS),
             uploadsAt: t,
           }
         }
@@ -284,9 +339,65 @@ export async function runEnrichment(o: EnrichOptions): Promise<EnrichResult> {
     })
   }
 
-  // 3. video durations
+  // 3. views and durations of the newest uploads (shown on the card)
   if (!stopped()) {
-    const batches = chunk(pending.videosToFetch, 50)
+    const todo = o.channelIds.filter((id) => {
+      const c = cache.channels[id]
+      return c?.found !== false && !!c?.recentUploads?.length && !statsFresh(c)
+    })
+    const remaining = new Map<string, number>()
+    const pairs: { ch: string; vid: string }[] = []
+    for (const ch of todo) {
+      const vids = cache.channels[ch].recentUploads!.map((u) => u.id)
+      remaining.set(ch, vids.length)
+      for (const vid of vids) pairs.push({ ch, vid })
+    }
+    const batches = chunk(pairs, 50)
+    let done = 0
+    await pool(batches, async (batch) => {
+      if (!reserve()) return
+      try {
+        const found = await fetchVideoStats(
+          batch.map((p) => p.vid),
+          o.apiKey,
+          fetchFn,
+        )
+        const t = nowFn()
+        for (const { ch, vid } of batch) {
+          const c = cache.channels[ch]
+          const st = found.get(vid)
+          if (st) {
+            c.recentUploads = c.recentUploads!.map((u): UploadedVideo =>
+              u.id !== vid
+                ? u
+                : {
+                    ...u,
+                    ...(st.viewCount !== undefined ? { viewCount: st.viewCount } : {}),
+                    ...(st.durationSec !== null ? { durationSec: st.durationSec } : {}),
+                  },
+            )
+            cache.videos[vid] = { d: st.durationSec, at: t }
+          }
+          const left = remaining.get(ch)! - 1
+          remaining.set(ch, left)
+          if (left === 0) {
+            c.statsAt = t
+            done++
+          }
+        }
+        o.onProgress?.({ phase: 'recent', done, total: todo.length })
+      } catch (e) {
+        fail(e)
+      }
+    })
+  }
+
+  // 4. video durations
+  if (!stopped()) {
+    // Some were already filled by step 3 (watched videos among the newest uploads).
+    const now3 = nowFn()
+    const todo = pending.videosToFetch.filter((id) => !videoFresh(cache.videos[id], now3))
+    const batches = chunk(todo, 50)
     let done = 0
     await pool(batches, async (ids) => {
       if (!reserve()) return
@@ -295,7 +406,7 @@ export async function runEnrichment(o: EnrichOptions): Promise<EnrichResult> {
         const t = nowFn()
         for (const id of ids) cache.videos[id] = { d: found.get(id) ?? null, at: t }
         done += ids.length
-        o.onProgress?.({ phase: 'videos', done, total: pending.videosToFetch.length })
+        o.onProgress?.({ phase: 'videos', done, total: todo.length })
       } catch (e) {
         fail(e)
       }

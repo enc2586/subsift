@@ -94,14 +94,29 @@ const okHandler = (c: Call) => {
   if (c.endpoint === 'playlistItems') {
     return {
       body: {
-        items: [
-          { contentDetails: { videoPublishedAt: new Date(NOW - 10 * 86400_000).toISOString() } },
-          { contentDetails: { videoPublishedAt: new Date(NOW - 200 * 86400_000).toISOString() } },
-        ],
+        items: [200, 10].map((days, i) => ({
+          snippet: {
+            title: `Upload ${i}`,
+            thumbnails: { medium: { url: `https://i.ytimg.com/vi/x${i}/mqdefault.jpg` } },
+          },
+          contentDetails: {
+            videoId: `up-${c.params.get('playlistId')}-${i}`,
+            videoPublishedAt: new Date(NOW - days * 86400_000).toISOString(),
+          },
+        })),
       },
     }
   }
-  return { body: { items: ids.map((id) => ({ id, contentDetails: { duration: 'PT1M30S' } })) } }
+  const withStats = c.params.get('part')!.includes('statistics')
+  return {
+    body: {
+      items: ids.map((id) => ({
+        id,
+        contentDetails: { duration: 'PT1M30S' },
+        ...(withStats ? { statistics: { viewCount: '12345' } } : {}),
+      })),
+    },
+  }
 }
 
 describe('runEnrichment', () => {
@@ -131,7 +146,10 @@ describe('runEnrichment', () => {
     expect(r.error).toBeUndefined()
     expect(calls.filter((c) => c.endpoint === 'channels')).toHaveLength(3) // 50+50+20
     expect(calls.filter((c) => c.endpoint === 'playlistItems')).toHaveLength(120)
-    expect(calls.filter((c) => c.endpoint === 'videos')).toHaveLength(3) // 50+50+30
+    const videoCalls = calls.filter((c) => c.endpoint === 'videos')
+    // 240 newest uploads (120 channels × 2) in 5 requests, then 130 watched videos in 3
+    expect(videoCalls.filter((c) => c.params.get('part')!.includes('statistics'))).toHaveLength(5)
+    expect(videoCalls).toHaveLength(8)
     for (const c of calls.filter((x) => x.endpoint !== 'playlistItems')) {
       expect(c.params.get('id')!.split(',').length).toBeLessThanOrEqual(50)
     }
@@ -149,11 +167,71 @@ describe('runEnrichment', () => {
     expect(ch.uploads90d).toBe(1)
     expect(ch.uploads365d).toBe(2)
     expect(ch.lastUploadAt).toBe(NOW - 10 * 86400_000)
+    // newest first, with views and durations
+    expect(ch.recentUploads?.map((u) => u.title)).toEqual(['Upload 1', 'Upload 0'])
+    expect(ch.recentUploads?.[0]).toMatchObject({
+      publishedAt: NOW - 10 * 86400_000,
+      thumbnailUrl: 'https://i.ytimg.com/vi/x1/mqdefault.jpg',
+      viewCount: 12345,
+      durationSec: 90,
+    })
+    expect(ch.statsAt).toBe(NOW)
     expect(o.cache.videos[vidId(0)].d).toBe(90)
-    expect(o.cache.quota.units).toBe(3 + 120 + 3)
+    expect(o.cache.quota.units).toBe(3 + 120 + 5 + 3)
     // persisted
     const saved = await loadCache(cacheFile, NOW)
-    expect(saved.quota.units).toBe(126)
+    expect(saved.quota.units).toBe(131)
+  })
+
+  it('re-fetches channels cached before handles, descriptions and newest uploads existed', async () => {
+    const cache = emptyCache(NOW)
+    // An entry written by the previous version: fresh, but no v / recentUploads / statsAt.
+    cache.channels[chId(0)] = {
+      found: true,
+      fetchedAt: NOW,
+      uploadsAt: NOW,
+      lastUploadAt: NOW - 86400_000,
+      uploads90d: 3,
+      uploads365d: 9,
+    }
+    const p = pendingWork(cache, [chId(0)], [], NOW)
+    expect(p).toMatchObject({
+      channelsToList: [chId(0)],
+      uploadsToFetch: [chId(0)],
+      statsToFetch: [chId(0)],
+      pendingChannels: 1,
+    })
+    const calls: Call[] = []
+    await runEnrichment(
+      base({ cache, channelIds: [chId(0)], videoIds: [], fetch: fakeFetch(okHandler, calls) }),
+    )
+    expect(calls.map((c) => c.endpoint)).toEqual(['channels', 'playlistItems', 'videos'])
+    expect(cache.channels[chId(0)].recentUploads).toHaveLength(2)
+    expect(pendingWork(cache, [chId(0)], [], NOW).pendingChannels).toBe(0)
+  })
+
+  it('stores the handle and description from channels.list', async () => {
+    const cache = emptyCache(NOW)
+    const handler = (c: Call) =>
+      c.endpoint === 'channels'
+        ? {
+            body: {
+              items: [
+                {
+                  id: chId(0),
+                  snippet: { customUrl: 'somename', description: '  소개 글\n둘째 줄  ' },
+                },
+              ],
+            },
+          }
+        : okHandler(c)
+    await runEnrichment(
+      base({ cache, channelIds: [chId(0)], videoIds: [], fetch: fakeFetch(handler) }),
+    )
+    expect(cache.channels[chId(0)]).toMatchObject({
+      handle: '@somename',
+      description: '소개 글\n둘째 줄',
+    })
   })
 
   it('reuses the cache: nothing is fetched twice', async () => {

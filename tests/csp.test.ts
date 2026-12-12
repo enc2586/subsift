@@ -15,6 +15,7 @@ describe('CSP', () => {
       'data:',
       'https://yt3.ggpht.com',
       'https://*.googleusercontent.com',
+      'https://i.ytimg.com',
     ])
     expect(CSP_DIRECTIVES['default-src']).toEqual(["'self'"])
   })

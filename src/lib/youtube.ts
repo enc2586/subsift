@@ -40,7 +40,11 @@ async function toApiError(res: Response): Promise<YouTubeApiError> {
 
 interface ChannelItem {
   id?: string
-  snippet?: { thumbnails?: { medium?: { url?: string }; default?: { url?: string } } }
+  snippet?: {
+    customUrl?: string
+    description?: string
+    thumbnails?: { medium?: { url?: string }; default?: { url?: string } }
+  }
   statistics?: { hiddenSubscriberCount?: boolean; subscriberCount?: string }
 }
 
@@ -67,10 +71,14 @@ function toInfo(item: ChannelItem, now: number): ChannelInfo {
   const s = item.statistics
   const count = s && !s.hiddenSubscriberCount ? Number(s.subscriberCount) : NaN
   const t = item.snippet?.thumbnails
+  const handle = item.snippet?.customUrl
+  const description = item.snippet?.description?.trim()
   return {
     channelId: item.id ?? '',
     thumbnailUrl: t?.medium?.url ?? t?.default?.url,
     subscriberCount: Number.isFinite(count) ? count : undefined,
+    ...(handle ? { handle: handle.startsWith('@') ? handle : `@${handle}` } : {}),
+    ...(description ? { description } : {}),
     found: true,
     fetchedAt: now,
   }

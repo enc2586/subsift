@@ -2,7 +2,7 @@ import { ANALYSIS_VERSION, API_PATHS } from './analysis'
 import type { Analysis, ServerConfig, ServerStatus } from './analysis'
 import { getDb, getSettings, putSettings, saveImport } from './db'
 import type { ChannelInfo, ImportMeta, Settings } from './db'
-import { computeStats } from './stats'
+import { computeStats, STATS_VERSION } from './stats'
 
 export type FetchFn = typeof fetch
 
@@ -64,12 +64,15 @@ export async function fetchAnalysis(fetchFn: FetchFn = fetch): Promise<Analysis 
   return j as unknown as Analysis
 }
 
-/** Takes the OAuth client ID from the server when the user has not entered one. */
+/**
+ * Takes the OAuth client ID from the server's config. The server is the source of truth (the
+ * settings screen hides the field in server mode), so a set value replaces the stored one.
+ */
 export async function applyServerConfig(config: ServerConfig | null | undefined): Promise<boolean> {
   const id = config?.oauthClientId.trim()
   if (!id) return false
   const s = await getSettings()
-  if (s.oauthClientId.trim()) return false
+  if (s.oauthClientId.trim() === id) return false
   await putSettings({ ...s, oauthClientId: id })
   return true
 }
@@ -92,6 +95,7 @@ export async function importAnalysis(
   })
   const meta: ImportMeta = {
     importedAt: Date.now(),
+    statsVersion: STATS_VERSION,
     counts: analysis.counts,
     historyFormat: analysis.historyFormat,
     sources: analysis.sources,
@@ -105,6 +109,7 @@ export async function importAnalysis(
     analysisGeneratedAt: analysis.generatedAt,
     analysisSource: analysis.source.name,
     enrichment: analysis.enrichment,
+    videoDurations: analysis.videoDurations,
   }
   await saveImport(stats.channels, analysis.events, meta)
 
@@ -116,6 +121,9 @@ export async function importAnalysis(
       fetchedAt: e.fetchedAt,
       ...(e.thumbnailUrl ? { thumbnailUrl: e.thumbnailUrl } : {}),
       ...(e.subscriberCount !== undefined ? { subscriberCount: e.subscriberCount } : {}),
+      ...(e.handle ? { handle: e.handle } : {}),
+      ...(e.description ? { description: e.description } : {}),
+      ...(e.recentUploads ? { recentUploads: e.recentUploads } : {}),
     })
   }
   if (infos.length > 0) {

@@ -27,11 +27,29 @@
   .toast {
     margin: 0;
     max-width: 32rem;
-    padding: 0.8rem 1.25rem;
-    border-radius: 14px;
-    background: var(--fg);
-    color: var(--bg);
-    font-weight: 600;
-    box-shadow: var(--shadow);
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius);
+    background: var(--primary);
+    color: var(--primary-fg);
+    font-size: 0.9375rem;
+    font-weight: 550;
+    box-shadow: var(--shadow-lg);
+    animation: toast-in var(--dur) var(--ease-out);
+  }
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(0.75rem);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .toast {
+      animation-name: toast-fade;
+    }
+    @keyframes toast-fade {
+      from {
+        opacity: 0;
+      }
+    }
   }
 </style>

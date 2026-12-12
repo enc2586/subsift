@@ -20,6 +20,28 @@ export function relativeKo(from: number, now: number): string {
   return `${Math.floor(days / 365)}년 전`
 }
 
+/**
+ * Large counts the way YouTube shows them in Korean: 987 → "987", 1234 → "1.2천",
+ * 12345 → "1.2만", 123456 → "12만", 123456789 → "1.2억".
+ */
+export function compactKo(n: number): string {
+  if (!Number.isFinite(n) || n < 0) return '0'
+  const fmt = (v: number) => (v < 10 ? String(Math.floor(v * 10) / 10) : String(Math.floor(v)))
+  if (n < 1_000) return String(Math.round(n))
+  if (n < 10_000) return `${fmt(n / 1_000)}천`
+  if (n < 100_000_000) return `${fmt(n / 10_000)}만`
+  return `${fmt(n / 100_000_000)}억`
+}
+
+/** Video length like YouTube's badge: 75 → "1:15", 3723 → "1:02:03". */
+export function clock(sec: number): string {
+  const t = Math.max(0, Math.round(sec))
+  const h = Math.floor(t / 3600)
+  const m = Math.floor((t % 3600) / 60)
+  const s = String(t % 60).padStart(2, '0')
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
+}
+
 /** Integer with thousands separators: 12345 → "12,345". Non-integers are rounded. */
 export function count(n: number): string {
   if (!Number.isFinite(n)) return '0'
@@ -84,4 +106,16 @@ export function formatDuration(sec: number): string {
   const m = totalMin % 60
   if (h === 0) return `${m}분`
   return m === 0 ? `${h}시간` : `${h}시간 ${m}분`
+}
+
+/** Narrow duration for small tiles: 600 → "10분", 6000 → "1.7시간", 260000 → "72시간". */
+export function shortDuration(sec: number): string {
+  if (!Number.isFinite(sec) || sec <= 0) return '0분'
+  const min = Math.round(sec / 60)
+  if (min < 1) return '1분 미만'
+  if (min < 60) return `${min}분`
+  const h = sec / 3600
+  return h < 10
+    ? `${(Math.round(h * 10) / 10).toFixed(1).replace(/\.0$/, '')}시간`
+    : `${count(h)}시간`
 }

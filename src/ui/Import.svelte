@@ -4,6 +4,7 @@
   import { getSettings, putSettings, saveImport } from '../lib/db'
   import type { ImportMeta } from '../lib/db'
   import { parseInWorker } from '../lib/parse-client'
+  import { STATS_VERSION } from '../lib/stats'
   import type { Progress } from '../lib/parse-files'
   import type { DoneMessage } from '../workers/messages'
   import Header from './Header.svelte'
@@ -71,6 +72,7 @@
       const { parsed, stats } = done
       const meta: ImportMeta = {
         importedAt: Date.now(),
+        statsVersion: STATS_VERSION,
         counts: parsed.counts,
         historyFormat: parsed.historyFormat,
         sources: parsed.sources,
@@ -109,14 +111,28 @@
     result = null
   }
 
+  const ic = {
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': 1.75,
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+  } as const
+
   const pct = $derived(progress?.percent)
 </script>
 
 <main class="screen">
-  <Header subtitle="유튜브 구독을 스와이프로 정리" />
+  <Header title="Subsift" subtitle="유튜브 구독을 스와이프로 정리" />
 
-  <p class="privacy">
-    {server ? '🔒 분석은 내 Mac 안에서만 합니다' : '🔒 파일은 이 기기 밖으로 나가지 않습니다'}
+  <p class="privacy muted small">
+    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+      <rect x="3" y="7" width="10" height="6.5" rx="1.5" {...ic} />
+      <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" {...ic} />
+    </svg>
+    <span>
+      {server ? '분석은 내 Mac 안에서만 합니다' : '파일은 이 기기 밖으로 나가지 않습니다'}
+    </span>
   </p>
 
   {#if server && (server.state === 'analyzing' || server.state === 'enriching' || server.state === 'error' || !server.analysis)}
@@ -128,7 +144,9 @@
             style:width={server.percent != null ? `${Math.min(100, server.percent)}%` : undefined}
           ></div>
         </div>
-        {#if server.percent != null}<p class="muted small">{Math.round(server.percent)}%</p>{/if}
+        {#if server.percent != null}<p class="muted small tnum">
+            {Math.round(server.percent)}%
+          </p>{/if}
       {:else if server.state === 'error'}
         <strong>분석하지 못했습니다</strong>
         <p>{server.message ?? ''}</p>
@@ -162,17 +180,30 @@
       {ondrop}
     >
       <input type="file" multiple accept={ACCEPT} onchange={onpick} />
-      <span class="big">Takeout 파일을 끌어다 놓거나<br />눌러서 선택하세요</span>
+      <svg class="up" width="28" height="28" viewBox="0 0 20 20" aria-hidden="true">
+        <path
+          d="M10 13V3.5M6.5 7 10 3.5 13.5 7M4 12v3.5A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5V12"
+          {...ic}
+        />
+      </svg>
+      <span class="big">Takeout 파일을 끌어다 놓거나 눌러서 선택하세요</span>
       <span class="muted small">.zip · .tgz · .json · .html · .csv (여러 개 가능)</span>
     </label>
 
-    <label class="check">
-      <input type="checkbox" bind:checked={includeMusic} onchange={toggleMusic} />
-      YouTube Music 시청 기록 포함
-    </label>
+    <div class="list opts">
+      <label class="row-item check">
+        <input type="checkbox" bind:checked={includeMusic} onchange={toggleMusic} />
+        YouTube Music 시청 기록 포함
+      </label>
+    </div>
 
-    <details class="panel howto">
-      <summary>Takeout 파일은 어떻게 받나요?</summary>
+    <details class="howto">
+      <summary>
+        Takeout 파일은 어떻게 받나요?
+        <svg class="chevron" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="m4 6 4 4 4-4" {...ic} />
+        </svg>
+      </summary>
       <ol>
         <li>
           Google Takeout(takeout.google.com)에서 <b>YouTube 및 YouTube Music</b>만 선택합니다.
@@ -187,7 +218,7 @@
     </details>
 
     {#if hasData}
-      <button class="btn" onclick={oncancel}>취소하고 요약으로</button>
+      <button class="btn btn-block" onclick={oncancel}>취소하고 요약으로</button>
     {/if}
   {:else if phase === 'working'}
     <div class="panel" aria-live="polite">
@@ -195,7 +226,7 @@
       <div class="bar" class:indet={pct == null}>
         <div style:width={pct != null ? `${Math.min(100, pct)}%` : undefined}></div>
       </div>
-      <div class="row muted small">
+      <div class="row muted small tnum">
         <span>
           {#if pct != null}{pct.toFixed(0)}%{/if}
           {#if progress?.bytesRead != null && progress.totalBytes != null}
@@ -210,10 +241,10 @@
   {:else if result}
     <div class="panel">
       <h2>불러오기 완료</h2>
-      <p>
+      <p class="tnum">
         시청 {result.eventCount.toLocaleString()}건, 구독 {result.subscriptionCount.toLocaleString()}개
       </p>
-      <p class="muted small">
+      <p class="muted small tnum">
         제외: Music {result.counts.music.toLocaleString()} · 광고 {result.counts.ads.toLocaleString()}
         · 시청 외 활동 {result.counts.nonWatch.toLocaleString()} · 채널 불명 {result.counts.unknownChannel.toLocaleString()}
       </p>
@@ -221,40 +252,55 @@
         <p class="muted small">{note}</p>
       {/each}
     </div>
-    <button class="btn btn-primary" onclick={onimported}>다음</button>
-    <button class="btn" onclick={reset}>다른 파일 선택</button>
+    <div class="actions">
+      <button class="btn btn-primary btn-block" onclick={onimported}>다음</button>
+      <button class="btn btn-ghost btn-block" onclick={reset}>다른 파일 선택</button>
+    </div>
   {/if}
 </main>
 
 <style>
   .privacy {
-    margin: 0;
-    padding: 0.75rem 1rem;
-    border-radius: var(--radius);
-    background: color-mix(in srgb, var(--keep) 14%, transparent);
-    font-weight: 600;
-    text-align: center;
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin: -0.5rem 0 0;
+    padding: 0 0.25rem;
+  }
+  .privacy svg {
+    flex: none;
   }
   .drop {
     position: relative;
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: flex-start;
     justify-content: center;
-    gap: 0.5rem;
-    min-height: 12rem;
-    padding: 1.5rem;
-    text-align: center;
-    border: 2px dashed var(--border);
+    gap: 0.25rem;
+    min-height: 9rem;
+    padding: 1.25rem 1.25rem 1.25rem;
+    border: 1px dashed var(--border-strong);
     border-radius: var(--radius);
     background: var(--surface);
     cursor: pointer;
+    transition:
+      border-color var(--dur-fast) ease-out,
+      background-color var(--dur-fast) ease-out;
+  }
+  .up {
+    color: var(--muted);
+    margin-bottom: 0.5rem;
   }
   .drop:hover,
   .drop.dragging,
   .drop:focus-within {
     border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+    background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+  }
+  .drop:hover .up,
+  .drop.dragging .up,
+  .drop:focus-within .up {
+    color: var(--accent);
   }
   .drop input {
     position: absolute;
@@ -265,31 +311,52 @@
     height: 100%;
   }
   .big {
-    font-size: 1.2rem;
+    font-size: 1.0625rem;
     font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.35;
   }
-  .small {
-    font-size: 0.85rem;
+  .opts .check {
+    cursor: pointer;
   }
-  .check {
+  .howto {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .howto summary {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    min-height: 48px;
-  }
-  .check input {
-    width: 24px;
-    height: 24px;
-    accent-color: var(--accent);
-  }
-  .howto summary {
+    min-height: 52px;
+    padding: 0.625rem 1rem;
     cursor: pointer;
-    min-height: 32px;
-    font-weight: 600;
+    list-style: none;
+    font-weight: 550;
+  }
+  .howto summary::-webkit-details-marker {
+    display: none;
+  }
+  .howto .chevron {
+    transition: transform var(--dur) var(--ease-out);
+  }
+  .howto[open] .chevron {
+    transform: rotate(180deg);
   }
   .howto ol {
-    margin: 0.5rem 0 0;
-    padding-left: 1.25rem;
+    margin: 0;
+    padding: 0.75rem 1rem 1rem 2.25rem;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 0.9375rem;
+  }
+  .howto li + li {
+    margin-top: 0.375rem;
+  }
+  .howto b {
+    color: var(--fg);
+    font-weight: 600;
   }
   .server p {
     margin: 0;
@@ -304,15 +371,15 @@
     margin: 0.5rem 0 1rem;
   }
   .bar {
-    height: 12px;
+    height: 4px;
     margin: 0.75rem 0;
-    border-radius: 6px;
+    border-radius: 2px;
     background: var(--surface-2);
     overflow: hidden;
   }
   .bar div {
     height: 100%;
-    background: var(--accent);
+    background: var(--primary);
     transition: width 0.3s;
   }
   .bar.indet div {
@@ -327,16 +394,31 @@
       transform: translateX(185%);
     }
   }
+  @media (prefers-reduced-motion: reduce) {
+    .bar.indet div {
+      animation: none;
+      width: 100%;
+      opacity: 0.4;
+    }
+    .howto .chevron {
+      transition: none;
+    }
+  }
   .row {
     display: flex;
     justify-content: space-between;
     gap: 1rem;
   }
   .detail {
-    margin: 0.5rem 0 0;
+    margin-top: 0.5rem;
     overflow-wrap: anywhere;
   }
-  p {
-    margin: 0.5rem 0 0;
+  .panel p {
+    margin-top: 0.5rem;
+  }
+  .actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
   }
 </style>

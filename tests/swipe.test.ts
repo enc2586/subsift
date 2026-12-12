@@ -5,6 +5,7 @@ import {
   flyOutOffset,
   isDrag,
   MAX_ROTATION,
+  resolveRelease,
   resolveSwipe,
   rotationFor,
   stampOpacity,
@@ -71,6 +72,30 @@ describe('resolveSwipe thresholds', () => {
   it('a flick against the drag direction or too short does not commit', () => {
     expect(resolveSwipe(W * 0.2, 0, W, H, -1, 0)).toBeNull()
     expect(resolveSwipe(W * 0.05, 0, W, H, 3, 0)).toBeNull()
+  })
+})
+
+describe('resolveRelease (momentum projection)', () => {
+  it('judges distance alone when the finger stopped', () => {
+    expect(resolveRelease(W * 0.31, 0, 0, 0, W, H)).toBe('right')
+    expect(resolveRelease(-W * 0.31, 0, 0, 0, W, H)).toBe('left')
+    expect(resolveRelease(0, -H * 0.31, 0, 0, W, H)).toBe('up')
+    expect(resolveRelease(W * 0.15, 0, 0, 0, W, H)).toBeNull()
+  })
+  it('a short fast flick commits', () => {
+    // 40 px + project(1500 px/s) ≈ 40 + 148 > 120
+    expect(resolveRelease(40, 0, 1500, 0, W, H)).toBe('right')
+    expect(resolveRelease(0, -40, 0, -2000, W, H)).toBe('up')
+  })
+  it('a long drag that turns back toward the centre springs back', () => {
+    expect(resolveRelease(W * 0.4, 0, -1200, 0, W, H)).toBeNull()
+  })
+  it('a slow drag released near the centre springs back', () => {
+    expect(resolveRelease(30, 0, 300, 0, W, H)).toBeNull()
+  })
+  it('a tap never commits, and down never commits', () => {
+    expect(resolveRelease(2, 2, 5000, 0, W, H)).toBeNull()
+    expect(resolveRelease(0, 200, 0, 3000, W, H)).toBeNull()
   })
 })
 

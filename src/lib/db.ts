@@ -1,6 +1,6 @@
 import { deleteDB, openDB } from 'idb'
 import type { DBSchema, IDBPDatabase } from 'idb'
-import type { EnrichmentStatus } from './analysis'
+import type { EnrichmentStatus, UploadedVideo } from './analysis'
 import { DEFAULT_THRESHOLDS } from './stats'
 import type { SortMode, Thresholds } from './stats'
 import type { ChannelReport, ParseCounts, WatchEvent } from './types'
@@ -29,6 +29,10 @@ export interface ImportMeta {
   analysisGeneratedAt?: number
   analysisSource?: string
   enrichment?: EnrichmentStatus
+  /** stats.ts STATS_VERSION the channels were computed with (absent = 1). */
+  statsVersion?: number
+  /** Server analysis only: video length in seconds by video ID (for 내 시청 통계). */
+  videoDurations?: Record<string, number | null>
 }
 
 export interface Settings {
@@ -37,6 +41,12 @@ export interface Settings {
   includeMusic: boolean
   thresholds: Thresholds
   sortMode: SortMode
+  /** Order of the 'random' sort; a new value reshuffles. */
+  shuffleSeed: number
+  /** Deck break nudge every n decisions in a session (also after a long stretch); 0 = off. */
+  breakEvery: number
+  /** The deck's first-run swipe guide was dismissed (or a first decision was made). */
+  onboarded: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -45,6 +55,9 @@ export const DEFAULT_SETTINGS: Settings = {
   includeMusic: false,
   thresholds: { ...DEFAULT_THRESHOLDS },
   sortMode: 'suggestion',
+  shuffleSeed: 0,
+  breakEvery: 50,
+  onboarded: false,
 }
 
 export interface HistoryEntry {
@@ -70,6 +83,11 @@ export interface ChannelInfo {
   channelId: string
   thumbnailUrl?: string
   subscriberCount?: number
+  handle?: string
+  /** Untrusted text: never render as HTML. */
+  description?: string
+  /** Server analysis only: newest uploads, newest first. */
+  recentUploads?: UploadedVideo[]
   /** False when the API returned no item (channel deleted/terminated). */
   found: boolean
   fetchedAt: number

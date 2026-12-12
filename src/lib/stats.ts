@@ -13,6 +13,12 @@ import type {
 
 export const DAY = 86_400_000
 
+/**
+ * Bump when ChannelStats gains fields: stored server imports with an older version are
+ * re-imported automatically (decisions are kept).
+ */
+export const STATS_VERSION = 3
+
 export interface Thresholds {
   /** Last watch older than this many days → 'stale'. */
   staleDays: number
@@ -50,6 +56,8 @@ export interface StatsOptions {
 
 const MONTHS = 24
 const RECENT = 5
+/** Longest whole-history series kept per channel (10 years). */
+export const HISTORY_MONTHS_MAX = 120
 
 interface Acc {
   sub: Subscription
@@ -64,6 +72,14 @@ interface Acc {
   recent: RecentVideo[]
   wt: number
   wt365: number
+  wt90: number
+  wt30: number
+  wtPrev: number
+  w30: number
+  wPrev365: number
+  days365: Set<number>
+  hist: number[]
+  histSec: number[]
   known: number
   knownShorts: number
 }
@@ -74,11 +90,18 @@ function monthKey(t: number, tzMs: number): number {
 }
 
 /** Keeps `list` sorted newest first with at most RECENT items. */
-function pushRecent(list: RecentVideo[], e: WatchEvent): void {
+function pushRecent(list: RecentVideo[], e: WatchEvent, sec?: number | null): void {
   if (list.length === RECENT && e.watchedAt <= list[RECENT - 1].watchedAt) return
   let i = list.length
   while (i > 0 && list[i - 1].watchedAt < e.watchedAt) i--
-  list.splice(i, 0, { videoId: e.videoId, title: e.title, watchedAt: e.watchedAt })
+  // 0 is what the API reports for live streams, so it is not a short video.
+  const short = e.isShorts || (!!sec && sec <= SHORTS_MAX_SECONDS)
+  list.splice(i, 0, {
+    videoId: e.videoId,
+    title: e.title,
+    watchedAt: e.watchedAt,
+    ...(short ? { short } : {}),
+  })
   if (list.length > RECENT) list.pop()
 }
 
@@ -100,9 +123,16 @@ export function computeStats(
   const now = opts.now ?? (hasEvents ? maxAt : Date.now())
   const firstAt = hasEvents ? minAt : null
 
+  const from30 = now - 30 * DAY
   const from90 = now - 90 * DAY
   const from365 = now - 365 * DAY
+  const from730 = now - 730 * DAY
   const nowMonth = monthKey(now, tzMs)
+  const histStart = Math.max(
+    firstAt === null ? nowMonth : monthKey(firstAt, tzMs),
+    nowMonth - HISTORY_MONTHS_MAX + 1,
+  )
+  const histLen = nowMonth - histStart + 1
 
   const accs = new Map<string, Acc>()
   for (const sub of subs) {
@@ -120,6 +150,14 @@ export function computeStats(
       recent: [],
       wt: 0,
       wt365: 0,
+      wt90: 0,
+      wt30: 0,
+      wtPrev: 0,
+      w30: 0,
+      wPrev365: 0,
+      days365: new Set(),
+      hist: new Array<number>(histLen).fill(0),
+      histSec: new Array<number>(histLen).fill(0),
       known: 0,
       knownShorts: 0,
     })
@@ -134,9 +172,16 @@ export function computeStats(
     const a = accs.get(e.channelId)
     if (!a) continue
     a.total++
+    const mk = monthKey(t, tzMs)
+    const hi = mk - histStart
+    if (hi >= 0 && hi < histLen) a.hist[hi]++
     if (in365) {
       a.w365++
       if (t >= from90) a.w90++
+      if (t >= from30) a.w30++
+      a.days365.add(Math.floor((t + tzMs) / DAY))
+    } else if (t >= from730 && t < from365) {
+      a.wPrev365++
     }
     if (e.isShorts) a.shorts++
     if (durations && e.videoId !== null) {
@@ -144,16 +189,23 @@ export function computeStats(
       if (typeof d === 'number') {
         a.known++
         a.wt += d
-        if (in365) a.wt365 += d
+        if (in365) {
+          a.wt365 += d
+          if (t >= from90) a.wt90 += d
+          if (t >= from30) a.wt30 += d
+        } else if (t >= from730 && t < from365) {
+          a.wtPrev += d
+        }
+        if (hi >= 0 && hi < histLen) a.histSec[hi] += d
         if (d <= SHORTS_MAX_SECONDS) a.knownShorts++
       }
     }
     if (e.videoId !== null) a.videos.add(e.videoId)
     if (a.first === null || t < a.first) a.first = t
     if (a.last === null || t > a.last) a.last = t
-    const idx = MONTHS - 1 - (nowMonth - monthKey(t, tzMs))
+    const idx = MONTHS - 1 - (nowMonth - mk)
     if (idx >= 0 && idx < MONTHS) a.monthly[idx]++
-    pushRecent(a.recent, e)
+    pushRecent(a.recent, e, e.videoId === null ? null : durations?.[e.videoId])
   }
 
   const list = [...accs.values()]
@@ -179,13 +231,24 @@ export function computeStats(
       monthly: a.monthly,
       shortsRatio: a.known > 0 ? a.knownShorts / a.known : a.total > 0 ? a.shorts / a.total : 0,
       recentVideos: a.recent,
+      watches30d: a.w30,
+      watchesPrev365d: a.wPrev365,
+      activeDays365d: a.days365.size,
+      history: { start: histStart, counts: a.hist, ...(durations ? { sec: a.histSec } : {}) },
     }
     if (durations) {
       stats.watchTimeSec = a.wt
       stats.watchTime365dSec = a.wt365
+      stats.watchTime90dSec = a.wt90
+      stats.watchTime30dSec = a.wt30
+      stats.watchTimePrev365dSec = a.wtPrev
       stats.durationCoverage = a.total > 0 ? a.known / a.total : 0
     }
-    const activity = activityOf(opts.enrichment?.channels[a.sub.channelId], opts.enrichment?.asOf)
+    const activity = activityOf(
+      opts.enrichment?.channels[a.sub.channelId],
+      opts.enrichment?.asOf,
+      a.videos,
+    )
     return {
       channelId: a.sub.channelId,
       title: a.sub.title,
@@ -202,9 +265,17 @@ export function computeStats(
 function activityOf(
   e: ChannelEnrichment | undefined,
   asOf: number | undefined,
+  watched: Set<string>,
 ): ChannelActivity | undefined {
   if (!e || !e.found || e.lastUploadAt === undefined || asOf === undefined) return undefined
+  const recent = e.recentUploads ?? []
   return {
+    ...(recent.length > 0
+      ? {
+          recentTotal: recent.length,
+          recentWatched: recent.filter((u) => watched.has(u.id)).length,
+        }
+      : {}),
     lastUploadAt: e.lastUploadAt,
     uploads90d: e.uploads90d ?? 0,
     uploads365d: e.uploads365d ?? 0,
@@ -245,7 +316,7 @@ function baseSuggestion(s: ChannelStats, subCount: number, now: number, t: Thres
   return 'neutral'
 }
 
-export type SortMode = 'suggestion' | 'name' | 'most'
+export type SortMode = 'suggestion' | 'name' | 'most' | 'random'
 
 const GROUP_ORDER: Record<Suggestion, number> = {
   never: 0,
@@ -258,12 +329,37 @@ const GROUP_ORDER: Record<Suggestion, number> = {
 
 const byTitle = (a: ChannelReport, b: ChannelReport): number => a.title.localeCompare(b.title, 'ko')
 
+/** FNV-1a over the seed and the channel ID: a stable pseudo-random key per (seed, channel). */
+function shuffleKey(seed: number, id: string): number {
+  let h = (0x811c9dc5 ^ seed) >>> 0
+  for (let i = 0; i < id.length; i++) {
+    h ^= id.charCodeAt(i)
+    h = Math.imul(h, 0x01000193) >>> 0
+  }
+  h ^= h >>> 16
+  h = Math.imul(h, 0x85ebca6b) >>> 0
+  h ^= h >>> 13
+  return h >>> 0
+}
+
+/**
+ * `seed` only matters for 'random': the same seed gives the same order (survives reloads and
+ * threshold changes); a new seed reshuffles.
+ */
 export function sortChannels(
   channels: ChannelReport[],
   mode: SortMode = 'suggestion',
+  seed = 0,
 ): ChannelReport[] {
   const out = [...channels]
   if (mode === 'name') return out.sort(byTitle)
+  if (mode === 'random') {
+    const key = new Map(out.map((c) => [c.channelId, shuffleKey(seed, c.channelId)]))
+    return out.sort(
+      (a, b) =>
+        key.get(a.channelId)! - key.get(b.channelId)! || a.channelId.localeCompare(b.channelId),
+    )
+  }
   if (mode === 'most') {
     return out.sort((a, b) => b.stats.totalWatches - a.stats.totalWatches || byTitle(a, b))
   }

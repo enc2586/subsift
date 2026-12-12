@@ -69,7 +69,7 @@
   const resuming = $derived(counts.pending > 0)
   const busy = $derived(phase !== 'idle')
   const mainLabel = $derived(
-    resuming ? `남은 ${count(targets.length)}개 이어서 취소하기` : 'YouTube에서 취소하기',
+    resuming ? `남은 ${count(targets.length)}개 이어서 구독 취소하기` : 'YouTube에서 구독 취소하기',
   )
 
   const titleOf = (id: string) => byId.get(id)?.title ?? id
@@ -165,7 +165,7 @@
       if (ids.length === 0) {
         phase = 'idle'
         await dropToken()
-        say('취소할 채널이 없습니다.')
+        say('구독 취소할 채널이 없습니다.')
         return
       }
       plan = { ids, retry, subsCount: subs.size }
@@ -246,15 +246,12 @@
   const pct = $derived(progress.total ? Math.round((progress.index / progress.total) * 100) : 0)
 </script>
 
-<section class="panel unsub-panel" aria-labelledby="unsub-panel-title">
-  <h2 id="unsub-panel-title">YouTube에서 바로 취소하기</h2>
-  <p class="muted">
-    내 Google 계정으로 로그인해 고른 채널의 구독을 한 번에 취소합니다. 로그인 토큰은 이 화면의
-    메모리에만 두고, 끝나면 바로 철회합니다. 보내는 정보는 채널·구독 ID뿐입니다.
-  </p>
+<section class="section unsub-panel" aria-labelledby="unsub-panel-title">
+  <h2 id="unsub-panel-title" class="section-title">YouTube에서 바로 구독 취소하기</h2>
+  <p class="muted small">Google 계정으로 로그인해 고른 채널을 한 번에 구독 취소합니다.</p>
 
   {#if loaded && !clientId}
-    <p class="hint">
+    <p class="muted small">
       설정에서 본인 GCP 프로젝트의 OAuth 클라이언트 ID를 입력해야 쓸 수 있습니다. 만드는 법:
       <a href={GUIDE_URL} target="_blank" rel="noopener noreferrer">docs/OAUTH.md</a>
     </p>
@@ -271,12 +268,12 @@
       {mainLabel}
     </button>
     {#if phase === 'running'}
-      <button class="btn btn-danger" onclick={cancelRun} disabled={cancelling}> 중단 </button>
+      <button class="btn btn-danger" onclick={cancelRun} disabled={cancelling}>중단</button>
     {/if}
   </div>
   {#if resuming && phase === 'idle'}
     <p class="muted small">
-      대기 중인 채널이 있습니다. 할당량이 남아 있으면 이어서 취소할 수 있습니다.
+      대기 중인 채널이 있습니다. 할당량이 남아 있으면 이어서 구독 취소할 수 있습니다.
     </p>
   {/if}
 
@@ -302,7 +299,7 @@
 
   {#if lastRun}
     <p class="summary">
-      이번 실행: 취소 {count(lastRun.done)}개 · 실패 {count(lastRun.failed)}개 · 남음 {count(
+      이번 실행: 구독 취소 {count(lastRun.done)}개 · 실패 {count(lastRun.failed)}개 · 남음 {count(
         lastRun.remaining,
       )}개
     </p>
@@ -310,7 +307,7 @@
 
   {#if failedRows.length > 0}
     <div class="group">
-      <h3>실패 ({count(failedRows.length)})</h3>
+      <h3 class="section-title">실패 ({count(failedRows.length)})</h3>
       <ul class="list">
         {#each failedRows as r (r.channelId)}
           <li data-status="failed">
@@ -348,14 +345,14 @@
 
   {#if doneRows.length > 0}
     <div class="group">
-      <h3>취소 완료 ({count(doneRows.length)})</h3>
+      <h3 class="section-title">구독 취소 완료 ({count(doneRows.length)})</h3>
       <ul class="list">
         {#each doneRows as r (r.channelId)}
           <li data-status="done">
             <span class="name">{titleOf(r.channelId)}</span>
             {#if r.error}<span class="muted small">{r.error}</span>{/if}
             <a
-              class="btn link"
+              class="btn btn-secondary link"
               href={channelUrl(r.channelId)}
               target="_blank"
               rel="noopener noreferrer"
@@ -389,13 +386,15 @@
     {/if}
     <p class="muted small">
       예상 할당량: 약 {count(quota)} units (목록 조회 {count(Math.ceil(plan.subsCount / 50) || 1)}
-      + 취소 {count(plan.ids.length)}건 × {DELETE_COST}). 기본 할당량은 하루 {count(DAILY_QUOTA)}
-      units로 약 {count(perDay)}건까지 취소할 수 있고, 넘으면 남은 채널은 다음 날 이어서 합니다.
+      + 구독 취소 {count(plan.ids.length)}건 × {DELETE_COST}). 기본 할당량은 하루 {count(
+        DAILY_QUOTA,
+      )}
+      units로 약 {count(perDay)}건까지 구독 취소할 수 있고 넘으면 남은 채널은 다음 날 이어서 합니다.
     </p>
-    <p class="small">YouTube에서 실제로 취소되며, 이 앱에서 되돌릴 수 없습니다.</p>
+    <p class="small">YouTube에서 실제로 구독 취소되며 이 앱에서 되돌릴 수 없습니다.</p>
     <div class="row end">
       <button class="btn" onclick={() => close(false)}>취소</button>
-      <button class="btn btn-danger-solid" bind:this={confirmBtn} onclick={() => close(true)}>
+      <button class="btn btn-destructive" bind:this={confirmBtn} onclick={() => close(true)}>
         확인
       </button>
     </div>
@@ -404,17 +403,11 @@
 
 <style>
   .unsub-panel {
-    display: flex;
-    flex-direction: column;
     gap: 0.75rem;
   }
   .unsub-panel p,
   dialog p {
     margin: 0;
-  }
-  h3 {
-    margin: 0;
-    font-size: 1rem;
   }
   .row {
     display: flex;
@@ -426,33 +419,11 @@
   }
   .btn {
     text-decoration: none;
-    color: inherit;
-  }
-  .btn-primary {
-    color: var(--accent-fg);
-  }
-  .btn-danger {
-    color: var(--unsub);
-  }
-  .btn-danger-solid {
-    background: var(--unsub);
-    border-color: var(--unsub);
-    color: #fff;
-  }
-  .btn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
   }
   .btn.link {
-    min-height: 48px;
-    padding: 0 1rem;
+    padding: 0 0.875rem;
     font-size: 0.875rem;
     margin-left: auto;
-  }
-  .hint {
-    background: var(--surface-2);
-    border-radius: 12px;
-    padding: 0.75rem;
   }
   .small {
     font-size: 0.8125rem;
@@ -465,8 +436,8 @@
   }
   progress {
     width: 100%;
-    height: 0.75rem;
-    accent-color: var(--accent);
+    height: 0.5rem;
+    accent-color: var(--primary);
   }
   .summary {
     font-weight: 600;
@@ -482,28 +453,14 @@
     align-items: center;
     cursor: pointer;
     font-weight: 600;
+    padding: 0 0.25rem;
   }
-  .list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  .list li {
-    display: flex;
+  .list > li {
     flex-wrap: wrap;
-    align-items: center;
     gap: 0.25rem 0.75rem;
-    padding: 0.5rem 0;
-    border-top: 1px solid var(--border);
-    min-height: 48px;
   }
-  .list li:first-child {
-    border-top: 0;
-  }
-  .list li.working {
-    font-weight: 700;
+  .list > li.working {
+    font-weight: 650;
   }
   .name {
     overflow-wrap: anywhere;
@@ -512,28 +469,35 @@
   dialog {
     width: min(32rem, calc(100vw - 2rem));
     max-height: calc(100dvh - 2rem);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
-    color: var(--fg);
-    box-shadow: var(--shadow);
+    margin: auto;
     padding: 1.25rem;
+    color: var(--fg);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
   }
   dialog[open] {
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
+    animation: surface-in var(--dur) var(--ease-out);
   }
   dialog::backdrop {
-    background: rgb(0 0 0 / 0.5);
+    background: var(--scrim);
   }
   dialog h2 {
-    font-size: 1.2rem;
+    font-size: 1.125rem;
   }
   .preview {
     margin: 0;
     padding-left: 1.25rem;
     overflow-wrap: anywhere;
     overflow-y: auto;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    dialog[open] {
+      animation: none;
+    }
   }
 </style>

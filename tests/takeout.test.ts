@@ -65,6 +65,8 @@ describe('parseWatchHistory', () => {
     expect(r.events).toHaveLength(expected.kept)
     expect(r.events.filter((e) => e.isShorts)).toHaveLength(expected.shorts)
     expect([...new Set(r.events.map((e) => e.channelId))].sort()).toEqual(expected.keptChannelIds)
+    // Every kept watch carries the channel name (used by 내 시청 통계).
+    expect(r.events.every((e) => typeof e.channelTitle === 'string' && e.channelTitle)).toBe(true)
   })
 
   it('keeps newest-first order and the expected time range', () => {

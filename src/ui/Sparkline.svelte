@@ -35,7 +35,7 @@
     <line class="base" x1="0" x2={values.length} y1={H - 0.5} y2={H - 0.5} />
     {#each bars as b, i (i)}
       {#if b.h > 0}
-        <rect class:recent={b.recent} x={b.x} y={H - b.h} width={1 - GAP} height={b.h} rx="0.15" />
+        <rect class:recent={b.recent} x={b.x} y={H - b.h} width={1 - GAP} height={b.h} rx="0.12" />
       {/if}
     {/each}
   </svg>
@@ -59,7 +59,7 @@
   }
   rect {
     fill: currentColor;
-    opacity: 0.45;
+    opacity: 0.35;
   }
   rect.recent {
     opacity: 1;
@@ -74,7 +74,7 @@
     justify-content: space-between;
     gap: 0.5rem;
     margin-top: 0.25rem;
-    font-size: 0.75rem;
+    font-size: 0.6875rem;
     color: var(--muted, currentColor);
     font-variant-numeric: tabular-nums;
   }

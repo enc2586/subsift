@@ -1,5 +1,7 @@
 /** Pure gesture math for the card deck. No DOM access, so it is unit-testable. */
 
+import { project } from './spring'
+
 export type SwipeDir = 'left' | 'right' | 'up'
 /** Structurally identical to `Decision` in db.ts. */
 export type SwipeDecision = 'keep' | 'unsub' | 'skip'
@@ -103,6 +105,34 @@ export function resolveSwipe(
   if (p < minP) return null
   const v = d === 'right' ? vx : d === 'left' ? -vx : -vy
   return v >= FLING_VELOCITY ? d : null
+}
+
+/**
+ * Deceleration for projecting a released card (Apple's "fast" rate): a 1000 px/s flick lands
+ * about 100 px further on.
+ */
+export const SWIPE_DECELERATION = 0.99
+
+/**
+ * Decide what a released drag means from where the card is *going*, not where it is: the
+ * release velocity (px/s) projects the resting point, and that point must pass the commit
+ * threshold. A short fast flick commits; a long drag that stops or turns back does not.
+ */
+export function resolveRelease(
+  dx: number,
+  dy: number,
+  vx: number,
+  vy: number,
+  width: number,
+  height: number,
+  rate = SWIPE_DECELERATION,
+): SwipeDir | null {
+  if (!isDrag(dx, dy)) return null
+  const px = dx + project(vx, rate)
+  const py = dy + project(vy, rate)
+  const d = dominant(px, py, width, height)
+  if (!d) return null
+  return progress(px, py, width, height)[d] > 1 ? d : null
 }
 
 /**

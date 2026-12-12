@@ -8,7 +8,7 @@ Subsift는 Google Takeout의 YouTube 시청 기록으로 구독 채널별 통계
 
 - 스택: Vite 8, TypeScript (strict), Svelte 5 (runes), `fflate`, `idb`
 - 테스트: Vitest (`tests/`), Playwright (`e2e/`; 프로젝트는 tablet-portrait, tablet-landscape, desktop. `pwa.spec.ts`는 빌드 결과물을 `vite preview` 4174 포트로 띄워 검사)
-- 진행 상황: M0~M7 완료. 마일스톤과 인수 조건은 SPEC에, 배포 방법은 [docs/DEPLOY.md](docs/DEPLOY.md)에 있다.
+- 진행 상황: M0~M8 완료. 마일스톤과 인수 조건은 SPEC에, 배포 방법은 [docs/DEPLOY.md](docs/DEPLOY.md)에 있다.
 
 ## 명령
 
@@ -36,7 +36,8 @@ npm run analyze      # private/inbox 한 번 분석 (+ API 보강)
 - Svelte 5 runes(`$props`, `$state`, `$derived`, `$effect`)를 쓰고, 이벤트는 `onclick=` 형식으로 단다.
 - 채널명과 영상 제목은 신뢰할 수 없는 텍스트다. `{@html}`이나 `innerHTML`에 넣지 않는다.
 - 파서와 통계는 순수 함수로 둔다(`takeout.ts`, `stats.ts`, `deck-logic.ts`, `export.ts`). DOM이나 IndexedDB에 의존하지 않게 해서 Node에서 테스트한다.
-- 디자인 토큰은 `src/app.css`의 CSS 변수를 쓴다: `--bg --surface --surface-2 --fg --muted --border --accent --accent-fg --keep --unsub --skip --radius --shadow`. 라이트·다크 모드를 모두 지원한다. 터치 대상은 48px 이상으로 한다.
+- 디자인은 [docs/DESIGN.md](docs/DESIGN.md)를 따른다(shadcn/ui 시각 언어 + Apple HIG 움직임·글자, 하지 않을 것 목록). 토큰과 공통 요소(`.panel .list .btn* .badge* .section .modal-* .material`, `Header.svelte`)는 `src/app.css`에 있고, 컴포넌트에서 색·반경·그림자를 새로 만들지 않는다. 라이트·다크 모드를 모두 지원한다. 터치 대상은 48px 이상으로 한다.
+- 제스처로 움직이는 것은 CSS transition 대신 `src/lib/spring.ts`의 스프링(감쇠비·response, 속도 이어받기, 투영)으로 움직인다. `prefers-reduced-motion`이면 페이드로 바꾼다.
 - UI 문구는 한국어로 쓴다.
 
 ## 구조
@@ -46,9 +47,12 @@ npm run analyze      # private/inbox 한 번 분석 (+ API 보강)
 | `src/lib/archive.ts`                                    | tgz·tar·zip 스트리밍 리더. 필요한 파일만 버퍼에 담고 동영상은 건너뛴다. tar는 PAX·GNU 긴 이름을, zip은 Zip64와 data descriptor를 처리한다.                                                                                                                                 |
 | `src/lib/parse-files.ts`                                | 입력(압축 파일이나 낱개 파일, 분할 압축 포함)을 받아 `ParsedTakeout`을 만든다. 파일 종류는 이름으로 먼저 판별하고, 모르면 내용으로 판별한다.                                                                                                                               |
 | `src/lib/takeout.ts`                                    | 파싱 규칙: JSON 시청 기록, HTML 시청 기록(`parseHistoryHtml`), CSV, 제목 문구 제거, 날짜·시간대 처리                                                                                                                                                                       |
+| `src/lib/insights.ts`, `src/ui/Insights.svelte`         | "내 시청 통계"(`#insights`): 전체 시청 기록 기준 요일·시간대, 월별, 세션, 연속 일수, 구독 안 한 채널 순위                                                                                                                                                                  |
 | `src/lib/stats.ts`                                      | `computeStats`, `suggest`, `sortChannels`                                                                                                                                                                                                                                  |
+| `src/lib/assess.ts`, `src/ui/Timeline.svelte`           | 유지/해지 추천: 근거마다 점수를 더해 판정(`assess`), 가장 많이 본 달·월 4회 이상 본 기간·연도별 합계. 카드와 상세 시트가 `DeckState.assess`로 쓴다.                                                                                                                        |
 | `src/workers/`                                          | 파싱 Web Worker와 메시지 타입. UI는 `src/lib/parse-client.ts`를 통해 쓴다.                                                                                                                                                                                                 |
 | `src/lib/db.ts`                                         | IndexedDB(`subsift` v2). 저장소: channels, events(5000건 단위 청크), decisions, history, unsubQueue, settings, meta, channelInfo. 다른 모듈은 `getDb()`를 쓴다.                                                                                                            |
+| `src/lib/spring.ts`, `src/lib/swipe.ts`                 | 스프링 물리(감쇠비·response), 모멘텀 투영, 러버밴드. 스와이프 판정(`resolveRelease`)은 놓은 속도로 도착 지점을 투영해 정한다. DOM에 의존하지 않는다.                                                                                                                       |
 | `src/lib/deck.svelte.ts`                                | `DeckState`: 카드 큐, 결정, 되돌리기(제한 없음, 새로고침 후에도 유지), 결정 가져오기, 기준값 재적용. YouTube에서 실제로 취소한 채널은 되돌리거나 바꿀 수 없다.                                                                                                             |
 | `src/lib/youtube.ts`, `channel-info*.ts`                | M4: API 키로 `channels.list`를 50개씩 호출하고 캐시한다.                                                                                                                                                                                                                   |
 | `src/lib/auth.ts`, `youtube-oauth.ts`, `unsub-queue.ts` | M5: GIS 토큰 클라이언트, 구독 목록 매핑과 삭제, 저장되는 취소 큐                                                                                                                                                                                                           |
@@ -68,7 +72,7 @@ npm run analyze      # private/inbox 한 번 분석 (+ API 보강)
 - 서버는 `127.0.0.1`에만 바인드하고 다른 기기는 `tailscale serve`로만 접속한다(Funnel 금지). API 키를 브라우저로 보내지 않고, 로그에 제목·채널명·시각을 남기지 않는다.
 - **실제 Takeout 데이터는 `private/`에 있다(git 제외).** 서브에이전트에게 그 폴더를 읽히지 않는다. 직접 확인할 때도 개수, 마스킹한 구조, 집계만 출력한다. 영상 제목, 채널명, 시각 같은 원본 내용은 출력하지 않는다. 확인용 스크립트는 저장소 밖(scratch)에 두고, 저장소 안에 만들었으면 지운다.
 - 저장소에 실제 시청 기록, API 키, OAuth 클라이언트 ID·시크릿, 토큰을 넣지 않는다. 테스트에는 `test-key`, `test-client.apps.googleusercontent.com`처럼 누가 봐도 가짜인 값을 쓴다. guard가 잡는 형식(`AIza…`, `숫자-…apps.googleusercontent.com`, `ya29.…`, `GOCSPX-…`)은 쓰지 않는다.
-- 외부 요청은 Google API(`www.googleapis.com`, `oauth2.googleapis.com`, `accounts.google.com`의 GIS)와 썸네일 이미지(`yt3.ggpht.com`, `*.googleusercontent.com`)만 허용한다. 폰트, CDN, 분석 도구, 에러 리포팅은 쓰지 않는다. e2e가 같은 출처(same-origin) 외의 요청이 없는지 검사한다.
+- 외부 요청은 Google API(`www.googleapis.com`, `oauth2.googleapis.com`, `accounts.google.com`의 GIS)와 썸네일 이미지(`yt3.ggpht.com`, `*.googleusercontent.com`, 영상 썸네일 `i.ytimg.com`)만 허용한다. 외부 폰트, CDN, 분석 도구, 에러 리포팅은 쓰지 않는다(글꼴 Pretendard는 npm 패키지 `pretendard`를 번들해 같은 출처에서 내려준다). e2e가 같은 출처(same-origin) 외의 요청이 없는지 검사한다.
 - 액세스 토큰은 메모리에만 둔다. `subscriptions.delete`는 확인 대화상자에서 사용자가 승인한 뒤에만 호출한다.
 - 공개 커밋에 개인 메일이나 호스트 이름을 넣지 않는다. git 작성자는 저장소 로컬 설정(이름 + GitHub noreply 주소)을 그대로 쓴다. 작성자 이름은 공개돼도 된다.
 

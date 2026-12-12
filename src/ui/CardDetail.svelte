@@ -1,35 +1,126 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import type { UploadedVideo } from '../lib/analysis'
+  import type { Assessment } from '../lib/assess'
   import type { ChannelReport } from '../lib/types'
-  import { count, formatDuration, pct, relativeKo, ymd } from '../lib/format'
+  import { clock, compactKo, count, formatDuration, pct, relativeKo, ymd } from '../lib/format'
+  import { advance, MOMENTUM, project, releaseVelocity, rubberband, SHEET } from '../lib/spring'
+  import type { Sample, SpringParams, SpringState } from '../lib/spring'
   import { SUGGESTION_LABEL } from './Card.svelte'
+  import ChannelInsight from './ChannelInsight.svelte'
 
   interface Props {
     report: ChannelReport
     now: number
+    assessment?: Assessment
+    handle?: string
+    /** Untrusted: rendered as text only. */
+    description?: string
+    uploads?: UploadedVideo[]
     onclose: () => void
   }
 
-  let { report, now, onclose }: Props = $props()
+  let { report, now, assessment, handle, description, uploads, onclose }: Props = $props()
+  const today = Date.now()
+  const uploadMeta = (v: UploadedVideo) =>
+    v.viewCount === undefined
+      ? relativeKo(v.publishedAt, today)
+      : `조회수 ${compactKo(v.viewCount)}회 · ${relativeKo(v.publishedAt, today)}`
 
   let dialog: HTMLDialogElement
-  let closeBtn: HTMLButtonElement
+  let titleEl: HTMLHeadingElement
   const s = $derived(report.stats)
   const a = $derived(report.activity)
   const titleId = `detail-title-${Math.random().toString(36).slice(2, 8)}`
 
+  /**
+   * Narrow or portrait screens get a bottom sheet that rises with a spring and can be dragged
+   * down to dismiss; wide screens a centred modal.
+   */
+  const SHEET_QUERY = '(orientation: portrait), (max-width: 639px), (max-height: 559px)'
+  const mm = (q: string) => typeof matchMedia === 'function' && matchMedia(q).matches
+  const asSheet = mm(SHEET_QUERY)
+  const reduced = mm('(prefers-reduced-motion: reduce)')
+  const animated = asSheet && !reduced
+
+  /** Sheet offset from its resting place (px, down is positive). Starts below the screen. */
+  let y = $state(animated ? (typeof innerHeight === 'number' ? innerHeight : 1000) : 0)
+  let dragging = $state(false)
+  let spring: SpringState = { position: 0, velocity: 0, target: 0 }
+  let params: SpringParams = SHEET
+  let raf = 0
+  let lastT = 0
+  /** Dismissing: close the dialog once the sheet is off screen. */
+  let leaving = false
+  let closed = false
+
+  const height = () => dialog?.offsetHeight || 600
+
+  function frame(t: number) {
+    const r = advance(spring, params, Math.max(0, (t - lastT) / 1000))
+    lastT = t
+    spring = r.state
+    y = spring.position
+    if (leaving && y >= height() - 1) {
+      raf = 0
+      finish()
+      return
+    }
+    raf = r.done ? 0 : requestAnimationFrame(frame)
+    if (r.done && leaving) finish()
+  }
+
+  function springTo(target: number, velocity: number, p: SpringParams = SHEET) {
+    spring = { position: y, velocity, target }
+    params = p
+    if (!raf) {
+      lastT = performance.now()
+      raf = requestAnimationFrame(frame)
+    }
+  }
+
+  function stop() {
+    cancelAnimationFrame(raf)
+    raf = 0
+  }
+
   onMount(() => {
     // Native modal dialog: traps focus, makes the page inert, Esc fires `cancel`.
     if (!dialog.open) dialog.showModal()
-    closeBtn.focus()
+    // Start reading at the title (not on the close button, which would wear a focus ring).
+    titleEl.focus({ preventScroll: true })
+    if (animated) {
+      // Rise from just below the screen edge.
+      y = height()
+      springTo(0, 0)
+    }
     return () => {
+      stop()
       if (dialog.open) dialog.close()
     }
   })
 
-  function close() {
+  function finish() {
+    if (closed) return
+    closed = true
     if (dialog.open) dialog.close()
     else onclose()
+  }
+
+  /** Close button, Esc, backdrop: the sheet leaves the way it came (down). */
+  function close() {
+    if (closed) return
+    if (!animated) {
+      finish()
+      return
+    }
+    leaving = true
+    springTo(height(), Math.max(0, spring.velocity))
+  }
+
+  function oncancel(e: Event) {
+    e.preventDefault()
+    close()
   }
 
   function onbackdrop(e: MouseEvent) {
@@ -37,31 +128,124 @@
     if (e.target === dialog) close()
   }
 
+  // ---- drag to dismiss (sheet only; from the grabber/header) ----------------------------------
+
+  let ptr: { id: number; oy: number; samples: Sample[] } | null = null
+
+  function onpointerdown(e: PointerEvent) {
+    if (!animated || ptr || closed) return
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    if ((e.target as Element).closest('button, a')) return
+    // Interruptible: catch the sheet wherever it is, even mid-dismiss.
+    stop()
+    leaving = false
+    try {
+      ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+    } catch {
+      // Synthetic pointer: tracking still works while over the header.
+    }
+    // Undo the rubber band so the grab offset stays where the finger is.
+    ptr = {
+      id: e.pointerId,
+      oy: e.clientY - unband(y),
+      samples: [{ x: 0, y: e.clientY, t: e.timeStamp }],
+    }
+    dragging = true
+  }
+
+  /** Inverse of the rubber band above the resting place (y < 0). */
+  function unband(v: number): number {
+    if (v >= 0) return v
+    const d = height()
+    const c = 0.55
+    // v = o*d*c / (d + c*|o|)  =>  o = v*d / (d*c - c*|v|)
+    return (v * d) / (d * c - c * Math.abs(v))
+  }
+
+  function onpointermove(e: PointerEvent) {
+    const p = ptr
+    if (!p || e.pointerId !== p.id) return
+    p.samples.push({ x: 0, y: e.clientY, t: e.timeStamp })
+    while (p.samples.length > 2 && e.timeStamp - p.samples[0].t > 150) p.samples.shift()
+    const raw = e.clientY - p.oy
+    // Dragging up past the top resists progressively.
+    y = raw < 0 ? rubberband(raw, height()) : raw
+  }
+
+  function onpointerup(e: PointerEvent) {
+    const p = ptr
+    if (!p || e.pointerId !== p.id) return
+    ptr = null
+    dragging = false
+    const { vy } = releaseVelocity(p.samples, e.timeStamp)
+    // Where is it going? Far enough down (projected): dismiss, carrying the finger's speed.
+    if (y + project(vy, 0.99) > Math.min(height() * 0.4, 260)) {
+      leaving = true
+      springTo(height(), Math.max(vy, 0))
+    } else {
+      springTo(0, vy, Math.abs(vy) > 300 ? { ...MOMENTUM, response: 0.3 } : SHEET)
+    }
+  }
+
+  function onpointercancel(e: PointerEvent) {
+    const p = ptr
+    if (!p || e.pointerId !== p.id) return
+    ptr = null
+    dragging = false
+    springTo(0, 0)
+  }
+
   const date = (t: number | null) => (t === null ? '—' : ymd(t))
   const ago = (t: number | null) => (t === null ? '' : ` (${relativeKo(t, now)})`)
+  /** Backdrop dims with the sheet's travel (where ::backdrop inherits custom properties). */
+  const shown = $derived(animated ? Math.max(0, Math.min(1, 1 - y / Math.max(1, height()))) : 1)
 </script>
 
-<!-- Backdrop click closes; Esc is native (cancel → close). -->
+<!-- Backdrop click closes; Esc is native (cancel), animated out on the sheet. -->
 <dialog
   bind:this={dialog}
-  class="sheet"
+  class="detail"
+  class:sheet={asSheet}
+  class:modal-surface={!asSheet}
   aria-labelledby={titleId}
   onclose={() => onclose()}
+  {oncancel}
   onclick={onbackdrop}
+  style:transform={animated ? `translate3d(0, ${y}px, 0)` : undefined}
+  style:--shown={shown}
 >
+  <!-- Drag to dismiss is a pointer enhancement; keyboard users have Esc and the close button. -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <header
+    class="head"
+    class:grab={animated}
+    class:dragging
+    {onpointerdown}
+    {onpointermove}
+    {onpointerup}
+    {onpointercancel}
+    onlostpointercapture={onpointercancel}
+  >
+    {#if asSheet}<span class="grabber" aria-hidden="true"></span>{/if}
+    <h2 id={titleId} bind:this={titleEl} tabindex="-1">{report.title}</h2>
+    <button class="btn btn-ghost btn-icon close" type="button" aria-label="닫기" onclick={close}>
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />
+      </svg>
+    </button>
+  </header>
+
   <div class="inner">
-    <header>
-      <h2 id={titleId}>{report.title}</h2>
-      <button bind:this={closeBtn} class="close" type="button" aria-label="닫기" onclick={close}>
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-          <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" fill="none" />
-        </svg>
-      </button>
-    </header>
+    <p class="label">{handle ? `${handle} · ` : ''}{SUGGESTION_LABEL[report.suggestion]}</p>
 
-    <p class="label">{SUGGESTION_LABEL[report.suggestion]}</p>
+    {#if description}
+      <p class="desc">{description}</p>
+    {/if}
 
-    <dl class="grid">
+    <ChannelInsight {report} {now} {assessment} />
+
+    <h3>세부 수치</h3>
+    <dl class="facts">
       <div>
         <dt>총 시청</dt>
         <dd>{count(s.totalWatches)}회</dd>
@@ -135,8 +319,35 @@
         {/if}
       {/if}
     </dl>
-    {#if s.watchTimeSec !== undefined}
-      <p class="note">영상 길이 합계 기준이라 실제 시청 시간보다 길 수 있습니다.</p>
+
+    {#if uploads && uploads.length > 0}
+      <h3>최근 업로드</h3>
+      <ul class="uploads">
+        {#each uploads as v (v.id)}
+          <li>
+            <a
+              href="https://www.youtube.com/watch?v={encodeURIComponent(v.id)}"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span class="thumb">
+                {#if v.thumbnailUrl}
+                  <img src={v.thumbnailUrl} alt="" loading="lazy" referrerpolicy="no-referrer" />
+                {/if}
+                {#if v.durationSec !== undefined && v.durationSec > 0}
+                  <span class="len">{clock(v.durationSec)}</span>
+                {/if}
+              </span>
+              <span class="vtext">
+                <span class="vtitle">{v.title || '(제목 없음)'}</span>
+                <span class="vmeta">
+                  {uploadMeta(v)}
+                </span>
+              </span>
+            </a>
+          </li>
+        {/each}
+      </ul>
     {/if}
 
     <h3>최근 본 영상</h3>
@@ -157,13 +368,16 @@
             {:else}
               <span>{v.title || '(제목 없음)'}</span>
             {/if}
+            {#if v.short}
+              <span class="badge short">숏폼</span>
+            {/if}
             <time datetime={new Date(v.watchedAt).toISOString()}>{ymd(v.watchedAt)}</time>
           </li>
         {/each}
       </ol>
     {/if}
 
-    <a class="open" href={report.url} target="_blank" rel="noopener noreferrer">
+    <a class="btn btn-block open" href={report.url} target="_blank" rel="noopener noreferrer">
       채널 열기
       <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
         <path
@@ -179,174 +393,276 @@
 </dialog>
 
 <style>
-  .sheet {
+  .detail {
     box-sizing: border-box;
-    width: min(560px, 100vw);
+    width: min(600px, calc(100vw - 2rem));
     max-width: 100vw;
-    max-height: min(88dvh, 760px);
-    margin: auto auto 0;
+    max-height: min(88dvh, 820px);
+    margin: auto;
     padding: 0;
-    border: 1px solid var(--border, rgb(128 128 128 / 0.3));
-    border-radius: var(--radius, 20px) var(--radius, 20px) 0 0;
-    background: var(--surface, Canvas);
-    color: var(--fg, CanvasText);
-    box-shadow: var(--shadow, 0 8px 28px rgb(0 0 0 / 0.25));
+    color: var(--fg);
     overflow: hidden;
-    touch-action: auto;
+    display: flex;
+    flex-direction: column;
   }
-  @media (min-width: 640px) and (min-height: 560px) {
-    .sheet {
-      margin: auto;
-      border-radius: var(--radius, 20px);
-    }
+  .detail:not([open]) {
+    display: none;
+  }
+  .detail::backdrop {
+    background: var(--scrim);
+    animation: scrim-in var(--dur) ease-out;
+  }
+  /* Bottom sheet: full width up to a reading measure, anchored to the bottom edge. */
+  .sheet {
+    width: min(720px, 100vw);
+    max-height: min(92dvh, 100dvh - 2.5rem);
+    margin: auto auto 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-bottom: 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    box-shadow: var(--shadow-lg);
+    will-change: transform;
   }
   .sheet::backdrop {
-    background: rgb(0 0 0 / 0.45);
-  }
-  .sheet[open] {
-    animation: rise 200ms ease-out;
-  }
-  @keyframes rise {
-    from {
-      transform: translateY(24px);
-      opacity: 0;
-    }
+    opacity: var(--shown, 1);
+    animation: none;
   }
   @media (prefers-reduced-motion: reduce) {
-    .sheet[open] {
-      animation: none;
+    .sheet {
+      animation: scrim-in var(--dur) ease-out;
+    }
+    .sheet::backdrop {
+      animation: scrim-in var(--dur) ease-out;
     }
   }
 
-  .inner {
-    box-sizing: border-box;
-    max-height: inherit;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    -webkit-overflow-scrolling: touch;
-    padding: 1.25rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
-  }
-
-  header {
+  .head {
+    flex: none;
+    position: relative;
     display: flex;
     align-items: flex-start;
     gap: 0.75rem;
+    padding: 1.25rem 0.75rem 0.5rem 1.5rem;
+  }
+  .sheet .head {
+    padding-top: 1.5rem;
+  }
+  .head.grab {
+    touch-action: none;
+    cursor: grab;
+  }
+  .head.grab.dragging {
+    cursor: grabbing;
+  }
+  .grabber {
+    position: absolute;
+    top: 0.5rem;
+    left: 50%;
+    translate: -50% 0;
+    width: 2.25rem;
+    height: 0.3125rem;
+    border-radius: 999px;
+    background: var(--border-strong);
   }
   h2 {
     flex: 1;
     min-width: 0;
-    margin: 0;
-    font-size: 1.3rem;
-    line-height: 1.3;
+    margin-top: 0.625rem;
+    font-size: 1.375rem;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    font-weight: 700;
     overflow-wrap: anywhere;
+  }
+  h2:focus {
+    outline: none;
   }
   .close {
     flex: none;
-    width: 48px;
-    height: 48px;
-    margin: -0.5rem -0.5rem 0 0;
-    display: grid;
-    place-items: center;
-    border: 0;
+    color: var(--muted);
     border-radius: 50%;
-    background: var(--surface-2, transparent);
-    color: inherit;
-    cursor: pointer;
+  }
+  .close svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+
+  .inner {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 0 1.5rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
   }
   .label {
-    margin: 0.25rem 0 1rem;
-    color: var(--muted, GrayText);
+    margin: 0 0 1.25rem;
+    color: var(--muted);
     font-size: 0.875rem;
   }
 
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-    gap: 0.5rem;
-    margin: 0 0 1.25rem;
-  }
-  .note {
+  .desc {
     margin: -0.5rem 0 1.25rem;
-    color: var(--muted, GrayText);
-    font-size: 0.8125rem;
-  }
-  .grid > div {
-    padding: 0.6rem 0.75rem;
-    border-radius: calc(var(--radius, 20px) / 2);
-    background: var(--surface-2, rgb(128 128 128 / 0.1));
-  }
-  dt {
-    font-size: 0.75rem;
-    color: var(--muted, GrayText);
-  }
-  dd {
-    margin: 0.1rem 0 0;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--muted);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    max-height: 9em;
+    overflow-y: auto;
   }
 
   h3 {
-    margin: 0 0 0.5rem;
-    font-size: 1rem;
+    margin: 1.75rem 0 0.5rem;
   }
-  .empty {
-    color: var(--muted, GrayText);
+
+  /* Facts: hairline rows, label left, value right (two columns when there is room). */
+  .facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    column-gap: 2rem;
+    margin: 0;
   }
-  .videos {
-    margin: 0 0 1.25rem;
+  .facts > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    min-height: 2.75rem;
+    padding: 0.625rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+  dt {
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+  dd {
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .uploads {
+    margin: 0;
     padding: 0;
     list-style: none;
     display: grid;
+    gap: 0.75rem;
+  }
+  .uploads a {
+    display: flex;
+    gap: 0.75rem;
+    min-height: 48px;
+    color: inherit;
+    text-decoration: none;
+    border-radius: var(--radius-sm);
+  }
+  .uploads .thumb {
+    position: relative;
+    flex: none;
+    width: 8.5rem;
+    aspect-ratio: 16 / 9;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    background: var(--surface-2);
+  }
+  .uploads img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .len {
+    position: absolute;
+    right: 0.25rem;
+    bottom: 0.25rem;
+    padding: 0 0.3rem;
+    border-radius: 4px;
+    background: rgb(0 0 0 / 0.78);
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .vtext {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
     gap: 0.25rem;
+  }
+  .vtitle {
+    font-weight: 600;
+    font-size: 0.9375rem;
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  .vmeta {
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+
+  .empty {
+    color: var(--muted);
+    font-size: 0.9375rem;
+  }
+  .videos {
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
   .videos li {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
     gap: 0.75rem;
-    padding: 0.5rem 0;
-    border-bottom: 1px solid var(--border, rgb(128 128 128 / 0.2));
+    padding: 0.625rem 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.9375rem;
   }
   .videos a,
   .videos span {
     min-width: 0;
     overflow-wrap: anywhere;
   }
+  .videos a {
+    color: var(--fg);
+    text-decoration: none;
+  }
+  @media (hover: hover) {
+    .videos a:hover {
+      text-decoration: underline;
+    }
+  }
+  .videos .short {
+    flex: none;
+    margin-right: auto;
+  }
   .videos time {
     flex: none;
     font-size: 0.8125rem;
-    color: var(--muted, GrayText);
+    color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
 
   .open {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.4rem;
-    min-height: 48px;
-    width: 100%;
-    box-sizing: border-box;
-    border-radius: 999px;
-    background: var(--accent, #3366ff);
-    color: var(--accent-fg, #fff);
-    font-weight: 600;
+    margin-top: 1.75rem;
     text-decoration: none;
+    color: var(--fg);
   }
-
-  .close:focus-visible,
-  .open:focus-visible,
-  .videos a:focus-visible {
-    outline: 3px solid var(--accent, Highlight);
-    outline-offset: 2px;
-  }
-
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+  .open svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 </style>

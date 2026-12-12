@@ -155,7 +155,7 @@ function errorText(err: unknown): string {
     if (err.reason === 'rateLimitExceeded') return `요청이 너무 많아 실패했습니다 (${err.status})`
     if (err.reason === 'backendError') return `YouTube 서버 오류 (${err.status})`
     if (err.reason === 'networkError') return '네트워크 오류'
-    if (err.status === 403) return `권한이 없어 취소하지 못했습니다 (${err.apiReason ?? 403})`
+    if (err.status === 403) return `권한이 없어 구독 취소하지 못했습니다 (${err.apiReason ?? 403})`
     return err.message
   }
   return err instanceof Error ? err.message : String(err)
@@ -261,7 +261,7 @@ export async function runQueue(opts: RunOptions): Promise<RunResult> {
   return stop(
     'completed',
     failed > 0
-      ? `${done}개 취소, ${failed}개 실패했습니다.`
+      ? `${done}개 구독 취소, ${failed}개 실패했습니다.`
       : `${done}개 채널 구독을 취소했습니다.`,
   )
 }

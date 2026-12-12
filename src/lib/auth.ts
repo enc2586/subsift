@@ -1,7 +1,7 @@
 /**
  * Google Identity Services (GIS) token client, browser only.
  *
- * - The GIS script is loaded on demand (first press of "YouTube에서 취소하기"), never on app start.
+ * - The GIS script is loaded on demand (first press of "YouTube에서 구독 취소하기"), never on app start.
  * - The access token lives only in memory (the caller's variable/component state). It is never
  *   written to IndexedDB, localStorage, sessionStorage or the URL.
  * - No refresh token: the token client only issues short-lived access tokens.
@@ -63,7 +63,7 @@ const AUTH_MESSAGES: Record<AuthErrorReason, string> = {
   load_failed: 'Google 로그인 스크립트를 불러오지 못했습니다. 네트워크를 확인해 주세요.',
   popup_closed: '로그인 창이 닫혀서 취소되었습니다. 다시 시도해 주세요.',
   popup_blocked: '로그인 창을 열지 못했습니다. 팝업 차단을 해제하고 다시 눌러 주세요.',
-  access_denied: 'YouTube 권한을 허용하지 않아 취소할 수 없습니다.',
+  access_denied: 'YouTube 권한을 허용하지 않아 구독 취소할 수 없습니다.',
   scope_missing: 'YouTube 관리 권한에 체크하지 않았습니다. 다시 로그인해 권한을 허용해 주세요.',
   failed: 'Google 로그인에 실패했습니다.',
 }

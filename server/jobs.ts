@@ -2,7 +2,7 @@
 import { watch } from 'node:fs'
 import type { FSWatcher } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
-import { ANALYSIS_VERSION } from '../src/lib/analysis.ts'
+import { ANALYSIS_VERSION, PARSER_REVISION } from '../src/lib/analysis.ts'
 import type { Analysis, EnrichmentStatus, ServerState, ServerStatus } from '../src/lib/analysis.ts'
 import {
   discoverInputs,
@@ -22,6 +22,7 @@ interface Latest {
   sourceName: string
   source: Analysis['source']
   includeMusic: boolean
+  parser: number
   enrichment: EnrichmentStatus
 }
 
@@ -40,6 +41,7 @@ const toLatest = (a: Analysis): Latest => ({
   sourceName: a.source.name,
   source: a.source,
   includeMusic: a.includeMusic,
+  parser: a.parser ?? 1,
   enrichment: a.enrichment,
 })
 
@@ -160,7 +162,11 @@ export class Jobs {
   private sourceChanged(found: Found): boolean {
     const l = this.latest
     if (!l) return true
-    return !sameSource(l.source, sourceOf(found)) || l.includeMusic !== this.ctx.config.includeMusic
+    return (
+      !sameSource(l.source, sourceOf(found)) ||
+      l.includeMusic !== this.ctx.config.includeMusic ||
+      l.parser !== PARSER_REVISION
+    )
   }
 
   private needsEnrichment(): boolean {

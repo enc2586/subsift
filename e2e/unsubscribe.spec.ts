@@ -213,7 +213,7 @@ async function tokenTraces(page: Page): Promise<string[]> {
 
 const panel = (page: Page) =>
   page.locator('section', {
-    has: page.getByRole('heading', { name: 'YouTube에서 바로 취소하기' }),
+    has: page.getByRole('heading', { name: 'YouTube에서 바로 구독 취소하기' }),
   })
 const doneItems = (page: Page) => panel(page).locator('li[data-status=done]')
 const revoked = (page: Page) => page.evaluate(() => window.__revoked ?? [])
@@ -226,7 +226,7 @@ test('cancel sends no DELETE; confirm unsubscribes 3, locks them, revokes the to
   // GIS is never loaded before the user presses the button.
   expect(google.gisLoads).toBe(0)
 
-  const start = panel(page).getByRole('button', { name: 'YouTube에서 취소하기' })
+  const start = panel(page).getByRole('button', { name: 'YouTube에서 구독 취소하기' })
   await start.click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
@@ -294,7 +294,7 @@ test('quotaExceeded on the 2nd delete leaves 2 pending; resumes after reload', a
   })
   await toResultWithThreeUnsubs(page)
 
-  await panel(page).getByRole('button', { name: 'YouTube에서 취소하기' }).click()
+  await panel(page).getByRole('button', { name: 'YouTube에서 구독 취소하기' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('button', { name: '확인' }).click()
   await expect(panel(page)).toContainText(
@@ -307,7 +307,7 @@ test('quotaExceeded on the 2nd delete leaves 2 pending; resumes after reload', a
 
   // Next session: pending rows survive the reload.
   await page.reload()
-  const resume = panel(page).getByRole('button', { name: '남은 2개 이어서 취소하기' })
+  const resume = panel(page).getByRole('button', { name: '남은 2개 이어서 구독 취소하기' })
   await expect(resume).toBeVisible()
   expect(await tokenTraces(page)).toEqual([])
   await resume.click()

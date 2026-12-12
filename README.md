@@ -68,7 +68,7 @@ HTTPS나 `localhost`가 필요합니다. nginx·`tailscale serve`·`tailscale ce
 | GitHub Actions CI                                        | 같은 검사를 저장소 전체에 대해 한 번 더                                                            |
 
 `tests/fixtures/`에는 **스크립트로 만든 가짜 데이터만** 있습니다 (`npm run fixtures`로 재생성).
-API 키와 OAuth 클라이언트 ID는 서버 모드에서는 `private/config.json`에, 정적 모드에서는 앱 설정 화면(브라우저 IndexedDB)에 넣습니다. 서버는 API 키를 브라우저로 보내지 않습니다.
+API 키와 OAuth 클라이언트 ID는 서버 모드에서는 `private/config.json`에, 정적 모드에서는 앱 설정 화면(브라우저 IndexedDB)에 넣습니다. 서버 모드에서는 설정 화면에 YouTube 연동 항목이 나오지 않고, 서버를 다시 시작하면 바뀐 OAuth 클라이언트 ID가 앱에 반영됩니다. 서버는 API 키를 브라우저로 보내지 않습니다.
 
 ## 4. 개발
 
@@ -95,7 +95,7 @@ npm run guard -- --all  # 민감 파일 검사를 저장소 전체에 실행
 
 - 요청에는 채널 ID와 키만 담깁니다. 키는 이 브라우저(IndexedDB)에만 저장됩니다.
 - 할당량: 채널 50개당 1 unit입니다(구독 300개면 6 unit). 결과는 30일간 캐시되어 다시 받지 않습니다. 설정에서 캐시를 지울 수 있습니다.
-- 이미지는 `yt3.ggpht.com` 등 Google 서버에서 `no-referrer`로 불러옵니다.
+- 이미지는 `yt3.ggpht.com`, `i.ytimg.com` 등 Google 서버에서 `no-referrer`로 불러옵니다.
 
 ## 라이선스
 

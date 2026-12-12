@@ -109,7 +109,9 @@ export function parseWatchHistory(
       continue
     }
     // Rule 4: no channel
-    const sub = Array.isArray(item.subtitles) ? (item.subtitles[0] as { url?: unknown }) : undefined
+    const sub = Array.isArray(item.subtitles)
+      ? (item.subtitles[0] as { url?: unknown; name?: unknown })
+      : undefined
     const channelId = channelIdFromUrl(sub?.url)
     const watchedAt = typeof item.time === 'string' ? Date.parse(item.time) : NaN
     if (!channelId || Number.isNaN(watchedAt)) {
@@ -123,6 +125,9 @@ export function parseWatchHistory(
       watchedAt,
       isShorts: url.includes('/shorts/'),
       title: stripTitle(item.title),
+      ...(typeof sub?.name === 'string' && sub.name.trim()
+        ? { channelTitle: sub.name.trim() }
+        : {}),
     })
   }
   counts.kept = events.length

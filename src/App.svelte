@@ -5,7 +5,9 @@
   import { getSettings, loadImport } from './lib/db'
   import type { ImportMeta } from './lib/db'
   import { DeckState } from './lib/deck.svelte'
+  import { STATS_VERSION } from './lib/stats'
   import {
+    applyServerConfig,
     fetchAnalysis,
     getServerConfig,
     getServerStatus,
@@ -13,11 +15,12 @@
   } from './lib/local-server'
   import Deck from './ui/Deck.svelte'
   import Import from './ui/Import.svelte'
+  import Insights from './ui/Insights.svelte'
   import Result from './ui/Result.svelte'
   import Settings from './ui/Settings.svelte'
   import Summary from './ui/Summary.svelte'
 
-  type Screen = 'loading' | 'import' | 'summary' | 'deck' | 'result' | 'settings'
+  type Screen = 'loading' | 'import' | 'summary' | 'deck' | 'result' | 'settings' | 'insights'
 
   let screen = $state<Screen>('loading')
   let deck = $state.raw<DeckState | null>(null)
@@ -117,7 +120,7 @@
   }
 
   /** Screens reachable via the URL hash (back button). */
-  const HASHED: Screen[] = ['import', 'summary', 'deck', 'result', 'settings']
+  const HASHED: Screen[] = ['import', 'summary', 'deck', 'result', 'settings', 'insights']
   let settingsFrom: Screen = 'summary'
 
   function openSettings() {
@@ -150,16 +153,27 @@
           loadKey(),
         ]).then(([h, st]) => [h, st] as const)
         server = status
+        // The config may have changed since the last import (e.g. an OAuth client ID was added).
+        if (status) await applyServerConfig(await getServerConfig())
         let has = loaded
         if (!has && status?.analysis) has = await importFromServer()
+        else if (
+          has &&
+          status?.analysis &&
+          meta?.origin === 'server' &&
+          (meta.statsVersion ?? 1) < STATS_VERSION
+        ) {
+          // Stored stats predate new fields: recompute from the server analysis (decisions stay).
+          await importFromServer()
+        }
         const hash = location.hash.slice(1)
         // Always land on a valid screen: a deck needs data, otherwise import.
         const target: Screen = !has
           ? 'import'
           : hash === 'deck' && !deck?.done
             ? 'deck'
-            : hash === 'result'
-              ? 'result'
+            : hash === 'result' || hash === 'insights'
+              ? hash
               : 'summary'
         screen = target
         history.replaceState(null, '', `#${target}`)
@@ -217,6 +231,7 @@
     onreimport={() => go('import')}
     onresult={() => go('result')}
     onsettings={openSettings}
+    oninsights={() => go('insights')}
     {server}
     loadingNew={importing}
     onloadnew={loadNew}
@@ -228,6 +243,7 @@
     extra={(id) => channelInfo.get(id)}
     onfinish={() => go('result')}
     onsettings={openSettings}
+    onpause={() => go('summary')}
   />
 {:else if screen === 'result' && deck && meta}
   <Result
@@ -237,9 +253,12 @@
     oncontinue={() => go('deck')}
     onsettings={openSettings}
   />
+{:else if screen === 'insights' && deck && meta}
+  <Insights channels={deck.channels} {meta} onback={() => go('summary')} />
 {:else if screen === 'settings' && deck}
   <Settings
     {deck}
+    serverMode={server !== null}
     onback={() => go(settingsFrom)}
     oncleared={cleared}
     onkeychange={async () => {
@@ -251,8 +270,10 @@
 
 <style>
   .boot {
-    text-align: center;
-    padding: 2rem 1rem;
+    max-width: 44rem;
+    margin: 0 auto;
+    padding: 4rem 1rem;
+    font-size: 0.9375rem;
   }
   .err {
     color: var(--unsub);

@@ -5,7 +5,7 @@ import { readdir, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { gunzip, gzip } from 'node:zlib'
-import { ANALYSIS_VERSION } from '../src/lib/analysis.ts'
+import { ANALYSIS_VERSION, PARSER_REVISION } from '../src/lib/analysis.ts'
 import type { Analysis, ChannelEnrichment, EnrichmentStatus } from '../src/lib/analysis.ts'
 import { parseInputs } from '../src/lib/parse-files.ts'
 import type { InputSource, Progress } from '../src/lib/parse-files.ts'
@@ -15,6 +15,7 @@ import {
   pacificDay,
   pendingWork,
   runEnrichment,
+  toEnrichment,
   unitsToday,
   writeFileAtomic,
 } from './enrich.ts'
@@ -197,9 +198,7 @@ export function composeAnalysis(
     for (const id of channelIds) {
       const c = cache.channels[id]
       if (!c) continue
-      const { uploadsAt, ...rest } = c
-      // uploads90d/365d are counted relative to the uploads fetch time
-      channels[id] = { ...rest, fetchedAt: uploadsAt ?? c.fetchedAt }
+      channels[id] = toEnrichment(c)
     }
     for (const id of videoIds) {
       const v = cache.videos[id]
@@ -224,11 +223,14 @@ export function composeAnalysis(
     }
   }
   const id = createHash('sha256')
-    .update(JSON.stringify([core.source, core.includeMusic, channels, videoDurations]))
+    .update(
+      JSON.stringify([PARSER_REVISION, core.source, core.includeMusic, channels, videoDurations]),
+    )
     .digest('hex')
     .slice(0, 16)
   return {
     version: ANALYSIS_VERSION,
+    parser: PARSER_REVISION,
     id,
     generatedAt: now,
     ...core,
@@ -267,7 +269,9 @@ function enrichMessage(p: EnrichProgress): RunReport {
       ? '채널 정보 받는 중'
       : p.phase === 'uploads'
         ? '채널 업로드 확인 중'
-        : '영상 길이 받는 중'
+        : p.phase === 'recent'
+          ? '최근 영상 조회수 받는 중'
+          : '영상 길이 받는 중'
   return {
     state: 'enriching',
     message: `${label} ${n(p.done)} / ${n(p.total)}`,

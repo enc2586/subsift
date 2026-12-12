@@ -12,7 +12,14 @@ export const CSP_DIRECTIVES: Record<string, string[]> = {
   'script-src': ["'self'", 'https://accounts.google.com'],
   // Google APIs only. 'self' also covers the Vite dev server's HMR WebSocket (CSP3).
   'connect-src': ["'self'", 'https://www.googleapis.com', 'https://oauth2.googleapis.com'],
-  'img-src': ["'self'", 'data:', 'https://yt3.ggpht.com', 'https://*.googleusercontent.com'],
+  // Channel avatars (yt3.ggpht.com, *.googleusercontent.com) and video thumbnails (i.ytimg.com).
+  'img-src': [
+    "'self'",
+    'data:',
+    'https://yt3.ggpht.com',
+    'https://*.googleusercontent.com',
+    'https://i.ytimg.com',
+  ],
   // Svelte templates contain static style attributes, and Vite dev injects <style> tags.
   'style-src': ["'self'", "'unsafe-inline'"],
   'font-src': ["'self'"],

@@ -37,6 +37,14 @@ const NOW = Date.UTC(2026, 5, 15, 12)
 
 const zeros = (): number[] => new Array<number>(24).fill(0)
 
+/** Whole-history months: the earliest event (X, NOW-500d) is in Jan 2025 → Jan 2025 … Jun 2026. */
+const HIST_START = 2025 * 12
+const hist = (at: Record<number, number>): number[] => {
+  const out = new Array<number>(18).fill(0)
+  for (const [i, v] of Object.entries(at)) out[Number(i)] = v
+  return out
+}
+
 /*
  * Main fixture. Subscriptions: A B C D E F (6 → top-20% cutoff = ceil(1.2) = 2).
  * X is a non-subscribed channel.
@@ -131,7 +139,12 @@ describe('computeStats', () => {
       shortsRatio: 0.4,
       recentVideos: [
         { videoId: 'vidA0000001', title: expect.any(String) as string, watchedAt: NOW },
-        { videoId: 'vidA0000001', title: expect.any(String) as string, watchedAt: NOW - 90 * DAY },
+        {
+          videoId: 'vidA0000001',
+          title: expect.any(String) as string,
+          watchedAt: NOW - 90 * DAY,
+          short: true,
+        },
         {
           videoId: 'vidA0000002',
           title: expect.any(String) as string,
@@ -142,11 +155,44 @@ describe('computeStats', () => {
           videoId: 'vidA0000003',
           title: expect.any(String) as string,
           watchedAt: NOW - 365 * DAY - 1,
+          short: true,
         },
       ],
+      watches30d: 1,
+      // NOW-365d-1ms falls in the year before.
+      watchesPrev365d: 1,
+      // NOW, NOW-90d (and -1ms, same day), NOW-365d.
+      activeDays365d: 3,
+      history: { start: HIST_START, counts: hist({ 5: 2, 14: 2, 17: 1 }) },
     })
     // rank 2 <= cutoff 2 → frequent
     expect(a.suggestion).toBe('frequent')
+  })
+
+  it('marks recent videos of at most three minutes as short', () => {
+    const at = Date.UTC(2026, 0, 1)
+    const events = [0, 45, 180, 181, null].map((_, i) => ({
+      videoId: `v${i}`,
+      title: '',
+      channelId: 'UCa',
+      channelName: 'a',
+      watchedAt: at - i,
+      isShorts: false,
+    }))
+    const r = computeStats(events, [{ channelId: 'UCa', url: '', title: 'a' }], {
+      enrichment: {
+        videoDurations: { v0: 0, v1: 45, v2: 180, v3: 181, v4: null },
+        channels: {},
+        asOf: at,
+      },
+    })
+    expect(r.channels[0].stats.recentVideos.map((v) => v.short ?? false)).toEqual([
+      false,
+      true,
+      true,
+      false,
+      false,
+    ])
   })
 
   it('recentVideos carries the event title', () => {
@@ -198,6 +244,10 @@ describe('computeStats', () => {
       monthly: zeros(),
       shortsRatio: 0,
       recentVideos: [],
+      watches30d: 0,
+      watchesPrev365d: 0,
+      activeDays365d: 0,
+      history: { start: HIST_START, counts: hist({}) },
     })
     expect(c.suggestion).toBe('never')
   })
@@ -441,6 +491,19 @@ describe('sortChannels', () => {
       'never-y',
       'never-z',
     ])
+  })
+
+  it('random: stable for a seed, a permutation, and a new seed reshuffles', () => {
+    const many = Array.from({ length: 40 }, (_, i) => ({
+      ...rep(`ch${i}`, 'neutral', null, i),
+      channelId: `UC${String(i).padStart(22, '0')}`,
+    }))
+    const ids = (seed: number) => sortChannels(many, 'random', seed).map((c) => c.channelId)
+    expect(ids(7)).toEqual(ids(7))
+    expect(ids(7)).toEqual(sortChannels([...many].reverse(), 'random', 7).map((c) => c.channelId))
+    expect([...ids(7)].sort()).toEqual(many.map((c) => c.channelId).sort())
+    expect(ids(7)).not.toEqual(many.map((c) => c.channelId))
+    expect(ids(8)).not.toEqual(ids(7))
   })
 })
 

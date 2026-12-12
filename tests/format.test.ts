@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { count, hueOf, initial, pct, relativeKo, ymd } from '../src/lib/format'
+import {
+  clock,
+  compactKo,
+  count,
+  hueOf,
+  initial,
+  pct,
+  relativeKo,
+  shortDuration,
+  ymd,
+} from '../src/lib/format'
 
 const DAY = 86_400_000
 const NOW = Date.UTC(2024, 5, 15, 12)
@@ -92,5 +102,40 @@ describe('hueOf', () => {
     expect(a).toBeGreaterThanOrEqual(0)
     expect(a).toBeLessThan(360)
     expect(hueOf('UCabcdefghijklmnopqrstuw')).not.toBe(a)
+  })
+})
+
+describe('compactKo', () => {
+  it('formats like YouTube in Korean', () => {
+    expect(compactKo(0)).toBe('0')
+    expect(compactKo(987)).toBe('987')
+    expect(compactKo(1_234)).toBe('1.2천')
+    expect(compactKo(9_999)).toBe('9.9천')
+    expect(compactKo(12_345)).toBe('1.2만')
+    expect(compactKo(123_456)).toBe('12만')
+    expect(compactKo(99_999_999)).toBe('9999만')
+    expect(compactKo(123_456_789)).toBe('1.2억')
+    expect(compactKo(1_000)).toBe('1천')
+    expect(compactKo(NaN)).toBe('0')
+  })
+})
+
+describe('clock', () => {
+  it('formats video lengths', () => {
+    expect(clock(5)).toBe('0:05')
+    expect(clock(75)).toBe('1:15')
+    expect(clock(3723)).toBe('1:02:03')
+  })
+})
+
+describe('shortDuration', () => {
+  it('fits a small tile', () => {
+    expect(shortDuration(0)).toBe('0분')
+    expect(shortDuration(20)).toBe('1분 미만')
+    expect(shortDuration(600)).toBe('10분')
+    expect(shortDuration(3600)).toBe('1시간')
+    expect(shortDuration(6000)).toBe('1.7시간')
+    expect(shortDuration(260_000)).toBe('72시간')
+    expect(shortDuration(36_000_000)).toBe('10,000시간')
   })
 })

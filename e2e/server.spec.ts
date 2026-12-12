@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import type { Analysis, ServerConfig, ServerStatus } from '../src/lib/analysis'
 
 const ORIGIN = 'http://localhost:4173'
-const ALLOWED = new Set([ORIGIN, 'https://yt3.ggpht.com'])
+const ALLOWED = new Set([ORIGIN, 'https://yt3.ggpht.com', 'https://i.ytimg.com'])
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',
   'base64',
@@ -73,6 +73,24 @@ function makeAnalysis(over: Partial<Analysis> = {}): Analysis {
         found: true,
         thumbnailUrl: 'https://yt3.ggpht.com/a',
         subscriberCount: 4321,
+        handle: '@channel-a',
+        description: '채널 A 소개 <b>태그 아님</b>\n둘째 줄',
+        recentUploads: [
+          {
+            id: 'upA-000001',
+            title: '최근 영상 하나',
+            publishedAt: Date.now() - 3 * DAY,
+            thumbnailUrl: 'https://i.ytimg.com/vi/upA-000001/mqdefault.jpg',
+            viewCount: 12_345,
+            durationSec: 754,
+          },
+          {
+            id: 'upA-000002',
+            title: '최근 영상 둘',
+            publishedAt: Date.now() - 20 * DAY,
+            thumbnailUrl: 'https://i.ytimg.com/vi/upA-000002/mqdefault.jpg',
+          },
+        ],
         lastUploadAt: GEN - 2 * DAY,
         uploads90d: 10,
         uploads365d: 40,
@@ -155,10 +173,30 @@ async function mockServer(page: Page, mock: Mock) {
   await page.route('https://yt3.ggpht.com/**', (r) =>
     r.fulfill({ contentType: 'image/png', body: PNG }),
   )
+  await page.route('https://i.ytimg.com/**', (r) =>
+    r.fulfill({ contentType: 'image/png', body: PNG }),
+  )
 }
 
 const row = (page: Page, label: string) =>
   page.locator('li', { has: page.locator('.label', { hasText: label }) })
+
+test('server mode hides the YouTube settings and takes the client ID from the server', async ({
+  page,
+}) => {
+  const a = makeAnalysis()
+  await mockServer(page, {
+    status: readyStatus(a),
+    analysis: a,
+    config: { oauthClientId: 'test-client.apps.googleusercontent.com', hasApiKey: true },
+  })
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: '구독 5개' })).toBeVisible()
+  await page.getByRole('button', { name: '설정' }).click()
+  await expect(page.getByRole('heading', { name: '정렬' })).toBeVisible()
+  await expect(page.getByText('YouTube 연동')).toHaveCount(0)
+  await expect(page.getByLabel('API 키')).toHaveCount(0)
+})
 
 test('server analysis is imported automatically and enriches the cards', async ({ page }) => {
   const a = makeAnalysis()
@@ -184,20 +222,61 @@ test('server analysis is imported automatically and enriches the cards', async (
   await page.keyboard.press('ArrowRight')
   await expect(top.locator('.title')).toHaveText('채널 B')
   await expect(top).toContainText('채널 활동 중단')
-  await expect(top).toContainText('약 1시간 시청')
-  await expect(top).toContainText('마지막 업로드 2년 전')
+  // Recommendation with numeric reasons.
+  await expect(top.locator('.verdict')).toHaveText('구독 해지 추천')
+  await expect(top.locator('.why')).toContainText('채널 마지막 업로드 2년 전')
+  // Period tiles with watch time, and the channel's last upload.
+  await expect(top.locator('.tiles')).toContainText('1시간')
+  await expect(top.locator('.tiles')).toContainText('업로드 2년 전')
   // The card must not be clipped.
   const card = await top.locator('article').boundingBox()
-  const sec = await top.locator('.secondary').boundingBox()
-  expect(card && sec && sec.y + sec.height <= card.y + card.height).toBe(true)
+  const tiles = await top.locator('.tiles').boundingBox()
+  expect(card && tiles && tiles.y + tiles.height <= card.y + card.height).toBe(true)
+  const chart = top.locator('.chart')
+  if (await chart.isVisible()) {
+    const box = await chart.boundingBox()
+    expect(card && box && box.y + box.height <= card.y + card.height).toBe(true)
+    await expect(chart.getByRole('img')).toHaveAttribute('aria-label', /월별 시청/)
+  }
 
   await page.keyboard.press('ArrowRight')
   await expect(top.locator('.title')).toHaveText('채널 E')
   await page.keyboard.press('ArrowRight')
   await expect(top.locator('.title')).toHaveText('채널 A')
-  await expect(top.locator('img')).toBeVisible()
-  await expect(top).toContainText('구독자 4,321명')
-  await expect(top).toContainText('약 1시간 20분 시청')
+  await expect(top.locator('.avatar img')).toBeVisible()
+  await expect(top).toContainText('@channel-a')
+  await expect(top).toContainText('구독자 4.3천명')
+  await expect(top.locator('.tiles')).toContainText('1.3시간')
+  await expect(top.locator('.verdict')).toHaveText('유지 추천')
+  // Newest uploads: views, relative date, length. Hidden on short cards, never clipped.
+  const uploads = top.locator('.uploads')
+  await expect(uploads).toContainText('최근 영상 하나')
+  await expect(uploads).toContainText('조회수 1.2만회 · 3일 전')
+  await expect(uploads).toContainText('12:34')
+  await expect(uploads).toContainText('2주 전')
+  if (await uploads.isVisible()) {
+    const box = await uploads.boundingBox()
+    const cardBox = await top.locator('article').boundingBox()
+    expect(box && cardBox && box.y + box.height <= cardBox.y + cardBox.height).toBe(true)
+    await expect(uploads.locator('img').first()).toBeVisible()
+  }
+
+  // Detail sheet: full description and links to the uploads.
+  await top.click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('둘째 줄')
+  // Description is plain text, never HTML.
+  await expect(dialog.locator('.desc b')).toHaveCount(0)
+  await expect(dialog.locator('.verdict')).toContainText('유지 추천')
+  await expect(dialog.locator('.verdict')).toContainText(/점수 \+\d/)
+  await expect(dialog.locator('.periods')).toContainText('최근 30일')
+  await expect(dialog.locator('.periods')).toContainText('약 1시간 20분')
+  await expect(dialog.locator('.yearly li')).not.toHaveCount(0)
+  await expect(dialog.getByRole('link', { name: /최근 영상 하나/ })).toHaveAttribute(
+    'href',
+    'https://www.youtube.com/watch?v=upA-000001',
+  )
+  await page.keyboard.press('Escape')
 })
 
 test('analysis in progress: inbox hint, progress, then automatic import', async ({ page }) => {

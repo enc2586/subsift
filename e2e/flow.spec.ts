@@ -188,6 +188,37 @@ test.describe('import and summary', () => {
   })
 })
 
+test.describe('내 시청 통계', () => {
+  test('summary opens the statistics screen; it fits the width and survives reload', async ({
+    page,
+  }) => {
+    await importFile(page, KO_ZIP)
+    await page.getByRole('button', { name: '다음' }).click()
+    await page.getByRole('button', { name: '내 시청 통계' }).click()
+    await expect(page).toHaveURL(/#insights$/)
+    const tile = page.locator('.tile', { hasText: '총 시청' })
+    await expect(tile).toContainText(`${expected.kept}회`)
+    await expect(page.getByRole('heading', { name: '언제 보나요' })).toBeVisible()
+    await expect(page.locator('.heat .cell')).toHaveCount(7 * 24)
+    await expect(page.getByRole('heading', { name: '1년 동안 많이 본 채널' })).toBeVisible()
+    // Tapping a heatmap cell explains it.
+    await page
+      .locator('.heat .cell')
+      .nth(24 * 5 + 21)
+      .click()
+    await expect(page.locator('.tip').first()).toContainText('토요일 21시')
+    // No horizontal overflow.
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    )
+    expect(overflow).toBeLessThanOrEqual(0)
+    await page.reload()
+    await expect(page.locator('.tile', { hasText: '총 시청' })).toBeVisible()
+    await page.getByRole('button', { name: '요약으로' }).click()
+    await expect(page).toHaveURL(/#summary$/)
+  })
+})
+
 test.describe('deck gestures', () => {
   test('pointer drags: right keeps, left unsubs, small drag returns, up skips', async ({
     page,
@@ -383,6 +414,45 @@ test.describe('result, export, settings', () => {
     expect(await titleOrNull(page)).toBe(removed)
   })
 
+  test('settings: random order persists across reloads and reshuffles', async ({ page }) => {
+    await startDeck(page)
+    await page.getByRole('button', { name: '설정' }).click()
+    await expect(page.getByRole('button', { name: '저장' })).toBeEnabled()
+    await expect(page.getByRole('button', { name: '다시 섞기' })).toHaveCount(0)
+    await page.getByLabel('카드 순서').selectOption('random')
+    await expect(page.getByRole('button', { name: '다시 섞기' })).toBeVisible()
+    const seed = () =>
+      page.evaluate(
+        () =>
+          new Promise<number>((resolve) => {
+            const req = indexedDB.open('subsift')
+            req.onsuccess = () => {
+              const g = req.result.transaction('settings').objectStore('settings').getAll()
+              g.onsuccess = () => {
+                const s = g.result.find((v) => v && typeof v === 'object' && 'shuffleSeed' in v)
+                req.result.close()
+                resolve(s?.shuffleSeed ?? -1)
+              }
+            }
+          }),
+      )
+    await expect.poll(seed).toBeGreaterThan(0)
+    const first = await seed()
+    await page.getByRole('button', { name: '돌아가기' }).click()
+    const top = await titleOrNull(page)
+
+    // Same order after a reload.
+    await page.reload()
+    await expect(topCard(page)).toBeVisible()
+    expect(await titleOrNull(page)).toBe(top)
+
+    await page.getByRole('button', { name: '설정' }).click()
+    await expect(page.getByLabel('카드 순서')).toHaveValue('random')
+    await page.getByRole('button', { name: '다시 섞기' }).click()
+    await expect(page.getByText('카드 순서를 다시 섞었습니다')).toBeVisible()
+    await expect.poll(seed).not.toBe(first)
+  })
+
   test('settings: change threshold and save; wipe all data', async ({ page }) => {
     await startDeck(page)
     await page.keyboard.press('ArrowRight')
@@ -414,5 +484,148 @@ test.describe('result, export, settings', () => {
       sessionStorage: sessionStorage.length,
     }))
     expect(left).toEqual({ databases: [], localStorage: 0, sessionStorage: 0 })
+  })
+})
+
+test.describe('keyboard, breaks, wide layout', () => {
+  test('Enter opens the detail, ? toggles the shortcut help; keys do nothing under a modal', async ({
+    page,
+  }) => {
+    await startDeck(page)
+    const first = await titleOrNull(page)
+    await page.keyboard.press('Enter')
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText(first ?? '')
+    await expect(dialog.locator('.verdict')).toBeVisible()
+    await page.keyboard.press('ArrowRight')
+    expect(await titleOrNull(page)).toBe(first)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+
+    // The closed <dialog> leaves the DOM a moment after it leaves the accessibility tree.
+    await expect(page.locator('dialog')).toHaveCount(0)
+    await page.keyboard.press('?')
+    const help = page.getByRole('dialog', { name: '키보드 단축키' })
+    await expect(help).toBeVisible()
+    await expect(help).toContainText('되돌리기')
+    await page.keyboard.press('ArrowLeft')
+    expect(await titleOrNull(page)).toBe(first)
+    await page.keyboard.press('?')
+    await expect(help).toHaveCount(0)
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(() => titleOrNull(page)).not.toBe(first)
+  })
+
+  test('break nudge after N cards: continue keeps going, a break goes to the summary', async ({
+    page,
+  }) => {
+    await startDeck(page)
+    await page.getByRole('button', { name: '설정' }).click()
+    await expect(page.getByRole('button', { name: '저장' })).toBeEnabled()
+    await page.getByLabel('카드 정리 중 알림').selectOption('25')
+    await page.getByRole('button', { name: '돌아가기' }).click()
+    await expect(topCard(page)).toBeVisible()
+
+    const nudge = page.getByRole('dialog', { name: '잠깐 쉬어 갈까요?' })
+    for (let i = 0; i < 24; i++) {
+      await page.keyboard.press('ArrowUp')
+      await expect.poll(async () => decided(await tally(page))).toBe(i + 1)
+    }
+    await expect(nudge).toHaveCount(0)
+    await page.keyboard.press('ArrowUp')
+    await expect(nudge).toBeVisible()
+    await expect(nudge).toContainText('카드 25장을 정리했어요')
+    await expect(nudge).toContainText('자동 저장')
+    // Card keys are inert while it is open.
+    await page.keyboard.press('ArrowRight')
+    expect(decided(await tally(page))).toBe(25)
+    await nudge.getByRole('button', { name: '계속하기' }).click()
+    await expect(nudge).toHaveCount(0)
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(async () => decided(await tally(page))).toBe(26)
+    await expect(page.getByText('자동 저장됨')).toBeVisible()
+
+    // Progress survives a reload.
+    await page.reload()
+    await expect(topCard(page)).toBeVisible()
+    expect(decided(await tally(page))).toBe(26)
+  })
+
+  test('wide screens show the analysis panel next to the card', async ({ page }) => {
+    await startDeck(page)
+    const side = page.getByRole('complementary', { name: '채널 분석' })
+    const vp = page.viewportSize()!
+    if (vp.width >= 1100 && vp.height >= 600) {
+      await expect(side).toBeVisible()
+      // Complements the card: no repeated verdict box or timeline, but more numbers.
+      await expect(side.locator('.verdict')).toHaveCount(0)
+      await expect(side.locator('.timeline')).toHaveCount(0)
+      await expect(side.locator('.score')).toContainText('점수')
+      await expect(side.locator('.periods')).toBeVisible()
+      await expect(side).toContainText('최근 본 영상')
+      await expect(side).toContainText('그 밖의 수치')
+      // No reason appears both on the card and in the panel.
+      const onCard = await topCard(page).locator('.why li').allInnerTexts()
+      const inPanel = await side.locator('.reasons li').allInnerTexts()
+      for (const r of onCard) {
+        const text = r
+          .replace(/^[+−]\s*/, '')
+          .replace(/^(유지|해지) 근거:\s*/, '')
+          .trim()
+        for (const p of inPanel) expect(p).not.toContain(text)
+      }
+      const first = await titleOrNull(page)
+      await expect(side).toContainText(first ?? '')
+      const card = (await topCard(page).boundingBox())!
+      const box = (await side.boundingBox())!
+      expect(box.x >= card.x + card.width || box.x + box.width <= card.x).toBe(true)
+      await page.keyboard.press('ArrowRight')
+      await expect.poll(() => titleOrNull(page)).not.toBe(first)
+      await expect(side).not.toContainText(first ?? '')
+    } else {
+      await expect(side).toHaveCount(0)
+    }
+  })
+
+  test('Pretendard is bundled and served from our own origin', async ({ page }) => {
+    await startDeck(page)
+    const family = await page.evaluate(() => getComputedStyle(document.body).fontFamily)
+    expect(family).toContain('Pretendard')
+    await expect
+      .poll(() => page.evaluate(() => document.fonts.check('16px "Pretendard Variable"', '가')))
+      .toBe(true)
+  })
+})
+
+test.describe('first-run guide', () => {
+  test('shows once, does not block swiping, and can be reopened from the help', async ({
+    page,
+  }) => {
+    await startDeck(page)
+    const guide = page.getByRole('note', { name: '사용 방법' })
+    await expect(guide).toBeVisible()
+    await expect(guide).toContainText('오른쪽으로 밀기')
+    await expect(guide).toContainText('바로 취소되지 않아요')
+    await expect(guide).toContainText('구독 취소')
+    // The card underneath still opens on tap and decides on keys.
+    await topCard(page).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('dialog')).toHaveCount(0)
+    await expect(guide).toBeVisible()
+    await page.keyboard.press('ArrowRight')
+    await expect(guide).toHaveCount(0)
+    await expect.poll(async () => decided(await tally(page))).toBe(1)
+
+    // Remembered across reloads.
+    await page.reload()
+    await expect(topCard(page)).toBeVisible()
+    await expect(guide).toHaveCount(0)
+
+    await page.keyboard.press('?')
+    await page.getByRole('button', { name: '처음 안내 다시 보기' }).click()
+    await expect(guide).toBeVisible()
+    await page.getByRole('button', { name: '알겠어요' }).click()
+    await expect(guide).toHaveCount(0)
   })
 })

@@ -9,6 +9,8 @@ export interface WatchEvent {
   isShorts: boolean
   /** Video title with the "Watched …" / "… 시청했습니다." wrapper removed. */
   title: string
+  /** Channel name as recorded with this watch (absent in data imported by older versions). */
+  channelTitle?: string
 }
 
 export interface Subscription {
@@ -45,6 +47,8 @@ export interface RecentVideo {
   videoId: string | null
   title: string
   watchedAt: number
+  /** Set for a `/shorts/` URL, or a known length of at most SHORTS_MAX_SECONDS. */
+  short?: true
 }
 
 export interface ChannelStats {
@@ -75,6 +79,30 @@ export interface ChannelStats {
   watchTime365dSec?: number
   /** 0..1, share of watches whose video duration is known (how complete watchTimeSec is). */
   durationCoverage?: number
+  watchTime30dSec?: number
+  watchTime90dSec?: number
+  /** Known video lengths watched 365–730 days before `now`. */
+  watchTimePrev365dSec?: number
+  /*
+   * Added in stats version 2. Optional so that imports stored by older versions still render
+   * (the UI falls back when they are missing).
+   */
+  watches30d?: number
+  /** Watches 365–730 days before `now` (the year before the last 365 days). */
+  watchesPrev365d?: number
+  /** Distinct local calendar days with a watch in the last 365 days. */
+  activeDays365d?: number
+  /** Monthly watches over the whole history (same span for every channel). */
+  history?: MonthlyHistory
+}
+
+/** Monthly series. Month keys are `year * 12 + month0` in local time. */
+export interface MonthlyHistory {
+  /** Month key of counts[0]. The last element is the month of `now`. */
+  start: number
+  counts: number[]
+  /** Server analysis only: sum of known video lengths per month, seconds. */
+  sec?: number[]
 }
 
 /** Channel activity from the YouTube Data API (server analysis only). */
@@ -87,6 +115,9 @@ export interface ChannelActivity {
   subscriberCount?: number
   /** Reference time for uploads90d/365d (Analysis.generatedAt). */
   asOf: number
+  /** Of the channel's newest uploads we know (`recentTotal`, max RECENT_UPLOADS), how many I watched. */
+  recentWatched?: number
+  recentTotal?: number
 }
 
 /**

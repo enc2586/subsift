@@ -12,6 +12,11 @@ import type { HistoryFormat } from './parse-files'
 import type { ParseCounts, Subscription, WatchEvent } from './types'
 
 export const ANALYSIS_VERSION = 1
+/**
+ * Bumped when parsing extracts more from the same Takeout, so the server re-parses an existing
+ * analysis file. 2: WatchEvent.channelTitle.
+ */
+export const PARSER_REVISION = 2
 
 /** Relative URLs of the server API (resolved against the page URL). */
 export const API_PATHS = {
@@ -25,11 +30,33 @@ export const API_PATHS = {
   analyze: 'api/analyze',
 } as const
 
+/** How many of a channel's newest uploads the server keeps for the card. */
+export const RECENT_UPLOADS = 6
+
+/** One of a channel's newest public uploads (playlistItems.list + videos.list). */
+export interface UploadedVideo {
+  id: string
+  title: string
+  /** Unix ms (contentDetails.videoPublishedAt). */
+  publishedAt: number
+  /** https://i.ytimg.com/… (16:9). */
+  thumbnailUrl?: string
+  /** Absent until videos.list ran, or when hidden. */
+  viewCount?: number
+  durationSec?: number
+}
+
 /** Per-channel data from the YouTube Data API, fetched by the server. */
 export interface ChannelEnrichment {
   /** False when the API returned no item (channel deleted/terminated). */
   found: boolean
   thumbnailUrl?: string
+  /** e.g. "@name" (snippet.customUrl). */
+  handle?: string
+  /** Channel description (snippet.description). Untrusted text: never render as HTML. */
+  description?: string
+  /** Newest first, up to RECENT_UPLOADS. Empty = no public uploads. Absent = not fetched yet. */
+  recentUploads?: UploadedVideo[]
   /** Absent when hidden by the channel. */
   subscriberCount?: number
   /** Public video count (statistics.videoCount). */
@@ -64,6 +91,8 @@ export interface EnrichmentStatus {
 
 export interface Analysis {
   version: typeof ANALYSIS_VERSION
+  /** PARSER_REVISION used (absent = 1). */
+  parser?: number
   /** Changes whenever the content changes. The app re-imports when it differs from the stored id. */
   id: string
   /** Unix ms. Also the reference time for channel activity (uploads90d etc.). */

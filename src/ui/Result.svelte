@@ -106,35 +106,35 @@
 </script>
 
 <main class="screen">
-  <Header subtitle="정리 결과" />
+  <Header title="정리 결과" back={onback} backLabel="요약으로" />
 
-  <section class="panel">
-    <h2>{c.remaining === 0 ? '정리 완료' : '지금까지의 결과'}</h2>
-    <dl>
+  <section class="section">
+    <h2 class="section-title">{c.remaining === 0 ? '정리 완료' : '지금까지의 결과'}</h2>
+    <dl class="stats">
       <div>
-        <dt>유지</dt>
-        <dd class="keep">{count(c.keep)}</dd>
+        <dt><span class="dot keep" aria-hidden="true"></span>유지</dt>
+        <dd class="tnum">{count(c.keep)}</dd>
       </div>
       <div>
-        <dt>구독 취소</dt>
-        <dd class="unsub">{count(c.unsub)}</dd>
+        <dt><span class="dot unsub" aria-hidden="true"></span>구독 취소</dt>
+        <dd class="tnum">{count(c.unsub)}</dd>
       </div>
       <div>
-        <dt>남은 카드</dt>
-        <dd class="skip">{count(c.remaining)}</dd>
+        <dt><span class="dot skip" aria-hidden="true"></span>남은 카드</dt>
+        <dd class="tnum">{count(c.remaining)}</dd>
       </div>
     </dl>
     {#if c.remaining > 0}
-      <button class="btn btn-primary" onclick={oncontinue}>남은 카드 계속하기</button>
+      <button class="btn btn-primary btn-block" onclick={oncontinue}>남은 카드 계속하기</button>
     {/if}
   </section>
 
-  <section class="panel">
-    <h2>구독 취소 목록 ({count(list.length)})</h2>
+  <section class="section">
+    <h2 class="section-title">구독 취소 목록 ({count(list.length)})</h2>
     {#if empty}
-      <p class="muted">아직 구독 취소로 고른 채널이 없습니다.</p>
+      <p class="muted pad">아직 구독 취소로 고른 채널이 없습니다.</p>
     {:else}
-      <ul class="rows">
+      <ul class="list rows">
         {#each list as ch (ch.channelId)}
           {@const url = safeUrl(ch.url)}
           {@const thumb = channelInfo.get(ch.channelId)?.thumbnailUrl}
@@ -154,8 +154,8 @@
             </div>
             <div class="info">
               <p class="title">{ch.title}</p>
-              <p class="meta">
-                <span class="chip {ch.suggestion}">{SUGGESTION_LABEL[ch.suggestion]}</span>
+              <p class="meta small">
+                <span class="badge">{SUGGESTION_LABEL[ch.suggestion]}</span>
                 <span class="muted">
                   마지막 시청
                   {ch.stats.lastWatchedAt === null
@@ -166,17 +166,22 @@
             </div>
             <div class="actions">
               {#if deck.isUnsubscribed(ch.channelId)}
-                <span class="done-note">YouTube에서 취소됨</span>
+                <span class="done-note small">YouTube에서 구독 취소됨</span>
                 {#if url}
-                  <a class="btn" href={url} target="_blank" rel="noopener noreferrer">
+                  <a class="btn btn-secondary" href={url} target="_blank" rel="noopener noreferrer">
                     다시 구독하려면 채널 열기
                   </a>
                 {/if}
               {:else}
                 {#if url}
-                  <a class="btn" href={url} target="_blank" rel="noopener noreferrer">채널 열기</a>
+                  <a class="btn btn-secondary" href={url} target="_blank" rel="noopener noreferrer">
+                    채널 열기
+                  </a>
                 {/if}
-                <button class="btn" onclick={() => void deck.setDecision(ch.channelId, null)}>
+                <button
+                  class="btn btn-secondary"
+                  onclick={() => void deck.setDecision(ch.channelId, null)}
+                >
                   결정 취소
                 </button>
               {/if}
@@ -187,9 +192,8 @@
     {/if}
   </section>
 
-  <section class="panel">
-    <h2>링크 목록 내보내기</h2>
-    <p class="muted">채널을 하나씩 열어 구독 취소를 누르면 됩니다.</p>
+  <section class="section">
+    <h2 class="section-title">링크 목록 내보내기</h2>
     <div class="row">
       <button class="btn" onclick={copy} disabled={empty}>텍스트 복사</button>
       <button class="btn" onclick={() => save('links')} disabled={empty}>텍스트 다운로드</button>
@@ -199,9 +203,8 @@
 
   <UnsubscribePanel {deck} />
 
-  <section class="panel">
-    <h2>결정 백업</h2>
-    <p class="muted">유지·취소·나중에 결정을 JSON 파일로 저장하거나 불러옵니다.</p>
+  <section class="section">
+    <h2 class="section-title">결정 백업</h2>
     <div class="row">
       <button
         class="btn"
@@ -217,7 +220,7 @@
     </div>
     {#if importError}<p class="err" role="alert">{importError}</p>{/if}
     {#if pending}
-      <div class="confirm" role="group" aria-label="가져오기 방식 선택">
+      <div class="confirm panel" role="group" aria-label="가져오기 방식 선택">
         <p>{count(pending.length)}개 결정을 가져옵니다. 기존 결정과 어떻게 할까요?</p>
         <div class="row">
           <button class="btn btn-primary" onclick={() => void applyImport('merge')}>
@@ -232,84 +235,99 @@
     {/if}
   </section>
 
-  <div class="row">
-    <button class="btn" onclick={onback}>요약으로</button>
-    <button class="btn" onclick={onsettings}>설정</button>
-  </div>
+  <ul class="list">
+    <li>
+      <button class="row-action" onclick={onsettings}>
+        설정
+        <svg class="chevron" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+          <path
+            d="M7.5 4.5 13 10l-5.5 5.5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
+    </li>
+  </ul>
 </main>
 
 <Toast message={toast} onclear={() => (toast = '')} />
 
 <style>
-  .panel {
+  .section p,
+  .confirm p {
+    margin: 0;
+  }
+  .pad {
+    padding: 0 0.25rem;
+  }
+  .stats {
+    display: flex;
+    margin: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .stats div {
+    flex: 1;
+    padding: 0.875rem 1rem;
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: 0.125rem;
   }
-  .panel p {
-    margin: 0;
-  }
-  dl {
-    display: flex;
-    gap: 0.75rem;
-    margin: 0;
-  }
-  dl div {
-    flex: 1;
-    background: var(--surface-2);
-    border-radius: 12px;
-    padding: 0.75rem;
-    text-align: center;
+  .stats div + div {
+    border-left: 1px solid var(--border);
   }
   dt {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
     color: var(--muted);
-    font-size: 0.85rem;
+    font-size: 0.8125rem;
   }
   dd {
     margin: 0;
     font-size: 1.75rem;
-    font-weight: 700;
+    font-weight: 650;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
   }
-  .keep {
-    color: var(--keep);
+  .dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    flex: none;
   }
-  .unsub {
-    color: var(--unsub);
+  .dot.keep {
+    background: var(--keep);
   }
-  .skip {
-    color: var(--skip);
+  .dot.unsub {
+    background: var(--unsub);
   }
-  .rows {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
+  .dot.skip {
+    background: var(--skip);
   }
-  .rows li {
-    display: flex;
+  .rows > li {
     flex-wrap: wrap;
-    align-items: center;
     gap: 0.5rem 0.75rem;
-    padding: 0.75rem 0;
-    border-top: 1px solid var(--border);
+    padding-block: 0.75rem;
     content-visibility: auto;
     contain-intrinsic-size: auto 5rem;
   }
-  .rows li:first-child {
-    border-top: 0;
-  }
   .avatar {
     flex: none;
-    width: 3rem;
-    height: 3rem;
+    width: 2.5rem;
+    height: 2.5rem;
     border-radius: 50%;
     display: grid;
     place-items: center;
-    background: hsl(var(--hue) 55% 42%);
+    background: hsl(var(--hue) 12% 46%);
     color: #fff;
-    font-size: 1.4rem;
-    font-weight: 700;
+    font-size: 1.125rem;
+    font-weight: 600;
     line-height: 1;
     overflow: hidden;
   }
@@ -323,7 +341,7 @@
     min-width: 0;
   }
   .title {
-    font-weight: 700;
+    font-weight: 600;
     overflow-wrap: anywhere;
   }
   .meta {
@@ -331,25 +349,6 @@
     flex-wrap: wrap;
     gap: 0.25rem 0.5rem;
     align-items: center;
-    font-size: 0.8125rem;
-  }
-  .chip {
-    padding: 0.1rem 0.6rem;
-    border-radius: 999px;
-    font-weight: 600;
-    border: 1px solid currentColor;
-    color: var(--muted);
-  }
-  .chip.never,
-  .chip.stale,
-  .chip.inactive {
-    color: var(--unsub);
-  }
-  .chip.rare {
-    color: var(--skip);
-  }
-  .chip.frequent {
-    color: var(--keep);
   }
   .actions,
   .row {
@@ -357,19 +356,14 @@
     flex-wrap: wrap;
     gap: 0.5rem;
   }
-  .btn {
+  .actions .btn {
+    min-height: 48px;
+    padding: 0 0.875rem;
+    font-size: 0.875rem;
+  }
+  a.btn {
     text-decoration: none;
     color: inherit;
-  }
-  .btn-primary {
-    color: var(--accent-fg);
-  }
-  .btn-danger {
-    color: var(--unsub);
-  }
-  .btn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
   }
   .file {
     position: relative;
@@ -383,13 +377,10 @@
     width: 100%;
   }
   .file:focus-within {
-    outline: 3px solid var(--accent);
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
   .confirm {
-    background: var(--surface-2);
-    border-radius: 12px;
-    padding: 0.75rem;
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
@@ -399,7 +390,9 @@
   }
   .done-note {
     align-self: center;
-    font-size: 0.85rem;
     color: var(--muted);
+  }
+  .list > li:has(.row-action) {
+    padding-block: 0.625rem;
   }
 </style>

@@ -11,9 +11,9 @@
   }
 
   export const SUGGESTION_HINT: Record<Suggestion, string> = {
-    never: '취소 제안',
-    stale: '취소 제안',
-    inactive: '취소 제안',
+    never: '구독 취소 제안',
+    stale: '구독 취소 제안',
+    inactive: '구독 취소 제안',
     rare: '판단 보류',
     neutral: '판단 보류',
     frequent: 'keep 제안',
@@ -21,29 +21,79 @@
 </script>
 
 <script lang="ts">
+  import { SvelteSet } from 'svelte/reactivity'
+  import type { UploadedVideo } from '../lib/analysis'
+  import { cardReasons, VERDICT_LABEL } from '../lib/assess'
+  import type { Assessment } from '../lib/assess'
   import type { ChannelReport } from '../lib/types'
-  import { count, formatDuration, hueOf, initial, pct, relativeKo } from '../lib/format'
+  import { clock, compactKo, count, hueOf, initial, relativeKo, shortDuration } from '../lib/format'
   import Sparkline from './Sparkline.svelte'
+  import Timeline from './Timeline.svelte'
 
   interface Props {
     report: ChannelReport
     /** Reference time for relative dates (meta.now = latest watch in history). */
     now: number
+    /** Recommendation with reasons (DeckState.assess). */
+    assessment?: Assessment
     /** Channel avatar (M4, YouTube API). Falls back to a letter avatar. */
     thumbnailUrl?: string
     /** Subscriber count (M4, YouTube API). Hidden when undefined. */
     subscriberCount?: number
+    /** "@name" (YouTube API). */
+    handle?: string
+    /** Newest uploads, newest first (server analysis). */
+    uploads?: UploadedVideo[]
   }
 
-  let { report, now, thumbnailUrl, subscriberCount }: Props = $props()
+  let { report, now, assessment, thumbnailUrl, subscriberCount, handle, uploads }: Props = $props()
+
+  /** Upload dates are relative to today, not to the latest watch in the history. */
+  const today = Date.now()
+  const uploadMeta = (v: UploadedVideo) =>
+    v.viewCount === undefined
+      ? relativeKo(v.publishedAt, today)
+      : `조회수 ${compactKo(v.viewCount)}회 · ${relativeKo(v.publishedAt, today)}`
+  const failedThumbs = new SvelteSet<string>()
+  const time = (sec: number | undefined) => (sec === undefined ? null : shortDuration(sec))
 
   const s = $derived(report.stats)
   const hue = $derived(hueOf(report.channelId))
   let imgFailed = $state(false)
   const showImg = $derived(!!thumbnailUrl && !imgFailed)
+  /** The most dramatic facts for this channel (assessment), else the plain 1-year / total tiles. */
+  const highlights = $derived.by(() => {
+    if (assessment) return assessment.highlights.slice(0, 2)
+    return [
+      {
+        key: 'year',
+        label: '최근 1년',
+        value: `${count(s.watches365d)}회`,
+        sub: time(s.watchTime365dSec),
+        tone: 'neutral',
+      },
+      {
+        key: 'total',
+        label: '전체',
+        value: `${count(s.totalWatches)}회`,
+        sub: time(s.watchTimeSec),
+        tone: 'neutral',
+      },
+    ] as { key: string; label: string; value: string; sub?: string | null; tone: string }[]
+  })
+  const reasons = $derived(assessment ? cardReasons(assessment) : [])
+  /** One badge: the verdict when there is an assessment, else the suggestion. */
+  const TONE: Record<string, string> = {
+    keep: 'badge-keep',
+    unsub: 'badge-unsub',
+    never: 'badge-unsub',
+    stale: 'badge-unsub',
+    inactive: 'badge-unsub',
+    frequent: 'badge-keep',
+  }
 </script>
 
-<article class="card" data-suggestion={report.suggestion}>
+<article class="card" data-suggestion={report.suggestion} data-verdict={assessment?.verdict}>
   <header>
     <div class="avatar" style:--hue={hue} aria-hidden="true">
       {#if showImg}
@@ -61,50 +111,106 @@
     </div>
     <div class="head">
       <h2 class="title" title={report.title}>{report.title}</h2>
-      <p class="chips">
-        <span class="chip {report.suggestion}">{SUGGESTION_LABEL[report.suggestion]}</span>
-        <span class="hint">{SUGGESTION_HINT[report.suggestion]}</span>
+      <p class="byline">
+        {#if assessment}
+          <span class="badge verdict {TONE[assessment.verdict] ?? ''}">
+            {VERDICT_LABEL[assessment.verdict]}
+          </span>
+          <span class="part">{SUGGESTION_LABEL[report.suggestion]}</span>
+        {:else}
+          <span class="badge suggestion {TONE[report.suggestion] ?? ''}">
+            {SUGGESTION_LABEL[report.suggestion]}
+          </span>
+        {/if}
+        {#if handle}<span class="part handle">{handle}</span>{/if}
         {#if subscriberCount !== undefined}
-          <span class="subs">구독자 {count(subscriberCount)}명</span>
+          <span class="part subs">구독자 {compactKo(subscriberCount)}명</span>
         {/if}
       </p>
     </div>
   </header>
 
-  <ul class="stats">
-    <li><span class="k">총</span> <b>{count(s.totalWatches)}회</b></li>
-    <li><span class="k">최근 90일</span> <b>{count(s.watches90d)}회</b></li>
-    <li>
-      <span class="k">마지막 시청</span>
-      <b>{s.lastWatchedAt === null ? '본 적 없음' : relativeKo(s.lastWatchedAt, now)}</b>
-    </li>
-  </ul>
-
-  {#if s.watches365d > 0 || s.shortsRatio >= 0.5 || s.watchTimeSec !== undefined || report.activity}
-    <p class="secondary">
-      {#if s.watches365d > 0}
-        <span>내 시청의 {pct(s.share365d)}</span>
-        <span>구독 중 {count(s.rank365d)}위</span>
-      {/if}
-      {#if s.shortsRatio >= 0.5}
-        <span>Shorts {pct(s.shortsRatio)}</span>
-      {/if}
-      {#if s.watchTimeSec !== undefined && s.watchTimeSec > 0}
-        <span>약 {formatDuration(s.watchTimeSec)} 시청</span>
-      {/if}
-      {#if report.activity}
-        <span>
-          {report.activity.lastUploadAt === null
-            ? '업로드 없음'
-            : `마지막 업로드 ${relativeKo(report.activity.lastUploadAt, report.activity.asOf)}`}
-        </span>
-      {/if}
-    </p>
+  {#if reasons.length > 0}
+    <ul class="why" aria-label="추천 근거">
+      {#each reasons as r, i (i)}
+        <li class:plus={r.points > 0} class:minus={r.points < 0}>
+          <svg class="sign" viewBox="0 0 16 16" aria-hidden="true">
+            {#if r.points > 0}
+              <path d="M8 3.5v9M3.5 8h9" />
+            {:else}
+              <path d="M3.5 8h9" />
+            {/if}
+          </svg>
+          <span class="sr-only">{r.points > 0 ? '유지 근거:' : '해지 근거:'}</span>
+          <span class="text">{r.text}</span>
+        </li>
+      {/each}
+    </ul>
   {/if}
 
-  <div class="spark">
-    <Sparkline values={s.monthly} />
+  <dl class="tiles">
+    {#each highlights as h (h.key)}
+      <div data-key={h.key}>
+        <dt>{h.label}</dt>
+        <dd>{h.value}</dd>
+        {#if h.sub}<dd class="sub">{h.sub}</dd>{/if}
+      </div>
+    {/each}
+    <div>
+      <dt>최근 90일</dt>
+      <dd>{count(s.watches90d)}회</dd>
+      {#if time(s.watchTime90dSec)}<dd class="sub">{time(s.watchTime90dSec)}</dd>{/if}
+    </div>
+    <div>
+      <dt>마지막 시청</dt>
+      <dd>{s.lastWatchedAt === null ? '없음' : relativeKo(s.lastWatchedAt, now)}</dd>
+      {#if report.activity}
+        <dd class="sub">
+          {report.activity.lastUploadAt === null
+            ? '업로드 없음'
+            : `업로드 ${relativeKo(report.activity.lastUploadAt, report.activity.asOf)}`}
+        </dd>
+      {/if}
+    </div>
+  </dl>
+
+  <div class="chart">
+    {#if s.history && assessment}
+      <Timeline history={s.history} peak={assessment.peak} passion={assessment.passion} />
+    {:else}
+      <Sparkline values={s.monthly} />
+    {/if}
   </div>
+
+  {#if uploads && uploads.length > 0}
+    <section class="uploads" aria-label="최근 업로드">
+      <ul>
+        {#each uploads as v (v.id)}
+          <li>
+            <div class="thumb">
+              {#if v.thumbnailUrl && !failedThumbs.has(v.id)}
+                <img
+                  src={v.thumbnailUrl}
+                  alt=""
+                  loading="lazy"
+                  referrerpolicy="no-referrer"
+                  draggable="false"
+                  onerror={() => failedThumbs.add(v.id)}
+                />
+              {/if}
+              {#if v.durationSec !== undefined && v.durationSec > 0}
+                <span class="len">{clock(v.durationSec)}</span>
+              {/if}
+            </div>
+            <p class="vtitle" title={v.title}>{v.title}</p>
+            <p class="vmeta">
+              {uploadMeta(v)}
+            </p>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
 </article>
 
 <style>
@@ -113,15 +219,15 @@
     height: 100%;
     display: flex;
     flex-direction: column;
-    gap: clamp(0.5rem, 2.5vmin, 1.25rem);
-    padding: clamp(1rem, 4vmin, 1.75rem);
-    background: var(--surface, Canvas);
-    color: var(--fg, CanvasText);
-    border: 1px solid var(--border, rgb(128 128 128 / 0.3));
-    border-radius: var(--radius, 20px);
-    box-shadow: var(--shadow, 0 8px 28px rgb(0 0 0 / 0.18));
+    gap: clamp(1rem, 3.5cqh, 1.5rem);
+    padding: clamp(1.25rem, 5cqw, 1.75rem);
+    background: var(--surface);
+    color: var(--fg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
     overflow: hidden;
-    container-type: size;
+    container: card / size;
     user-select: none;
     -webkit-user-select: none;
   }
@@ -131,19 +237,26 @@
     gap: 1rem;
     align-items: center;
   }
+  /* Letter avatar: muted, low-saturation hue per channel. */
   .avatar {
     flex: none;
-    width: clamp(3rem, 18cqw, 5rem);
+    width: clamp(3rem, 13cqw, 4.25rem);
     aspect-ratio: 1;
     border-radius: 50%;
     display: grid;
     place-items: center;
     overflow: hidden;
-    background: hsl(var(--hue) 55% 42%);
+    background: hsl(var(--hue) 22% 56%);
     color: #fff;
-    font-size: clamp(1.4rem, 8cqw, 2.25rem);
-    font-weight: 700;
+    font-size: clamp(1.25rem, 5.5cqw, 1.75rem);
+    font-weight: 600;
     line-height: 1;
+  }
+  @media (prefers-color-scheme: dark) {
+    .avatar {
+      background: hsl(var(--hue) 16% 34%);
+      color: hsl(var(--hue) 20% 92%);
+    }
   }
   .avatar img {
     width: 100%;
@@ -153,11 +266,13 @@
   }
   .head {
     min-width: 0;
+    display: grid;
+    gap: 0.375rem;
   }
   .title {
-    margin: 0;
-    font-size: clamp(1.15rem, 6cqw, 1.6rem);
-    line-height: 1.25;
+    font-size: clamp(1.25rem, 5.25cqw, 1.625rem);
+    line-height: 1.2;
+    letter-spacing: -0.022em;
     font-weight: 700;
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -166,80 +281,211 @@
     overflow: hidden;
     overflow-wrap: anywhere;
   }
-  .chips {
-    margin: 0.4rem 0 0;
+  .byline {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem 0.5rem;
     align-items: center;
+    gap: 0.25rem 0.5rem;
     font-size: 0.8125rem;
+    letter-spacing: 0.005em;
+    color: var(--muted);
   }
-  .chip {
-    padding: 0.1rem 0.6rem;
-    border-radius: 999px;
-    font-weight: 600;
-    border: 1px solid currentColor;
-    color: var(--muted, GrayText);
+  .byline .badge {
+    margin-right: 0.125rem;
   }
-  .chip.never,
-  .chip.stale,
-  .chip.inactive {
-    color: var(--unsub, #d33);
+  /* Plain text parts separated by a middle dot (none before the first one after the badge). */
+  .part + .part::before {
+    content: '·';
+    margin-right: 0.5rem;
   }
-  .chip.rare {
-    color: var(--skip, #c80);
-  }
-  .chip.frequent {
-    color: var(--keep, #1a8f4c);
-  }
-  .hint,
-  .subs {
-    color: var(--muted, GrayText);
+  .handle {
+    overflow-wrap: anywhere;
   }
 
-  .stats {
+  /* Reasons: a calm list, the sign carries the decision colour. */
+  .why {
     list-style: none;
     margin: 0;
     padding: 0;
     display: grid;
-    gap: clamp(0.15rem, 1.2cqh, 0.5rem);
-    font-size: clamp(1rem, 5cqw, 1.25rem);
+    gap: 0.375rem;
+    font-size: 0.9375rem;
+    line-height: 1.4;
+  }
+  .why li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .sign {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    margin-top: 0.15rem;
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1.75;
+    stroke-linecap: round;
+  }
+  .plus .sign {
+    stroke: var(--keep);
+  }
+  .minus .sign {
+    stroke: var(--unsub);
+  }
+  .why .text {
+    min-width: 0;
+  }
+
+  /* Numbers: one row separated by hairlines, no boxes. */
+  .tiles {
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-block: 1px solid var(--border);
     font-variant-numeric: tabular-nums;
   }
-  .stats li {
-    display: flex;
-    justify-content: space-between;
-    gap: 1rem;
-    padding-bottom: clamp(0.15rem, 1.2cqh, 0.5rem);
-    border-bottom: 1px solid var(--border, rgb(128 128 128 / 0.2));
+  .tiles div {
+    min-width: 0;
+    padding: 0.75rem 0.75rem 0.75rem 0;
   }
-  .stats .k {
-    color: var(--muted, GrayText);
+  .tiles div + div {
+    padding-left: 0.875rem;
+    border-left: 1px solid var(--border);
   }
-
-  .secondary {
+  .tiles dt {
+    font-size: 0.75rem;
+    letter-spacing: 0.01em;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tiles dd {
+    margin: 0.125rem 0 0;
+    font-size: clamp(1rem, 4cqw, 1.1875rem);
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tiles dd.sub {
     margin: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem 1rem;
-    font-size: 0.875rem;
-    color: var(--muted, GrayText);
+    font-size: 0.75rem;
+    font-weight: 400;
+    letter-spacing: 0.005em;
+    color: var(--muted);
   }
 
-  .spark {
-    margin-top: auto;
-    --spark-height: clamp(1.75rem, 14cqh, 4.5rem);
+  /* The chart takes the room the card has left (it is its own size container). */
+  .chart {
+    flex: 1 1 0;
+    min-height: 5rem;
+    container-type: size;
+    --timeline-height: clamp(2.5rem, 100cqh - 2.75rem, 60rem);
+    --spark-height: clamp(2rem, 100cqh - 1rem, 40rem);
+  }
+  .uploads ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    /* As many columns as fit; only the first row is shown. */
+    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+    grid-template-rows: auto;
+    grid-auto-rows: 0;
+    column-gap: 0.75rem;
+    overflow: hidden;
+  }
+  .uploads li {
+    min-width: 0;
+  }
+  .thumb {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    background: var(--surface-2);
+  }
+  .thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+  }
+  .len {
+    position: absolute;
+    right: 0.25rem;
+    bottom: 0.25rem;
+    padding: 0 0.3rem;
+    border-radius: 4px;
+    background: rgb(0 0 0 / 0.78);
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+  }
+  .vtitle {
+    margin: 0.375rem 0 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  .vmeta {
+    margin: 0.125rem 0 0;
+    font-size: 0.75rem;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  @container card (max-width: 380px) {
+    .tiles {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .tiles div:nth-child(odd) {
+      padding-left: 0;
+      border-left: 0;
+    }
+    .tiles div:nth-child(n + 3) {
+      border-top: 1px solid var(--border);
+    }
   }
 
   /* Short cards (phone landscape): drop the least important parts so nothing clips. */
-  @container (max-height: 340px) {
-    .secondary,
-    .hint {
+  @container card (max-height: 600px) {
+    .uploads {
       display: none;
     }
   }
-  @container (max-height: 260px) {
-    .spark {
+  @container card (max-height: 480px) {
+    .why li:nth-child(3) {
+      display: none;
+    }
+    .chart :global(figcaption) {
+      display: none;
+    }
+  }
+  @container card (max-height: 400px) {
+    .chart,
+    .tiles dd.sub {
+      display: none;
+    }
+  }
+  @container card (max-height: 300px) {
+    .why,
+    .part {
       display: none;
     }
   }

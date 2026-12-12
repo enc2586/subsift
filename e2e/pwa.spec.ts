@@ -46,7 +46,7 @@ test('CSP meta matches SPEC and the built app runs without violations', async ({
   )
   expect(directives['script-src']).toBe("'self' https://accounts.google.com")
   expect(directives['img-src']).toBe(
-    "'self' data: https://yt3.ggpht.com https://*.googleusercontent.com",
+    "'self' data: https://yt3.ggpht.com https://*.googleusercontent.com https://i.ytimg.com",
   )
   expect(directives['default-src']).toBe("'self'")
 

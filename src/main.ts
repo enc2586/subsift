@@ -1,4 +1,6 @@
 import { mount } from 'svelte'
+// Pretendard (OFL-1.1), bundled and served from our own origin: no font CDN.
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import './app.css'
 import App from './App.svelte'
 

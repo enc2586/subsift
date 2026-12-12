@@ -100,6 +100,9 @@ function analysis(over: Partial<Analysis> = {}): Analysis {
         found: true,
         thumbnailUrl: 'https://yt3.ggpht.com/a',
         subscriberCount: 1234,
+        handle: '@a',
+        description: 'about A',
+        recentUploads: [{ id: 'v1', title: 'new', publishedAt: GEN - DAY, viewCount: 7 }],
         lastUploadAt: GEN - 2 * DAY,
         uploads90d: 5,
         uploads365d: 20,
@@ -157,11 +160,17 @@ describe('importAnalysis', () => {
 
     const db = await getDb()
     const infoA = await db.get('channelInfo', cid('A'))
-    expect(infoA).toMatchObject({ thumbnailUrl: 'https://yt3.ggpht.com/a', subscriberCount: 1234 })
+    expect(infoA).toMatchObject({
+      thumbnailUrl: 'https://yt3.ggpht.com/a',
+      subscriberCount: 1234,
+      handle: '@a',
+      description: 'about A',
+      recentUploads: [{ id: 'v1', title: 'new', publishedAt: GEN - DAY, viewCount: 7 }],
+    })
     expect((await db.get('channelInfo', cid('B')))?.found).toBe(false)
   })
 
-  it('prefills oauthClientId only when empty', async () => {
+  it('takes oauthClientId from the server config, which wins over a stored one', async () => {
     const cfg = { oauthClientId: 'test-client.apps.googleusercontent.com', hasApiKey: true }
     const th = { thresholds: DEFAULT_SETTINGS.thresholds }
     await importAnalysis(analysis(), th, cfg, 0)
@@ -172,7 +181,10 @@ describe('importAnalysis', () => {
       oauthClientId: 'mine.apps.googleusercontent.com',
     })
     await importAnalysis(analysis({ id: 'an-2' }), th, cfg, 0)
-    expect((await getSettings()).oauthClientId).toBe('mine.apps.googleusercontent.com')
+    expect((await getSettings()).oauthClientId).toBe(cfg.oauthClientId)
+    // An empty server value leaves the stored one alone.
+    await importAnalysis(analysis({ id: 'an-3' }), th, { ...cfg, oauthClientId: ' ' }, 0)
+    expect((await getSettings()).oauthClientId).toBe(cfg.oauthClientId)
     expect((await getSettings()).apiKey).toBe('')
   })
 })
