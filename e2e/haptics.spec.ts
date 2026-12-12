@@ -10,7 +10,7 @@ async function startDeck(page: Page) {
     w.buzzes = 0
     navigator.vibrate = () => (++w.buzzes, true)
   })
-  await page.goto('/')
+  await page.goto('/#upload')
   await page.locator('input[type=file]').first().setInputFiles(KO_ZIP)
   await expect(page.getByRole('heading', { name: '불러오기 완료' })).toBeVisible({
     timeout: 30_000,

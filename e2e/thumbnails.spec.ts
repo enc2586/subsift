@@ -55,7 +55,7 @@ test.describe('thumbnails (API key)', () => {
     })
     const calls = await mockGoogle(page)
 
-    await page.goto('/')
+    await page.goto('/#upload')
     await page.locator('input[type=file]').first().setInputFiles(KO_ZIP)
     await expect(page.getByRole('heading', { name: '불러오기 완료' })).toBeVisible({
       timeout: 30_000,
@@ -89,7 +89,7 @@ test.describe('thumbnails (API key)', () => {
 
   test('invalid key: Korean error, deck still works with letter avatar', async ({ page }) => {
     await mockGoogle(page, { status: 400 })
-    await page.goto('/')
+    await page.goto('/#upload')
     await page.locator('input[type=file]').first().setInputFiles(KO_ZIP)
     await expect(page.getByRole('heading', { name: '불러오기 완료' })).toBeVisible({
       timeout: 30_000,

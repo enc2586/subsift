@@ -4,6 +4,7 @@
   import type { UpdateStatus } from '../lib/app-update'
   import { channelInfo } from '../lib/channel-info.svelte'
   import { DEFAULT_SETTINGS, clearAll, getSettings, putSettings } from '../lib/db'
+  import { clearProgress } from '../lib/onboarding'
   import type { DeckState } from '../lib/deck.svelte'
   import { validateApiKey } from '../lib/youtube'
   import { DEFAULT_THRESHOLDS } from '../lib/stats'
@@ -213,6 +214,7 @@
     await clearAll()
     clearTheme()
     clearBreakSession()
+    clearProgress()
     oncleared()
   }
 </script>

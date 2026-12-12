@@ -31,7 +31,7 @@ test('CSP meta matches SPEC and the built app runs without violations', async ({
   const requests: string[] = []
   context.on('request', (r) => requests.push(r.url()))
 
-  await page.goto('/')
+  await page.goto('/#upload')
   const csp = await page
     .locator('meta[http-equiv="Content-Security-Policy"]')
     .getAttribute('content')
@@ -85,7 +85,7 @@ test('service worker: app shell works offline, only same-origin shell is cached'
   page,
   context,
 }) => {
-  await page.goto('/')
+  await page.goto('/#upload')
   await waitForController(page)
 
   await context.setOffline(true)
@@ -117,7 +117,7 @@ test('service worker: a 5xx from a proxy in front (server down) still opens the 
   page,
   context,
 }) => {
-  await page.goto('/')
+  await page.goto('/#upload')
   await waitForController(page)
   // What tailscale serve / nginx return when the app server behind them is not running.
   await context.route(`${ORIGIN}/`, (route) =>
@@ -130,7 +130,7 @@ test('service worker: a 5xx from a proxy in front (server down) still opens the 
 test('version.json matches the running build, is not cached, and Settings reports it', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/#upload')
   await waitForController(page)
   const served = await page.evaluate(async () => (await fetch('./version.json')).json())
   expect(served.id).toMatch(/^\S+-[0-9a-z]+$/)

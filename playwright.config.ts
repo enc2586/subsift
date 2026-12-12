@@ -43,5 +43,17 @@ export default defineConfig({
       name: 'desktop',
       use: { browserName: 'chromium', viewport: { width: 1280, height: 800 } },
     },
+    {
+      // A typical phone (the public app's main audience). Runs the first-run flow.
+      name: 'phone',
+      testMatch: 'onboarding.spec.ts',
+      use: {
+        browserName: 'chromium',
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 3,
+        isMobile: true,
+        hasTouch: true,
+      },
+    },
   ],
 })

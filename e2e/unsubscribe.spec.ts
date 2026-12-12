@@ -150,7 +150,7 @@ async function setClientId(page: Page) {
 
 /** Imports the fixture, unsubs the first 3 cards and keeps the rest; returns unsub titles. */
 async function toResultWithThreeUnsubs(page: Page): Promise<string[]> {
-  await page.goto('/')
+  await page.goto('/#upload')
   await page.locator('input[type=file]').first().setInputFiles(KO_ZIP)
   await expect(page.getByRole('heading', { name: '불러오기 완료' })).toBeVisible({
     timeout: 30_000,
