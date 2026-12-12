@@ -46,7 +46,7 @@ export default defineConfig({
     {
       // A typical phone (the public app's main audience). Runs the first-run flow.
       name: 'phone',
-      testMatch: 'onboarding.spec.ts',
+      testMatch: /(onboarding|hosted)\.spec\.ts/,
       use: {
         browserName: 'chromium',
         viewport: { width: 390, height: 844 },
