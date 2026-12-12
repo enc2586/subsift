@@ -1,7 +1,7 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
-import { CSP_META } from './build/csp.ts'
+import { cspMeta } from './build/csp.ts'
 import { serviceWorker } from './build/pwa.ts'
 import { version } from './build/version.ts'
 
@@ -11,7 +11,9 @@ import { version } from './build/version.ts'
  */
 function csp(): Plugin {
   const CHARSET = '<meta charset="UTF-8" />'
-  const tag = `<meta http-equiv="Content-Security-Policy" content="${CSP_META}" />`
+  // Hosted builds with ads set SUBSIFT_AD_FRAME_ORIGIN so the meta policy allows the ad frame.
+  const policy = cspMeta({ adFrameOrigin: process.env.SUBSIFT_AD_FRAME_ORIGIN })
+  const tag = `<meta http-equiv="Content-Security-Policy" content="${policy}" />`
   return {
     name: 'subsift:csp',
     transformIndexHtml: {

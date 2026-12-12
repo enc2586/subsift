@@ -31,3 +31,18 @@ describe('CSP', () => {
     expect(doc).toContain(`"${CSP_HEADER}"`)
   })
 })
+
+describe('ad frame origin', () => {
+  it('adds only frame-src for a valid https origin', async () => {
+    const { cspHeader, cspMeta } = await import('../build/csp.ts')
+    expect(cspMeta({ adFrameOrigin: 'https://ads.example.com' })).toContain(
+      'frame-src https://ads.example.com',
+    )
+    expect(cspHeader({ adFrameOrigin: 'https://ads.example.com' })).toContain(
+      "frame-ancestors 'none'",
+    )
+    expect(cspMeta({ adFrameOrigin: 'http://ads.example.com' })).not.toContain('frame-src')
+    expect(cspMeta({ adFrameOrigin: "https://x.com 'unsafe-inline'" })).not.toContain('frame-src')
+    expect(cspMeta()).toBe(cspMeta({ adFrameOrigin: '' }))
+  })
+})

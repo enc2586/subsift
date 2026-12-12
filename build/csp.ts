@@ -41,5 +41,31 @@ function serialize(d: Record<string, string[]>): string {
     .join('; ')
 }
 
-export const CSP_META = serialize(CSP_DIRECTIVES)
-export const CSP_HEADER = serialize({ ...CSP_DIRECTIVES, ...HEADER_ONLY_DIRECTIVES })
+export interface CspOptions {
+  /**
+   * Origin of the hosted ad frame (AdsConfig.frameOrigin), e.g. https://ads.example.com. Adds it
+   * to frame-src so the sandboxed ad iframe may load; nothing else about the policy changes.
+   */
+  adFrameOrigin?: string
+}
+
+/** Directives with the options applied. Unknown origins are dropped rather than trusted. */
+export function cspDirectives(opts: CspOptions = {}): Record<string, string[]> {
+  const d: Record<string, string[]> = { ...CSP_DIRECTIVES }
+  const origin = opts.adFrameOrigin?.trim()
+  if (origin && /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(origin)) d['frame-src'] = [origin]
+  return d
+}
+
+/** Meta-tag policy (no header-only directives). */
+export function cspMeta(opts: CspOptions = {}): string {
+  return serialize(cspDirectives(opts))
+}
+
+/** HTTP header policy. */
+export function cspHeader(opts: CspOptions = {}): string {
+  return serialize({ ...cspDirectives(opts), ...HEADER_ONLY_DIRECTIVES })
+}
+
+export const CSP_META = cspMeta()
+export const CSP_HEADER = cspHeader()
