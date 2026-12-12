@@ -27,6 +27,16 @@ class ChannelInfoStore {
     return this.load()
   }
 
+  /** Stores entries that came from elsewhere (hosted server lookups). */
+  async put(infos: ChannelInfo[]): Promise<void> {
+    if (infos.length === 0) return
+    await this.load()
+    const db = await getDb()
+    const tx = db.transaction('channelInfo', 'readwrite')
+    await Promise.all([...infos.map((i) => tx.store.put(i)), tx.done])
+    for (const i of infos) this.map.set(i.channelId, i)
+  }
+
   get(channelId: string): ChannelInfo | undefined {
     return this.map.get(channelId)
   }

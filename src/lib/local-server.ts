@@ -2,6 +2,7 @@ import { ANALYSIS_VERSION, API_PATHS } from './analysis'
 import type { Analysis, ServerConfig, ServerStatus } from './analysis'
 import { getDb, getSettings, putSettings, saveImport } from './db'
 import type { ChannelInfo, ImportMeta, Settings } from './db'
+import { enrichmentToInfo } from './channel-info'
 import { computeStats, STATS_VERSION } from './stats'
 
 export type FetchFn = typeof fetch
@@ -113,19 +114,9 @@ export async function importAnalysis(
   }
   await saveImport(stats.channels, analysis.events, meta)
 
-  const infos: ChannelInfo[] = []
-  for (const [channelId, e] of Object.entries(analysis.channels)) {
-    infos.push({
-      channelId,
-      found: e.found,
-      fetchedAt: e.fetchedAt,
-      ...(e.thumbnailUrl ? { thumbnailUrl: e.thumbnailUrl } : {}),
-      ...(e.subscriberCount !== undefined ? { subscriberCount: e.subscriberCount } : {}),
-      ...(e.handle ? { handle: e.handle } : {}),
-      ...(e.description ? { description: e.description } : {}),
-      ...(e.recentUploads ? { recentUploads: e.recentUploads } : {}),
-    })
-  }
+  const infos: ChannelInfo[] = Object.entries(analysis.channels).map(([id, e]) =>
+    enrichmentToInfo(id, e),
+  )
   if (infos.length > 0) {
     const db = await getDb()
     const tx = db.transaction('channelInfo', 'readwrite')

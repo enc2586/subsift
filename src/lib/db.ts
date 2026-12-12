@@ -1,6 +1,6 @@
 import { deleteDB, openDB } from 'idb'
 import type { DBSchema, IDBPDatabase } from 'idb'
-import type { EnrichmentStatus, UploadedVideo } from './analysis'
+import type { ChannelEnrichment, EnrichmentStatus, UploadedVideo } from './analysis'
 import { DEFAULT_THRESHOLDS } from './stats'
 import type { SortMode, Thresholds } from './stats'
 import type { ChannelReport, ParseCounts, WatchEvent } from './types'
@@ -24,6 +24,11 @@ export interface ImportMeta {
   eventCount: number
   /** 'server' = imported from the local analysis server; absent/'file' = Takeout file. */
   origin?: 'server' | 'file'
+  /**
+   * Hosted app only: channel details looked up through the hosted server (cloud.ts), keyed by
+   * channel ID. Video lengths from the same lookups go to `videoDurations`.
+   */
+  cloudChannels?: Record<string, ChannelEnrichment>
   /** Server analysis only: Analysis.id / generatedAt / source.name, and the enrichment state. */
   analysisId?: string
   analysisGeneratedAt?: number
@@ -194,6 +199,12 @@ export async function loadImport(): Promise<{
   if (!meta) return null
   const channels = await db.getAll('channels')
   return { channels, meta }
+}
+
+/** Replaces the import meta only (channels, events and decisions are untouched). */
+export async function putMeta(meta: ImportMeta): Promise<void> {
+  const db = await getDb()
+  await db.put('meta', meta, META_KEY)
 }
 
 export async function loadEvents(): Promise<WatchEvent[]> {

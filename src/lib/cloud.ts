@@ -1,0 +1,261 @@
+/**
+ * Browser side of the hosted server (cloud/): detects hosted mode and looks up public channel
+ * details and video lengths by ID. Only IDs are sent; the watch history stays on the device.
+ * DOM-free and IndexedDB-free so it runs in Node tests; persistence is in cloud-sync.svelte.ts.
+ */
+import type { ChannelEnrichment } from './analysis'
+import {
+  ADS_OFF,
+  CHANNEL_ID_RE,
+  CLOUD_API_VERSION,
+  CLOUD_PATHS,
+  MAX_CHANNEL_IDS,
+  MAX_VIDEO_IDS,
+  VIDEO_ID_RE,
+} from './cloud-api'
+import type {
+  AdsConfig,
+  ChannelsResponse,
+  CloudConfig,
+  CloudErrorCode,
+  VideosResponse,
+} from './cloud-api'
+import type { WatchEvent } from './types'
+
+export type FetchFn = typeof fetch
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
+
+function parseAds(v: unknown): AdsConfig {
+  if (!isObj(v) || v.enabled !== true) return ADS_OFF
+  const provider = v.provider === 'adsense' || v.provider === 'adfit' ? v.provider : 'none'
+  const frameOrigin = typeof v.frameOrigin === 'string' ? v.frameOrigin : ''
+  if (provider === 'none' || !/^https:\/\//.test(frameOrigin)) return ADS_OFF
+  const slots: AdsConfig['slots'] = {}
+  if (isObj(v.slots)) {
+    for (const [k, s] of Object.entries(v.slots)) {
+      if (!['summary', 'result', 'insights', 'deck-break'].includes(k) || !isObj(s)) continue
+      const { unit, width, height } = s
+      if (typeof unit !== 'string' || typeof width !== 'number' || typeof height !== 'number')
+        continue
+      slots[k as keyof AdsConfig['slots']] = { unit, width, height }
+    }
+  }
+  const breakEvery =
+    typeof v.breakEvery === 'number' && v.breakEvery >= 0 ? Math.floor(v.breakEvery) : 0
+  return {
+    enabled: true,
+    provider,
+    client: typeof v.client === 'string' ? v.client : '',
+    frameOrigin,
+    slots,
+    breakEvery,
+  }
+}
+
+/** The hosted server's config, or null when this is not the hosted app (static/local server). */
+export async function getCloudConfig(
+  fetchFn: FetchFn = fetch,
+  timeoutMs = 4000,
+): Promise<CloudConfig | null> {
+  const ctl = new AbortController()
+  const timer = setTimeout(() => ctl.abort(), timeoutMs)
+  try {
+    const res = await fetchFn(CLOUD_PATHS.config, { signal: ctl.signal, cache: 'no-store' })
+    if (!res.ok || !/json/i.test(res.headers.get('content-type') ?? '')) return null
+    const j: unknown = await res.json()
+    if (!isObj(j) || j.version !== CLOUD_API_VERSION) return null
+    return {
+      version: CLOUD_API_VERSION,
+      enrichment: j.enrichment === true,
+      oauthClientId: typeof j.oauthClientId === 'string' ? j.oauthClientId : '',
+      ads: parseAds(j.ads),
+    }
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export class CloudError extends Error {
+  readonly code: CloudErrorCode
+  constructor(code: CloudErrorCode, message: string = code) {
+    super(message)
+    this.name = 'CloudError'
+    this.code = code
+  }
+}
+
+async function post<T>(path: string, ids: string[], fetchFn: FetchFn, signal?: AbortSignal) {
+  let res: Response
+  try {
+    res = await fetchFn(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ids }),
+      signal,
+    })
+  } catch (e) {
+    if (signal?.aborted) throw e
+    throw new CloudError('unavailable', '네트워크 오류')
+  }
+  let body: unknown = null
+  try {
+    body = await res.json()
+  } catch {
+    // non-JSON
+  }
+  if (res.status === 429) throw new CloudError('rate_limited')
+  if (!res.ok || !isObj(body) || body.version !== CLOUD_API_VERSION)
+    throw new CloudError('unavailable', `HTTP ${res.status}`)
+  return body as T
+}
+
+export function lookupChannels(ids: string[], fetchFn: FetchFn = fetch, signal?: AbortSignal) {
+  return post<ChannelsResponse>(CLOUD_PATHS.channels, ids, fetchFn, signal)
+}
+
+export function lookupVideos(ids: string[], fetchFn: FetchFn = fetch, signal?: AbortSignal) {
+  return post<VideosResponse>(CLOUD_PATHS.videos, ids, fetchFn, signal)
+}
+
+/** What the app already knows from earlier runs (ImportMeta.cloud / videoDurations). */
+export interface CloudCache {
+  channels: Record<string, ChannelEnrichment>
+  durations: Record<string, number | null>
+}
+
+/** A channel entry is complete once its uploads were fetched (or the channel is gone). */
+export const channelComplete = (c: ChannelEnrichment | undefined): boolean =>
+  !!c && (c.found === false || c.recentUploads !== undefined)
+
+/**
+ * IDs to look up, most useful first. Channels: in the given (deck) order. Videos: those of
+ * subscribed channels first, newest watch first, then everything else (내 시청 통계), unique.
+ */
+export function planLookups(
+  channelIds: string[],
+  events: WatchEvent[],
+  cache: CloudCache,
+): { channels: string[]; videos: string[] } {
+  const channels = [...new Set(channelIds)].filter(
+    (id) => CHANNEL_ID_RE.test(id) && !channelComplete(cache.channels[id]),
+  )
+  const subscribed = new Set(channelIds)
+  const sorted = [...events].sort((a, b) => b.watchedAt - a.watchedAt)
+  const seen = new Set<string>()
+  const first: string[] = []
+  const rest: string[] = []
+  for (const e of sorted) {
+    const v = e.videoId
+    if (v === null || seen.has(v)) continue
+    seen.add(v)
+    if (!VIDEO_ID_RE.test(v) || v in cache.durations) continue
+    ;(subscribed.has(e.channelId) ? first : rest).push(v)
+  }
+  return { channels, videos: [...first, ...rest] }
+}
+
+export interface EnrichProgress {
+  phase: 'channels' | 'videos'
+  done: number
+  total: number
+}
+
+export interface EnrichRunResult {
+  /** New entries only (merge into the cache). */
+  channels: Record<string, ChannelEnrichment>
+  durations: Record<string, number | null>
+  pendingChannels: number
+  pendingVideos: number
+  /** Why the run stopped early, if it did. */
+  error?: CloudErrorCode
+}
+
+export interface EnrichDeps {
+  fetchFn?: FetchFn
+  signal?: AbortSignal
+  onProgress?: (p: EnrichProgress) => void
+  /** Called after each channel batch (show thumbnails as they arrive). */
+  onChannels?: (batch: Record<string, ChannelEnrichment>) => void | Promise<void>
+}
+
+function chunk<T>(a: T[], n: number): T[][] {
+  const out: T[][] = []
+  for (let i = 0; i < a.length; i += n) out.push(a.slice(i, i + n))
+  return out
+}
+
+/**
+ * Looks up everything `planLookups` returns. Stops at the first quota/rate-limit/unavailable
+ * answer and reports the rest as pending; the next run picks up where this one stopped.
+ */
+export async function runLookups(
+  plan: { channels: string[]; videos: string[] },
+  deps: EnrichDeps = {},
+): Promise<EnrichRunResult> {
+  const fetchFn = deps.fetchFn ?? fetch
+  const out: EnrichRunResult = {
+    channels: {},
+    durations: {},
+    pendingChannels: plan.channels.length,
+    pendingVideos: plan.videos.length,
+  }
+  const stop = (code: CloudErrorCode) => (out.error ??= code)
+
+  let done = 0
+  for (const ids of chunk(plan.channels, MAX_CHANNEL_IDS)) {
+    if (out.error || deps.signal?.aborted) break
+    try {
+      const r = await lookupChannels(ids, fetchFn, deps.signal)
+      const batch: Record<string, ChannelEnrichment> = {}
+      for (const id of ids) {
+        const c = r.channels[id]
+        if (!c) continue
+        batch[id] = c
+        out.channels[id] = c
+        if (channelComplete(c)) out.pendingChannels--
+      }
+      await deps.onChannels?.(batch)
+      if (r.error) stop(r.error)
+    } catch (e) {
+      if (deps.signal?.aborted) break
+      stop(e instanceof CloudError ? e.code : 'unavailable')
+    }
+    done += ids.length
+    deps.onProgress?.({ phase: 'channels', done, total: plan.channels.length })
+  }
+
+  done = 0
+  for (const ids of chunk(plan.videos, MAX_VIDEO_IDS)) {
+    if (out.error || deps.signal?.aborted) break
+    try {
+      const r = await lookupVideos(ids, fetchFn, deps.signal)
+      for (const id of ids) {
+        if (!(id in r.durations)) continue
+        out.durations[id] = r.durations[id]
+        out.pendingVideos--
+      }
+      if (r.error) stop(r.error)
+    } catch (e) {
+      if (deps.signal?.aborted) break
+      stop(e instanceof CloudError ? e.code : 'unavailable')
+    }
+    done += ids.length
+    deps.onProgress?.({ phase: 'videos', done, total: plan.videos.length })
+  }
+  return out
+}
+
+/** Korean status line for a stopped run. */
+export function cloudErrorMessage(code: CloudErrorCode): string {
+  switch (code) {
+    case 'quota':
+      return '오늘 조회할 수 있는 양을 다 썼어요. 내일 이어서 받아요'
+    case 'rate_limited':
+      return '요청이 많아 잠시 쉬었다가 이어서 받아요'
+    case 'unavailable':
+      return '채널 정보를 지금은 받을 수 없어요. 통계는 그대로 볼 수 있어요'
+  }
+}
