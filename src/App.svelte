@@ -21,6 +21,11 @@
   import Result from './ui/Result.svelte'
   import Settings from './ui/Settings.svelte'
   import Summary from './ui/Summary.svelte'
+  import Privacy from './ui/Privacy.svelte'
+  import { ads } from './lib/ads.svelte'
+  import { getCloudConfig } from './lib/cloud'
+  import type { CloudConfig } from './lib/cloud-api'
+  import { cloudSync } from './lib/cloud-sync.svelte'
 
   type Screen =
     | 'loading'
@@ -32,9 +37,10 @@
     | 'result'
     | 'settings'
     | 'insights'
+    | 'privacy'
 
-  /** Screens that work without data: the onboarding and the file picker. */
-  const NO_DATA: Screen[] = ['welcome', 'guide', 'upload']
+  /** Screens that work without data: the onboarding, the file picker and the privacy notes. */
+  const NO_DATA: Screen[] = ['welcome', 'guide', 'upload', 'privacy']
 
   let screen = $state<Screen>('loading')
   let deck = $state.raw<DeckState | null>(null)
@@ -43,6 +49,14 @@
   let apiKey = $state('')
   let server = $state.raw<ServerStatus | null>(null)
   let importing = $state(false)
+  /** Hosted app (cloud/): lookups of channel details and video lengths through the server. */
+  let cloud = $state.raw<CloudConfig | null>(null)
+
+  /** Hosted mode: fills in thumbnails and lengths in the background, then refreshes the deck. */
+  async function syncCloud() {
+    if (!cloud?.enrichment || !meta || meta.origin === 'server') return
+    if (await cloudSync.run()) await reload()
+  }
 
   /** Poll fast while the server is working or has nothing yet; slowly while only enrichment waits (quota). */
   const pollMs = $derived.by(() => {
@@ -188,13 +202,20 @@
   onMount(() => {
     void (async () => {
       try {
-        const [loaded, status] = await Promise.all([
+        const [loaded, status, hosted] = await Promise.all([
           reload(),
           getServerStatus(),
+          getCloudConfig(),
           channelInfo.load(),
           loadKey(),
-        ]).then(([h, st]) => [h, st] as const)
+        ]).then(([h, st, c]) => [h, st, c] as const)
         server = status
+        cloud = status ? null : hosted
+        if (cloud) {
+          ads.config = cloud.ads
+          // The operator's OAuth client (bulk unsubscribe); the settings field is hidden here.
+          await applyServerConfig({ oauthClientId: cloud.oauthClientId, hasApiKey: false })
+        }
         // The config may have changed since the last import (e.g. an OAuth client ID was added).
         if (status) await applyServerConfig(await getServerConfig())
         let has = loaded
@@ -220,6 +241,7 @@
         screen = target
         history.replaceState(null, '', `#${target}`)
         kick()
+        void syncCloud()
       } catch (e) {
         loadError = e instanceof Error ? e.message : String(e)
         screen = noDataScreen()
@@ -251,9 +273,11 @@
     await reload()
     go(deck ? 'summary' : noDataScreen())
     kick()
+    void syncCloud()
   }
 
   async function cleared() {
+    cloudSync.stop()
     channelInfo.reset()
     apiKey = ''
     deck = null
@@ -267,7 +291,13 @@
 {:else if NO_DATA.includes(screen)}
   {#if loadError && !deck}<p class="boot err">저장된 데이터를 읽지 못했어요: {loadError}</p>{/if}
   {#if screen === 'welcome'}
-    <Welcome onguide={() => go('guide')} onupload={() => go('upload')} />
+    <Welcome
+      onguide={() => go('guide')}
+      onupload={() => go('upload')}
+      onprivacy={() => go('privacy')}
+    />
+  {:else if screen === 'privacy'}
+    <Privacy onback={() => (deck ? go('summary') : back('welcome'))} />
   {:else if screen === 'guide'}
     <Guide onback={() => back('welcome')} onupload={() => go('upload')} />
   {:else}
@@ -292,6 +322,7 @@
     {server}
     loadingNew={importing}
     onloadnew={loadNew}
+    onprivacy={() => go('privacy')}
   />
 {:else if screen === 'deck' && deck && meta}
   <Deck
@@ -309,13 +340,14 @@
     onback={() => go('summary')}
     oncontinue={() => go('deck')}
     onsettings={openSettings}
+    bulkUnsubscribe={!cloud || cloud.oauthClientId !== ''}
   />
 {:else if screen === 'insights' && deck && meta}
   <Insights channels={deck.channels} {meta} onback={() => go('summary')} />
 {:else if screen === 'settings' && deck}
   <Settings
     {deck}
-    serverMode={server !== null}
+    serverMode={server !== null || cloud !== null}
     onback={() => go(settingsFrom)}
     oncleared={cleared}
     onkeychange={async () => {

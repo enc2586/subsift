@@ -16,7 +16,11 @@
   import GuideArt from './GuideArt.svelte'
   import { reducedMotion } from './motion.svelte'
 
-  let { onguide, onupload }: { onguide: () => void; onupload: () => void } = $props()
+  let {
+    onguide,
+    onupload,
+    onprivacy,
+  }: { onguide: () => void; onupload: () => void; onprivacy?: () => void } = $props()
 
   const now = Date.now()
   const progress = loadProgress()
@@ -88,10 +92,18 @@
       <DemoDeck />
     </div>
     <div class="actions">
-      <p class="privacy muted small">
-        <Icon name="lock" size={14} />
-        <span>시청 기록 파일은 이 기기에서만 열어요. 어디에도 올리지 않아요.</span>
-      </p>
+      {#if onprivacy}
+        <button class="privacy muted small" type="button" onclick={onprivacy}>
+          <Icon name="lock" size={14} />
+          <span>시청 기록 파일은 이 기기에서만 열어요. 어디에도 올리지 않아요.</span>
+          <Icon name="chevron-right" size={14} />
+        </button>
+      {:else}
+        <p class="privacy muted small">
+          <Icon name="lock" size={14} />
+          <span>시청 기록 파일은 이 기기에서만 열어요. 어디에도 올리지 않아요.</span>
+        </p>
+      {/if}
       <button class="btn btn-primary btn-block" type="button" onclick={onguide}>시작하기</button>
       <button class="btn btn-ghost btn-block" type="button" onclick={onupload}>
         이미 테이크아웃 파일이 있어요
@@ -166,6 +178,23 @@
   .privacy :global(svg) {
     flex: none;
     margin-top: 0.125rem;
+  }
+  button.privacy {
+    min-height: 48px;
+    margin: 0 0 0.25rem;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 0.8125rem;
+    text-align: left;
+    cursor: pointer;
+    align-items: center;
+  }
+  button.privacy :global(svg) {
+    margin-top: 0;
+  }
+  button.privacy:active {
+    color: var(--fg);
   }
   .btn-block {
     white-space: normal;
