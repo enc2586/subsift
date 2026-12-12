@@ -79,6 +79,12 @@ describe('planLookups', () => {
     )
     expect(p.channels).toEqual([ch(1), ch(2)])
     expect(p.videos).toEqual([vid(3), vid(1), vid(2)])
+    const old = planLookups(
+      [ch(1)],
+      [ev(vid(5), ch(1), 400 * 86_400_000), ev(vid(6), ch(9), 1), ev(vid(7), ch(1), 1)],
+      { channels: {}, durations: {} },
+    )
+    expect(old.videos).toEqual([vid(5), vid(7)])
     const later = planLookups(
       [ch(3)],
       [],

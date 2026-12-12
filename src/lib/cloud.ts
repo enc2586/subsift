@@ -147,7 +147,10 @@ const channelFresh = (c: ChannelEnrichment | undefined, now: number) =>
 
 /**
  * IDs to look up, most useful first. Channels: in the given (deck) order. Videos: those of
- * subscribed channels first, newest watch first, then everything else (내 시청 통계), unique.
+ * subscribed channels first, newest watch first, then other channels' videos from the last 365
+ * days (내 시청 통계 sums lengths over that year), unique. Older videos of channels the user does
+ * not subscribe to are skipped: on a heavy history they would cost as much shared quota as
+ * everything else together, for an older format split in the statistics only.
  */
 export function planLookups(
   channelIds: string[],
@@ -160,6 +163,7 @@ export function planLookups(
   )
   const subscribed = new Set(channelIds)
   const sorted = [...events].sort((a, b) => b.watchedAt - a.watchedAt)
+  const since = (sorted[0]?.watchedAt ?? 0) - 365 * 86_400_000
   const seen = new Set<string>()
   const first: string[] = []
   const rest: string[] = []
@@ -168,7 +172,8 @@ export function planLookups(
     if (v === null || seen.has(v)) continue
     seen.add(v)
     if (!VIDEO_ID_RE.test(v) || v in cache.durations) continue
-    ;(subscribed.has(e.channelId) ? first : rest).push(v)
+    if (subscribed.has(e.channelId)) first.push(v)
+    else if (e.watchedAt > since) rest.push(v)
   }
   return { channels, videos: [...first, ...rest] }
 }
