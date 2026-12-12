@@ -1105,7 +1105,7 @@
           </li>
         </ul>
         <p class="coach-important">
-          왼쪽으로 넘겨도 바로 취소되지 않아요. 다 고른 뒤 결과 화면에서 한 번에 취소해요.
+          왼쪽으로 넘겨도 바로 취소되지 않아요. 다 고른 뒤 결과 화면에서 YouTube 구독을 정리해요.
         </p>
         <p class="coach-keys">키보드: ← 구독 취소 · → 유지 · ↑ 나중에 · Enter 상세 · ? 도움말</p>
         <button class="btn btn-primary coach-ok" type="button" onclick={endCoach}>알겠어요</button>
