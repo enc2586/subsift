@@ -74,9 +74,9 @@
   {#if loading}
     <p class="muted">계산하는 중…</p>
   {:else if error}
-    <p class="err">통계를 계산하지 못했습니다: {error}</p>
+    <p class="err">통계를 계산하지 못했어요: {error}</p>
   {:else if !ins}
-    <p class="muted">시청 기록이 없습니다.</p>
+    <p class="muted">시청 기록이 없어요.</p>
   {:else}
     <p class="muted period">
       {ymd(ins.firstAt)} ~ {ymd(ins.lastAt)} · {count(ins.days)}일 · 구독 채널 외 시청도 포함
@@ -116,7 +116,7 @@
         </span>
       </div>
       <div class="tile">
-        <span class="label">한 번 앉으면</span>
+        <span class="label">한 번에 보는 양</span>
         <b class="num tnum">평균 {ins.sessions.avgVideos.toFixed(1)}개</b>
         <span class="sub">
           세션 {count(ins.sessions.count)}번 · 10개 이상 몰아보기 {count(ins.sessions.binges)}번
@@ -164,7 +164,7 @@
       <div class="panel">
         {#if peak}
           <p class="muted lead">
-            {`가장 많이 보는 요일은 ${WEEKDAYS[peakWeekday]}요일, 시간대는 ${hourLabel(peakHour)}입니다.`}
+            {`가장 많이 보는 요일은 ${WEEKDAYS[peakWeekday]}요일, 시간대는 ${hourLabel(peakHour)}예요.`}
           </p>
         {/if}
         <div class="heat" role="img" aria-label="요일과 시간대별 시청 횟수">
@@ -193,7 +193,7 @@
           {#each [0, 0.25, 0.5, 0.75, 1] as v (v)}<i style:--v={v}></i>{/each}
           <span>많음 ({count(heatMax)}회)</span>
         </div>
-        <p class="tip muted" aria-live="polite">{heatTip || '칸을 누르면 횟수가 나옵니다.'}</p>
+        <p class="tip muted" aria-live="polite">{heatTip || '칸을 누르면 횟수가 나와요.'}</p>
       </div>
     </section>
 
@@ -220,7 +220,7 @@
           <span>최대 {count(monthMax)}회</span>
           <span>{monthLabel(ins.monthly[ins.monthly.length - 1].month)}</span>
         </div>
-        <p class="tip muted" aria-live="polite">{monthTip || '막대를 누르면 자세히 나옵니다.'}</p>
+        <p class="tip muted" aria-live="polite">{monthTip || '막대를 누르면 자세히 나와요.'}</p>
         <details>
           <summary>
             표로 보기
@@ -314,9 +314,7 @@
       </section>
     {/if}
 
-    <p class="muted note">
-      시청 시간은 영상 길이를 더한 추정치입니다. 30분 넘게 쉬면 세션을 나눕니다.
-    </p>
+    <p class="muted note">시청 시간은 영상 길이를 더한 추정치예요. 30분 넘게 쉬면 세션을 나눠요.</p>
   {/if}
 </main>
 

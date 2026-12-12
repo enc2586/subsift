@@ -52,7 +52,7 @@ class ChannelInfoStore {
       })
       if (gen === this.#generation && r.error) this.status = r.error
     } catch {
-      if (gen === this.#generation) this.status = '썸네일을 저장하지 못했습니다'
+      if (gen === this.#generation) this.status = '썸네일을 저장하지 못했어요'
     } finally {
       if (gen === this.#generation) this.running = false
     }

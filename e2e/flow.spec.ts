@@ -265,7 +265,7 @@ test.describe('deck gestures', () => {
       await waitCardChange(page, prev)
       await expect.poll(() => tally(page)).toEqual(want)
     }
-    await step(() => page.getByRole('button', { name: /^keep/ }).click(), {
+    await step(() => page.getByRole('button', { name: /^유지/ }).click(), {
       keep: 1,
       unsub: 0,
       skip: 0,
@@ -354,15 +354,15 @@ test.describe('deck gestures', () => {
     }
     await inside(topCard(page), 'slot')
     await inside(page.locator('[data-top] article.card'), 'card')
-    for (const name of [/^keep/, /^구독 취소/, /^나중에/, /^되돌리기/]) {
+    for (const name of [/^유지/, /^구독 취소/, /^나중에/, /^되돌리기/]) {
       await inside(page.getByRole('button', { name }), String(name))
     }
     // Nothing overlaps the buttons: the card must end above the first button row.
     const card = (await topCard(page).boundingBox())!
-    const keep = (await page.getByRole('button', { name: /^keep/ }).boundingBox())!
+    const keep = (await page.getByRole('button', { name: /^유지/ }).boundingBox())!
     const overlapsX = card.x < keep.x + keep.width && keep.x < card.x + card.width
     const overlapsY = card.y < keep.y + keep.height && keep.y < card.y + card.height
-    expect(overlapsX && overlapsY, 'card overlaps keep button').toBe(false)
+    expect(overlapsX && overlapsY, 'card overlaps 유지 button').toBe(false)
   })
 })
 
@@ -449,7 +449,7 @@ test.describe('result, export, settings', () => {
     await page.getByRole('button', { name: '설정' }).click()
     await expect(page.getByLabel('카드 순서')).toHaveValue('random')
     await page.getByRole('button', { name: '다시 섞기' }).click()
-    await expect(page.getByText('카드 순서를 다시 섞었습니다')).toBeVisible()
+    await expect(page.getByText('카드 순서를 다시 섞었어요')).toBeVisible()
     await expect.poll(seed).not.toBe(first)
   })
 
@@ -463,7 +463,7 @@ test.describe('result, export, settings', () => {
     await expect(page.getByRole('button', { name: '저장' })).toBeEnabled() // settings loaded
     await stale.fill('400')
     await page.getByRole('button', { name: '저장' }).click()
-    await expect(page.getByText('기준값을 저장했습니다')).toBeVisible()
+    await expect(page.getByText('기준값을 저장했어요')).toBeVisible()
     await page.getByRole('button', { name: '돌아가기' }).click()
     await expect(topCard(page)).toBeVisible()
     expect(decided(await tally(page))).toBe(1)
@@ -570,7 +570,7 @@ test.describe('keyboard, breaks, wide layout', () => {
       for (const r of onCard) {
         const text = r
           .replace(/^[+−]\s*/, '')
-          .replace(/^(유지|해지) 근거:\s*/, '')
+          .replace(/^(유지|구독 취소) 근거:\s*/, '')
           .trim()
         for (const p of inPanel) expect(p).not.toContain(text)
       }

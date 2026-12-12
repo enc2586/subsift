@@ -126,15 +126,15 @@ export async function fetchBatch(
 
 /** Korean user-facing message for an API failure. */
 export function errorMessage(e: unknown): string {
-  if (!(e instanceof YouTubeApiError)) return '알 수 없는 오류가 발생했습니다'
+  if (!(e instanceof YouTubeApiError)) return '알 수 없는 오류가 발생했어요'
   switch (e.reason) {
     case 'keyInvalid':
     case 'badRequest':
-      return 'API 키가 올바르지 않습니다'
+      return 'API 키가 올바르지 않아요'
     case 'quotaExceeded':
     case 'dailyLimitExceeded':
     case 'rateLimitExceeded':
-      return '오늘의 API 할당량을 모두 썼습니다. 내일 다시 시도됩니다'
+      return '오늘의 API 할당량을 모두 썼어요. 내일 다시 시도돼요'
     case 'accessNotConfigured':
     case 'SERVICE_DISABLED':
       return 'GCP 프로젝트에서 YouTube Data API v3를 사용 설정해 주세요'
@@ -142,9 +142,9 @@ export function errorMessage(e: unknown): string {
     case 'PERMISSION_DENIED':
     case 'ipRefererBlocked':
     case 'API_KEY_HTTP_REFERRER_BLOCKED':
-      return '이 키로는 호출할 수 없습니다. 키 제한(API·referrer) 설정을 확인해 주세요'
+      return '이 키로는 호출할 수 없어요. 키 제한(API·referrer) 설정을 확인해 주세요'
     case 'network':
-      return '네트워크에 연결할 수 없습니다'
+      return '네트워크에 연결할 수 없어요'
     default:
       return `YouTube API 오류 (${e.reason})`
   }

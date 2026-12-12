@@ -60,12 +60,12 @@ export type AuthErrorReason =
 
 const AUTH_MESSAGES: Record<AuthErrorReason, string> = {
   no_client_id: '설정에서 OAuth 클라이언트 ID를 먼저 입력해 주세요.',
-  load_failed: 'Google 로그인 스크립트를 불러오지 못했습니다. 네트워크를 확인해 주세요.',
-  popup_closed: '로그인 창이 닫혀서 취소되었습니다. 다시 시도해 주세요.',
-  popup_blocked: '로그인 창을 열지 못했습니다. 팝업 차단을 해제하고 다시 눌러 주세요.',
-  access_denied: 'YouTube 권한을 허용하지 않아 구독 취소할 수 없습니다.',
-  scope_missing: 'YouTube 관리 권한에 체크하지 않았습니다. 다시 로그인해 권한을 허용해 주세요.',
-  failed: 'Google 로그인에 실패했습니다.',
+  load_failed: 'Google 로그인 스크립트를 불러오지 못했어요. 네트워크를 확인해 주세요.',
+  popup_closed: '로그인 창이 닫혀서 취소됐어요. 다시 시도해 주세요.',
+  popup_blocked: '로그인 창을 열지 못했어요. 팝업 차단을 해제하고 다시 눌러 주세요.',
+  access_denied: 'YouTube 권한을 허용하지 않아 구독 취소할 수 없어요.',
+  scope_missing: 'YouTube 관리 권한에 체크하지 않았어요. 다시 로그인해 권한을 허용해 주세요.',
+  failed: 'Google 로그인에 실패했어요.',
 }
 
 export class AuthError extends Error {

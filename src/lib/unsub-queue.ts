@@ -5,7 +5,7 @@
  * mid-run loses nothing: pending rows stay pending and can be resumed with a new confirmed run.
  * The runner never starts on its own; the UI calls it only after the confirm dialog's 확인.
  *
- * Done rows use `error` as an informational note (e.g. '이미 구독 중이 아님'), since the stored
+ * Done rows use `error` as an informational note (e.g. '이미 구독 중이 아니에요'), since the stored
  * row shape has no separate note field.
  */
 import { getDb } from './db'
@@ -13,7 +13,7 @@ import type { UnsubQueueItem } from './db'
 import { deleteSubscription, YouTubeApiError } from './youtube-oauth'
 import type { FetchFn } from './youtube-oauth'
 
-export const NOTE_NOT_SUBSCRIBED = '이미 구독 중이 아님'
+export const NOTE_NOT_SUBSCRIBED = '이미 구독 중이 아니에요'
 export const MAX_ATTEMPTS = 3
 
 export async function getQueue(): Promise<UnsubQueueItem[]> {
@@ -105,11 +105,11 @@ export function orderedIds(
 }
 
 export function quotaStopMessage(remaining: number): string {
-  return `오늘 할당량을 다 써서 ${remaining}개가 남았습니다. 내일(태평양 시간 자정 이후) 이어서 하세요.`
+  return `오늘 할당량을 다 써서 ${remaining}개가 남았어요. 내일(태평양 시간 자정 이후) 이어서 하세요.`
 }
 
 export const AUTH_STOP_MESSAGE =
-  '로그인이 만료되었습니다. 남은 채널은 대기 중으로 두었으니 다시 로그인해 이어서 하세요.'
+  '로그인이 만료됐어요. 남은 채널은 대기 중으로 두었으니 다시 로그인해 이어서 하세요.'
 
 export type RunOutcome = 'completed' | 'quota' | 'auth' | 'aborted'
 
@@ -152,10 +152,10 @@ const defaultSleep = (ms: number, signal?: AbortSignal) =>
 
 function errorText(err: unknown): string {
   if (err instanceof YouTubeApiError) {
-    if (err.reason === 'rateLimitExceeded') return `요청이 너무 많아 실패했습니다 (${err.status})`
+    if (err.reason === 'rateLimitExceeded') return `요청이 너무 많아 실패했어요 (${err.status})`
     if (err.reason === 'backendError') return `YouTube 서버 오류 (${err.status})`
     if (err.reason === 'networkError') return '네트워크 오류'
-    if (err.status === 403) return `권한이 없어 구독 취소하지 못했습니다 (${err.apiReason ?? 403})`
+    if (err.status === 403) return `권한이 없어 구독 취소하지 못했어요 (${err.apiReason ?? 403})`
     return err.message
   }
   return err instanceof Error ? err.message : String(err)
@@ -165,7 +165,7 @@ function errorText(err: unknown): string {
  * Runs `ids` sequentially. Transient errors are retried with exponential backoff (up to
  * MAX_ATTEMPTS attempts, then failed). 401 or quotaExceeded stop the run immediately and leave
  * the current and later rows untouched (pending). A channel missing from `subsMap`, or a 404,
- * counts as done with the note '이미 구독 중이 아님'.
+ * counts as done with the note '이미 구독 중이 아니에요'.
  */
 export async function runQueue(opts: RunOptions): Promise<RunResult> {
   const { token, subsMap, ids, onProgress, signal } = opts
@@ -190,7 +190,7 @@ export async function runQueue(opts: RunOptions): Promise<RunResult> {
 
   for (const id of ids) {
     if (signal?.aborted) {
-      return stop('aborted', `중단했습니다. ${ids.length - processed}개는 대기 중입니다.`)
+      return stop('aborted', `중단했어요. ${ids.length - processed}개는 대기 중이에요.`)
     }
     const row = await db.get('unsubQueue', id)
     if (!row || row.status === 'done') {
@@ -240,7 +240,7 @@ export async function runQueue(opts: RunOptions): Promise<RunResult> {
         if (err.transient && attempt < MAX_ATTEMPTS) {
           await sleep(backoff * 2 ** (attempt - 1), signal)
           if (signal?.aborted) {
-            return stop('aborted', `중단했습니다. ${ids.length - processed}개는 대기 중입니다.`)
+            return stop('aborted', `중단했어요. ${ids.length - processed}개는 대기 중이에요.`)
           }
           continue
         }
@@ -261,7 +261,7 @@ export async function runQueue(opts: RunOptions): Promise<RunResult> {
   return stop(
     'completed',
     failed > 0
-      ? `${done}개 구독 취소, ${failed}개 실패했습니다.`
-      : `${done}개 채널 구독을 취소했습니다.`,
+      ? `${done}개 구독 취소, ${failed}개 실패했어요.`
+      : `${done}개 채널 구독을 취소했어요.`,
   )
 }

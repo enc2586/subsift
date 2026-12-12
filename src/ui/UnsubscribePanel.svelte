@@ -134,10 +134,10 @@
     if (err instanceof YouTubeApiError) {
       if (err.reason === 'quotaExceeded')
         return quotaStopMessage(plan?.ids.length ?? targets.length)
-      if (err.reason === 'authError') return '로그인이 만료되었습니다. 다시 눌러 로그인해 주세요.'
+      if (err.reason === 'authError') return '로그인이 만료됐어요. 다시 눌러 로그인해 주세요.'
       if (err.status === 403)
-        return 'YouTube 권한이 없습니다. OAuth 설정(범위·테스트 사용자)을 확인해 주세요.'
-      return `구독 목록을 받지 못했습니다: ${err.message}`
+        return 'YouTube 권한이 없어요. OAuth 설정(범위·테스트 사용자)을 확인해 주세요.'
+      return `구독 목록을 받지 못했어요: ${err.message}`
     }
     return err instanceof Error ? err.message : String(err)
   }
@@ -165,7 +165,7 @@
       if (ids.length === 0) {
         phase = 'idle'
         await dropToken()
-        say('구독 취소할 채널이 없습니다.')
+        say('구독 취소할 채널이 없어요.')
         return
       }
       plan = { ids, retry, subsCount: subs.size }
@@ -175,7 +175,7 @@
         phase = 'idle'
         plan = null
         await dropToken()
-        say('취소했습니다. 아무 채널도 구독 취소하지 않았습니다.')
+        say('취소했어요. 아무 채널도 구독 취소하지 않았어요.')
         return
       }
       await run(ids, retry, subs)
@@ -219,7 +219,7 @@
         done: 0,
         failed: 0,
         remaining: 0,
-        message: `오류로 중단했습니다: ${err instanceof Error ? err.message : String(err)}`,
+        message: `오류로 중단했어요: ${err instanceof Error ? err.message : String(err)}`,
       }
     } finally {
       controller = null
@@ -236,7 +236,7 @@
   function cancelRun() {
     cancelling = true
     controller?.abort()
-    say('현재 요청이 끝나면 멈춥니다…')
+    say('현재 요청이 끝나면 멈춰요…')
   }
 
   const previewIds = $derived(plan ? plan.ids.slice(0, PREVIEW) : [])
@@ -248,11 +248,11 @@
 
 <section class="section unsub-panel" aria-labelledby="unsub-panel-title">
   <h2 id="unsub-panel-title" class="section-title">YouTube에서 바로 구독 취소하기</h2>
-  <p class="muted small">Google 계정으로 로그인해 고른 채널을 한 번에 구독 취소합니다.</p>
+  <p class="muted small">Google 계정으로 로그인해 고른 채널을 한 번에 구독 취소해요.</p>
 
   {#if loaded && !clientId}
     <p class="muted small">
-      설정에서 본인 GCP 프로젝트의 OAuth 클라이언트 ID를 입력해야 쓸 수 있습니다. 만드는 법:
+      설정에서 본인 GCP 프로젝트의 OAuth 클라이언트 ID를 입력해야 쓸 수 있어요. 만드는 법:
       <a href={GUIDE_URL} target="_blank" rel="noopener noreferrer">docs/OAUTH.md</a>
     </p>
   {/if}
@@ -273,7 +273,7 @@
   </div>
   {#if resuming && phase === 'idle'}
     <p class="muted small">
-      대기 중인 채널이 있습니다. 할당량이 남아 있으면 이어서 구독 취소할 수 있습니다.
+      대기 중인 채널이 있어요. 할당량이 남아 있으면 이어서 구독 취소할 수 있어요.
     </p>
   {/if}
 
@@ -375,7 +375,7 @@
   }}
 >
   {#if plan}
-    <h2 id="unsub-confirm-title">{count(plan.ids.length)}개 채널 구독을 취소합니다</h2>
+    <h2 id="unsub-confirm-title">{count(plan.ids.length)}개 채널 구독을 취소해요</h2>
     <ul class="preview">
       {#each previewIds as id (id)}
         <li>{titleOf(id)}</li>
@@ -389,9 +389,9 @@
       + 구독 취소 {count(plan.ids.length)}건 × {DELETE_COST}). 기본 할당량은 하루 {count(
         DAILY_QUOTA,
       )}
-      units로 약 {count(perDay)}건까지 구독 취소할 수 있고 넘으면 남은 채널은 다음 날 이어서 합니다.
+      units로 약 {count(perDay)}건까지 구독 취소할 수 있고 넘으면 남은 채널은 다음 날 이어서 해요.
     </p>
-    <p class="small">YouTube에서 실제로 구독 취소되며 이 앱에서 되돌릴 수 없습니다.</p>
+    <p class="small">YouTube에서 실제로 구독 취소되며 이 앱에서 되돌릴 수 없어요.</p>
     <div class="row end">
       <button class="btn" onclick={() => close(false)}>취소</button>
       <button class="btn btn-destructive" bind:this={confirmBtn} onclick={() => close(true)}>

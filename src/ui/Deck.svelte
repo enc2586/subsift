@@ -269,14 +269,14 @@
 
   /** The colour wash that fills the top card while it leans toward a choice. */
   const CHOICES: { dir: SwipeDir; kind: SwipeDecision; label: string }[] = [
-    { dir: 'right', kind: 'keep', label: 'Keep' },
+    { dir: 'right', kind: 'keep', label: '유지' },
     { dir: 'left', kind: 'unsub', label: '구독 취소' },
     { dir: 'up', kind: 'skip', label: '나중에' },
   ]
   const KIND_OF: Record<SwipeDir, SwipeDecision> = DECISION_OF
   const ICON_OF = { keep: 'check', unsub: 'x', skip: 'clock' } as const
 
-  const VERB: Record<SwipeDir, string> = { right: 'keep', left: '구독 취소', up: '나중에' }
+  const VERB: Record<SwipeDir, string> = { right: '유지', left: '구독 취소', up: '나중에' }
 
   const reducedMq =
     typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null
@@ -526,7 +526,7 @@
     deck.decide(DECISION_OF[dir]).then(saved, (err: unknown) => {
       console.error(err)
       saveFailed()
-      announce = `저장하지 못했습니다: ${card.title}`
+      announce = `저장하지 못했어요: ${card.title}`
     })
     countDecision()
     if (hadFocus && nudge === null) void tick().then(() => topEl()?.focus({ preventScroll: true }))
@@ -553,7 +553,7 @@
     }
     if (!back) {
       if (dir) dirStack.push(dir)
-      announce = '되돌리지 못했습니다'
+      announce = '되돌리지 못했어요'
       return
     }
     announce = `되돌림: ${back.title}`
@@ -730,7 +730,7 @@
 
   const KEYS: [string, string][] = [
     ['←', '구독 취소'],
-    ['→', 'keep'],
+    ['→', '유지'],
     ['↑', '나중에'],
     ['Z / Backspace', '되돌리기'],
     ['Enter / Space / I', '상세 보기'],
@@ -782,7 +782,7 @@
         </span>
       </div>
       <ul class="tally" aria-label="결정 현황">
-        <li class="keep" aria-label="keep {counts.keep}개">
+        <li class="keep" aria-label="유지 {counts.keep}개">
           <Icon name="check" size={16} />
           <span class="n">{count(counts.keep)}</span>
         </li>
@@ -921,12 +921,12 @@
       <button
         class="act keep primary"
         type="button"
-        aria-label="keep (오른쪽 화살표)"
+        aria-label="유지 (오른쪽 화살표)"
         disabled={!deck.current}
         onclick={() => commit('right')}
       >
         <span class="disc"><Icon name="check" size={28} /></span>
-        <span class="cap">keep</span>
+        <span class="cap">유지</span>
       </button>
     </div>
 
@@ -942,7 +942,7 @@
   <!-- Keyboard hint: mouse/keyboard devices and landscape tablets (CSS decides). -->
   <p class="keys" aria-hidden="true">
     <span><kbd>←</kbd> 구독 취소</span>
-    <span><kbd>→</kbd> keep</span>
+    <span><kbd>→</kbd> 유지</span>
     <span><kbd>↑</kbd> 나중에</span>
     <span><kbd>Z</kbd> 되돌리기</span>
     <span><kbd>Enter</kbd> 상세</span>
@@ -976,7 +976,7 @@
           style:left={roomR ? `${box.r + 16}px` : `${box.r}px`}
           style:top="{ty}px"
         >
-          keep <Icon name="arrow-right" size={18} class="arrow" />
+          유지 <Icon name="arrow-right" size={18} class="arrow" />
         </span>
         <span
           class="hint up"
@@ -1003,7 +1003,7 @@
           </li>
           <li>
             <span class="dir keep"><Icon name="arrow-right" size={18} class="arrow" /></span>
-            <span><b>keep</b> <span class="muted">오른쪽으로 밀기</span></span>
+            <span><b>유지</b> <span class="muted">오른쪽으로 밀기</span></span>
           </li>
           <li>
             <span class="dir skip"><Icon name="arrow-up" size={18} class="arrow" /></span>
@@ -1019,15 +1019,15 @@
         <p class="coach-important">
           왼쪽으로 넘겨도 바로 취소되지 않아요. 다 고른 뒤 결과 화면에서 한 번에 취소해요.
         </p>
-        <p class="coach-keys">키보드: ← 구독 취소 · → keep · ↑ 나중에 · Enter 상세 · ? 도움말</p>
+        <p class="coach-keys">키보드: ← 구독 취소 · → 유지 · ↑ 나중에 · Enter 상세 · ? 도움말</p>
         <button class="btn btn-primary coach-ok" type="button" onclick={endCoach}>알겠어요</button>
       </div>
     </div>
   {/if}
 
   <p id="deck-hint" class="sr-only">
-    누르면 상세 보기. 오른쪽으로 밀면 keep, 왼쪽은 구독 취소, 위는 나중에. 키보드: 오른쪽 화살표
-    keep, 왼쪽 화살표 구독 취소, 위쪽 화살표 나중에, Z로 되돌리기, Enter나 I로 상세 보기, 물음표로
+    누르면 상세 보기. 오른쪽으로 밀면 유지, 왼쪽은 구독 취소, 위는 나중에. 키보드: 오른쪽 화살표
+    유지, 왼쪽 화살표 구독 취소, 위쪽 화살표 나중에, Z로 되돌리기, Enter나 I로 상세 보기, 물음표로
     단축키 도움말.
   </p>
   <p class="sr-only" role="status" aria-live="polite">{announce}</p>

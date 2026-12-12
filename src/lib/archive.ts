@@ -39,8 +39,8 @@ export interface WalkOptions {
 
 export type KeepFn = (path: string, size: number | undefined) => boolean
 
-export const MSG_TRUNCATED = '압축 파일이 손상되었거나 중간에 잘렸습니다.'
-export const MSG_UNKNOWN_FORMAT = '지원하지 않는 압축 형식입니다. (.zip, .tgz, .tar만 지원)'
+export const MSG_TRUNCATED = '압축 파일이 손상됐거나 중간에 잘렸어요.'
+export const MSG_UNKNOWN_FORMAT = '지원하지 않는 압축 형식이에요. (.zip, .tgz, .tar만 지원)'
 
 // ── Byte source ──────────────────────────────────────────────────────────
 

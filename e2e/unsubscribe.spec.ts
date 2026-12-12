@@ -230,7 +230,7 @@ test('cancel sends no DELETE; confirm unsubscribes 3, locks them, revokes the to
   await start.click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
-  await expect(dialog.getByRole('heading')).toHaveText('3개 채널 구독을 취소합니다')
+  await expect(dialog.getByRole('heading')).toHaveText('3개 채널 구독을 취소해요')
   for (const t of unsubbed) await expect(dialog).toContainText(t)
   await expect(dialog).toContainText('units')
   expect(google.gisLoads).toBe(1)
@@ -239,7 +239,7 @@ test('cancel sends no DELETE; confirm unsubscribes 3, locks them, revokes the to
   // 취소 in the dialog: nothing is deleted, token revoked.
   await dialog.getByRole('button', { name: '취소', exact: true }).click()
   await expect(dialog).toBeHidden()
-  await expect(panel(page)).toContainText('아무 채널도 구독 취소하지 않았습니다')
+  await expect(panel(page)).toContainText('아무 채널도 구독 취소하지 않았어요')
   expect(google.deletes).toEqual([])
   await expect.poll(() => revoked(page)).toEqual([FAKE_TOKEN])
 
@@ -248,7 +248,7 @@ test('cancel sends no DELETE; confirm unsubscribes 3, locks them, revokes the to
   await expect(dialog).toBeVisible()
   await dialog.getByRole('button', { name: '확인' }).click()
   await expect(doneItems(page)).toHaveCount(3)
-  await expect(panel(page)).toContainText('3개 채널 구독을 취소했습니다')
+  await expect(panel(page)).toContainText('3개 채널 구독을 취소했어요')
   expect(google.deletes).toHaveLength(3)
   expect(new Set(google.deletes).size).toBe(3)
   for (const id of google.deletes) expect(id).toMatch(/^sub-UC[\w-]{22}$/)
@@ -298,7 +298,7 @@ test('quotaExceeded on the 2nd delete leaves 2 pending; resumes after reload', a
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('button', { name: '확인' }).click()
   await expect(panel(page)).toContainText(
-    '오늘 할당량을 다 써서 2개가 남았습니다. 내일(태평양 시간 자정 이후) 이어서 하세요.',
+    '오늘 할당량을 다 써서 2개가 남았어요. 내일(태평양 시간 자정 이후) 이어서 하세요.',
   )
   await expect(doneItems(page)).toHaveCount(1)
   expect(google.deletes).toHaveLength(2)
@@ -311,7 +311,7 @@ test('quotaExceeded on the 2nd delete leaves 2 pending; resumes after reload', a
   await expect(resume).toBeVisible()
   expect(await tokenTraces(page)).toEqual([])
   await resume.click()
-  await expect(dialog.getByRole('heading')).toHaveText('2개 채널 구독을 취소합니다')
+  await expect(dialog.getByRole('heading')).toHaveText('2개 채널 구독을 취소해요')
   await dialog.getByRole('button', { name: '확인' }).click()
   await expect(doneItems(page)).toHaveCount(3)
   expect(google.deletes).toHaveLength(4)

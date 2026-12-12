@@ -11,12 +11,12 @@
   }
 
   export const SUGGESTION_HINT: Record<Suggestion, string> = {
-    never: '구독 취소 제안',
-    stale: '구독 취소 제안',
-    inactive: '구독 취소 제안',
+    never: '구독 취소',
+    stale: '구독 취소',
+    inactive: '구독 취소',
     rare: '판단 보류',
     neutral: '판단 보류',
-    frequent: 'keep 제안',
+    frequent: '유지',
   }
 </script>
 
@@ -136,7 +136,7 @@
       {#each reasons as r, i (i)}
         <li class:plus={r.points > 0} class:minus={r.points < 0}>
           <Icon name={r.points > 0 ? 'plus' : 'minus'} size={16} class="sign" />
-          <span class="sr-only">{r.points > 0 ? '유지 근거:' : '해지 근거:'}</span>
+          <span class="sr-only">{r.points > 0 ? '유지 근거:' : '구독 취소 근거:'}</span>
           <span class="text">{r.text}</span>
         </li>
       {/each}

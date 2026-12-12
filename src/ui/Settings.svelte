@@ -87,9 +87,9 @@
       const s = await getSettings()
       await putSettings({ ...s, thresholds: t })
       await deck.applyThresholds(t)
-      toast = '기준값을 저장했습니다'
+      toast = '기준값을 저장했어요'
     } catch {
-      toast = '저장하지 못했습니다'
+      toast = '저장하지 못했어요'
     }
   }
 
@@ -107,7 +107,7 @@
     const shuffleSeed = newSeed()
     await putSettings({ ...s, sortMode: 'random', shuffleSeed })
     deck.resort('random', shuffleSeed)
-    toast = '카드 순서를 다시 섞었습니다'
+    toast = '카드 순서를 다시 섞었어요'
   }
 
   async function changeBreak() {
@@ -115,11 +115,9 @@
       const s = await getSettings()
       await putSettings({ ...s, breakEvery })
       toast =
-        breakEvery > 0
-          ? `${breakEvery}장마다 쉬어 가기를 알려 드립니다`
-          : '쉬어 가기 알림을 껐습니다'
+        breakEvery > 0 ? `${breakEvery}장마다 쉬어 가기를 알려 드려요` : '쉬어 가기 알림을 껐어요'
     } catch {
-      toast = '저장하지 못했습니다'
+      toast = '저장하지 못했어요'
     }
   }
 
@@ -134,7 +132,7 @@
     keyBusy = true
     keyMsg = null
     const r = await validateApiKey(key)
-    keyMsg = r.ok ? { ok: true, text: '키가 정상적으로 동작합니다' } : { ok: false, text: r.error }
+    keyMsg = r.ok ? { ok: true, text: '키가 정상적으로 동작해요' } : { ok: false, text: r.error }
     keyBusy = false
   }
 
@@ -145,25 +143,25 @@
       await putSettings({ ...s, apiKey: key, oauthClientId: oauthClientId.trim() })
       apiKey = key
       oauthClientId = oauthClientId.trim()
-      toast = '연동 설정을 적용했습니다'
+      toast = '연동 설정을 적용했어요'
       onkeychange?.()
     } catch {
-      toast = '저장하지 못했습니다'
+      toast = '저장하지 못했어요'
     }
   }
 
   async function clearThumbs() {
     try {
       await channelInfo.clear()
-      toast = '썸네일 캐시를 지웠습니다'
+      toast = '썸네일 캐시를 지웠어요'
       onkeychange?.()
     } catch {
-      toast = '지우지 못했습니다'
+      toast = '지우지 못했어요'
     }
   }
 
   async function wipe() {
-    if (!confirm('이 기기에 저장된 Subsift 데이터를 모두 삭제할까요? 되돌릴 수 없습니다.')) return
+    if (!confirm('이 기기에 저장된 Subsift 데이터를 모두 삭제할까요? 되돌릴 수 없어요.')) return
     await clearAll()
     oncleared()
   }
@@ -269,7 +267,7 @@
         </label>
       </li>
     </ul>
-    <p class="note">정한 장수를 정리했거나 20분이 지나면 알려 줍니다.</p>
+    <p class="note">정한 장수를 정리했거나 20분이 지나면 알려 줘요.</p>
   </section>
 
   <section class="section">
@@ -289,7 +287,7 @@
         </label>
       </li>
     </ul>
-    <p class="note">다음에 파일을 불러올 때 적용됩니다.</p>
+    <p class="note">다음에 파일을 불러올 때 적용돼요.</p>
   </section>
 
   {#if !serverMode}
@@ -344,7 +342,7 @@
         </li>
       </ul>
       <p class="note">
-        API 키를 넣으면 채널 썸네일과 구독자 수가 보입니다. 키는 이 브라우저에만 저장됩니다. 만드는
+        API 키를 넣으면 채널 썸네일과 구독자 수가 보여요. 키는 이 브라우저에만 저장돼요. 만드는
         방법은
         <a
           href="https://github.com/enc2586/subsift#youtube-api-키-만들기-선택"
@@ -352,7 +350,7 @@
           rel="noopener noreferrer"
         >
           README
-        </a>를 보세요. OAuth 클라이언트 ID는 YouTube에서 바로 구독 취소할 때만 씁니다.
+        </a>를 보세요. OAuth 클라이언트 ID는 YouTube에서 바로 구독 취소할 때만 써요.
       </p>
       <div class="row">
         <button class="btn btn-primary" type="submit" disabled={!loaded}>적용</button>
@@ -371,7 +369,7 @@
 
   <section class="section">
     <h2 class="section-title">개인정보</h2>
-    <p class="note">모든 데이터는 이 브라우저(IndexedDB)에만 저장되며 서버로 전송되지 않습니다.</p>
+    <p class="note">모든 데이터는 이 브라우저(IndexedDB)에만 저장되고 서버로 전송되지 않아요.</p>
     <ul class="list">
       <li>
         <button class="row-action danger" onclick={wipe}>이 기기의 Subsift 데이터 모두 삭제</button>

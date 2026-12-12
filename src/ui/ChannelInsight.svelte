@@ -109,7 +109,7 @@
     <section class="score" aria-label="추천 점수">
       <p class="vhead">
         <b>점수 {signed(assessment.score)}</b>
-        <span>+{VERDICT_CUT} 이상 유지 · −{VERDICT_CUT} 이하 해지</span>
+        <span>+{VERDICT_CUT} 이상 유지 · −{VERDICT_CUT} 이하 구독 취소</span>
       </p>
       {#if reasons.length > 0}
         <ul class="reasons">
@@ -172,7 +172,7 @@
           assessment.passion.from,
         )} – {monthLabel(assessment.passion.to)})
       {:else}
-        월 {PASSION_MIN}회 이상 본 달이 없습니다.
+        월 {PASSION_MIN}회 이상 본 달이 없어요.
       {/if}
     </p>
 

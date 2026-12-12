@@ -11,8 +11,8 @@ import { count, formatDuration, pct, relativeKo, shortDuration } from './format'
 export type Verdict = 'keep' | 'unsub' | 'hold'
 
 export const VERDICT_LABEL: Record<Verdict, string> = {
-  keep: '유지 추천',
-  unsub: '구독 해지 추천',
+  keep: '유지',
+  unsub: '구독 취소',
   hold: '판단 보류',
 }
 
@@ -142,7 +142,7 @@ export function assess(
   const nowMonth = monthKeyOf(now, tzOffsetMinutes)
 
   if (s.totalWatches === 0) {
-    add(-4, '시청 기록에 이 채널 영상이 없음')
+    add(-4, '시청 기록에 이 채널 영상이 없어요')
   } else if (s.lastWatchedAt !== null && s.lastWatchedAt < now - t.staleDays * DAY) {
     add(-3, `마지막 시청 ${relativeKo(s.lastWatchedAt, now)} (기준 ${count(t.staleDays)}일)`)
   } else {
@@ -170,9 +170,9 @@ export function assess(
   if (prev !== undefined && s.totalWatches > 0) {
     if (prev >= 6 && s.watches365d <= prev * 0.3) {
       const drop = Math.round((1 - s.watches365d / prev) * 100)
-      add(-1, `1년 전보다 ${drop}% 줄어듦 (${count(prev)}회 → ${count(s.watches365d)}회)`)
+      add(-1, `1년 전보다 ${drop}% 줄었어요 (${count(prev)}회 → ${count(s.watches365d)}회)`)
     } else if (s.watches365d >= 6 && s.watches365d >= prev * 1.5) {
-      add(1, `1년 전보다 늘어남 (${count(prev)}회 → ${count(s.watches365d)}회)`)
+      add(1, `1년 전보다 늘었어요 (${count(prev)}회 → ${count(s.watches365d)}회)`)
     }
   }
 
@@ -199,11 +199,11 @@ export function assess(
   // The channel side.
   if (a) {
     const inactive = a.lastUploadAt === null || a.lastUploadAt < a.asOf - t.staleDays * DAY
-    if (a.lastUploadAt === null) add(-2, '채널에 공개 영상이 없음')
+    if (a.lastUploadAt === null) add(-2, '채널에 공개 영상이 없어요')
     else if (inactive) add(-2, `채널 마지막 업로드 ${relativeKo(a.lastUploadAt, a.asOf)}`)
     if (!inactive && a.recentTotal !== undefined && a.recentTotal >= 3) {
       const w = a.recentWatched ?? 0
-      if (w === 0) add(-1, `채널 최근 영상 ${a.recentTotal}개 중 본 영상 없음`)
+      if (w === 0) add(-1, `채널 최근 영상 ${a.recentTotal}개 중 본 영상이 없어요`)
       else if (w >= 2) add(1, `채널 최근 영상 ${a.recentTotal}개 중 ${w}개 시청`)
     }
   }
@@ -277,7 +277,7 @@ function highlightsOf(
       change = true
       add({
         key: 'drop',
-        label: '1년 새 변화',
+        label: '1년 전 대비',
         value: `↓${d}%`,
         sub,
         tone: 'bad',
@@ -286,7 +286,7 @@ function highlightsOf(
     } else if (s.watches365d >= 6 && s.watches365d >= prev * 1.5) {
       const d = Math.min(999, Math.round((trend - 1) * 100))
       change = true
-      add({ key: 'rise', label: '1년 새 변화', value: `↑${d}%`, sub, tone: 'good', weight: 60 })
+      add({ key: 'rise', label: '1년 전 대비', value: `↑${d}%`, sub, tone: 'good', weight: 60 })
     }
   }
 

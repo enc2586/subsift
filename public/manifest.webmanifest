@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Subsift — 구독 정리",
   "short_name": "Subsift",
-  "description": "YouTube 시청 기록으로 구독 채널을 정리합니다. 모든 처리는 이 기기 안에서만 합니다.",
+  "description": "YouTube 시청 기록으로 구독 채널을 정리해요. 모든 처리는 이 기기 안에서만 해요.",
   "lang": "ko",
   "dir": "ltr",
   "start_url": "./",

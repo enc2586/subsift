@@ -121,7 +121,7 @@
   <p class="privacy muted small">
     <Icon name="lock" size={14} />
     <span>
-      {server ? '분석은 내 Mac 안에서만 합니다' : '파일은 이 기기 밖으로 나가지 않습니다'}
+      {server ? '분석은 내 Mac 안에서만 해요' : '파일은 이 기기 밖으로 나가지 않아요'}
     </span>
   </p>
 
@@ -138,11 +138,11 @@
             {Math.round(server.percent)}%
           </p>{/if}
       {:else if server.state === 'error'}
-        <strong>분석하지 못했습니다</strong>
+        <strong>분석하지 못했어요</strong>
         <p>{server.message ?? ''}</p>
       {:else if !server.inboxHasTakeout}
         <p>
-          Mac의 <code>{server.inbox}</code> 폴더에 Takeout 파일(.zip/.tgz)을 넣으면 자동으로 분석합니다
+          Mac의 <code>{server.inbox}</code> 폴더에 Takeout 파일(.zip/.tgz)을 넣으면 자동으로 분석해요
         </p>
       {:else}
         <strong>분석을 기다리는 중…</strong>
@@ -153,7 +153,7 @@
   {#if phase === 'idle' || phase === 'error'}
     {#if phase === 'error'}
       <div class="panel err" role="alert">
-        <strong>불러오지 못했습니다</strong>
+        <strong>불러오지 못했어요</strong>
         <p>{error}</p>
         <button class="btn" onclick={() => run(lastFiles)}>다시 시도</button>
       </div>
@@ -189,14 +189,14 @@
       </summary>
       <ol>
         <li>
-          Google Takeout(takeout.google.com)에서 <b>YouTube 및 YouTube Music</b>만 선택합니다.
+          Google Takeout(takeout.google.com)에서 <b>YouTube 및 YouTube Music</b>만 선택하세요.
         </li>
         <li>
           "모든 YouTube 데이터 포함"에서 <b>시청 기록</b>과 <b>구독정보</b>만 고르고, 용량이 큰
           <b>동영상</b>은 제외하세요.
         </li>
-        <li>기록 형식은 JSON, HTML 모두 괜찮습니다.</li>
-        <li>내보내기가 끝나면 받은 zip 또는 tgz 파일을 여기에 올리면 됩니다.</li>
+        <li>기록 형식은 JSON, HTML 모두 괜찮아요.</li>
+        <li>내보내기가 끝나면 받은 zip 또는 tgz 파일을 여기에 올리면 돼요.</li>
       </ol>
     </details>
 
@@ -219,7 +219,7 @@
         <span>{elapsed}초 경과</span>
       </div>
       {#if progress?.detail}<p class="muted small detail">{progress.detail}</p>{/if}
-      <p class="muted small">큰 파일은 태블릿에서 1분 이상 걸릴 수 있습니다. 화면을 켜 두세요.</p>
+      <p class="muted small">큰 파일은 태블릿에서 1분 이상 걸릴 수 있어요. 화면을 켜 두세요.</p>
     </div>
   {:else if result}
     <div class="panel">

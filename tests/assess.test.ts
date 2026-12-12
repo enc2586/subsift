@@ -145,7 +145,7 @@ describe('assess', () => {
   it('never watched → unsubscribe', () => {
     const a = assess(report(baseStats()), NOW, DEFAULT_THRESHOLDS, 10)
     expect(a.verdict).toBe('unsub')
-    expect(a.reasons[0].text).toContain('없음')
+    expect(a.reasons[0].text).toContain('영상이 없어요')
   })
 
   it('stale + passion long gone + inactive channel → unsubscribe, numbers in the reasons', () => {
@@ -210,7 +210,7 @@ describe('assess', () => {
     const texts = a.reasons.map((r) => r.text)
     expect(texts).toContain('최근 90일 9회 시청 (기준 5회 이상)')
     expect(texts).toContain('구독 10개 중 시청 1위 (상위 10%)')
-    expect(texts).toContain('1년 전보다 늘어남 (8회 → 20회)')
+    expect(texts).toContain('1년 전보다 늘었어요 (8회 → 20회)')
     expect(texts).toContain('이번 달에도 월 4회 이상 시청')
     expect(texts).toContain('최근 1년 중 15일 시청')
     expect(texts).toContain('최근 1년 약 5시간 시청')
@@ -245,8 +245,8 @@ describe('assess', () => {
       10,
     )
     expect(a.reasons.map((r) => r.text)).toEqual([
-      '1년 전보다 88% 줄어듦 (25회 → 3회)',
-      '채널 최근 영상 6개 중 본 영상 없음',
+      '1년 전보다 88% 줄었어요 (25회 → 3회)',
+      '채널 최근 영상 6개 중 본 영상이 없어요',
     ])
     expect(a.verdict).toBe('unsub')
   })

@@ -52,8 +52,8 @@
   async function copy() {
     const ok = await copyText(unsubLinksText(deck.channels, deck.decisions))
     toast = ok
-      ? `${count(list.length)}개 링크를 복사했습니다`
-      : '복사하지 못했습니다. 텍스트 다운로드를 이용해 주세요.'
+      ? `${count(list.length)}개 링크를 복사했어요`
+      : "복사하지 못했어요. '텍스트 다운로드'를 이용해 주세요."
   }
 
   function save(kind: 'links' | 'csv' | 'decisions') {
@@ -73,9 +73,9 @@
           'application/json',
         )
       }
-      toast = '파일을 저장했습니다'
+      toast = '파일을 저장했어요'
     } catch {
-      toast = '파일을 저장하지 못했습니다'
+      toast = '파일을 저장하지 못했어요'
     }
   }
 
@@ -89,7 +89,7 @@
     try {
       pending = parseDecisionsJson(await file.text())
     } catch (err) {
-      importError = err instanceof Error ? err.message : '파일을 읽지 못했습니다'
+      importError = err instanceof Error ? err.message : '파일을 읽지 못했어요'
     }
   }
 
@@ -101,7 +101,7 @@
       const r = await deck.importDecisions(records, mode)
       toast = `${count(r.applied)}개 적용, ${count(r.ignored)}개 무시`
     } catch {
-      importError = '가져오기에 실패했습니다'
+      importError = '가져오기에 실패했어요'
     }
   }
 </script>
@@ -133,7 +133,7 @@
   <section class="section">
     <h2 class="section-title">구독 취소 목록 ({count(list.length)})</h2>
     {#if empty}
-      <p class="muted pad">아직 구독 취소로 고른 채널이 없습니다.</p>
+      <p class="muted pad">아직 구독 취소로 고른 채널이 없어요.</p>
     {:else}
       <ul class="list rows">
         {#each list as ch (ch.channelId)}
@@ -222,7 +222,7 @@
     {#if importError}<p class="err" role="alert">{importError}</p>{/if}
     {#if pending}
       <div class="confirm panel" role="group" aria-label="가져오기 방식 선택">
-        <p>{count(pending.length)}개 결정을 가져옵니다. 기존 결정과 어떻게 할까요?</p>
+        <p>{count(pending.length)}개 결정을 가져와요. 기존 결정과 어떻게 할까요?</p>
         <div class="row">
           <button class="btn btn-primary" onclick={() => void applyImport('merge')}>
             합치기 (기존 유지)

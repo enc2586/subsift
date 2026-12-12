@@ -42,12 +42,12 @@
   })
   const label = $derived(
     max === 0
-      ? `${monthLabel(history.start)}부터 시청 기록 없음`
+      ? `${monthLabel(history.start)}부터 시청 기록이 없어요`
       : `${monthLabel(history.start)}부터 월별 시청. 가장 많이 본 달 ` +
           `${peak ? `${monthLabel(peak.month)} ${count(peak.count)}회` : '없음'}. ` +
           (passion
             ? `월 ${PASSION_MIN}회 이상 본 달 ${passion.months}개, 마지막 ${monthLabel(passion.to)}.`
-            : `월 ${PASSION_MIN}회 이상 본 달 없음.`),
+            : `월 ${PASSION_MIN}회 이상 본 달이 없어요.`),
   )
 </script>
 
@@ -87,7 +87,7 @@
           <i class="key hot"></i>월 {PASSION_MIN}회↑ 마지막 {monthLabel(passion.to)}
         </span>
       {:else if max > 0}
-        <span>월 {PASSION_MIN}회 넘게 본 달 없음</span>
+        <span>월 {PASSION_MIN}회 넘게 본 달이 없어요</span>
       {/if}
     </figcaption>
   {/if}

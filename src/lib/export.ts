@@ -86,30 +86,30 @@ export function parseDecisionsJson(text: string): DecisionRecord[] {
   try {
     data = JSON.parse(text)
   } catch {
-    throw new Error('JSON 형식이 아닙니다.')
+    throw new Error('JSON 형식이 아니에요.')
   }
   if (!isObject(data) || data.app !== 'subsift') {
-    throw new Error('Subsift에서 내보낸 결정 파일이 아닙니다.')
+    throw new Error('Subsift에서 내보낸 결정 파일이 아니에요.')
   }
   if (data.version !== 1) {
-    throw new Error('지원하지 않는 파일 버전입니다.')
+    throw new Error('지원하지 않는 파일 버전이에요.')
   }
   if (!Array.isArray(data.decisions)) {
-    throw new Error('결정 목록이 없습니다.')
+    throw new Error('결정 목록이 없어요.')
   }
   const latest = new Map<string, DecisionRecord>()
   data.decisions.forEach((r: unknown, i) => {
     const n = i + 1
-    if (!isObject(r)) throw new Error(`${n}번째 결정의 형식이 올바르지 않습니다.`)
+    if (!isObject(r)) throw new Error(`${n}번째 결정의 형식이 올바르지 않아요.`)
     const { channelId, decision, at } = r
     if (typeof channelId !== 'string' || !CHANNEL_ID_RE.test(channelId)) {
-      throw new Error(`${n}번째 결정의 채널 ID가 올바르지 않습니다.`)
+      throw new Error(`${n}번째 결정의 채널 ID가 올바르지 않아요.`)
     }
     if (typeof decision !== 'string' || !DECISIONS.includes(decision)) {
-      throw new Error(`${n}번째 결정의 값이 올바르지 않습니다.`)
+      throw new Error(`${n}번째 결정의 값이 올바르지 않아요.`)
     }
     if (typeof at !== 'number' || !Number.isFinite(at)) {
-      throw new Error(`${n}번째 결정의 시각이 올바르지 않습니다.`)
+      throw new Error(`${n}번째 결정의 시각이 올바르지 않아요.`)
     }
     const prev = latest.get(channelId)
     if (!prev || at >= prev.at)

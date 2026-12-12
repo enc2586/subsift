@@ -38,7 +38,7 @@ npm run analyze      # private/inbox 한 번 분석 (+ API 보강)
 - 파서와 통계는 순수 함수로 둔다(`takeout.ts`, `stats.ts`, `deck-logic.ts`, `export.ts`). DOM이나 IndexedDB에 의존하지 않게 해서 Node에서 테스트한다.
 - 디자인은 [docs/DESIGN.md](docs/DESIGN.md)를 따른다(shadcn/ui 시각 언어 + Apple HIG 움직임·글자, 하지 않을 것 목록). 토큰과 공통 요소(`.panel .list .btn* .badge* .section .modal-* .material`, `Header.svelte`)는 `src/app.css`에 있고, 컴포넌트에서 색·반경·그림자를 새로 만들지 않는다. 라이트·다크 모드를 모두 지원한다. 터치 대상은 48px 이상으로 한다. 아이콘은 `src/ui/Icon.svelte`에 추가해서 쓰고, 화면에 SVG를 직접 넣지 않는다(차트는 예외).
 - 제스처로 움직이는 것은 CSS transition 대신 `src/lib/spring.ts`의 스프링(감쇠비·response, 속도 이어받기, 투영)으로 움직인다. `prefers-reduced-motion`이면 페이드로 바꾼다.
-- UI 문구는 한국어로 쓴다.
+- UI 문구는 한국어 해요체로 쓴다. 결정 이름은 `유지`와 `구독 취소`로 통일한다(`keep`, `해지`를 화면에 쓰지 않는다). 버튼 이름 뒤에 조사를 붙일 때는 이름을 따옴표로 감싼다.
 
 ## 구조
 

@@ -45,11 +45,11 @@ export interface ParseResult extends ParsedTakeout {
 }
 
 const MSG_NO_HISTORY =
-  '시청 기록 파일(watch-history.json 또는 시청 기록.html)을 찾지 못했습니다. Takeout에서 "YouTube 및 YouTube Music"의 "기록"을 포함해 내보냈는지 확인하세요.'
+  '시청 기록 파일(watch-history.json 또는 시청 기록.html)을 찾지 못했어요. Takeout에서 "YouTube 및 YouTube Music"의 "기록"을 포함해 내보냈는지 확인하세요.'
 const MSG_NO_SUBS =
-  '구독 정보 파일(subscriptions.csv 또는 구독정보.csv)을 찾지 못했습니다. Takeout에서 "구독정보"를 포함해 내보냈는지 확인하세요.'
+  '구독 정보 파일(subscriptions.csv 또는 구독정보.csv)을 찾지 못했어요. Takeout에서 "구독정보"를 포함해 내보냈는지 확인하세요.'
 const NOTE_BOTH_FORMATS =
-  '시청 기록이 JSON과 HTML 두 형식으로 들어 있어 JSON만 사용했습니다. (중복 집계 방지)'
+  '시청 기록이 JSON과 HTML 두 형식으로 들어 있어 JSON만 사용했어요. (중복 집계 방지)'
 
 const TEXT_EXT_RE = /\.(json|csv|html?)$/i
 const SEARCH_RE = /search|검색/i
@@ -129,7 +129,7 @@ async function collect(
     // fflate handles them; other errors are real corruption, so don't read the file twice.
     if (format !== 'gzip' || OWN_ERRORS.has(msg) || !/junk|trailing/i.test(msg))
       throw inputError(input, e)
-    notes.push(`${input.name}: 기본 gzip 해제에 실패해 다른 방식으로 다시 읽었습니다.`)
+    notes.push(`${input.name}: 기본 gzip 해제에 실패해 다른 방식으로 다시 읽었어요.`)
     try {
       return await run('fflate')
     } catch (e2) {
@@ -188,7 +188,7 @@ export async function parseInputs(
         try {
           data = JSON.parse(decoder.decode(bytes))
         } catch {
-          if (kind === 'history') throw new Error(`${path} 파일이 올바른 JSON이 아닙니다.`)
+          if (kind === 'history') throw new Error(`${path} 파일이 올바른 JSON이 아니에요.`)
           continue
         }
         if (kind === 'history' || looksLikeWatchHistory(data)) jsonHistory.push({ path, data })

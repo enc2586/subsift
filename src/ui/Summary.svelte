@@ -72,7 +72,7 @@
 
   {#if newAnalysis}
     <div class="banner" role="status">
-      <strong>새 분석 결과가 있습니다</strong>
+      <strong>새 분석 결과가 있어요</strong>
       <button class="btn btn-secondary" onclick={onloadnew} disabled={loadingNew}>
         {loadingNew ? '불러오는 중…' : '불러오기'}
       </button>
@@ -107,13 +107,13 @@
         {#if enr.error}
           <p class="warn">{enr.error}</p>
         {:else if !enr.enabled}
-          <p class="muted">API 키가 없어 영상 길이와 채널 활동은 분석하지 않았습니다.</p>
+          <p class="muted">API 키가 없어 영상 길이와 채널 활동은 분석하지 않았어요.</p>
         {:else if enr.complete}
           <p class="muted">영상 길이·채널 활동 분석 완료</p>
         {:else}
           <p class="muted">
             영상 길이 {enr.pendingVideos.toLocaleString()}개·채널 {enr.pendingChannels.toLocaleString()}개는
-            할당량 때문에 아직 못 받았습니다. 자동으로 이어서 받습니다.
+            할당량 때문에 아직 못 받았어요. 자동으로 이어서 받아요.
           </p>
         {/if}
       {/if}

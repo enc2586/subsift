@@ -50,7 +50,7 @@
         getServerConfig(),
         getSettings(),
       ])
-      if (!analysis) throw new Error('서버에서 분석 결과를 받지 못했습니다')
+      if (!analysis) throw new Error('서버에서 분석 결과를 받지 못했어요')
       await importAnalysis(analysis, settings, config)
       await channelInfo.reload()
       await loadKey()
@@ -221,7 +221,7 @@
 {#if screen === 'loading' || (importing && !deck)}
   <p class="boot muted">{importing ? 'Mac의 분석 결과를 불러오는 중…' : '불러오는 중…'}</p>
 {:else if screen === 'import'}
-  {#if loadError}<p class="boot err">저장된 데이터를 읽지 못했습니다: {loadError}</p>{/if}
+  {#if loadError}<p class="boot err">저장된 데이터를 읽지 못했어요: {loadError}</p>{/if}
   <Import hasData={deck !== null} {server} onimported={imported} oncancel={() => go('summary')} />
 {:else if screen === 'summary' && deck && meta}
   <Summary
