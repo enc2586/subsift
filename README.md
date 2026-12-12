@@ -1,23 +1,39 @@
 # Subsift
 
-내 유튜브 **시청 기록**으로 구독 채널마다 통계를 내고, 카드를 한 장씩 스와이프해서
-keep / unsubscribe를 고르는 개인용 웹앱입니다.
+내 유튜브 **시청 기록**으로 구독 채널마다 얼마나 봤는지 보여 주고, 카드를 한 장씩 넘기면서
+**유지 / 구독 취소**를 고르는 웹 앱입니다. 휴대폰 브라우저에서 Google Takeout 파일만 올리면 됩니다.
 
-- 모든 처리는 **내 기기 안에서만** 합니다: 내 Mac의 로컬 분석 서버(선택)와 브라우저. 외부 서버나 분석 도구는 없습니다.
-- Takeout을 `private/inbox/`에 넣어 두면 자동으로 분석하고, API 키가 있으면 영상 길이로 추정 시청 시간과 채널 업로드 활동까지 봅니다.
-- 실제 구독 취소는 맨 마지막에 본인이 직접 승인할 때만 합니다.
-- 상세 기획: [docs/SPEC.md](docs/SPEC.md)
+- **시청 기록 파일은 브라우저 안에서만 엽니다.** 서버로 올리지 않습니다. 서버는 채널·영상 ID로 YouTube 공개 정보(썸네일, 채널 활동, 영상 길이)만 찾아 줍니다.
+- 실제 구독 취소는 맨 마지막에 본인이 직접 합니다.
+- 한국어·영어, 라이트·다크, 홈 화면 추가(PWA).
+- 기획: [docs/SPEC.md](docs/SPEC.md) · 디자인 원칙: [docs/DESIGN.md](docs/DESIGN.md) · 수익화 검토: [docs/MONETIZATION.md](docs/MONETIZATION.md)
 
-기능: 폴더 자동 분석(서버 모드), 상세 분석(추정 시청 시간·채널 활동·Shorts 비율), 카드 덱, 정리 결과, 링크·CSV 내보내기, 결정 백업, 설정, 썸네일·구독자 수(API 키 선택), YouTube 일괄 취소(OAuth 선택, [설정 방법](docs/OAUTH.md)), 홈 화면 추가·오프라인(PWA), CSP.
+## 1. 쓰는 법
 
-## 1. Takeout 받기
+1. 앱을 열고 **시작하기**를 누르면 Google Takeout에서 파일을 받는 방법을 그림으로 안내합니다. 요약하면: [Takeout(YouTube만 미리 선택됨)](https://takeout.google.com/settings/takeout/custom/youtube) → "모든 YouTube 데이터 포함됨"에서 `구독정보`와 `기록`만 → 한 번 내보내기, .zip → 메일로 온 파일 받기.
+2. 받은 .zip을 **압축을 풀지 말고** 그대로 올립니다.
+3. 카드를 오른쪽(유지), 왼쪽(구독 취소), 위(나중에)로 넘깁니다. 결정은 기기에 저장돼서 중간에 닫아도 이어집니다.
+4. 결과 화면에서 구독 취소할 채널을 하나씩 열어 취소하거나, 운영자가 열어 둔 경우 Google 로그인으로 한 번에 취소합니다.
+
+## 1-1. 직접 운영하기 (공개 서비스)
+
+```bash
+npm ci && npm run build
+YT_FAKE=1 npm run cloud          # 키 없이 가짜 데이터로 → http://127.0.0.1:8787
+YT_API_KEY=... npm run cloud     # 실제 YouTube 조회
+docker build -t subsift .        # 컨테이너
+```
+
+환경 변수, 할당량 계산, Fly.io·Cloud Run·VPS 배포, Google Cloud 설정, 광고 프레임은 [docs/HOSTING.md](docs/HOSTING.md)에 있습니다.
+
+## 1-2. 개인 서버 모드에서 Takeout 받기
 
 1. <https://takeout.google.com> → **모두 선택 해제** → **YouTube 및 YouTube Music**만 체크
 2. (선택) **여러 형식** → 기록(history) 형식을 JSON으로 변경 — 기본값 HTML도 됩니다
 3. **모든 YouTube 데이터 포함됨** → `기록`과 `구독정보`만 남기고 해제 (특히 `동영상`은 빼세요 — 용량이 커집니다)
 4. 내보내기 → 메일로 온 파일(.zip 또는 .tgz)을 받아 **압축을 풀지 말고** 그대로 `private/inbox/`에 넣거나(서버 모드) 앱에 끌어 놓습니다(정적 모드)
 
-## 2. 실행 — 서버 모드 (권장)
+## 2. 실행 — 개인 서버 모드
 
 ```bash
 git clone <this repo> && cd subsift
