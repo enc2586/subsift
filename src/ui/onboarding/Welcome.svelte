@@ -10,8 +10,10 @@
     deviceHomeScreenTip,
     isWaiting,
     loadProgress,
-    sinceKo,
+    since,
   } from '../../lib/onboarding'
+  import { l, LOCALE_NAMES, LOCALES, locale, setLocalePref, t } from '../../lib/i18n.svelte'
+  import type { Locale } from '../../lib/i18n.svelte'
   import DemoDeck from './DemoDeck.svelte'
   import GuideArt from './GuideArt.svelte'
   import { reducedMotion } from './motion.svelte'
@@ -25,8 +27,12 @@
   const now = Date.now()
   const progress = loadProgress()
   let waiting = $state(isWaiting(progress, now))
-  const since = progress.exportRequestedAt ? sinceKo(progress.exportRequestedAt, now) : ''
-  const homeTip = deviceHomeScreenTip()
+  const requestedAt = progress.exportRequestedAt
+  const justNow = requestedAt !== null && now - requestedAt < 60_000
+
+  function pickLocale(e: Event & { currentTarget: HTMLSelectElement }) {
+    void setLocalePref(e.currentTarget.value as Locale)
+  }
 
   function restart() {
     clearProgress()
@@ -38,14 +44,25 @@
   <header class="brand">
     <img src="/favicon.svg" alt="" width="28" height="28" />
     <span>Subsift</span>
+    <!-- First-time visitors need this before Settings exists. -->
+    <label class="lang">
+      <Icon name="globe" size={16} />
+      <span class="sr-only">Language / 언어</span>
+      <select value={locale()} onchange={pickLocale} data-testid="welcome-language">
+        {#each LOCALES as loc (loc)}<option value={loc} lang={loc}>
+            {LOCALE_NAMES[loc]}
+          </option>{/each}
+      </select>
+    </label>
   </header>
 
   {#if waiting}
     <div class="intro">
-      <h1>메일이 왔나요?</h1>
+      <h1>{t('welcome.mailTitle')}</h1>
       <p>
-        {since === '방금' ? since : `${since}에`} 테이크아웃 내보내기를 요청했어요. Google 메일에서 ‘파일
-        다운로드’를 눌러 받은 파일을 골라 주세요.
+        {justNow || requestedAt === null
+          ? t('welcome.requestedJustNow')
+          : t('welcome.requested', { since: since(requestedAt, now, l()) })}
       </p>
     </div>
     <div class="art">
@@ -53,40 +70,38 @@
     </div>
     <div class="actions">
       <button class="btn btn-primary btn-block" type="button" onclick={onupload}>
-        받은 파일 고르기
+        {t('welcome.pickReceived')}
       </button>
     </div>
     <ul class="list more">
       <li>
         <button class="row-action" type="button" onclick={onguide}>
-          가이드 다시 보기
+          {t('welcome.guideAgain')}
           <Icon name="chevron-right" size={16} class="chevron" />
         </button>
       </li>
       <li>
         <details class="wait">
           <summary class="row-action">
-            아직 메일이 안 왔어요
+            {t('welcome.noMail')}
             <Icon name="chevron-down" size={16} class="chevron" />
           </summary>
           <p class="muted small">
-            작은 내보내기는 보통 몇 분이면 와요. 스팸함도 한번 확인해 보세요. 메일이 오면 이
-            화면에서 바로 이어서 할 수 있어요.
-            {homeTip}
+            {t('welcome.noMailBody')}
+            {deviceHomeScreenTip(l())}
           </p>
         </details>
       </li>
     </ul>
     <button class="btn btn-ghost restart" type="button" onclick={restart}>
-      처음부터 다시 하기
+      {t('welcome.restart')}
     </button>
   {:else}
     <div class="intro">
-      <h1>안 보는 구독,<br />넘기면서 정리해요</h1>
-      <p>
-        내 시청 기록으로 채널마다 얼마나 봤는지 보여 드려요. 오른쪽으로 넘기면 유지, 왼쪽으로 넘기면
-        구독 취소예요.
-      </p>
+      <h1>
+        {#each t('welcome.title').split('\n') as line, i (i)}{#if i > 0}<br />{/if}{line}{/each}
+      </h1>
+      <p>{t('welcome.body')}</p>
     </div>
     <div class="art">
       <DemoDeck />
@@ -95,18 +110,20 @@
       {#if onprivacy}
         <button class="privacy muted small" type="button" onclick={onprivacy}>
           <Icon name="lock" size={14} />
-          <span>시청 기록 파일은 이 기기에서만 열어요. 어디에도 올리지 않아요.</span>
+          <span>{t('welcome.privacy')}</span>
           <Icon name="chevron-right" size={14} />
         </button>
       {:else}
         <p class="privacy muted small">
           <Icon name="lock" size={14} />
-          <span>시청 기록 파일은 이 기기에서만 열어요. 어디에도 올리지 않아요.</span>
+          <span>{t('welcome.privacy')}</span>
         </p>
       {/if}
-      <button class="btn btn-primary btn-block" type="button" onclick={onguide}>시작하기</button>
+      <button class="btn btn-primary btn-block" type="button" onclick={onguide}>
+        {t('summary.start')}
+      </button>
       <button class="btn btn-ghost btn-block" type="button" onclick={onupload}>
-        이미 테이크아웃 파일이 있어요
+        {t('welcome.haveFile')}
       </button>
     </div>
   {/if}
@@ -135,6 +152,37 @@
   }
   .brand img {
     border-radius: 7px;
+  }
+  /* Small and quiet: the native picker does the work; the whole chip is the touch target. */
+  .lang {
+    position: relative;
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 48px;
+    padding: 0 0.25rem;
+    color: var(--muted);
+    font-size: 0.875rem;
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+  .lang select {
+    appearance: none;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    padding: 0.75rem 0;
+    cursor: pointer;
+  }
+  .lang select:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+  .lang:active {
+    color: var(--fg);
   }
   .intro {
     display: flex;

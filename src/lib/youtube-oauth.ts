@@ -3,6 +3,8 @@
  * Only subscription/channel IDs and the bearer token leave the device.
  */
 
+import { activeI18n } from './i18n/core'
+
 const API = 'https://www.googleapis.com/youtube/v3/subscriptions'
 /** 200 pages × 50 = 10,000 subscriptions; YouTube caps subscriptions far below that. */
 const MAX_PAGES = 200
@@ -108,7 +110,9 @@ async function call(
       'networkError',
       0,
       undefined,
-      `네트워크 오류: ${err instanceof Error ? err.message : String(err)}`,
+      activeI18n().t('common.networkErrorDetail', {
+        detail: err instanceof Error ? err.message : String(err),
+      }),
     )
   }
   if (!res.ok) throw await toError(res)

@@ -1,33 +1,26 @@
 <script lang="ts" module>
   import type { Suggestion } from '../lib/types'
+  import type { MessageKey } from '../lib/i18n.svelte'
 
-  export const SUGGESTION_LABEL: Record<Suggestion, string> = {
-    never: '본 적 없음',
-    stale: '오래 안 봄',
-    inactive: '채널 활동 중단',
-    rare: '뜸함',
-    neutral: '보통',
-    frequent: '자주 봄',
-  }
-
-  export const SUGGESTION_HINT: Record<Suggestion, string> = {
-    never: '구독 취소',
-    stale: '구독 취소',
-    inactive: '구독 취소',
-    rare: '판단 보류',
-    neutral: '판단 보류',
-    frequent: '유지',
-  }
+  export const SUGGESTION_KEY = {
+    never: 'suggest.never',
+    stale: 'suggest.stale',
+    inactive: 'suggest.inactive',
+    rare: 'suggest.rare',
+    neutral: 'suggest.neutral',
+    frequent: 'suggest.frequent',
+  } as const satisfies Record<Suggestion, MessageKey>
 </script>
 
 <script lang="ts">
   import Icon from './Icon.svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import type { UploadedVideo } from '../lib/analysis'
-  import { dormancyAlert, VERDICT_LABEL } from '../lib/assess'
+  import { dormancyAlert, VERDICT_KEY } from '../lib/assess'
   import type { Assessment } from '../lib/assess'
   import type { ChannelReport } from '../lib/types'
-  import { clock, compactKo, count, hueOf, initial, relativeKo, shortDuration } from '../lib/format'
+  import { clock, hueOf, initial } from '../lib/format'
+  import { l, t } from '../lib/i18n.svelte'
   import { formatLean } from '../lib/format-split'
   import Sparkline from './Sparkline.svelte'
   import Timeline from './Timeline.svelte'
@@ -54,14 +47,17 @@
   const today = Date.now()
   const uploadMeta = (v: UploadedVideo) =>
     v.viewCount === undefined
-      ? relativeKo(v.publishedAt, today)
-      : `조회수 ${compactKo(v.viewCount)}회 · ${relativeKo(v.publishedAt, today)}`
+      ? l().relative(v.publishedAt, today)
+      : t('card.uploadMeta', {
+          views: l().compact(v.viewCount),
+          ago: l().relative(v.publishedAt, today),
+        })
   const failedThumbs = new SvelteSet<string>()
-  const time = (sec: number | undefined) => (sec === undefined ? null : shortDuration(sec))
+  const time = (sec: number | undefined) => (sec === undefined ? null : l().shortDuration(sec))
 
   const s = $derived(report.stats)
   /** The channel itself stopped uploading (or has nothing left): said before any number. */
-  const dormant = $derived(dormancyAlert(report.activity))
+  const dormant = $derived(dormancyAlert(report.activity, l()))
   const hue = $derived(hueOf(report.channelId))
   let imgFailed = $state(false)
   const showImg = $derived(!!thumbnailUrl && !imgFailed)
@@ -71,36 +67,39 @@
    */
   const tiles = $derived.by(() => {
     if (assessment) return assessment.tiles
+    const { relative } = l()
     return [
       {
         key: 'year',
-        label: '지난 1년 시청',
-        value: `${count(s.watches365d)}회`,
+        label: t('tile.365d'),
+        value: t('unit.watches', { n: s.watches365d }),
         sub: time(s.watchTime365dSec),
         tone: 'neutral',
       },
       {
         key: '90d',
-        label: '지난 90일 시청',
-        value: `${count(s.watches90d)}회`,
+        label: t('tile.90d'),
+        value: t('unit.watches', { n: s.watches90d }),
         sub: time(s.watchTime90dSec),
         tone: 'neutral',
       },
       {
         key: 'last',
-        label: '마지막 시청',
-        value: s.lastWatchedAt === null ? '없음' : relativeKo(s.lastWatchedAt, now),
+        label: t('tile.last'),
+        value: s.lastWatchedAt === null ? t('tile.never') : relative(s.lastWatchedAt, now),
         sub: report.activity
           ? report.activity.lastUploadAt === null
-            ? '업로드 없음'
-            : `업로드 ${relativeKo(report.activity.lastUploadAt, report.activity.asOf)}`
+            ? t('tile.noUploads')
+            : t('tile.uploaded', {
+                ago: relative(report.activity.lastUploadAt, report.activity.asOf),
+              })
           : null,
         tone: 'neutral',
       },
       {
         key: 'total',
-        label: '전체 시청',
-        value: `${count(s.totalWatches)}회`,
+        label: t('tile.all'),
+        value: t('unit.watches', { n: s.totalWatches }),
         sub: time(s.watchTimeSec),
         tone: 'neutral',
       },
@@ -113,9 +112,13 @@
     const year = f.short365d + f.long365d > 0
     const c = year ? { short: f.short365d, long: f.long365d } : { short: f.short, long: f.long }
     const lean = formatLean(c)
-    return lean && { ...c, lean, period: year ? '지난 1년' : '전체' }
+    return lean && { ...c, lean, year }
   })
-  const LEAN_SHORT = { short: '숏폼 위주', long: '롱폼 위주', even: '반반' }
+  const LEAN_SHORT = {
+    short: 'card.leanShort',
+    long: 'card.leanLong',
+    even: 'card.leanEven',
+  } as const
   /** One badge: the verdict when there is an assessment, else the suggestion. */
   /**
    * The card has a fixed height and never scrolls. When the content is taller (phones), the bottom
@@ -130,10 +133,10 @@
   }
   /** On the card the verdict stands alone, so it says that it is a recommendation. */
   const VERDICT_CHIP = {
-    keep: `${VERDICT_LABEL.keep} 추천`,
-    unsub: `${VERDICT_LABEL.unsub} 추천`,
-    hold: VERDICT_LABEL.hold,
-  }
+    keep: 'card.recommendKeep',
+    unsub: 'card.recommendUnsub',
+    hold: VERDICT_KEY.hold,
+  } as const
   const TONE: Record<string, string> = {
     keep: 'badge-keep',
     unsub: 'badge-unsub',
@@ -171,18 +174,20 @@
       <p class="byline">
         {#if assessment}
           <span class="badge verdict {TONE[assessment.verdict] ?? ''}">
-            {VERDICT_CHIP[assessment.verdict]}
+            {t(VERDICT_CHIP[assessment.verdict])}
           </span>
-          <span class="part">{SUGGESTION_LABEL[report.suggestion]}</span>
+          <span class="part">{t(SUGGESTION_KEY[report.suggestion])}</span>
         {:else}
           <span class="badge suggestion {TONE[report.suggestion] ?? ''}">
-            {SUGGESTION_LABEL[report.suggestion]}
+            {t(SUGGESTION_KEY[report.suggestion])}
           </span>
         {/if}
         {#if handle}<span class="part handle" title={handle}><span>{handle}</span></span>{/if}
         {#if subscriberCount !== undefined}
           <span class="part subs">
-            <span class="sr-only">구독자 </span>{compactKo(subscriberCount)}명
+            {#if t('card.subscribersSr')}<span class="sr-only">
+                {t('card.subscribersSr')}
+              </span>{/if}{t('card.subscribers', { n: l().compact(subscriberCount) })}
           </span>
         {/if}
       </p>
@@ -196,13 +201,15 @@
     </p>
   {/if}
 
-  <dl class="tiles" aria-label="시청 통계">
+  <dl class="tiles" aria-label={t('card.statsLabel')}>
     {#each tiles as h (h.key)}
       <div class={h.tone} data-key={h.key}>
         <dt>
           {#if h.tone !== 'neutral'}
             <Icon name={h.tone === 'good' ? 'plus' : 'minus'} size={12} class="sign" />
-            <span class="sr-only">{h.tone === 'good' ? '유지 근거:' : '구독 취소 근거:'}</span>
+            <span class="sr-only">
+              {h.tone === 'good' ? t('card.reasonKeep') : t('card.reasonUnsub')}
+            </span>
           {/if}
           <span class="label">{h.label}</span>
         </dt>
@@ -215,9 +222,14 @@
   {#if split}
     <p class="formats">
       <b class="badge {split.lean === 'even' ? '' : `badge-${split.lean}`}">
-        {LEAN_SHORT[split.lean]}
+        {t(LEAN_SHORT[split.lean])}
       </b>
-      <span>{split.period} 숏폼 {count(split.short)}회 · 롱폼 {count(split.long)}회</span>
+      <span>
+        {t(split.year ? 'card.formatsYear' : 'card.formatsAll', {
+          short: split.short,
+          long: split.long,
+        })}
+      </span>
     </p>
   {/if}
 
@@ -230,7 +242,7 @@
   </div>
 
   {#if uploads && uploads.length > 0}
-    <section class="uploads" aria-label="최근 업로드">
+    <section class="uploads" aria-label={t('card.uploads')}>
       <ul>
         {#each uploads as v (v.id)}
           <li>

@@ -5,20 +5,11 @@
   import { dormancyAlert } from '../lib/assess'
   import type { Assessment } from '../lib/assess'
   import type { ChannelReport } from '../lib/types'
-  import {
-    clock,
-    compactKo,
-    count,
-    formatDuration,
-    hueOf,
-    initial,
-    pct,
-    relativeKo,
-    ymd,
-  } from '../lib/format'
+  import { clock, hueOf, initial, pct, ymd } from '../lib/format'
+  import { l, t } from '../lib/i18n.svelte'
   import { advance, MOMENTUM, project, releaseVelocity, rubberband, SHEET } from '../lib/spring'
   import type { Sample, SpringParams, SpringState } from '../lib/spring'
-  import { SUGGESTION_LABEL } from './Card.svelte'
+  import { SUGGESTION_KEY } from './Card.svelte'
   import ChannelInsight from './ChannelInsight.svelte'
 
   interface Props {
@@ -39,14 +30,17 @@
   const today = Date.now()
   const uploadMeta = (v: UploadedVideo) =>
     v.viewCount === undefined
-      ? relativeKo(v.publishedAt, today)
-      : `조회수 ${compactKo(v.viewCount)}회 · ${relativeKo(v.publishedAt, today)}`
+      ? l().relative(v.publishedAt, today)
+      : t('card.uploadMeta', {
+          views: l().compact(v.viewCount),
+          ago: l().relative(v.publishedAt, today),
+        })
 
   let dialog: HTMLDialogElement
   let titleEl: HTMLHeadingElement
   const s = $derived(report.stats)
   const a = $derived(report.activity)
-  const dormant = $derived(dormancyAlert(a))
+  const dormant = $derived(dormancyAlert(a, l()))
   const hue = $derived(hueOf(report.channelId))
   let imgFailed = $state(false)
   const showImg = $derived(!!thumbnailUrl && !imgFailed)
@@ -235,8 +229,8 @@
     springTo(0, 0)
   }
 
-  const date = (t: number | null) => (t === null ? '—' : ymd(t))
-  const ago = (t: number | null) => (t === null ? '' : ` (${relativeKo(t, now)})`)
+  const date = (ms: number | null) => (ms === null ? '—' : ymd(ms))
+  const ago = (ms: number | null) => (ms === null ? '' : ` (${l().relative(ms, now)})`)
   /** Backdrop dims with the sheet's travel (where ::backdrop inherits custom properties). */
   const shown = $derived(animated ? Math.max(0, Math.min(1, 1 - y / Math.max(1, height()))) : 1)
 </script>
@@ -282,9 +276,14 @@
     </div>
     <div class="titles">
       <h2 id={titleId} bind:this={titleEl} tabindex="-1">{report.title}</h2>
-      <p class="label">{handle ? `${handle} · ` : ''}{SUGGESTION_LABEL[report.suggestion]}</p>
+      <p class="label">{handle ? `${handle} · ` : ''}{t(SUGGESTION_KEY[report.suggestion])}</p>
     </div>
-    <button class="btn btn-ghost btn-icon close" type="button" aria-label="닫기" onclick={close}>
+    <button
+      class="btn btn-ghost btn-icon close"
+      type="button"
+      aria-label={t('common.close')}
+      onclick={close}
+    >
       <Icon name="x" />
     </button>
   </header>
@@ -302,7 +301,7 @@
     {/if}
 
     {#if uploads && uploads.length > 0}
-      <h3>최근 업로드</h3>
+      <h3>{t('card.uploads')}</h3>
       <ul class="uploads">
         {#each uploads.slice(0, 6) as v (v.id)}
           <li>
@@ -320,7 +319,7 @@
                 {/if}
               </span>
               <span class="vtext">
-                <span class="vtitle">{v.title || '(제목 없음)'}</span>
+                <span class="vtitle">{v.title || t('common.untitled')}</span>
                 <span class="vmeta">
                   {uploadMeta(v)}
                 </span>
@@ -331,9 +330,9 @@
       </ul>
     {/if}
 
-    <h3>최근 본 영상</h3>
+    <h3>{t('detail.recentWatched')}</h3>
     {#if s.recentVideos.length === 0}
-      <p class="empty">본 영상이 없어요.</p>
+      <p class="empty">{t('detail.noneWatched')}</p>
     {:else}
       <ol class="videos">
         {#each s.recentVideos.slice(0, 5) as v, i (i)}
@@ -344,13 +343,13 @@
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                {v.title || '(제목 없음)'}
+                {v.title || t('common.untitled')}
               </a>
             {:else}
-              <span>{v.title || '(제목 없음)'}</span>
+              <span>{v.title || t('common.untitled')}</span>
             {/if}
             {#if v.short}
-              <span class="badge short">숏폼</span>
+              <span class="badge short">{t('common.shorts')}</span>
             {/if}
             <time datetime={new Date(v.watchedAt).toISOString()}>{ymd(v.watchedAt)}</time>
           </li>
@@ -360,56 +359,56 @@
 
     <ChannelInsight {report} {now} {assessment} />
 
-    <h3>세부 수치</h3>
+    <h3>{t('detail.facts')}</h3>
     <dl class="facts">
       <div>
-        <dt>총 시청</dt>
-        <dd>{count(s.totalWatches)}회</dd>
+        <dt>{t('detail.totalWatches')}</dt>
+        <dd>{t('unit.watches', { n: s.totalWatches })}</dd>
       </div>
       <div>
-        <dt>본 영상 수</dt>
-        <dd>{count(s.uniqueVideos)}개</dd>
+        <dt>{t('detail.uniqueVideos')}</dt>
+        <dd>{t('unit.videos', { n: s.uniqueVideos })}</dd>
       </div>
       <div>
-        <dt>지난 90일</dt>
-        <dd>{count(s.watches90d)}회</dd>
+        <dt>{t('detail.last90')}</dt>
+        <dd>{t('unit.watches', { n: s.watches90d })}</dd>
       </div>
       <div>
-        <dt>지난 365일</dt>
-        <dd>{count(s.watches365d)}회</dd>
+        <dt>{t('detail.last365')}</dt>
+        <dd>{t('unit.watches', { n: s.watches365d })}</dd>
       </div>
       <div>
-        <dt>내 시청 비율 (365일)</dt>
+        <dt>{t('detail.share')}</dt>
         <dd>{pct(s.share365d)}</dd>
       </div>
       <div>
-        <dt>구독 중 순위 (365일)</dt>
-        <dd>{s.watches365d > 0 ? `${count(s.rank365d)}위` : '—'}</dd>
+        <dt>{t('detail.rank')}</dt>
+        <dd>{s.watches365d > 0 ? t('hl.rankValue', { n: s.rank365d }) : '—'}</dd>
       </div>
       <div>
-        <dt>첫 시청</dt>
+        <dt>{t('tile.first')}</dt>
         <dd>{date(s.firstWatchedAt)}</dd>
       </div>
       <div>
-        <dt>마지막 시청</dt>
+        <dt>{t('tile.last')}</dt>
         <dd>{date(s.lastWatchedAt)}{ago(s.lastWatchedAt)}</dd>
       </div>
       {#if s.watchTimeSec !== undefined}
         <div>
-          <dt>시청 시간 (전체)</dt>
-          <dd>약 {formatDuration(s.watchTimeSec)}</dd>
+          <dt>{t('detail.timeAll')}</dt>
+          <dd>{t('common.about', { value: l().duration(s.watchTimeSec) })}</dd>
         </div>
         <div>
-          <dt>시청 시간 (365일)</dt>
-          <dd>약 {formatDuration(s.watchTime365dSec ?? 0)}</dd>
+          <dt>{t('detail.time365')}</dt>
+          <dd>{t('common.about', { value: l().duration(s.watchTime365dSec ?? 0) })}</dd>
         </div>
       {/if}
     </dl>
 
     <a class="btn btn-block open" href={report.url} target="_blank" rel="noopener noreferrer">
-      채널 열기
+      {t('detail.openChannel')}
       <Icon name="external" size={16} />
-      <span class="sr-only">(새 탭)</span>
+      <span class="sr-only">{t('common.newTab')}</span>
     </a>
   </div>
 </dialog>

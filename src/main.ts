@@ -4,9 +4,12 @@ import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import './app.css'
 import App from './App.svelte'
 import { applyTheme, getTheme } from './lib/theme'
+import { initLocale } from './lib/i18n.svelte'
 
-// Before mounting, so the first frame already has the chosen theme.
+// Before mounting, so the first frame already has the chosen theme and language. Korean is in
+// the bundle; another language is one small chunk (precached by the service worker).
 applyTheme(getTheme())
+await initLocale()
 
 const app = mount(App, {
   target: document.getElementById('app')!,

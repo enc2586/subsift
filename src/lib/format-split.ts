@@ -1,6 +1,7 @@
 /** Shorts vs long-form: how one watch is classified and which side leads. Pure. */
 import { SHORTS_MAX_SECONDS } from './analysis'
 import type { FormatCounts, WatchEvent } from './types'
+import type { MessageKey } from './i18n/core'
 
 export type VideoFormat = 'short' | 'long' | 'unknown'
 
@@ -24,8 +25,8 @@ export function formatLean(c: FormatCounts): 'short' | 'long' | 'even' | null {
   return c.short === c.long ? 'even' : c.short > c.long ? 'short' : 'long'
 }
 
-export const LEAN_LABEL = {
-  short: '숏폼을 더 많이 봤어요',
-  long: '롱폼을 더 많이 봤어요',
-  even: '숏폼과 롱폼을 비슷하게 봤어요',
-} as const
+export const LEAN_KEY = {
+  short: 'format.leanShort',
+  long: 'format.leanLong',
+  even: 'format.leanEven',
+} as const satisfies Record<'short' | 'long' | 'even', MessageKey>

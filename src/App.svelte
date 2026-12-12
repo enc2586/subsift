@@ -26,6 +26,7 @@
   import { getCloudConfig } from './lib/cloud'
   import type { CloudConfig } from './lib/cloud-api'
   import { cloudSync } from './lib/cloud-sync.svelte'
+  import { errorText, LocalizedError, msg, t } from './lib/i18n.svelte'
 
   type Screen =
     | 'loading'
@@ -78,7 +79,7 @@
         getServerConfig(),
         getSettings(),
       ])
-      if (!analysis) throw new Error('서버에서 분석 결과를 받지 못했어요')
+      if (!analysis) throw new LocalizedError(msg('app.noAnalysis'))
       await importAnalysis(analysis, settings, config)
       await channelInfo.reload()
       await loadKey()
@@ -86,7 +87,7 @@
       loadError = ''
       return true
     } catch (e) {
-      loadError = e instanceof Error ? e.message : String(e)
+      loadError = errorText(e)
       return false
     } finally {
       importing = false
@@ -243,7 +244,7 @@
         kick()
         void syncCloud()
       } catch (e) {
-        loadError = e instanceof Error ? e.message : String(e)
+        loadError = errorText(e)
         screen = noDataScreen()
       }
     })()
@@ -287,9 +288,9 @@
 </script>
 
 {#if screen === 'loading' || (importing && !deck)}
-  <p class="boot muted">{importing ? 'Mac의 분석 결과를 불러오는 중…' : '불러오는 중…'}</p>
+  <p class="boot muted">{importing ? t('app.importingServer') : t('app.loading')}</p>
 {:else if NO_DATA.includes(screen)}
-  {#if loadError && !deck}<p class="boot err">저장된 데이터를 읽지 못했어요: {loadError}</p>{/if}
+  {#if loadError && !deck}<p class="boot err">{t('app.loadError', { error: loadError })}</p>{/if}
   {#if screen === 'welcome'}
     <Welcome
       onguide={() => go('guide')}

@@ -1,6 +1,7 @@
 import { parseInputs } from '../lib/parse-files'
 import type { InputSource, Progress } from '../lib/parse-files'
 import { computeStats } from '../lib/stats'
+import { LocalizedError } from '../lib/i18n/msg'
 import type { ParseRequest, WorkerResponse } from './messages'
 
 const PROGRESS_INTERVAL_MS = 100
@@ -54,6 +55,10 @@ self.onmessage = async (ev: MessageEvent<ParseRequest>) => {
       events: parsed.events,
     })
   } catch (e) {
-    post({ type: 'error', message: e instanceof Error ? e.message : String(e) })
+    post({
+      type: 'error',
+      message: e instanceof Error ? e.message : String(e),
+      ...(e instanceof LocalizedError ? { msg: e.msg } : {}),
+    })
   }
 }

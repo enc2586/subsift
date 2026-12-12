@@ -7,7 +7,8 @@
   import type { ImportMeta } from '../lib/db'
   import { computeInsights, LATE_NIGHT_END_HOUR } from '../lib/insights'
   import type { ChannelCount, Insights } from '../lib/insights'
-  import { count, formatDuration, pct, ymd } from '../lib/format'
+  import { count, pct, ymd } from '../lib/format'
+  import { errorText, l, locale, t } from '../lib/i18n.svelte'
   import type { ChannelReport } from '../lib/types'
   import Header from './Header.svelte'
 
@@ -33,16 +34,31 @@
           videoDurations: meta.videoDurations,
         })
       } catch (e) {
-        error = e instanceof Error ? e.message : String(e)
+        error = errorText(e)
       } finally {
         loading = false
       }
     })()
   })
 
-  const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일']
-  const day = (s: string) => s.replaceAll('-', '. ')
-  const hourLabel = (h: number) => `${h}시`
+  /** Monday first. 2024-01-01 was a Monday. */
+  const weekday = (wd: number, width: 'short' | 'long' = 'short') =>
+    l().date(Date.UTC(2024, 0, 1 + wd), { weekday: width, timeZone: 'UTC' })
+  const day = (s: string) =>
+    locale() === 'ko'
+      ? s.replaceAll('-', '. ')
+      : l().date(Date.parse(`${s}T00:00:00Z`), { dateStyle: 'medium', timeZone: 'UTC' })
+  const hourLabel = (h: number) => t('insights.hour', { h: String(h) })
+  const cellTip = (wd: number, h: number, n: number) =>
+    t('insights.cell', { day: weekday(wd, 'long'), hour: hourLabel(h), n })
+  const monthTipOf = (m: Insights['monthly'][number]) =>
+    t('insights.monthTip', {
+      month: monthLabel(m.month),
+      n: m.watches,
+      subs: pct(m.watches ? m.subscribedWatches / m.watches : 0),
+      channels: m.channels,
+      newChannels: m.newChannels,
+    })
 
   /** Text shown under a chart for the mark the user pointed at or tapped. */
   let heatTip = $state('')
@@ -65,187 +81,199 @@
   const topMax = $derived(ins?.topChannels365d[0]?.watches ?? 1)
   const unsubMax = $derived(ins?.unsubscribedTop365d[0]?.watches ?? 1)
 
-  const name = (c: ChannelCount) => c.title ?? '(이름 없음)'
+  const name = (c: ChannelCount) => c.title ?? t('insights.noName')
   const channelUrl = (id: string) => `https://www.youtube.com/channel/${encodeURIComponent(id)}`
-  const monthLabel = (m: string) => `${m.slice(0, 4)}년 ${Number(m.slice(5))}월`
+  const monthLabel = (m: string) => l().month(Number(m.slice(0, 4)) * 12 + Number(m.slice(5)) - 1)
 </script>
 
 <main class="screen">
-  <Header title="내 시청 통계" back={onback} backLabel="요약으로" />
+  <Header title={t('nav.insights')} back={onback} backLabel={t('common.toSummary')} />
 
   {#if loading}
-    <p class="muted">계산하는 중…</p>
+    <p class="muted">{t('insights.computing')}</p>
   {:else if error}
-    <p class="err">통계를 계산하지 못했어요: {error}</p>
+    <p class="err">{t('insights.error', { error })}</p>
   {:else if !ins}
-    <p class="muted">시청 기록이 없어요.</p>
+    <p class="muted">{t('insights.empty')}</p>
   {:else}
     <p class="muted period">
-      {ymd(ins.firstAt)} ~ {ymd(ins.lastAt)} · {count(ins.days)}일 · 구독 채널 외 시청도 포함
+      {ymd(ins.firstAt)} ~ {ymd(ins.lastAt)} · {t('unit.days', { n: ins.days })} · {t(
+        'insights.includesAll',
+      )}
     </p>
 
-    <section class="tiles panel" aria-label="요약">
+    <section class="tiles panel" aria-label={t('summary.subtitle')}>
       <div class="tile">
-        <span class="label">총 시청</span>
-        <b class="num tnum">{count(ins.watches)}회</b>
-        <span class="sub">영상 {count(ins.uniqueVideos)}개 · 채널 {count(ins.channels)}개</span>
-      </div>
-      <div class="tile">
-        <span class="label">시청한 날 하루 평균</span>
-        <b class="num tnum">{count(ins.watches / ins.activeDays)}회</b>
-        <span class="sub">{count(ins.activeDays)}일 중 {pct(ins.activeDays / ins.days)} 시청</span>
-      </div>
-      <div class="tile">
-        <span class="label">구독 채널 비중</span>
-        <b class="num tnum">{pct(ins.subscribedShare)}</b>
-      </div>
-      <div class="tile">
-        <span class="label">다시 본 비율</span>
-        <b class="num tnum">{pct(ins.rewatches / ins.watches)}</b>
-        <span class="sub">{count(ins.rewatches)}회는 본 영상을 또 봄</span>
-      </div>
-      <div class="tile">
-        <span class="label">심야 시청 (0~{LATE_NIGHT_END_HOUR}시)</span>
-        <b class="num tnum">{pct(ins.lateNightShare)}</b>
-        <span class="sub">주말 비중 {pct(ins.weekendShare)}</span>
-      </div>
-      <div class="tile">
-        <span class="label">최장 연속 시청</span>
-        <b class="num tnum">{count(ins.longestStreak?.days ?? 0)}일</b>
+        <span class="label">{t('detail.totalWatches')}</span>
+        <b class="num tnum">{t('unit.watches', { n: ins.watches })}</b>
         <span class="sub">
-          {#if ins.longestStreak}{day(ins.longestStreak.endDay)}까지{/if}
-          {#if ins.currentStreak > 1}· 지금 {count(ins.currentStreak)}일째{/if}
+          {t('insights.videosChannels', { videos: ins.uniqueVideos, channels: ins.channels })}
         </span>
       </div>
       <div class="tile">
-        <span class="label">한 번에 보는 양</span>
-        <b class="num tnum">평균 {ins.sessions.avgVideos.toFixed(1)}개</b>
+        <span class="label">{t('insights.perDay')}</span>
+        <b class="num tnum">{t('unit.watches', { n: Math.round(ins.watches / ins.activeDays) })}</b>
         <span class="sub">
-          세션 {count(ins.sessions.count)}번 · 10개 이상 몰아보기 {count(ins.sessions.binges)}번
+          {t('insights.activeDays', {
+            n: ins.activeDays,
+            pct: pct(ins.activeDays / ins.days),
+          })}
+        </span>
+      </div>
+      <div class="tile">
+        <span class="label">{t('insights.subscribedShare')}</span>
+        <b class="num tnum">{pct(ins.subscribedShare)}</b>
+      </div>
+      <div class="tile">
+        <span class="label">{t('insights.rewatchRate')}</span>
+        <b class="num tnum">{pct(ins.rewatches / ins.watches)}</b>
+        <span class="sub">{t('insights.rewatches', { n: ins.rewatches })}</span>
+      </div>
+      <div class="tile">
+        <span class="label">{t('insights.lateNight', { h: LATE_NIGHT_END_HOUR })}</span>
+        <b class="num tnum">{pct(ins.lateNightShare)}</b>
+        <span class="sub">{t('insights.weekend', { pct: pct(ins.weekendShare) })}</span>
+      </div>
+      <div class="tile">
+        <span class="label">{t('insights.longestStreak')}</span>
+        <b class="num tnum">{t('unit.days', { n: ins.longestStreak?.days ?? 0 })}</b>
+        <span class="sub">
+          {#if ins.longestStreak}{t('insights.until', { day: day(ins.longestStreak.endDay) })}{/if}
+          {#if ins.currentStreak > 1}· {t('insights.currentStreak', { n: ins.currentStreak })}{/if}
+        </span>
+      </div>
+      <div class="tile">
+        <span class="label">{t('insights.perSession')}</span>
+        <b class="num tnum">{t('insights.avgVideos', { n: ins.sessions.avgVideos.toFixed(1) })}</b>
+        <span class="sub">
+          {t('insights.sessions', { n: ins.sessions.count, binges: ins.sessions.binges })}
         </span>
       </div>
       {#if ins.sessions.longest}
         <div class="tile">
-          <span class="label">가장 길게 본 날</span>
-          <b class="num tnum">연속 {count(ins.sessions.longest.videos)}개</b>
+          <span class="label">{t('insights.longestSession')}</span>
+          <b class="num tnum">{t('insights.inARow', { n: ins.sessions.longest.videos })}</b>
           <span class="sub">
-            {ymd(ins.sessions.longest.start)} · 약 {formatDuration(
-              (ins.sessions.longest.end - ins.sessions.longest.start) / 1000,
-            )}
+            {ymd(ins.sessions.longest.start)} · {t('common.about', {
+              value: l().duration((ins.sessions.longest.end - ins.sessions.longest.start) / 1000),
+            })}
           </span>
         </div>
       {/if}
       {#if ins.busiestDay}
         <div class="tile">
-          <span class="label">가장 많이 본 하루</span>
-          <b class="num tnum">{count(ins.busiestDay.watches)}회</b>
+          <span class="label">{t('insights.busiestDay')}</span>
+          <b class="num tnum">{t('unit.watches', { n: ins.busiestDay.watches })}</b>
           <span class="sub">{day(ins.busiestDay.day)}</span>
         </div>
       {/if}
       <div class="tile">
-        <span class="label">새로 본 채널 (90일)</span>
-        <b class="num tnum">{count(ins.newChannels90d)}개</b>
-        <span class="sub">1년 시청의 {pct(ins.top10Share365d)}가 상위 10개 채널</span>
+        <span class="label">{t('insights.newChannels')}</span>
+        <b class="num tnum">{t('unit.channels', { n: ins.newChannels90d })}</b>
+        <span class="sub">{t('insights.top10', { pct: pct(ins.top10Share365d) })}</span>
       </div>
       {#if ins.durations}
         <div class="tile">
-          <span class="label">1년 시청 시간 (추정)</span>
-          <b class="num tnum">약 {formatDuration(ins.durations.watchSec365d)}</b>
-          <span class="sub">길이를 아는 {pct(ins.durations.coverage)}만, 영상 길이 합계</span>
+          <span class="label">{t('insights.yearTime')}</span>
+          <b class="num tnum">
+            {t('common.about', { value: l().duration(ins.durations.watchSec365d) })}
+          </b>
+          <span class="sub">{t('insights.coverage', { pct: pct(ins.durations.coverage) })}</span>
         </div>
       {/if}
     </section>
 
     <section class="section">
-      <h2>숏폼 · 롱폼</h2>
+      <h2>{t('insight.formats')}</h2>
       <div class="panel">
         <FormatSplit
           rows={[
             {
-              label: '지난 1년',
+              label: t('hl.year'),
               ...ins.formats.last365d,
               total: ins.watches365d,
             },
-            { label: '전체', ...ins.formats.all, total: ins.watches },
+            { label: t('hl.total'), ...ins.formats.all, total: ins.watches },
           ]}
         />
       </div>
     </section>
 
     <section class="section">
-      <h2>언제 보나요</h2>
+      <h2>{t('insights.when')}</h2>
       <div class="panel">
         {#if peak}
           <p class="muted lead">
-            {`가장 많이 보는 요일은 ${WEEKDAYS[peakWeekday]}요일, 시간대는 ${hourLabel(peakHour)}예요.`}
+            {t('insights.peak', { day: weekday(peakWeekday, 'long'), hour: hourLabel(peakHour) })}
           </p>
         {/if}
-        <div class="heat" role="img" aria-label="요일과 시간대별 시청 횟수">
+        <div class="heat" role="img" aria-label={t('insights.heatLabel')}>
           <span></span>
           {#each Array.from({ length: 24 }, (_, h) => h) as h (h)}
             <span class="hx">{h % 6 === 0 ? h : ''}</span>
           {/each}
           {#each ins.heatmap as row, wd (wd)}
-            <span class="wd">{WEEKDAYS[wd]}</span>
+            <span class="wd">{weekday(wd)}</span>
             {#each row as n, h (h)}
               <button
                 type="button"
                 class="cell"
                 tabindex="-1"
                 style:--v={n / heatMax}
-                aria-label="{WEEKDAYS[wd]}요일 {hourLabel(h)} {count(n)}회"
-                onpointerenter={() =>
-                  (heatTip = `${WEEKDAYS[wd]}요일 ${hourLabel(h)}: ${count(n)}회`)}
-                onclick={() => (heatTip = `${WEEKDAYS[wd]}요일 ${hourLabel(h)}: ${count(n)}회`)}
+                aria-label={cellTip(wd, h, n)}
+                onpointerenter={() => (heatTip = cellTip(wd, h, n))}
+                onclick={() => (heatTip = cellTip(wd, h, n))}
               ></button>
             {/each}
           {/each}
         </div>
         <div class="legend muted" aria-hidden="true">
-          <span>적음</span>
+          <span>{t('insights.less')}</span>
           {#each [0, 0.25, 0.5, 0.75, 1] as v (v)}<i style:--v={v}></i>{/each}
-          <span>많음 ({count(heatMax)}회)</span>
+          <span>{t('insights.more', { n: heatMax })}</span>
         </div>
-        <p class="tip muted" aria-live="polite">{heatTip || '칸을 누르면 횟수가 나와요.'}</p>
+        <p class="tip muted" aria-live="polite">{heatTip || t('insights.heatHint')}</p>
       </div>
     </section>
 
     <section class="section">
-      <h2>달마다</h2>
+      <h2>{t('insights.monthly')}</h2>
       <div class="panel">
-        <div class="bars" role="img" aria-label="월별 시청 횟수">
+        <div class="bars" role="img" aria-label={t('insights.monthlyLabel')}>
           {#each ins.monthly as m (m.month)}
             <button
               type="button"
               class="bar"
               tabindex="-1"
               style:--h={m.watches / monthMax}
-              aria-label="{monthLabel(m.month)} {count(m.watches)}회"
-              onpointerenter={() =>
-                (monthTip = `${monthLabel(m.month)}: ${count(m.watches)}회 · 구독 채널 ${pct(m.watches ? m.subscribedWatches / m.watches : 0)} · 채널 ${count(m.channels)}개 (새 채널 ${count(m.newChannels)}개)`)}
-              onclick={() =>
-                (monthTip = `${monthLabel(m.month)}: ${count(m.watches)}회 · 구독 채널 ${pct(m.watches ? m.subscribedWatches / m.watches : 0)} · 채널 ${count(m.channels)}개 (새 채널 ${count(m.newChannels)}개)`)}
+              aria-label="{monthLabel(m.month)} {t('unit.watches', { n: m.watches })}"
+              onpointerenter={() => (monthTip = monthTipOf(m))}
+              onclick={() => (monthTip = monthTipOf(m))}
             ></button>
           {/each}
         </div>
         <div class="axis muted">
           <span>{monthLabel(ins.monthly[0].month)}</span>
-          <span>최대 {count(monthMax)}회</span>
+          <span>{t('insights.max', { n: monthMax })}</span>
           <span>{monthLabel(ins.monthly[ins.monthly.length - 1].month)}</span>
         </div>
-        <p class="tip muted" aria-live="polite">{monthTip || '막대를 누르면 자세히 나와요.'}</p>
+        <p class="tip muted" aria-live="polite">{monthTip || t('insights.barHint')}</p>
         <details>
           <summary>
-            표로 보기
+            {t('insights.asTable')}
             <Icon name="chevron-down" size={16} class="chev" />
           </summary>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>월</th><th>시청</th><th>구독 채널</th><th>채널</th><th>새 채널</th>
-                  {#if ins.formats.all.short + ins.formats.all.long > 0}<th>숏폼</th><th>
-                      롱폼
+                  <th>{t('insights.colMonth')}</th><th>{t('insights.colWatches')}</th><th>
+                    {t('insights.colSubs')}
+                  </th><th>{t('insights.colChannels')}</th><th>{t('insights.colNew')}</th>
+                  {#if ins.formats.all.short + ins.formats.all.long > 0}<th>
+                      {t('common.shorts')}
+                    </th><th>
+                      {t('common.longForm')}
                     </th>{/if}
                 </tr>
               </thead>
@@ -271,7 +299,7 @@
     </section>
 
     <section class="section">
-      <h2>1년 동안 많이 본 채널</h2>
+      <h2>{t('insights.topChannels')}</h2>
 
       <ol class="list rank">
         {#each ins.topChannels365d as c (c.channelId)}
@@ -279,8 +307,8 @@
             <a href={channelUrl(c.channelId)} target="_blank" rel="noopener noreferrer">
               {name(c)}
             </a>
-            {#if !c.subscribed}<span class="badge">구독 안 함</span>{/if}
-            <span class="n tnum">{count(c.watches)}회</span>
+            {#if !c.subscribed}<span class="badge">{t('insights.notSubscribed')}</span>{/if}
+            <span class="n tnum">{t('unit.watches', { n: c.watches })}</span>
             <span class="meter" style:--w={c.watches / topMax}></span>
           </li>
         {/each}
@@ -289,7 +317,7 @@
 
     {#if ins.unsubscribedTop365d.length > 0}
       <section class="section">
-        <h2>구독 안 했는데 자주 보는 채널</h2>
+        <h2>{t('insights.unsubscribedTop')}</h2>
 
         <ol class="list rank">
           {#each ins.unsubscribedTop365d as c (c.channelId)}
@@ -297,7 +325,7 @@
               <a href={channelUrl(c.channelId)} target="_blank" rel="noopener noreferrer">
                 {name(c)}
               </a>
-              <span class="n tnum">{count(c.watches)}회</span>
+              <span class="n tnum">{t('unit.watches', { n: c.watches })}</span>
               <span class="meter" style:--w={c.watches / unsubMax}></span>
             </li>
           {/each}
@@ -307,7 +335,7 @@
 
     {#if ins.topVideos.length > 0}
       <section class="section">
-        <h2>여러 번 본 영상</h2>
+        <h2>{t('insights.topVideos')}</h2>
 
         <ol class="list videos">
           {#each ins.topVideos as v (v.videoId)}
@@ -317,16 +345,18 @@
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                {v.title || '(제목 없음)'}
+                {v.title || t('common.untitled')}
               </a>
-              <span class="muted">{v.channelTitle ?? ''} · {count(v.watches)}번</span>
+              <span class="muted">
+                {v.channelTitle ?? ''} · {t('insights.times', { n: v.watches })}
+              </span>
             </li>
           {/each}
         </ol>
       </section>
     {/if}
 
-    <p class="muted note">시청 시간은 영상 길이를 더한 추정치예요. 30분 넘게 쉬면 세션을 나눠요.</p>
+    <p class="muted note">{t('insights.footnote')}</p>
   {/if}
   <AdSlot placement="insights" />
 </main>

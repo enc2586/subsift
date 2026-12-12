@@ -6,6 +6,8 @@
   import Icon from './Icon.svelte'
   import { ymd } from '../lib/format'
   import type { Suggestion } from '../lib/types'
+  import { t, tm } from '../lib/i18n.svelte'
+  import { SUGGESTION_KEY } from './Card.svelte'
   import Header from './Header.svelte'
   import { cloudSync } from '../lib/cloud-sync.svelte'
 
@@ -35,14 +37,7 @@
     onprivacy?: () => void
   } = $props()
 
-  const LABELS: [Suggestion, string][] = [
-    ['never', '본 적 없음'],
-    ['stale', '오래 안 봄'],
-    ['inactive', '채널 활동 중단'],
-    ['rare', '뜸함'],
-    ['neutral', '보통'],
-    ['frequent', '자주 봄'],
-  ]
+  const ORDER: Suggestion[] = ['never', 'stale', 'inactive', 'rare', 'neutral', 'frequent']
 
   const isServer = $derived(meta.origin === 'server')
   const newAnalysis = $derived(
@@ -61,9 +56,11 @@
     }
     for (const c of deck.channels) n[c.suggestion]++
     const max = Math.max(1, ...Object.values(n))
-    return LABELS.filter(([key]) => key !== 'inactive' || n.inactive > 0 || isServer).map(
-      ([key, label]) => ({ key, label, n: n[key], w: (n[key] / max) * 100 }),
-    )
+    return ORDER.filter((key) => key !== 'inactive' || n.inactive > 0 || isServer).map((key) => ({
+      key,
+      n: n[key],
+      w: (n[key] / max) * 100,
+    }))
   })
   const counts = $derived(deck.counts)
   const started = $derived(counts.decided > 0)
@@ -72,27 +69,27 @@
 </script>
 
 <main class="screen">
-  <Header title="Subsift" subtitle="요약" />
+  <Header title="Subsift" subtitle={t('summary.subtitle')} />
 
   {#if newAnalysis}
     <div class="banner" role="status">
-      <strong>새 분석 결과가 있어요</strong>
+      <strong>{t('summary.newAnalysis')}</strong>
       <button class="btn btn-secondary" onclick={onloadnew} disabled={loadingNew}>
-        {loadingNew ? '불러오는 중…' : '불러오기'}
+        {loadingNew ? t('app.loading') : t('summary.load')}
       </button>
     </div>
   {/if}
 
   <section class="panel">
-    <h2>구독 {meta.subscriptionCount.toLocaleString()}개</h2>
+    <h2>{t('summary.subscriptions', { n: meta.subscriptionCount })}</h2>
     <p class="muted small period tnum">
-      시청 {meta.eventCount.toLocaleString()}건
+      {t('summary.events', { n: meta.eventCount })}
       {#if meta.firstAt != null}· {day(meta.firstAt)} ~ {day(meta.now)}{/if}
     </p>
     <ul>
       {#each rows as r (r.key)}
         <li>
-          <span class="label">{r.label}</span>
+          <span class="label">{t(SUGGESTION_KEY[r.key])}</span>
           <span class="track"><span class="fill {r.key}" style:width="{r.w}%"></span></span>
           <span class="num tnum">{r.n}</span>
         </li>
@@ -103,21 +100,23 @@
   {#if isServer}
     <section class="source small">
       <p class="muted">
-        Mac에서 분석: {meta.analysisSource ?? ''}{#if meta.analysisGeneratedAt != null}, {ymd(
-            meta.analysisGeneratedAt,
-          )}{/if}
+        {t('summary.analyzedOnMac', {
+          source: meta.analysisSource ?? '',
+        })}{#if meta.analysisGeneratedAt != null}, {ymd(meta.analysisGeneratedAt)}{/if}
       </p>
       {#if enr}
         {#if enr.error}
-          <p class="warn">{enr.error}</p>
+          <p class="warn">{tm(enr.error)}</p>
         {:else if !enr.enabled}
-          <p class="muted">API 키가 없어 영상 길이와 채널 활동은 분석하지 않았어요.</p>
+          <p class="muted">{t('summary.noApiKey')}</p>
         {:else if enr.complete}
-          <p class="muted">영상 길이·채널 활동 분석 완료</p>
+          <p class="muted">{t('summary.enrichDone')}</p>
         {:else}
           <p class="muted">
-            영상 길이 {enr.pendingVideos.toLocaleString()}개·채널 {enr.pendingChannels.toLocaleString()}개는
-            할당량 때문에 아직 못 받았어요. 자동으로 이어서 받아요.
+            {t('summary.enrichPending', {
+              videos: enr.pendingVideos,
+              channels: enr.pendingChannels,
+            })}
           </p>
         {/if}
       {/if}
@@ -128,20 +127,22 @@
     <section class="source small" aria-live="polite">
       {#if cloudSync.running}
         <p class="muted tnum">
-          썸네일과 영상 길이를 받는 중{cloudSync.percent != null ? ` · ${cloudSync.percent}%` : ''}
+          {t('summary.cloudLoading')}{cloudSync.percent != null ? ` · ${cloudSync.percent}%` : ''}
         </p>
       {:else}
-        <p class="warn">{cloudSync.status}</p>
+        <p class="warn">{tm(cloudSync.status)}</p>
       {/if}
     </section>
   {/if}
 
   <div class="actions">
     {#if started && !deck.done}
-      <p class="muted small progress tnum">{counts.decided} / {counts.total} 완료</p>
+      <p class="muted small progress tnum">
+        {t('summary.progress', { done: counts.decided, total: counts.total })}
+      </p>
     {/if}
     <button class="btn btn-primary btn-block" onclick={onstart} disabled={counts.total === 0}>
-      {started ? '이어하기' : '시작하기'}
+      {started ? t('summary.continue') : t('summary.start')}
     </button>
   </div>
 
@@ -149,7 +150,7 @@
     <li>
       <button class="row-action" onclick={onreimport}>
         <Icon name="upload" class="lead" />
-        {isServer ? '파일 직접 불러오기' : '다른 파일 불러오기'}
+        {isServer ? t('summary.importFile') : t('summary.importOther')}
         {@render chev()}
       </button>
     </li>
@@ -157,7 +158,7 @@
       <li>
         <button class="row-action" onclick={oninsights}>
           <Icon name="bars" class="lead" />
-          내 시청 통계
+          {t('nav.insights')}
           {@render chev()}
         </button>
       </li>
@@ -165,14 +166,14 @@
     <li>
       <button class="row-action" onclick={onresult} disabled={!started}>
         <Icon name="list" class="lead" />
-        결과 보기
+        {t('nav.result')}
         {@render chev()}
       </button>
     </li>
     <li>
       <button class="row-action" onclick={onsettings}>
         <Icon name="sliders" class="lead" />
-        설정
+        {t('nav.settings')}
         {@render chev()}
       </button>
     </li>
@@ -180,7 +181,7 @@
       <li>
         <button class="row-action" onclick={onprivacy}>
           <Icon name="lock" class="lead" />
-          개인정보와 이용 안내
+          {t('nav.privacy')}
           {@render chev()}
         </button>
       </li>

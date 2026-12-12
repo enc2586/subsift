@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ads } from '../lib/ads.svelte'
+  import { t } from '../lib/i18n.svelte'
   import type { AdPlacement } from '../lib/cloud-api'
 
   let { placement }: { placement: AdPlacement } = $props()
@@ -24,11 +25,16 @@
 </script>
 
 {#if slot && !empty}
-  <aside class="ad" aria-label="광고" style:--w="{slot.width}px" style:--h="{slot.height}px">
-    <span class="label small muted">광고</span>
+  <aside
+    class="ad"
+    aria-label={t('ad.label')}
+    style:--w="{slot.width}px"
+    style:--h="{slot.height}px"
+  >
+    <span class="label small muted">{t('ad.label')}</span>
     <!-- Cross-origin and sandboxed: no access to this page or its storage. -->
     <iframe
-      title="광고"
+      title={t('ad.label')}
       src={ads.frameUrl(placement)}
       width={slot.width}
       height={slot.height}

@@ -14,8 +14,9 @@
     unsubCsv,
     unsubLinksText,
   } from '../lib/export'
-  import { count, hueOf, initial, relativeKo } from '../lib/format'
-  import { SUGGESTION_LABEL } from './Card.svelte'
+  import { count, hueOf, initial } from '../lib/format'
+  import { errorText, l, t } from '../lib/i18n.svelte'
+  import { SUGGESTION_KEY } from './Card.svelte'
   import Header from './Header.svelte'
   import Toast from './Toast.svelte'
   import UnsubscribePanel from './UnsubscribePanel.svelte'
@@ -58,9 +59,7 @@
 
   async function copy() {
     const ok = await copyText(unsubLinksText(deck.channels, deck.decisions))
-    toast = ok
-      ? `${count(list.length)}개 링크를 복사했어요`
-      : "복사하지 못했어요. '텍스트 다운로드'를 이용해 주세요."
+    toast = ok ? t('result.copied', { n: list.length }) : t('result.copyFailed')
   }
 
   function save(kind: 'links' | 'csv' | 'decisions') {
@@ -80,9 +79,9 @@
           'application/json',
         )
       }
-      toast = '파일을 저장했어요'
+      toast = t('result.saved')
     } catch {
-      toast = '파일을 저장하지 못했어요'
+      toast = t('result.saveFailed')
     }
   }
 
@@ -96,7 +95,7 @@
     try {
       pending = parseDecisionsJson(await file.text())
     } catch (err) {
-      importError = err instanceof Error ? err.message : '파일을 읽지 못했어요'
+      importError = err instanceof Error ? errorText(err) : t('result.readFailed')
     }
   }
 
@@ -106,41 +105,45 @@
     if (!records) return
     try {
       const r = await deck.importDecisions(records, mode)
-      toast = `${count(r.applied)}개 적용, ${count(r.ignored)}개 무시`
+      toast = t('result.imported', { applied: r.applied, ignored: r.ignored })
     } catch {
-      importError = '가져오기에 실패했어요'
+      importError = t('result.importFailed')
     }
   }
 </script>
 
 <main class="screen">
-  <Header title="정리 결과" back={onback} backLabel="요약으로" />
+  <Header title={t('result.title')} back={onback} backLabel={t('common.toSummary')} />
 
   <section class="section">
-    <h2 class="section-title">{c.remaining === 0 ? '정리 완료' : '지금까지의 결과'}</h2>
+    <h2 class="section-title">
+      {c.remaining === 0 ? t('result.allDone') : t('result.soFar')}
+    </h2>
     <dl class="stats">
       <div>
-        <dt><span class="dot keep" aria-hidden="true"></span>유지</dt>
+        <dt><span class="dot keep" aria-hidden="true"></span>{t('verdict.keep')}</dt>
         <dd class="tnum">{count(c.keep)}</dd>
       </div>
       <div>
-        <dt><span class="dot unsub" aria-hidden="true"></span>구독 취소</dt>
+        <dt><span class="dot unsub" aria-hidden="true"></span>{t('verdict.unsub')}</dt>
         <dd class="tnum">{count(c.unsub)}</dd>
       </div>
       <div>
-        <dt><span class="dot skip" aria-hidden="true"></span>남은 카드</dt>
+        <dt><span class="dot skip" aria-hidden="true"></span>{t('result.remaining')}</dt>
         <dd class="tnum">{count(c.remaining)}</dd>
       </div>
     </dl>
     {#if c.remaining > 0}
-      <button class="btn btn-primary btn-block" onclick={oncontinue}>남은 카드 계속하기</button>
+      <button class="btn btn-primary btn-block" onclick={oncontinue}>
+        {t('result.continue')}
+      </button>
     {/if}
   </section>
 
   <section class="section">
-    <h2 class="section-title">구독 취소 목록 ({count(list.length)})</h2>
+    <h2 class="section-title">{t('result.listTitle', { n: count(list.length) })}</h2>
     {#if empty}
-      <p class="muted pad">아직 구독 취소로 고른 채널이 없어요.</p>
+      <p class="muted pad">{t('result.empty')}</p>
     {:else}
       <ul class="list rows">
         {#each list as ch (ch.channelId)}
@@ -163,34 +166,33 @@
             <div class="info">
               <p class="title">{ch.title}</p>
               <p class="meta small">
-                <span class="badge">{SUGGESTION_LABEL[ch.suggestion]}</span>
+                <span class="badge">{t(SUGGESTION_KEY[ch.suggestion])}</span>
                 <span class="muted">
-                  마지막 시청
                   {ch.stats.lastWatchedAt === null
-                    ? '없음'
-                    : relativeKo(ch.stats.lastWatchedAt, now)}
+                    ? t('result.lastNever')
+                    : t('assess.lastWatched', { ago: l().relative(ch.stats.lastWatchedAt, now) })}
                 </span>
               </p>
             </div>
             <div class="actions">
               {#if deck.isUnsubscribed(ch.channelId)}
-                <span class="done-note small">YouTube에서 구독 취소됨</span>
+                <span class="done-note small">{t('result.unsubscribedOnYt')}</span>
                 {#if url}
                   <a class="btn btn-secondary" href={url} target="_blank" rel="noopener noreferrer">
-                    다시 구독하려면 채널 열기
+                    {t('result.openToResubscribe')}
                   </a>
                 {/if}
               {:else}
                 {#if url}
                   <a class="btn btn-secondary" href={url} target="_blank" rel="noopener noreferrer">
-                    채널 열기
+                    {t('detail.openChannel')}
                   </a>
                 {/if}
                 <button
                   class="btn btn-secondary"
                   onclick={() => void deck.setDecision(ch.channelId, null)}
                 >
-                  결정 취소
+                  {t('result.undoDecision')}
                 </button>
               {/if}
             </div>
@@ -201,11 +203,15 @@
   </section>
 
   <section class="section">
-    <h2 class="section-title">링크 목록 내보내기</h2>
+    <h2 class="section-title">{t('result.exportLinks')}</h2>
     <div class="row">
-      <button class="btn" onclick={copy} disabled={empty}>텍스트 복사</button>
-      <button class="btn" onclick={() => save('links')} disabled={empty}>텍스트 다운로드</button>
-      <button class="btn" onclick={() => save('csv')} disabled={empty}>CSV 다운로드</button>
+      <button class="btn" onclick={copy} disabled={empty}>{t('result.copyText')}</button>
+      <button class="btn" onclick={() => save('links')} disabled={empty}>
+        {t('result.downloadText')}
+      </button>
+      <button class="btn" onclick={() => save('csv')} disabled={empty}>
+        {t('result.downloadCsv')}
+      </button>
     </div>
   </section>
 
@@ -213,41 +219,41 @@
     <UnsubscribePanel {deck} />
   {:else if !empty}
     <section class="section">
-      <h2 class="section-title">YouTube에서 구독 취소하는 법</h2>
+      <h2 class="section-title">{t('result.howTo')}</h2>
       <ol class="steps muted">
-        <li>목록에서 "채널 열기"를 누르면 YouTube 앱이나 새 탭에서 채널이 열려요.</li>
-        <li>"구독중"을 누르고 "구독 취소"를 고른 다음 이 화면으로 돌아오세요.</li>
+        <li>{t('result.howTo1')}</li>
+        <li>{t('result.howTo2')}</li>
       </ol>
     </section>
   {/if}
 
   <section class="section">
-    <h2 class="section-title">결정 백업</h2>
+    <h2 class="section-title">{t('result.backup')}</h2>
     <div class="row">
       <button
         class="btn"
         onclick={() => save('decisions')}
         disabled={c.keep + c.unsub + c.skip === 0}
       >
-        JSON 내보내기
+        {t('result.exportJson')}
       </button>
       <label class="btn file">
-        JSON 가져오기
+        {t('result.importJson')}
         <input type="file" accept=".json,application/json" onchange={pick} />
       </label>
     </div>
     {#if importError}<p class="err" role="alert">{importError}</p>{/if}
     {#if pending}
-      <div class="confirm panel" role="group" aria-label="가져오기 방식 선택">
-        <p>{count(pending.length)}개 결정을 가져와요. 기존 결정과 어떻게 할까요?</p>
+      <div class="confirm panel" role="group" aria-label={t('result.importMode')}>
+        <p>{t('result.importPrompt', { n: pending.length })}</p>
         <div class="row">
           <button class="btn btn-primary" onclick={() => void applyImport('merge')}>
-            합치기 (기존 유지)
+            {t('result.merge')}
           </button>
           <button class="btn btn-danger" onclick={() => void applyImport('replace')}>
-            바꾸기 (기존 삭제)
+            {t('result.replace')}
           </button>
-          <button class="btn" onclick={() => (pending = null)}>취소</button>
+          <button class="btn" onclick={() => (pending = null)}>{t('common.cancel')}</button>
         </div>
       </div>
     {/if}
@@ -256,7 +262,7 @@
   <ul class="list">
     <li>
       <button class="row-action" onclick={onsettings}>
-        설정
+        {t('nav.settings')}
         <Icon name="chevron-right" class="chevron" />
       </button>
     </li>

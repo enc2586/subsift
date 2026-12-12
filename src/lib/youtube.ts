@@ -1,4 +1,6 @@
 import type { ChannelInfo } from './db'
+import { activeI18n } from './i18n/core'
+import type { I18n } from './i18n/core'
 
 const CHANNELS_URL = 'https://www.googleapis.com/youtube/v3/channels'
 /** channels.list accepts at most 50 ids per request (1 quota unit each). */
@@ -61,7 +63,7 @@ async function request(
     res = await fetchFn(url, { signal })
   } catch (e) {
     if (signal?.aborted) throw e
-    throw new YouTubeApiError(0, 'network', '네트워크 오류')
+    throw new YouTubeApiError(0, 'network', activeI18n().t('common.networkError'))
   }
   if (!res.ok) throw await toApiError(res)
   return (await res.json()) as { items?: ChannelItem[] }
@@ -124,29 +126,30 @@ export async function fetchBatch(
   return ids.map((id) => byId.get(id) ?? { channelId: id, found: false, fetchedAt: now })
 }
 
-/** Korean user-facing message for an API failure. */
-export function errorMessage(e: unknown): string {
-  if (!(e instanceof YouTubeApiError)) return '알 수 없는 오류가 발생했어요'
+/** User-facing message for an API failure, in the current language. */
+export function errorMessage(e: unknown, l: I18n = activeI18n()): string {
+  const { t } = l
+  if (!(e instanceof YouTubeApiError)) return t('yt.unknown')
   switch (e.reason) {
     case 'keyInvalid':
     case 'badRequest':
-      return 'API 키가 올바르지 않아요'
+      return t('yt.keyInvalid')
     case 'quotaExceeded':
     case 'dailyLimitExceeded':
     case 'rateLimitExceeded':
-      return '오늘의 API 할당량을 모두 썼어요. 내일 다시 시도돼요'
+      return t('yt.quota')
     case 'accessNotConfigured':
     case 'SERVICE_DISABLED':
-      return 'GCP 프로젝트에서 YouTube Data API v3를 사용 설정해 주세요'
+      return t('yt.notEnabled')
     case 'forbidden':
     case 'PERMISSION_DENIED':
     case 'ipRefererBlocked':
     case 'API_KEY_HTTP_REFERRER_BLOCKED':
-      return '이 키로는 호출할 수 없어요. 키 제한(API·referrer) 설정을 확인해 주세요'
+      return t('yt.forbidden')
     case 'network':
-      return '네트워크에 연결할 수 없어요'
+      return t('yt.network')
     default:
-      return `YouTube API 오류 (${e.reason})`
+      return t('yt.other', { reason: e.reason })
   }
 }
 

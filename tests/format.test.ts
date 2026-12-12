@@ -1,15 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import {
-  clock,
-  compactKo,
-  count,
-  hueOf,
-  initial,
-  pct,
-  relativeKo,
-  shortDuration,
-  ymd,
-} from '../src/lib/format'
+import { clock, compactKo, count, hueOf, initial, pct, ymd } from '../src/lib/format'
+import { KO } from '../src/lib/i18n/core'
+
+// Relative time and durations moved to the i18n formatters; Korean output must not change.
+const relativeKo = KO.relative
+const shortDuration = KO.shortDuration
 
 const DAY = 86_400_000
 const NOW = Date.UTC(2024, 5, 15, 12)

@@ -2,7 +2,10 @@ import { randomBytes } from 'node:crypto'
 import { createGzip, gzipSync } from 'node:zlib'
 import { Zip, ZipDeflate, ZipPassThrough, strToU8, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
-import { MSG_TRUNCATED, detectFormat, sniffFormat, walkArchive } from '../src/lib/archive'
+import { detectFormat, sniffFormat, walkArchive } from '../src/lib/archive'
+import { KO } from '../src/lib/i18n/core'
+
+const MSG_TRUNCATED = KO.t('archive.truncated')
 import type { EntryInfo, WalkOptions } from '../src/lib/archive'
 
 // ── tiny tar writer ──────────────────────────────────────────────────────

@@ -7,6 +7,8 @@
  */
 
 import { project } from './spring'
+import { KO } from './i18n/core'
+import type { I18n } from './i18n/core'
 
 export const ONBOARDING_KEY = 'subsift-onboarding'
 
@@ -72,14 +74,14 @@ export function isWaiting(p: OnboardingProgress, now: number): boolean {
   return age >= 0 && age < WAIT_TTL_MS
 }
 
-/** Korean "how long ago", coarse: 방금, 12분 전, 3시간 전, 2일 전. */
-export function sinceKo(from: number, now: number): string {
+/** Coarse "how long ago": 방금, 12분 전, 3시간 전, 2일 전 (just now, 12 min ago, …). */
+export function since(from: number, now: number, l: I18n = KO): string {
   const min = Math.floor((now - from) / 60_000)
-  if (min < 1) return '방금'
-  if (min < 60) return `${min}분 전`
+  if (min < 1) return l.t('since.now')
+  if (min < 60) return l.t('since.minutes', { n: min })
   const h = Math.floor(min / 60)
-  if (h < 24) return `${h}시간 전`
-  return `${Math.floor(h / 24)}일 전`
+  if (h < 24) return l.t('since.hours', { n: h })
+  return l.t('time.daysAgo', { n: Math.floor(h / 24) })
 }
 
 /** Minimal Storage surface, so tests can pass a Map-backed fake. */
@@ -148,20 +150,24 @@ export function settlePage(
  * How to add the app to the home screen on this device, or '' when there is nothing to say
  * (already installed, or a desktop browser).
  */
-export function homeScreenTip(ua: string, maxTouchPoints: number, standalone: boolean): string {
+export function homeScreenTip(
+  ua: string,
+  maxTouchPoints: number,
+  standalone: boolean,
+  l: I18n = KO,
+): string {
   if (standalone) return ''
   const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && maxTouchPoints > 1)
-  if (ios) return 'Safari 공유 버튼에서 ‘홈 화면에 추가’를 눌러 두면 다음에 바로 열려요.'
-  if (/Android/.test(ua))
-    return 'Chrome 메뉴(⋮)에서 ‘홈 화면에 추가’를 눌러 두면 다음에 바로 열려요.'
+  if (ios) return l.t('onboarding.tipIos')
+  if (/Android/.test(ua)) return l.t('onboarding.tipAndroid')
   return ''
 }
 
 /** `homeScreenTip` for the running browser. */
-export function deviceHomeScreenTip(): string {
+export function deviceHomeScreenTip(l: I18n = KO): string {
   if (typeof navigator === 'undefined' || typeof matchMedia !== 'function') return ''
   const standalone =
     matchMedia('(display-mode: standalone)').matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true
-  return homeScreenTip(navigator.userAgent, navigator.maxTouchPoints ?? 0, standalone)
+  return homeScreenTip(navigator.userAgent, navigator.maxTouchPoints ?? 0, standalone, l)
 }

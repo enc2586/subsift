@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { count } from '../lib/format'
+  import { t } from '../lib/i18n.svelte'
 
   interface Props {
     /** Monthly counts, oldest first; the last element is the current month. */
@@ -18,9 +18,14 @@
   const active = $derived(values.filter((v) => v > 0).length)
   const label = $derived(
     total === 0
-      ? `지난 ${values.length}개월 동안 시청 기록이 없어요`
-      : `지난 ${values.length}개월 월별 시청: 합계 ${count(total)}회, 시청한 달 ${active}개, ` +
-          `가장 많은 달 ${count(max)}회, 이번 달 ${count(values.at(-1) ?? 0)}회`,
+      ? t('spark.empty', { n: values.length })
+      : t('spark.label', {
+          n: values.length,
+          total,
+          active,
+          max,
+          current: values.at(-1) ?? 0,
+        }),
   )
   const bars = $derived(
     values.map((v, i) => {
@@ -40,9 +45,9 @@
     {/each}
   </svg>
   <figcaption aria-hidden="true">
-    <span>{values.length}개월 전</span>
-    {#if max > 0}<span>최대 {count(max)}회/월</span>{/if}
-    <span>이번 달</span>
+    <span>{t('time.monthsAgo', { n: values.length })}</span>
+    {#if max > 0}<span>{t('spark.max', { n: max })}</span>{/if}
+    <span>{t('spark.thisMonth')}</span>
   </figcaption>
 </figure>
 

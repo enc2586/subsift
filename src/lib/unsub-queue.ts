@@ -9,11 +9,15 @@
  * row shape has no separate note field.
  */
 import { getDb } from './db'
+import { activeI18n, KO } from './i18n/core'
+import type { I18n } from './i18n/core'
 import type { UnsubQueueItem } from './db'
 import { deleteSubscription, YouTubeApiError } from './youtube-oauth'
 import type { FetchFn } from './youtube-oauth'
 
-export const NOTE_NOT_SUBSCRIBED = '이미 구독 중이 아니에요'
+/** Korean text of the "already unsubscribed" note; rows store it in the language of the run. */
+export const NOTE_NOT_SUBSCRIBED = KO.t('unsub.notSubscribed')
+const notSubscribed = () => activeI18n().t('unsub.notSubscribed')
 export const MAX_ATTEMPTS = 3
 
 export async function getQueue(): Promise<UnsubQueueItem[]> {
@@ -104,12 +108,11 @@ export function orderedIds(
     .sort((a, b) => (pos.get(a) ?? Infinity) - (pos.get(b) ?? Infinity))
 }
 
-export function quotaStopMessage(remaining: number): string {
-  return `오늘 할당량을 다 써서 ${remaining}개가 남았어요. 내일(태평양 시간 자정 이후) 이어서 하세요.`
+export function quotaStopMessage(remaining: number, l: I18n = activeI18n()): string {
+  return l.t('unsub.quotaStop', { n: remaining })
 }
 
-export const AUTH_STOP_MESSAGE =
-  '로그인이 만료됐어요. 남은 채널은 대기 중으로 두었으니 다시 로그인해 이어서 하세요.'
+export const authStopMessage = (l: I18n = activeI18n()): string => l.t('unsub.authStop')
 
 export type RunOutcome = 'completed' | 'quota' | 'auth' | 'aborted'
 
@@ -151,14 +154,17 @@ const defaultSleep = (ms: number, signal?: AbortSignal) =>
   })
 
 function errorText(err: unknown): string {
+  const { t } = activeI18n()
   if (err instanceof YouTubeApiError) {
-    if (err.reason === 'rateLimitExceeded') return `요청이 너무 많아 실패했어요 (${err.status})`
-    if (err.reason === 'backendError') return `YouTube 서버 오류 (${err.status})`
-    if (err.reason === 'networkError') return '네트워크 오류'
-    if (err.status === 403) return `권한이 없어 구독 취소하지 못했어요 (${err.apiReason ?? 403})`
+    if (err.reason === 'rateLimitExceeded')
+      return t('unsub.rateLimited', { status: String(err.status) })
+    if (err.reason === 'backendError')
+      return t('unsub.backendError', { status: String(err.status) })
+    if (err.reason === 'networkError') return t('common.networkError')
+    if (err.status === 403) return t('unsub.forbidden', { reason: String(err.apiReason ?? 403) })
     return err.message
   }
-  return err instanceof Error ? err.message : String(err)
+  return activeI18n().error(err)
 }
 
 /**
@@ -190,7 +196,7 @@ export async function runQueue(opts: RunOptions): Promise<RunResult> {
 
   for (const id of ids) {
     if (signal?.aborted) {
-      return stop('aborted', `중단했어요. ${ids.length - processed}개는 대기 중이에요.`)
+      return stop('aborted', activeI18n().t('unsub.aborted', { n: ids.length - processed }))
     }
     const row = await db.get('unsubQueue', id)
     if (!row || row.status === 'done') {
@@ -204,7 +210,7 @@ export async function runQueue(opts: RunOptions): Promise<RunResult> {
       await save({
         channelId: id,
         status: 'done',
-        error: NOTE_NOT_SUBSCRIBED,
+        error: notSubscribed(),
         updatedAt: Date.now(),
       })
       done++
@@ -227,7 +233,7 @@ export async function runQueue(opts: RunOptions): Promise<RunResult> {
             channelId: id,
             subscriptionId,
             status: 'done',
-            error: NOTE_NOT_SUBSCRIBED,
+            error: notSubscribed(),
             updatedAt: Date.now(),
           })
           done++
@@ -236,11 +242,11 @@ export async function runQueue(opts: RunOptions): Promise<RunResult> {
         if (err.reason === 'quotaExceeded') {
           return stop('quota', quotaStopMessage(ids.length - processed))
         }
-        if (err.reason === 'authError') return stop('auth', AUTH_STOP_MESSAGE)
+        if (err.reason === 'authError') return stop('auth', authStopMessage())
         if (err.transient && attempt < MAX_ATTEMPTS) {
           await sleep(backoff * 2 ** (attempt - 1), signal)
           if (signal?.aborted) {
-            return stop('aborted', `중단했어요. ${ids.length - processed}개는 대기 중이에요.`)
+            return stop('aborted', activeI18n().t('unsub.aborted', { n: ids.length - processed }))
           }
           continue
         }
@@ -249,7 +255,9 @@ export async function runQueue(opts: RunOptions): Promise<RunResult> {
           channelId: id,
           subscriptionId,
           status: 'failed',
-          error: err.transient ? `${msg}, ${MAX_ATTEMPTS}번 시도 후 실패` : msg,
+          error: err.transient
+            ? activeI18n().t('unsub.retriesFailed', { message: msg, n: MAX_ATTEMPTS })
+            : msg,
           updatedAt: Date.now(),
         })
         failed++
@@ -261,7 +269,7 @@ export async function runQueue(opts: RunOptions): Promise<RunResult> {
   return stop(
     'completed',
     failed > 0
-      ? `${done}개 구독 취소, ${failed}개 실패했어요.`
-      : `${done}개 채널 구독을 취소했어요.`,
+      ? activeI18n().t('unsub.doneWithFailures', { done, failed })
+      : activeI18n().t('unsub.done', { n: done }),
   )
 }

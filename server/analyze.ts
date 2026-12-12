@@ -21,6 +21,8 @@ import {
 } from './enrich.ts'
 import type { EnrichProgress, YtCache } from './enrich.ts'
 import type { FetchFn } from './youtube.ts'
+// Loads the Korean catalog, so `LocalizedError.message` in status text and logs reads Korean.
+import '../src/lib/i18n/core.ts'
 
 const gunzipAsync = promisify(gunzip)
 const gzipAsync = promisify(gzip)

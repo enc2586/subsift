@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { monthLabel, PASSION_MIN, VERDICT_CUT, VERDICT_LABEL, yearlyOf } from '../lib/assess'
+  import { PASSION_MIN, VERDICT_CUT, VERDICT_KEY, yearlyOf } from '../lib/assess'
   import type { Assessment } from '../lib/assess'
   import { DAY } from '../lib/stats'
   import type { ChannelReport } from '../lib/types'
-  import { count, formatDuration, pct, relativeKo, ymd } from '../lib/format'
+  import { pct, ymd } from '../lib/format'
+  import { l, t } from '../lib/i18n.svelte'
   import FormatSplit from './FormatSplit.svelte'
   import Timeline from './Timeline.svelte'
 
@@ -23,7 +24,7 @@
   const s = $derived(report.stats)
 
   const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0')
-  const avg = (n: number) => (n >= 10 ? count(n) : String(Math.round(n * 10) / 10))
+  const avg = (n: number) => (n >= 10 ? Math.round(n) : Math.round(n * 10) / 10)
 
   /** Watches per period with the monthly average, so the periods can be compared. */
   const periods = $derived.by(() => {
@@ -31,27 +32,27 @@
     const rows: { label: string; n: number; sec?: number; perMonth: number }[] = []
     if (s.watches30d !== undefined) {
       rows.push({
-        label: '최근 30일',
+        label: t('insight.last30'),
         n: s.watches30d,
         sec: s.watchTime30dSec,
         perMonth: (s.watches30d * MONTH) / 30,
       })
     }
     rows.push({
-      label: '지난 90일',
+      label: t('detail.last90'),
       n: s.watches90d,
       sec: s.watchTime90dSec,
       perMonth: (s.watches90d * MONTH) / 90,
     })
     rows.push({
-      label: '지난 1년',
+      label: t('hl.year'),
       n: s.watches365d,
       sec: s.watchTime365dSec,
       perMonth: s.watches365d / 12,
     })
     if (s.watchesPrev365d !== undefined) {
       rows.push({
-        label: '그 전 1년',
+        label: t('insight.prevYear'),
         n: s.watchesPrev365d,
         sec: s.watchTimePrev365dSec,
         perMonth: s.watchesPrev365d / 12,
@@ -60,7 +61,7 @@
     const months =
       s.firstWatchedAt === null ? 1 : Math.max(1, (now - s.firstWatchedAt) / (MONTH * DAY))
     rows.push({
-      label: '전체',
+      label: t('hl.total'),
       n: s.totalWatches,
       sec: s.watchTimeSec,
       perMonth: s.totalWatches / months,
@@ -78,12 +79,17 @@
     s.formats
       ? [
           {
-            label: '지난 1년',
+            label: t('hl.year'),
             short: s.formats.short365d,
             long: s.formats.long365d,
             total: s.watches365d,
           },
-          { label: '전체', short: s.formats.short, long: s.formats.long, total: s.totalWatches },
+          {
+            label: t('hl.total'),
+            short: s.formats.short,
+            long: s.formats.long,
+            total: s.totalWatches,
+          },
         ]
       : [],
   )
@@ -91,10 +97,10 @@
 
 <div class="insight" class:compact>
   {#if assessment && !compact}
-    <section class="verdict {assessment.verdict}" aria-label="추천">
+    <section class="verdict {assessment.verdict}" aria-label={t('insight.recommendation')}>
       <p class="vhead">
-        <b>{VERDICT_LABEL[assessment.verdict]}</b>
-        <span>점수 {signed(assessment.score)}</span>
+        <b>{t(VERDICT_KEY[assessment.verdict])}</b>
+        <span>{t('insight.score', { score: signed(assessment.score) })}</span>
       </p>
       {#if reasons.length > 0}
         <ul class="reasons">
@@ -108,10 +114,10 @@
       {/if}
     </section>
   {:else if assessment}
-    <section class="score" aria-label="추천 점수">
+    <section class="score" aria-label={t('insight.scoreLabel')}>
       <p class="vhead">
-        <b>점수 {signed(assessment.score)}</b>
-        <span>+{VERDICT_CUT} 이상 유지 · −{VERDICT_CUT} 이하 구독 취소</span>
+        <b>{t('insight.score', { score: signed(assessment.score) })}</b>
+        <span>{t('insight.cut', { n: VERDICT_CUT })}</span>
       </p>
       {#if reasons.length > 0}
         <ul class="reasons">
@@ -126,29 +132,33 @@
     </section>
   {/if}
 
-  <h3>기간별 시청</h3>
+  <h3>{t('insight.byPeriod')}</h3>
   <table class="periods">
     <thead>
       <tr>
-        <th scope="col">기간</th>
-        <th scope="col">횟수</th>
-        {#if hasTime}<th scope="col">시청 시간</th>{/if}
-        <th scope="col">월 평균</th>
+        <th scope="col">{t('insight.period')}</th>
+        <th scope="col">{t('insight.count')}</th>
+        {#if hasTime}<th scope="col">{t('insight.watchTime')}</th>{/if}
+        <th scope="col">{t('insight.perMonth')}</th>
       </tr>
     </thead>
     <tbody>
       {#each periods as p (p.label)}
         <tr>
           <th scope="row">{p.label}</th>
-          <td>{count(p.n)}회</td>
+          <td>{t('insight.cell', { n: p.n })}</td>
           {#if hasTime}
             <td>
-              {p.sec === undefined ? '—' : p.sec > 0 ? `약 ${formatDuration(p.sec)}` : '0분'}
+              {p.sec === undefined
+                ? '—'
+                : p.sec > 0
+                  ? t('common.about', { value: l().duration(p.sec) })
+                  : l().duration(0)}
             </td>
           {/if}
           <td class="bar">
             <span class="cell">
-              <span class="val">{avg(p.perMonth)}회</span>
+              <span class="val">{t('insight.cell', { n: avg(p.perMonth) })}</span>
               <span class="track">
                 {#if p.perMonth > 0 && periodMax > 0}
                   <span class="fill" style:width="{(p.perMonth / periodMax) * 100}%"></span>
@@ -162,29 +172,32 @@
   </table>
 
   {#if s.formats && s.totalWatches > 0}
-    <h3>숏폼 · 롱폼</h3>
+    <h3>{t('insight.formats')}</h3>
     <FormatSplit rows={formatRows} />
   {/if}
 
   {#if s.history && assessment}
     {#if !compact}
-      <h3>시청 흐름</h3>
+      <h3>{t('insight.flow')}</h3>
       <div class="flow">
         <Timeline history={s.history} peak={assessment.peak} passion={assessment.passion} />
       </div>
     {/if}
     <p class="note">
       {#if assessment.passion}
-        월 {PASSION_MIN}회 이상 본 달 {count(assessment.passion.months)}개 ({monthLabel(
-          assessment.passion.from,
-        )} – {monthLabel(assessment.passion.to)})
+        {t('insight.passion', {
+          min: PASSION_MIN,
+          n: assessment.passion.months,
+          from: l().month(assessment.passion.from),
+          to: l().month(assessment.passion.to),
+        })}
       {:else}
-        월 {PASSION_MIN}회 이상 본 달이 없어요.
+        {t('timeline.noPassionLabel', { min: PASSION_MIN })}
       {/if}
     </p>
 
     {#if yearMax > 0}
-      <h3>연도별</h3>
+      <h3>{t('insight.byYear')}</h3>
       <ul class="yearly">
         {#each years as y (y.year)}
           <li>
@@ -196,8 +209,8 @@
             </span>
             <span class="yv">
               {y.sec !== undefined && y.sec > 0
-                ? `${count(y.count)}회 · 약 ${formatDuration(y.sec)}`
-                : `${count(y.count)}회`}
+                ? `${t('unit.watches', { n: y.count })} · ${t('common.about', { value: l().duration(y.sec) })}`
+                : t('unit.watches', { n: y.count })}
             </span>
           </li>
         {/each}
@@ -206,9 +219,9 @@
   {/if}
 
   {#if compact}
-    <h3>최근 본 영상</h3>
+    <h3>{t('detail.recentWatched')}</h3>
     {#if s.recentVideos.length === 0}
-      <p class="note">본 영상이 없어요.</p>
+      <p class="note">{t('detail.noneWatched')}</p>
     {:else}
       <ol class="watched">
         {#each s.recentVideos as v, i (i)}
@@ -219,51 +232,53 @@
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                {v.title || '(제목 없음)'}
+                {v.title || t('common.untitled')}
               </a>
             {:else}
-              <span>{v.title || '(제목 없음)'}</span>
+              <span>{v.title || t('common.untitled')}</span>
             {/if}
             {#if v.short}
-              <span class="short badge">숏폼</span>
+              <span class="short badge">{t('common.shorts')}</span>
             {/if}
             <time datetime={new Date(v.watchedAt).toISOString()}>
-              {relativeKo(v.watchedAt, now)}
+              {l().relative(v.watchedAt, now)}
             </time>
           </li>
         {/each}
       </ol>
     {/if}
 
-    <h3>그 밖의 수치</h3>
+    <h3>{t('insight.otherFacts')}</h3>
     <dl class="facts">
       <div>
-        <dt>본 영상 수</dt>
-        <dd>{count(s.uniqueVideos)}개</dd>
+        <dt>{t('detail.uniqueVideos')}</dt>
+        <dd>{t('unit.videos', { n: s.uniqueVideos })}</dd>
       </div>
       <div>
-        <dt>첫 시청</dt>
+        <dt>{t('tile.first')}</dt>
         <dd>{s.firstWatchedAt === null ? '—' : ymd(s.firstWatchedAt)}</dd>
       </div>
       <div>
-        <dt>내 시청 비중 (1년)</dt>
+        <dt>{t('insight.share')}</dt>
         <dd>{pct(s.share365d)}</dd>
       </div>
       {#if s.activeDays365d !== undefined}
         <div>
-          <dt>본 날 (1년)</dt>
-          <dd>{count(s.activeDays365d)}일</dd>
+          <dt>{t('insight.activeDays')}</dt>
+          <dd>{t('unit.days', { n: s.activeDays365d })}</dd>
         </div>
       {/if}
       {#if a}
         <div>
-          <dt>채널 업로드 (90일 / 1년)</dt>
-          <dd>{count(a.uploads90d)}개 / {count(a.uploads365d)}개</dd>
+          <dt>{t('insight.uploads')}</dt>
+          <dd>
+            {t('unit.videos', { n: a.uploads90d })} / {t('unit.videos', { n: a.uploads365d })}
+          </dd>
         </div>
         {#if a.videoCount !== undefined}
           <div>
-            <dt>채널 영상 수</dt>
-            <dd>{count(a.videoCount)}개</dd>
+            <dt>{t('insight.videoCount')}</dt>
+            <dd>{t('unit.videos', { n: a.videoCount })}</dd>
           </div>
         {/if}
       {/if}

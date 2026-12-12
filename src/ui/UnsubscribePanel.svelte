@@ -8,6 +8,7 @@
   import type { DeckState } from '../lib/deck.svelte'
   import { normalizeUrl } from '../lib/export'
   import { count } from '../lib/format'
+  import { errorText, t } from '../lib/i18n.svelte'
   import {
     countQueue,
     getQueue,
@@ -69,7 +70,7 @@
   const resuming = $derived(counts.pending > 0)
   const busy = $derived(phase !== 'idle')
   const mainLabel = $derived(
-    resuming ? `남은 ${count(targets.length)}개 이어서 구독 취소하기` : 'YouTube에서 구독 취소하기',
+    resuming ? t('unsubPanel.resume', { n: targets.length }) : t('unsubPanel.start'),
   )
 
   const titleOf = (id: string) => byId.get(id)?.title ?? id
@@ -104,9 +105,9 @@
   }
 
   async function dropToken() {
-    const t = token
+    const tok = token
     token = null
-    if (t) await revoke(t.token)
+    if (tok) await revoke(tok.token)
   }
 
   /** Starts loading GIS a little before the click lands, to stay inside the user gesture. */
@@ -130,16 +131,15 @@
   }
 
   function describe(err: unknown): string {
-    if (err instanceof AuthError) return err.message
+    if (err instanceof AuthError) return errorText(err)
     if (err instanceof YouTubeApiError) {
       if (err.reason === 'quotaExceeded')
         return quotaStopMessage(plan?.ids.length ?? targets.length)
-      if (err.reason === 'authError') return '로그인이 만료됐어요. 다시 눌러 로그인해 주세요.'
-      if (err.status === 403)
-        return 'YouTube 권한이 없어요. OAuth 설정(범위·테스트 사용자)을 확인해 주세요.'
-      return `구독 목록을 받지 못했어요: ${err.message}`
+      if (err.reason === 'authError') return t('unsubPanel.expired')
+      if (err.status === 403) return t('unsubPanel.forbidden')
+      return t('unsubPanel.listFailed', { error: err.message })
     }
-    return err instanceof Error ? err.message : String(err)
+    return errorText(err)
   }
 
   /** Click handler: login → subscription list → confirm → run (only on 확인). */
@@ -150,7 +150,7 @@
     // No await before requestAccessToken other than GIS loading: the popup needs the click's
     // user activation. (clientId was read on mount; Settings is a separate screen.)
     if (!clientId) {
-      say('설정에서 OAuth 클라이언트 ID를 먼저 입력해 주세요.', 'error')
+      say(t('auth.noClientId'), 'error')
       return
     }
     try {
@@ -165,7 +165,7 @@
       if (ids.length === 0) {
         phase = 'idle'
         await dropToken()
-        say('구독 취소할 채널이 없어요.')
+        say(t('unsubPanel.nothing'))
         return
       }
       plan = { ids, retry, subsCount: subs.size }
@@ -175,7 +175,7 @@
         phase = 'idle'
         plan = null
         await dropToken()
-        say('취소했어요. 아무 채널도 구독 취소하지 않았어요.')
+        say(t('unsubPanel.cancelled'))
         return
       }
       await run(ids, retry, subs)
@@ -187,8 +187,8 @@
   }
 
   async function run(ids: string[], retry: boolean, subs: Map<string, string>) {
-    const t = token
-    if (!t) return
+    const tok = token
+    if (!tok) return
     phase = 'running'
     await prepareQueue(unsubIds)
     if (retry) await resetFailed(ids)
@@ -199,7 +199,7 @@
     let result: RunResult
     try {
       result = await runQueue({
-        token: t.token,
+        token: tok.token,
         subsMap: subs,
         ids,
         signal: controller.signal,
@@ -219,7 +219,7 @@
         done: 0,
         failed: 0,
         remaining: 0,
-        message: `오류로 중단했어요: ${err instanceof Error ? err.message : String(err)}`,
+        message: t('unsubPanel.crashed', { error: errorText(err) }),
       }
     } finally {
       controller = null
@@ -236,7 +236,7 @@
   function cancelRun() {
     cancelling = true
     controller?.abort()
-    say('현재 요청이 끝나면 멈춰요…')
+    say(t('unsubPanel.stopping'))
   }
 
   const previewIds = $derived(plan ? plan.ids.slice(0, PREVIEW) : [])
@@ -247,12 +247,12 @@
 </script>
 
 <section class="section unsub-panel" aria-labelledby="unsub-panel-title">
-  <h2 id="unsub-panel-title" class="section-title">YouTube에서 바로 구독 취소하기</h2>
-  <p class="muted small">Google 계정으로 로그인해 고른 채널을 한 번에 구독 취소해요.</p>
+  <h2 id="unsub-panel-title" class="section-title">{t('unsubPanel.title')}</h2>
+  <p class="muted small">{t('unsubPanel.intro')}</p>
 
   {#if loaded && !clientId}
     <p class="muted small">
-      설정에서 본인 GCP 프로젝트의 OAuth 클라이언트 ID를 입력해야 쓸 수 있어요. 만드는 법:
+      {t('unsubPanel.needClientId')}
       <a href={GUIDE_URL} target="_blank" rel="noopener noreferrer">docs/OAUTH.md</a>
     </p>
   {/if}
@@ -268,23 +268,23 @@
       {mainLabel}
     </button>
     {#if phase === 'running'}
-      <button class="btn btn-danger" onclick={cancelRun} disabled={cancelling}>중단</button>
+      <button class="btn btn-danger" onclick={cancelRun} disabled={cancelling}>
+        {t('unsubPanel.stop')}
+      </button>
     {/if}
   </div>
   {#if resuming && phase === 'idle'}
-    <p class="muted small">
-      대기 중인 채널이 있어요. 할당량이 남아 있으면 이어서 구독 취소할 수 있어요.
-    </p>
+    <p class="muted small">{t('unsubPanel.pendingNote')}</p>
   {/if}
 
   <div class="status" role="status" aria-live="polite">
     {#if phase === 'auth'}
-      <p>Google 로그인 창에서 권한을 허용해 주세요…</p>
+      <p>{t('unsubPanel.authorizing')}</p>
     {:else if phase === 'listing'}
-      <p>내 구독 목록을 확인하는 중…</p>
+      <p>{t('unsubPanel.listing')}</p>
     {:else if phase === 'running'}
       <p>
-        구독 취소 중 {count(progress.index)} / {count(progress.total)}
+        {t('unsubPanel.running', { done: progress.index, total: progress.total })}
         {#if working}<span class="muted">— {titleOf(working)}</span>{/if}
       </p>
     {:else if message}
@@ -293,26 +293,31 @@
   </div>
 
   {#if phase === 'running' || lastRun}
-    <progress max={progress.total || 1} value={progress.index} aria-label="구독 취소 진행률 {pct}%"
+    <progress
+      max={progress.total || 1}
+      value={progress.index}
+      aria-label={t('unsubPanel.progress', { pct })}
     ></progress>
   {/if}
 
   {#if lastRun}
     <p class="summary">
-      이번 실행: 구독 취소 {count(lastRun.done)}개 · 실패 {count(lastRun.failed)}개 · 남음 {count(
-        lastRun.remaining,
-      )}개
+      {t('unsubPanel.lastRun', {
+        done: lastRun.done,
+        failed: lastRun.failed,
+        remaining: lastRun.remaining,
+      })}
     </p>
   {/if}
 
   {#if failedRows.length > 0}
     <div class="group">
-      <h3 class="section-title">실패 ({count(failedRows.length)})</h3>
+      <h3 class="section-title">{t('unsubPanel.failedTitle', { n: count(failedRows.length) })}</h3>
       <ul class="list">
         {#each failedRows as r (r.channelId)}
           <li data-status="failed">
             <span class="name">{titleOf(r.channelId)}</span>
-            <span class="err small">{r.error ?? '실패'}</span>
+            <span class="err small">{r.error ?? t('unsubPanel.failed')}</span>
           </li>
         {/each}
       </ul>
@@ -323,7 +328,7 @@
           onclick={() => void start(true)}
           disabled={busy || !clientId}
         >
-          실패한 {count(failedRows.length)}개 다시 시도
+          {t('unsubPanel.retry', { n: failedRows.length })}
         </button>
       </div>
     </div>
@@ -331,12 +336,14 @@
 
   {#if counts.pending > 0}
     <details class="group">
-      <summary>대기 중 ({count(counts.pending)})</summary>
+      <summary>{t('unsubPanel.pendingTitle', { n: count(counts.pending) })}</summary>
       <ul class="list">
         {#each orderedIds(rows.values(), unsubIds) as id (id)}
           <li data-status="pending" class:working={working === id}>
             <span class="name">{titleOf(id)}</span>
-            <span class="muted small">{working === id ? '처리 중' : '대기'}</span>
+            <span class="muted small">
+              {working === id ? t('unsubPanel.working') : t('unsubPanel.waiting')}
+            </span>
           </li>
         {/each}
       </ul>
@@ -345,7 +352,7 @@
 
   {#if doneRows.length > 0}
     <div class="group">
-      <h3 class="section-title">구독 취소 완료 ({count(doneRows.length)})</h3>
+      <h3 class="section-title">{t('unsubPanel.doneTitle', { n: count(doneRows.length) })}</h3>
       <ul class="list">
         {#each doneRows as r (r.channelId)}
           <li data-status="done">
@@ -357,7 +364,7 @@
               target="_blank"
               rel="noopener noreferrer"
             >
-              다시 구독하려면 채널 열기
+              {t('result.openToResubscribe')}
             </a>
           </li>
         {/each}
@@ -375,27 +382,30 @@
   }}
 >
   {#if plan}
-    <h2 id="unsub-confirm-title">{count(plan.ids.length)}개 채널 구독을 취소해요</h2>
+    <h2 id="unsub-confirm-title">{t('unsubPanel.confirmTitle', { n: plan.ids.length })}</h2>
     <ul class="preview">
       {#each previewIds as id (id)}
         <li>{titleOf(id)}</li>
       {/each}
     </ul>
     {#if plan.ids.length > PREVIEW}
-      <p class="muted">외 {count(plan.ids.length - PREVIEW)}개</p>
+      <p class="muted">{t('unsubPanel.more', { n: plan.ids.length - PREVIEW })}</p>
     {/if}
     <p class="muted small">
-      예상 할당량: 약 {count(quota)} units (목록 조회 {count(Math.ceil(plan.subsCount / 50) || 1)}
-      + 구독 취소 {count(plan.ids.length)}건 × {DELETE_COST}). 기본 할당량은 하루 {count(
-        DAILY_QUOTA,
-      )}
-      units로 약 {count(perDay)}건까지 구독 취소할 수 있고 넘으면 남은 채널은 다음 날 이어서 해요.
+      {t('unsubPanel.quota', {
+        quota,
+        list: Math.ceil(plan.subsCount / 50) || 1,
+        deletes: plan.ids.length,
+        cost: DELETE_COST,
+        daily: DAILY_QUOTA,
+        perDay,
+      })}
     </p>
-    <p class="small">YouTube에서 실제로 구독 취소되며 이 앱에서 되돌릴 수 없어요.</p>
+    <p class="small">{t('unsubPanel.irreversible')}</p>
     <div class="row end">
-      <button class="btn" onclick={() => close(false)}>취소</button>
+      <button class="btn" onclick={() => close(false)}>{t('common.cancel')}</button>
       <button class="btn btn-destructive" bind:this={confirmBtn} onclick={() => close(true)}>
-        확인
+        {t('common.ok')}
       </button>
     </div>
   {/if}

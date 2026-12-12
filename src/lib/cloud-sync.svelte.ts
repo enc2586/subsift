@@ -6,6 +6,8 @@ import type { EnrichProgress, FetchFn } from './cloud'
 import { getSettings, loadEvents, loadImport, putChannels, putMeta } from './db'
 import { computeStats, STATS_VERSION } from './stats'
 import type { Subscription } from './types'
+import { msg } from './i18n/msg'
+import type { Msg } from './i18n/msg'
 
 /**
  * Hosted mode: fills in channel details and video lengths after a Takeout import, in the
@@ -16,7 +18,7 @@ class CloudSync {
   running = $state(false)
   progress = $state.raw<EnrichProgress | null>(null)
   /** Korean status line ('' when fine). */
-  status = $state('')
+  status = $state<Msg | ''>('')
   #abort: AbortController | null = null
 
   /** 0..100 over both phases (channels count for a third). */
@@ -101,7 +103,7 @@ class CloudSync {
       })
       return true
     } catch {
-      this.status = '채널 정보를 저장하지 못했어요'
+      this.status = msg('cloud.saveFailed')
       return false
     } finally {
       if (this.#abort === abort) {

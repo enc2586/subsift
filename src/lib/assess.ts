@@ -6,15 +6,17 @@
 import { DAY, DEFAULT_THRESHOLDS } from './stats'
 import type { Thresholds } from './stats'
 import type { ChannelActivity, ChannelReport, MonthlyHistory } from './types'
-import { count, formatDuration, MONTH_DAYS, pct, relativeKo, shortDuration } from './format'
+import { MONTH_DAYS, pct } from './format'
+import { KO } from './i18n/core'
+import type { I18n, MessageKey } from './i18n/core'
 
 export type Verdict = 'keep' | 'unsub' | 'hold'
 
-export const VERDICT_LABEL: Record<Verdict, string> = {
-  keep: '유지',
-  unsub: '구독 취소',
-  hold: '판단 보류',
-}
+export const VERDICT_KEY = {
+  keep: 'verdict.keep',
+  unsub: 'verdict.unsub',
+  hold: 'verdict.hold',
+} as const satisfies Record<Verdict, MessageKey>
 
 export interface Reason {
   /** Points: > 0 speaks for keeping, < 0 for unsubscribing, 0 = context only. */
@@ -74,9 +76,8 @@ export const PASSION_MIN = 4
 /** Score at or above → keep; at or below the negative → unsubscribe. */
 export const VERDICT_CUT = 2
 
-export const monthLabel = (k: number): string => `${Math.floor(k / 12)}년 ${(k % 12) + 1}월`
-export const monthShort = (k: number): string =>
-  `${String(Math.floor(k / 12)).slice(2)}.${(k % 12) + 1}`
+export const monthLabel = (k: number, l: I18n = KO): string => l.month(k)
+export const monthShort = (k: number, l: I18n = KO): string => l.monthShort(k)
 
 export function monthKeyOf(t: number, tzOffsetMinutes = 0): number {
   const d = new Date(t + tzOffsetMinutes * 60_000)
@@ -128,9 +129,11 @@ export function assess(
   t: Thresholds = DEFAULT_THRESHOLDS,
   subCount = 0,
   tzOffsetMinutes = 0,
+  l: I18n = KO,
 ): Assessment {
   const s = r.stats
   const a = r.activity
+  const { t: tr, relative: relativeKo } = l
   const reasons: Reason[] = []
   const add = (points: number, text: string, pinned?: boolean) =>
     reasons.push({ points, text, ...(pinned ? { pinned } : {}) })
@@ -142,27 +145,27 @@ export function assess(
   const nowMonth = monthKeyOf(now, tzOffsetMinutes)
 
   if (s.totalWatches === 0) {
-    add(-4, '시청 기록에 이 채널 영상이 없어요')
+    add(-4, tr('assess.noWatches'))
   } else if (s.lastWatchedAt !== null && s.lastWatchedAt < now - t.staleDays * DAY) {
-    add(-3, `마지막 시청 ${relativeKo(s.lastWatchedAt, now)}`)
+    add(-3, tr('assess.lastWatched', { ago: relativeKo(s.lastWatchedAt, now) }))
   } else {
     if (s.watches90d >= t.frequent90d) {
-      add(2, `지난 90일 ${count(s.watches90d)}회 시청`)
+      add(2, tr('assess.watches90d', { n: s.watches90d }))
     } else if (s.watches90d === 0) {
-      add(-1, '지난 90일 시청 0회')
+      add(-1, tr('assess.none90d'))
     }
     if (s.watches365d >= 1 && s.watches365d <= t.rareMax) {
-      add(-1, `지난 1년 시청 ${count(s.watches365d)}회뿐`)
+      add(-1, tr('assess.rare365d', { n: s.watches365d }))
     }
     const top = subCount > 0 ? Math.ceil(subCount * t.frequentTopRatio) : 0
     if (s.watches365d > 0 && top > 0 && s.rank365d <= top) {
       add(
         2,
-        `구독 ${count(subCount)}개 중 시청 ${count(s.rank365d)}위 (상위 ${pct(s.rank365d / subCount)})`,
+        tr('assess.rank', { subs: subCount, rank: s.rank365d, pct: pct(s.rank365d / subCount) }),
       )
     }
     if (s.lastWatchedAt !== null && s.lastWatchedAt >= now - 30 * DAY && s.watches90d > 1) {
-      add(1, `마지막 시청 ${relativeKo(s.lastWatchedAt, now)}`)
+      add(1, tr('assess.lastWatched', { ago: relativeKo(s.lastWatchedAt, now) }))
     }
   }
 
@@ -170,9 +173,9 @@ export function assess(
   if (prev !== undefined && s.totalWatches > 0) {
     if (prev >= 6 && s.watches365d <= prev * 0.3) {
       const drop = Math.round((1 - s.watches365d / prev) * 100)
-      add(-1, `1년 전보다 ${drop}% 줄었어요 (${count(prev)}회 → ${count(s.watches365d)}회)`)
+      add(-1, tr('assess.drop', { drop, prev, cur: s.watches365d }))
     } else if (s.watches365d >= 6 && s.watches365d >= prev * 1.5) {
-      add(1, `1년 전보다 늘었어요 (${count(prev)}회 → ${count(s.watches365d)}회)`)
+      add(1, tr('assess.rise', { prev, cur: s.watches365d }))
     }
   }
 
@@ -180,35 +183,38 @@ export function assess(
   if (passion) {
     const ago = nowMonth - passion.to
     if (ago <= 1) {
-      add(1, `${ago === 0 ? '이번 달' : '지난달'}에도 월 ${PASSION_MIN}회 이상 시청`)
-    } else if (ago >= 12) {
       add(
-        -1,
-        `열심히 본 마지막 달 ${monthLabel(passion.to)} (${count(Math.floor(ago / 12))}년 넘게 지남)`,
+        1,
+        tr(ago === 0 ? 'assess.passionThisMonth' : 'assess.passionLastMonth', {
+          min: PASSION_MIN,
+        }),
       )
+    } else if (ago >= 12) {
+      add(-1, tr('assess.passionEnded', { month: l.month(passion.to), n: Math.floor(ago / 12) }))
     }
   }
 
   if (s.activeDays365d !== undefined && s.activeDays365d >= 12) {
-    add(1, `지난 1년 중 ${count(s.activeDays365d)}일 시청`)
+    add(1, tr('assess.activeDays', { n: s.activeDays365d }))
   }
   if (s.watchTime365dSec !== undefined && s.watchTime365dSec >= 3600) {
-    add(1, `지난 1년 약 ${formatDuration(s.watchTime365dSec)} 시청`)
+    add(1, tr('assess.watchTime', { time: l.duration(s.watchTime365dSec) }))
   }
 
   // The channel side.
   if (a) {
     const inactive = a.lastUploadAt === null || a.lastUploadAt < a.asOf - t.staleDays * DAY
-    if (a.lastUploadAt === null) add(-2, '공개 영상이 없어 활동을 멈춘 채널 같아요', true)
-    else if (inactive) add(-2, `채널 마지막 업로드 ${relativeKo(a.lastUploadAt, a.asOf)}`)
+    if (a.lastUploadAt === null) add(-2, tr('assess.noVideos'), true)
+    else if (inactive) add(-2, tr('assess.lastUpload', { ago: relativeKo(a.lastUploadAt, a.asOf) }))
     if (!inactive && a.recentTotal !== undefined && a.recentTotal >= 3) {
       const w = a.recentWatched ?? 0
-      if (w === 0) add(-1, `채널 최근 영상 ${a.recentTotal}개 중 본 영상이 없어요`)
-      else if (w >= 2) add(1, `채널 최근 영상 ${a.recentTotal}개 중 ${w}개 시청`)
+      if (w === 0) add(-1, tr('assess.recentNone', { n: a.recentTotal }))
+      else if (w >= 2) add(1, tr('assess.recentSome', { total: a.recentTotal, n: w }))
     }
   }
 
-  if (s.totalWatches >= 5 && s.shortsRatio >= 0.8) add(0, `시청의 ${pct(s.shortsRatio)}가 숏폼`)
+  if (s.totalWatches >= 5 && s.shortsRatio >= 0.8)
+    add(0, tr('assess.shorts', { pct: pct(s.shortsRatio) }))
 
   const score = reasons.reduce((n, x) => n + x.points, 0)
   const verdict: Verdict = score >= VERDICT_CUT ? 'keep' : score <= -VERDICT_CUT ? 'unsub' : 'hold'
@@ -219,8 +225,8 @@ export function assess(
       Math.abs(y.points) - Math.abs(x.points) ||
       Number(Math.sign(y.points) === side) - Number(Math.sign(x.points) === side),
   )
-  const highlights = highlightsOf(r, now, t, subCount, nowMonth, peak, passion, trend)
-  const tiles = tilesOf(r, now, t, highlights)
+  const highlights = highlightsOf(r, now, t, subCount, nowMonth, peak, passion, trend, l)
+  const tiles = tilesOf(r, now, t, highlights, l)
   return { verdict, score, reasons, peak, passion, trend, highlights, tiles }
 }
 
@@ -234,10 +240,13 @@ function tilesOf(
   now: number,
   t: Thresholds,
   highlights: Highlight[],
+  l: I18n,
 ): Highlight[] {
   const s = r.stats
   const a = r.activity
-  const timeOf = (sec: number | undefined) => (sec === undefined ? undefined : shortDuration(sec))
+  const { t: tr, relative: relativeKo } = l
+  const times = (n: number) => tr('unit.watches', { n })
+  const timeOf = (sec: number | undefined) => (sec === undefined ? undefined : l.shortDuration(sec))
   const join = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(' · ') || undefined
   const tile = (h: Omit<Highlight, 'weight'>): Highlight => ({ ...h, weight: 0 })
   const tileOf = (key: string, label: string, value: string, tone: Tone, sub?: string) =>
@@ -250,8 +259,8 @@ function tilesOf(
   out.push(
     tileOf(
       '90d',
-      '지난 90일 시청',
-      `${count(s.watches90d)}회`,
+      tr('tile.90d'),
+      times(s.watches90d),
       s.watches90d >= t.frequent90d
         ? 'good'
         : s.watches90d === 0 && seen && !stale
@@ -267,12 +276,12 @@ function tilesOf(
   out.push(
     tileOf(
       '365d',
-      '지난 1년 시청',
-      `${count(s.watches365d)}회`,
+      tr('tile.365d'),
+      times(s.watches365d),
       seen && rare ? 'bad' : busy ? 'good' : 'neutral',
       join(
         s.activeDays365d !== undefined && s.activeDays365d > 0
-          ? `${count(s.activeDays365d)}일`
+          ? tr('unit.days', { n: s.activeDays365d })
           : undefined,
         timeOf(s.watchTime365dSec),
       ),
@@ -282,13 +291,13 @@ function tilesOf(
   out.push(
     tileOf(
       'last',
-      '마지막 시청',
-      s.lastWatchedAt === null ? '없음' : relativeKo(s.lastWatchedAt, now),
+      tr('tile.last'),
+      s.lastWatchedAt === null ? tr('tile.never') : relativeKo(s.lastWatchedAt, now),
       !seen || stale ? 'bad' : recent ? 'good' : 'neutral',
       a
         ? a.lastUploadAt === null
-          ? '업로드 없음'
-          : `업로드 ${relativeKo(a.lastUploadAt, a.asOf)}`
+          ? tr('tile.noUploads')
+          : tr('tile.uploaded', { ago: relativeKo(a.lastUploadAt, a.asOf) })
         : undefined,
     ),
   )
@@ -301,8 +310,8 @@ function tilesOf(
     out.push(
       tileOf(
         'all',
-        '전체 시청',
-        `${count(s.totalWatches)}회`,
+        tr('tile.all'),
+        times(s.totalWatches),
         seen ? 'neutral' : 'bad',
         timeOf(s.watchTimeSec),
       ),
@@ -312,10 +321,10 @@ function tilesOf(
     out.push(
       tileOf(
         'first',
-        '첫 시청',
+        tr('tile.first'),
         relativeKo(s.firstWatchedAt, now),
         'neutral',
-        monthLabel(monthKeyOf(s.firstWatchedAt)),
+        l.month(monthKeyOf(s.firstWatchedAt)),
       ),
     )
   }
@@ -349,34 +358,37 @@ function highlightsOf(
   peak: Assessment['peak'],
   passion: MonthSpan | null,
   trend: number | null,
+  l: I18n,
 ): Highlight[] {
   const s = r.stats
   const a = r.activity
   const prev = s.watchesPrev365d
   const out: Highlight[] = []
   const add = (h: Highlight) => out.push(h)
-  const timeOf = (sec: number | undefined) => (sec === undefined ? undefined : shortDuration(sec))
+  const { t: tr, relative: relativeKo } = l
+  const times = (n: number) => tr('unit.watches', { n })
+  const timeOf = (sec: number | undefined) => (sec === undefined ? undefined : l.shortDuration(sec))
   let change = false
 
   if (s.totalWatches === 0) {
     add({
       key: 'never',
-      label: '시청 기록',
-      value: '0회',
-      sub: '한 번도 안 봄',
+      label: tr('hl.never'),
+      value: times(0),
+      sub: tr('hl.neverSub'),
       tone: 'bad',
       weight: 100,
     })
   }
 
   if (prev !== undefined && trend !== null && s.totalWatches > 0) {
-    const sub = `${count(prev)}회 → ${count(s.watches365d)}회`
+    const sub = tr('hl.trendSub', { prev, cur: s.watches365d })
     if (prev >= 6 && s.watches365d <= prev * 0.3) {
       const d = Math.round((1 - s.watches365d / prev) * 100)
       change = true
       add({
         key: 'drop',
-        label: '1년 전 대비 시청',
+        label: tr('hl.trend'),
         value: `↓${d}%`,
         sub,
         tone: 'bad',
@@ -387,7 +399,7 @@ function highlightsOf(
       change = true
       add({
         key: 'rise',
-        label: '1년 전 대비 시청',
+        label: tr('hl.trend'),
         value: `↑${d}%`,
         sub,
         tone: 'good',
@@ -401,9 +413,9 @@ function highlightsOf(
     if (s.rank365d <= 3 || s.rank365d <= top) {
       add({
         key: 'rank',
-        label: '구독 중 시청 순위',
-        value: `${count(s.rank365d)}위`,
-        sub: `상위 ${pct(s.rank365d / subCount)}`,
+        label: tr('hl.rank'),
+        value: tr('hl.rankValue', { n: s.rank365d }),
+        sub: tr('hl.rankSub', { pct: pct(s.rank365d / subCount) }),
         tone: 'good',
         weight: s.rank365d <= 3 ? 95 - s.rank365d : 55,
       })
@@ -413,9 +425,9 @@ function highlightsOf(
   if (s.share365d >= 0.03) {
     add({
       key: 'share',
-      label: '내 시청 비중',
+      label: tr('hl.share'),
       value: pct(s.share365d),
-      sub: '지난 1년 전체 중',
+      sub: tr('hl.shareSub'),
       tone: 'good',
       weight: Math.min(80, 50 + s.share365d * 100),
     })
@@ -427,18 +439,21 @@ function highlightsOf(
     if (streak >= 2) {
       add({
         key: 'passion',
-        label: '열정 시청',
-        value: `${count(streak)}개월째`,
-        sub: `월 ${PASSION_MIN}회 이상`,
+        label: tr('hl.passion'),
+        value: tr('hl.passionValue', { n: streak }),
+        sub: tr('hl.passionSub', { min: PASSION_MIN }),
         tone: 'good',
         weight: 62 + Math.min(streak, 12),
       })
     } else if (ago >= 12) {
       add({
         key: 'passion-ended',
-        label: '열심히 본 마지막 달',
-        value: ago >= 24 ? `${count(Math.floor(ago / 12))}년 전` : `${count(ago)}개월 전`,
-        sub: monthLabel(passion.to),
+        label: tr('hl.passionEnded'),
+        value:
+          ago >= 24
+            ? tr('time.yearsAgo', { n: Math.floor(ago / 12) })
+            : tr('time.monthsAgo', { n: ago }),
+        sub: l.month(passion.to),
         tone: 'bad',
         weight: 68 + Math.min(ago, 48) / 6,
       })
@@ -448,16 +463,24 @@ function highlightsOf(
   if (a) {
     const inactive = a.lastUploadAt === null || a.lastUploadAt < a.asOf - t.staleDays * DAY
     if (a.lastUploadAt === null) {
-      add({ key: 'inactive', label: '채널 업로드', value: '영상 없음', tone: 'bad', weight: 90 })
+      add({
+        key: 'inactive',
+        label: tr('hl.uploads'),
+        value: tr('hl.uploadsNone'),
+        tone: 'bad',
+        weight: 90,
+      })
     } else if (inactive) {
       const days = (a.asOf - a.lastUploadAt) / DAY
       const years = Math.floor(days / 365)
       add({
         key: 'inactive',
-        label: '채널 업로드',
+        label: tr('hl.uploads'),
         value:
-          years >= 1 ? `${years}년째 없음` : `${Math.max(1, Math.floor(days / 30))}개월째 없음`,
-        sub: `마지막 ${relativeKo(a.lastUploadAt, a.asOf)}`,
+          years >= 1
+            ? tr('hl.uploadsYears', { n: years })
+            : tr('hl.uploadsMonths', { n: Math.max(1, Math.floor(days / 30)) }),
+        sub: tr('hl.uploadsLast', { ago: relativeKo(a.lastUploadAt, a.asOf) }),
         tone: 'bad',
         weight: 88 + Math.min(years, 5),
       })
@@ -466,9 +489,9 @@ function highlightsOf(
       if (w === 0 || w >= 3) {
         add({
           key: 'recent-uploads',
-          label: '최근 업로드 시청',
-          value: `${w}/${a.recentTotal} 시청`,
-          sub: '최근 영상 중',
+          label: tr('hl.recent'),
+          value: tr('hl.recentValue', { w, total: a.recentTotal }),
+          sub: tr('hl.recentSub'),
           tone: w === 0 ? 'bad' : 'good',
           weight: w === 0 ? 75 : 50,
         })
@@ -481,9 +504,9 @@ function highlightsOf(
     if (!dup) {
       add({
         key: 'peak',
-        label: '가장 많이 본 달',
-        value: monthShort(peak.month),
-        sub: `${count(peak.count)}회`,
+        label: tr('hl.peak'),
+        value: l.monthShort(peak.month),
+        sub: times(peak.count),
         tone: 'neutral',
         weight: 30,
       })
@@ -493,9 +516,9 @@ function highlightsOf(
   if (s.totalWatches >= 5 && s.shortsRatio >= 0.8) {
     add({
       key: 'shorts',
-      label: '숏폼 시청 비중',
+      label: tr('hl.shorts'),
       value: pct(s.shortsRatio),
-      sub: '대부분 짧은 영상',
+      sub: tr('hl.shortsSub'),
       tone: 'neutral',
       weight: 25,
     })
@@ -504,9 +527,9 @@ function highlightsOf(
   if (s.watchTimeSec !== undefined && s.watchTimeSec >= 20 * 3600) {
     add({
       key: 'watch-time',
-      label: '누적 시청',
-      value: shortDuration(s.watchTimeSec),
-      sub: `${count(s.totalWatches)}회`,
+      label: tr('hl.watchTime'),
+      value: l.shortDuration(s.watchTimeSec),
+      sub: times(s.totalWatches),
       tone: 'good',
       weight: 35,
     })
@@ -515,9 +538,9 @@ function highlightsOf(
   if (s.firstWatchedAt !== null && s.firstWatchedAt <= now - 4 * 365 * DAY && s.watches90d > 0) {
     add({
       key: 'tenure',
-      label: '함께한 기간',
-      value: `${Math.floor((now - s.firstWatchedAt) / (365 * DAY))}년`,
-      sub: '지금도 시청 중',
+      label: tr('hl.tenure'),
+      value: tr('hl.tenureValue', { n: Math.floor((now - s.firstWatchedAt) / (365 * DAY)) }),
+      sub: tr('hl.tenureSub'),
       tone: 'good',
       weight: 40,
     })
@@ -528,8 +551,8 @@ function highlightsOf(
     const sub = timeOf(s.watchTime365dSec)
     add({
       key: 'year',
-      label: '지난 1년',
-      value: `${count(s.watches365d)}회`,
+      label: tr('hl.year'),
+      value: times(s.watches365d),
       ...(sub ? { sub } : {}),
       tone: 'neutral',
       weight: 10,
@@ -539,8 +562,8 @@ function highlightsOf(
     const sub = timeOf(s.watchTimeSec)
     add({
       key: 'total',
-      label: '전체',
-      value: `${count(s.totalWatches)}회`,
+      label: tr('hl.total'),
+      value: times(s.totalWatches),
       ...(sub ? { sub } : {}),
       tone: 'neutral',
       weight: 8,
@@ -556,10 +579,10 @@ export const DORMANT_MONTHS = 3
  * Warning about the channel itself (server analysis only): no public videos at all, or no upload
  * for DORMANT_MONTHS or more. Null when the channel is active or its activity is unknown.
  */
-export function dormancyAlert(a: ChannelActivity | undefined): string | null {
+export function dormancyAlert(a: ChannelActivity | undefined, l: I18n = KO): string | null {
   if (!a) return null
-  if (a.lastUploadAt === null || a.videoCount === 0) return '영상이 없거나 모두 삭제된 채널'
+  if (a.lastUploadAt === null || a.videoCount === 0) return l.t('assess.dormantNoVideos')
   const days = Math.floor((a.asOf - a.lastUploadAt) / DAY)
   if (days / MONTH_DAYS < DORMANT_MONTHS) return null
-  return `마지막 업로드가 ${relativeKo(a.lastUploadAt, a.asOf)}인 채널`
+  return l.t('assess.dormantLastUpload', { ago: l.relative(a.lastUploadAt, a.asOf) })
 }

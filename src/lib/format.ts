@@ -1,24 +1,9 @@
-/** Korean display formatting helpers. Pure; no locale-dependent Intl number output. */
-
-const DAY = 86_400_000
-export const MONTH_DAYS = 30.44
-
 /**
- * Relative time in Korean, measured from `from` back to `now` (the reference time, i.e. the
- * latest watch in history — not the wall clock).
- *
- * <1 day → "오늘", 1 → "어제", 2–6 → "N일 전", 7–29 → "N주 전", 30–364 → "N개월 전",
- * 365+ → "N년 전". A `from` after `now` counts as "오늘".
+ * Locale-independent display helpers. Pure; no Intl number output. Words and units that change
+ * with the language (relative time, durations, months) live in `i18n/core.ts`.
  */
-export function relativeKo(from: number, now: number): string {
-  const days = Math.floor((now - from) / DAY)
-  if (days < 1) return '오늘'
-  if (days === 1) return '어제'
-  if (days < 7) return `${days}일 전`
-  if (days < 30) return `${Math.floor(days / 7)}주 전`
-  if (days < 365) return `${Math.max(1, Math.floor(days / MONTH_DAYS))}개월 전`
-  return `${Math.floor(days / 365)}년 전`
-}
+
+export const MONTH_DAYS = 30.44
 
 /**
  * Large counts the way YouTube shows them in Korean: 987 → "987", 1234 → "1.2천",
@@ -95,27 +80,4 @@ export function hueOf(id: string): number {
     h = Math.imul(h, 0x01000193)
   }
   return (h >>> 0) % 360
-}
-
-/** Duration in Korean: 45000 → "12시간 30분", 2700 → "45분", 30 → "1분 미만", 0 → "0분". */
-export function formatDuration(sec: number): string {
-  if (!Number.isFinite(sec) || sec <= 0) return '0분'
-  if (sec < 60) return '1분 미만'
-  const totalMin = Math.round(sec / 60)
-  const h = Math.floor(totalMin / 60)
-  const m = totalMin % 60
-  if (h === 0) return `${m}분`
-  return m === 0 ? `${h}시간` : `${h}시간 ${m}분`
-}
-
-/** Narrow duration for small tiles: 600 → "10분", 6000 → "1.7시간", 260000 → "72시간". */
-export function shortDuration(sec: number): string {
-  if (!Number.isFinite(sec) || sec <= 0) return '0분'
-  const min = Math.round(sec / 60)
-  if (min < 1) return '1분 미만'
-  if (min < 60) return `${min}분`
-  const h = sec / 3600
-  return h < 10
-    ? `${(Math.round(h * 10) / 10).toFixed(1).replace(/\.0$/, '')}시간`
-    : `${count(h)}시간`
 }

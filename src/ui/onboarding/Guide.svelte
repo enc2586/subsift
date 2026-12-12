@@ -22,15 +22,17 @@
   import Icon from '../Icon.svelte'
   import GuideArt from './GuideArt.svelte'
   import { reducedMotion } from './motion.svelte'
+  import { boldParts, l, t } from '../../lib/i18n.svelte'
+  import type { PlainKey } from '../../lib/i18n.svelte'
 
   let { onback, onupload }: { onback: () => void; onupload: () => void } = $props()
 
-  const TITLES: Record<GuideStep, string> = {
-    open: 'Google 테이크아웃 열기',
-    choose: '구독정보와 기록만 고르기',
-    format: '기록 형식 고르기',
-    create: '내보내기 만들기',
-    email: '메일이 오면 파일 받기',
+  const TITLES: Record<GuideStep, PlainKey> = {
+    open: 'guide.openTitle',
+    choose: 'guide.chooseTitle',
+    format: 'guide.formatTitle',
+    create: 'guide.createTitle',
+    email: 'guide.emailTitle',
   }
 
   let progress = loadProgress()
@@ -202,8 +204,6 @@
     }
   })
 
-  const homeTip = deviceHomeScreenTip()
-
   const last = $derived(index === LAST_STEP)
 </script>
 
@@ -211,19 +211,19 @@
   <div class="top">
     <button class="back" type="button" onclick={onback}>
       <Icon name="chevron-left" />
-      처음으로
+      {t('guide.home')}
     </button>
-    <button class="skip" type="button" onclick={onupload}>파일이 이미 있어요</button>
+    <button class="skip" type="button" onclick={onupload}>{t('guide.haveFile')}</button>
   </div>
 
   <div
     class="steps"
     role="progressbar"
-    aria-label="가이드 진행"
+    aria-label={t('guide.progress')}
     aria-valuemin={1}
     aria-valuemax={GUIDE_STEPS.length}
     aria-valuenow={index + 1}
-    aria-valuetext="{GUIDE_STEPS.length}단계 중 {index + 1}단계"
+    aria-valuetext={t('guide.progressText', { total: GUIDE_STEPS.length, n: index + 1 })}
   >
     {#each GUIDE_STEPS as s, i (s)}
       <span class:done={i <= index}></span>
@@ -233,8 +233,8 @@
   <div
     class="viewport"
     role="group"
-    aria-roledescription="슬라이드"
-    aria-label="가이드 단계"
+    aria-roledescription={t('guide.slide')}
+    aria-label={t('guide.steps')}
     class:dragging
     {@attach measure}
     {onpointerdown}
@@ -249,8 +249,8 @@
         {@const current = i === index}
         <section
           class="page"
-          aria-roledescription="단계"
-          aria-label="{i + 1}단계: {TITLES[s]}"
+          aria-roledescription={t('guide.stepRole')}
+          aria-label={t('guide.stepLabel', { n: i + 1, title: t(TITLES[s]) })}
           inert={!current}
         >
           {#key current && reducedMotion.current ? fadeKey : 0}
@@ -258,51 +258,34 @@
               <GuideArt step={s} playing={current && !reducedMotion.current} />
               <div class="text">
                 <p class="eyebrow">
-                  <span>{i + 1}단계</span>
-                  {#if s === 'format'}<span class="muted optional">건너뛰어도 돼요</span>{/if}
+                  <span>{t('guide.step', { n: i + 1 })}</span>
+                  {#if s === 'format'}<span class="muted optional">{t('guide.optional')}</span>{/if}
                 </p>
-                <h1>{TITLES[s]}</h1>
+                <h1>{t(TITLES[s])}</h1>
                 {#if s === 'open'}
-                  <p>
-                    구독한 채널이 있는 Google 계정으로 로그인하세요. 아래 버튼을 누르면 YouTube만
-                    골라 둔 화면이 바로 열려요.
-                  </p>
+                  <p>{t('guide.openBody')}</p>
                   <a
                     class="btn btn-primary btn-block"
                     href={TAKEOUT_URL}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    테이크아웃 열기
+                    {t('guide.openButton')}
                     <Icon name="external" size={18} />
                   </a>
-                  <p class="muted small">
-                    새 탭에서 열려요. 이 탭은 그대로 두고 오가며 따라 하세요.
-                  </p>
+                  <p class="muted small">{t('guide.openNote')}</p>
                 {:else if s === 'choose'}
-                  <p>
-                    ‘모든 YouTube 데이터 포함됨’을 누르고 ‘모두 선택 해제’를 누른 다음,
-                    <b>구독정보</b>와 <b>기록</b>만 체크하고 ‘확인’을 누르세요.
-                  </p>
-                  <p class="muted small">동영상을 빼면 파일이 몇 MB로 작아져요.</p>
+                  <p>{@render rich('guide.chooseBody')}</p>
+                  <p class="muted small">{t('guide.chooseNote')}</p>
                 {:else if s === 'format'}
-                  <p>
-                    ‘여러 형식’에서 ‘기록’을 <b>JSON</b>으로 바꿀 수 있어요. 기본값인 HTML도 잘
-                    읽으니 그냥 넘어가도 괜찮아요.
-                  </p>
+                  <p>{@render rich('guide.formatBody')}</p>
                 {:else if s === 'create'}
-                  <p>
-                    아래 ‘다음 단계’를 누르세요. ‘한 번 내보내기’와 파일 형식 <b>.zip</b>은 그대로
-                    두고 ‘내보내기 생성’을 누르면 끝이에요.
-                  </p>
+                  <p>{@render rich('guide.createBody')}</p>
                 {:else}
-                  <p>
-                    파일이 준비되면 Google이 메일을 보내요. 보통 몇 분 안에 오지만 몇 시간 걸리기도
-                    해요. 메일의 ‘파일 다운로드’를 누르면 휴대폰 다운로드 폴더에 저장돼요.
-                  </p>
+                  <p>{t('guide.emailBody')}</p>
                   <p class="muted small">
-                    기다리는 동안 이 화면을 닫아도 돼요. 다시 열면 여기서 이어져요.
-                    {homeTip}
+                    {t('guide.emailNote')}
+                    {deviceHomeScreenTip(l())}
                   </p>
                 {/if}
               </div>
@@ -313,18 +296,20 @@
     </div>
   </div>
 
-  <nav class="nav material" aria-label="가이드 이동">
+  <nav class="nav material" aria-label={t('guide.nav')}>
     <button
       class="btn btn-icon"
       type="button"
-      aria-label="이전 단계"
+      aria-label={t('guide.prev')}
       disabled={index === 0}
       onclick={() => goTo(index - 1)}
     >
       <Icon name="arrow-left" />
     </button>
     {#if last}
-      <button class="btn btn-primary grow" type="button" onclick={onupload}> 파일 받았어요 </button>
+      <button class="btn btn-primary grow" type="button" onclick={onupload}>
+        {t('guide.gotFile')}
+      </button>
     {:else}
       <button
         class="btn grow"
@@ -332,12 +317,18 @@
         type="button"
         onclick={() => goTo(index + 1)}
       >
-        다음
+        {t('common.next')}
         <Icon name="arrow-right" size={18} />
       </button>
     {/if}
   </nav>
 </main>
+
+{#snippet rich(key: PlainKey)}
+  {#each boldParts(t(key)) as part, i (i)}{#if part.bold}<b>
+        {part.text}
+      </b>{:else}{part.text}{/if}{/each}
+{/snippet}
 
 <style>
   .guide {

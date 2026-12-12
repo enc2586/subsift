@@ -13,6 +13,8 @@
   import { clearTheme, getTheme, setTheme } from '../lib/theme'
   import { clearBreakSession } from '../lib/break-session'
   import type { Theme } from '../lib/theme'
+  import { getLocalePref, LOCALE_NAMES, LOCALES, setLocalePref, t, tm } from '../lib/i18n.svelte'
+  import type { LocalePref, PlainKey } from '../lib/i18n.svelte'
   import Header from './Header.svelte'
   import Toast from './Toast.svelte'
 
@@ -32,27 +34,30 @@
     onkeychange?: () => void
   } = $props()
 
-  const SORTS: [SortMode, string][] = [
-    ['suggestion', '구독 취소 가능성 순'],
-    ['name', '이름순'],
-    ['most', '시청 많은 순'],
-    ['random', '랜덤'],
+  const SORTS: [SortMode, PlainKey][] = [
+    ['suggestion', 'settings.sortSuggestion'],
+    ['name', 'settings.sortName'],
+    ['most', 'settings.sortMost'],
+    ['random', 'settings.sortRandom'],
   ]
 
-  const BREAKS: [number, string][] = [
-    [0, '끄기'],
-    [25, '25장마다'],
-    [50, '50장마다'],
-    [100, '100장마다'],
-  ]
+  const BREAKS = [0, 25, 50, 100]
 
-  const THEMES: [Theme, string][] = [
-    ['system', '기기 설정에 맞춤'],
-    ['light', '라이트'],
-    ['dark', '다크'],
+  const THEMES: [Theme, PlainKey][] = [
+    ['system', 'settings.themeSystem'],
+    ['light', 'settings.themeLight'],
+    ['dark', 'settings.themeDark'],
   ]
 
   let theme = $state<Theme>(getTheme())
+  let localePref = $state<LocalePref>(getLocalePref())
+  async function changeLocale() {
+    try {
+      await setLocalePref(localePref)
+    } catch {
+      toast = t('settings.saveFailed')
+    }
+  }
   let loaded = $state(false)
   let sortMode = $state<SortMode>('suggestion')
   let includeMusic = $state(false)
@@ -84,7 +89,7 @@
       await installUpdate()
     } catch {
       updateBusy = null
-      toast = '업데이트하지 못했어요'
+      toast = t('settings.updateFailed')
     }
   }
 
@@ -114,20 +119,20 @@
     Math.min(hi, Math.max(lo, Number.isFinite(v) ? Math.round(v) : lo))
 
   async function saveThresholds() {
-    const t: Thresholds = {
+    const next: Thresholds = {
       staleDays: clamp(staleDays, 30, 3650),
       rareMax: clamp(rareMax, 1, 50),
       frequent90d: clamp(frequent90d, 1, 200),
       frequentTopRatio: clamp(topPercent, 1, 100) / 100,
     }
-    fill(t)
+    fill(next)
     try {
       const s = await getSettings()
-      await putSettings({ ...s, thresholds: t })
-      await deck.applyThresholds(t)
-      toast = '기준값을 저장했어요'
+      await putSettings({ ...s, thresholds: next })
+      await deck.applyThresholds(next)
+      toast = t('settings.thresholdsSaved')
     } catch {
-      toast = '저장하지 못했어요'
+      toast = t('settings.saveFailed')
     }
   }
 
@@ -145,17 +150,16 @@
     const shuffleSeed = newSeed()
     await putSettings({ ...s, sortMode: 'random', shuffleSeed })
     deck.resort('random', shuffleSeed)
-    toast = '카드 순서를 다시 섞었어요'
+    toast = t('settings.reshuffled')
   }
 
   async function changeBreak() {
     try {
       const s = await getSettings()
       await putSettings({ ...s, breakEvery })
-      toast =
-        breakEvery > 0 ? `${breakEvery}장마다 쉬어 가기를 알려 드려요` : '쉬어 가기 알림을 껐어요'
+      toast = breakEvery > 0 ? t('settings.breakOn', { n: breakEvery }) : t('settings.breakOff')
     } catch {
-      toast = '저장하지 못했어요'
+      toast = t('settings.saveFailed')
     }
   }
 
@@ -166,7 +170,7 @@
       const s = await getSettings()
       await putSettings({ ...s, haptics })
     } catch {
-      toast = '저장하지 못했어요'
+      toast = t('settings.saveFailed')
     }
   }
 
@@ -181,7 +185,7 @@
     keyBusy = true
     keyMsg = null
     const r = await validateApiKey(key)
-    keyMsg = r.ok ? { ok: true, text: '키가 정상적으로 동작해요' } : { ok: false, text: r.error }
+    keyMsg = r.ok ? { ok: true, text: t('settings.keyOk') } : { ok: false, text: r.error }
     keyBusy = false
   }
 
@@ -192,27 +196,28 @@
       await putSettings({ ...s, apiKey: key, oauthClientId: oauthClientId.trim() })
       apiKey = key
       oauthClientId = oauthClientId.trim()
-      toast = '연동 설정을 적용했어요'
+      toast = t('settings.integrationSaved')
       onkeychange?.()
     } catch {
-      toast = '저장하지 못했어요'
+      toast = t('settings.saveFailed')
     }
   }
 
   async function clearThumbs() {
     try {
       await channelInfo.clear()
-      toast = '썸네일 캐시를 지웠어요'
+      toast = t('settings.thumbsCleared')
       onkeychange?.()
     } catch {
-      toast = '지우지 못했어요'
+      toast = t('settings.clearFailed')
     }
   }
 
   async function wipe() {
-    if (!confirm('이 기기에 저장된 Subsift 데이터를 모두 삭제할까요? 되돌릴 수 없어요.')) return
+    if (!confirm(t('settings.wipeConfirm'))) return
     await clearAll()
     clearTheme()
+    await setLocalePref('auto').catch(() => undefined)
     clearBreakSession()
     clearProgress()
     oncleared()
@@ -220,18 +225,18 @@
 </script>
 
 <main class="screen">
-  <Header title="설정" back={onback} backLabel="돌아가기" />
+  <Header title={t('nav.settings')} back={onback} backLabel={t('settings.back')} />
 
   <form
     class="section"
     onsubmit={(e) => (e.preventDefault(), void saveThresholds())}
     aria-labelledby="h-thresholds"
   >
-    <h2 id="h-thresholds" class="section-title">제안 기준값</h2>
+    <h2 id="h-thresholds" class="section-title">{t('settings.thresholds')}</h2>
     <ul class="list">
       <li>
         <label>
-          <span>오래 안 봄: 마지막 시청 후 n일 초과</span>
+          <span>{t('settings.staleDays')}</span>
           <input
             type="number"
             inputmode="numeric"
@@ -244,7 +249,7 @@
       </li>
       <li>
         <label>
-          <span>뜸함: 지난 365일 n회 이하</span>
+          <span>{t('settings.rareMax')}</span>
           <input
             type="number"
             inputmode="numeric"
@@ -257,7 +262,7 @@
       </li>
       <li>
         <label>
-          <span>자주 봄: 지난 90일 n회 이상</span>
+          <span>{t('settings.frequent90d')}</span>
           <input
             type="number"
             inputmode="numeric"
@@ -270,7 +275,7 @@
       </li>
       <li>
         <label>
-          <span>자주 봄: 구독 중 상위 n%</span>
+          <span>{t('settings.topPercent')}</span>
           <input
             type="number"
             inputmode="numeric"
@@ -283,38 +288,53 @@
       </li>
     </ul>
     <div class="row">
-      <button class="btn btn-primary" type="submit" disabled={!loaded}>저장</button>
-      <button class="btn" type="button" onclick={() => fill(DEFAULT_THRESHOLDS)}>기본값으로</button>
+      <button class="btn btn-primary" type="submit" disabled={!loaded}>{t('settings.save')}</button>
+      <button class="btn" type="button" onclick={() => fill(DEFAULT_THRESHOLDS)}>
+        {t('settings.defaults')}
+      </button>
     </div>
   </form>
 
   <section class="section">
-    <h2 class="section-title">정렬</h2>
+    <h2 class="section-title">{t('settings.sorting')}</h2>
     <ul class="list">
       <li>
         <label>
-          <span>카드 순서</span>
+          <span>{t('settings.cardOrder')}</span>
           <select bind:value={sortMode} onchange={changeSort} disabled={!loaded}>
-            {#each SORTS as [v, l] (v)}<option value={v}>{l}</option>{/each}
+            {#each SORTS as [v, k] (v)}<option value={v}>{t(k)}</option>{/each}
           </select>
         </label>
       </li>
       {#if sortMode === 'random'}
         <li>
-          <button class="row-action" type="button" onclick={reshuffle}>다시 섞기</button>
+          <button class="row-action" type="button" onclick={reshuffle}>
+            {t('settings.reshuffle')}
+          </button>
         </li>
       {/if}
     </ul>
   </section>
 
   <section class="section">
-    <h2 class="section-title">화면</h2>
+    <h2 class="section-title">{t('settings.display')}</h2>
     <ul class="list">
       <li>
         <label>
-          <span>테마</span>
+          <span>{t('settings.theme')}</span>
           <select bind:value={theme} onchange={() => setTheme(theme)}>
-            {#each THEMES as [v, l] (v)}<option value={v}>{l}</option>{/each}
+            {#each THEMES as [v, k] (v)}<option value={v}>{t(k)}</option>{/each}
+          </select>
+        </label>
+      </li>
+      <li>
+        <label>
+          <span>{t('settings.language')}</span>
+          <select bind:value={localePref} onchange={changeLocale} data-testid="language">
+            <option value="auto">{t('settings.languageAuto')}</option>
+            {#each LOCALES as loc (loc)}<option value={loc} lang={loc}>
+                {LOCALE_NAMES[loc]}
+              </option>{/each}
           </select>
         </label>
       </li>
@@ -322,26 +342,28 @@
   </section>
 
   <section class="section">
-    <h2 class="section-title">쉬어 가기 알림</h2>
+    <h2 class="section-title">{t('settings.breaks')}</h2>
     <ul class="list">
       <li>
         <label>
-          <span>카드 정리 중 알림</span>
+          <span>{t('settings.breakWhile')}</span>
           <select bind:value={breakEvery} onchange={changeBreak} disabled={!loaded}>
-            {#each BREAKS as [v, l] (v)}<option value={v}>{l}</option>{/each}
+            {#each BREAKS as v (v)}<option value={v}>
+                {v === 0 ? t('settings.breakNever') : t('settings.breakEvery', { n: v })}
+              </option>{/each}
           </select>
         </label>
       </li>
     </ul>
-    <p class="note">정한 장수를 정리했거나 20분이 지나면 알려 줘요.</p>
+    <p class="note">{t('settings.breakNote')}</p>
   </section>
 
   <section class="section">
-    <h2 class="section-title">진동</h2>
+    <h2 class="section-title">{t('settings.vibration')}</h2>
     <ul class="list">
       <li>
         <label>
-          <span>카드 넘길 때 진동</span>
+          <span>{t('settings.vibrateOnSwipe')}</span>
           <input
             class="switch"
             type="checkbox"
@@ -353,18 +375,15 @@
         </label>
       </li>
     </ul>
-    <p class="note">
-      카드를 끌어 결정 위치를 넘을 때와 되돌아올 때, 버튼·키로 정할 때 짧게 울려요. 켤 때도 한 번
-      울려요. 안 울리면 폰이 무음·방해 금지 모드인지 확인해 주세요. iPhone은 지원하지 않아요.
-    </p>
+    <p class="note">{t('settings.vibrationNote')}</p>
   </section>
 
   <section class="section">
-    <h2 class="section-title">불러오기</h2>
+    <h2 class="section-title">{t('settings.importing')}</h2>
     <ul class="list">
       <li>
         <label>
-          <span>YouTube Music 시청 기록 포함</span>
+          <span>{t('settings.includeMusic')}</span>
           <input
             class="switch"
             type="checkbox"
@@ -376,7 +395,7 @@
         </label>
       </li>
     </ul>
-    <p class="note">다음에 파일을 불러올 때 적용돼요.</p>
+    <p class="note">{t('settings.nextImport')}</p>
   </section>
 
   {#if !serverMode}
@@ -385,11 +404,11 @@
       onsubmit={(e) => (e.preventDefault(), void saveIntegration())}
       aria-labelledby="h-integration"
     >
-      <h2 id="h-integration" class="section-title">YouTube 연동 (선택)</h2>
+      <h2 id="h-integration" class="section-title">{t('settings.integration')}</h2>
       <ul class="list">
         <li class="stack">
           <label>
-            <span>API 키</span>
+            <span>{t('settings.apiKey')}</span>
             <span class="keyrow">
               <input
                 type={showKey ? 'text' : 'password'}
@@ -397,11 +416,11 @@
                 autocomplete="off"
                 spellcheck="false"
                 autocapitalize="off"
-                aria-label="API 키"
+                aria-label={t('settings.apiKey')}
                 disabled={!loaded}
               />
               <button class="btn btn-secondary" type="button" onclick={() => (showKey = !showKey)}>
-                {showKey ? '숨기기' : '보기'}
+                {showKey ? t('settings.hide') : t('settings.show')}
               </button>
             </span>
           </label>
@@ -411,12 +430,12 @@
             </p>
           {/if}
           {#if channelInfo.status}
-            <p class="err small" role="status">{channelInfo.status}</p>
+            <p class="err small" role="status">{tm(channelInfo.status)}</p>
           {/if}
         </li>
         <li>
           <label>
-            <span>OAuth 클라이언트 ID</span>
+            <span>{t('settings.clientId')}</span>
             <input
               class="wide"
               type="text"
@@ -424,43 +443,44 @@
               autocomplete="off"
               spellcheck="false"
               placeholder="…apps.googleusercontent.com"
-              aria-label="OAuth 클라이언트 ID"
+              aria-label={t('settings.clientId')}
               disabled={!loaded}
             />
           </label>
         </li>
       </ul>
       <p class="note">
-        API 키를 넣으면 채널 썸네일과 구독자 수가 보여요. 키는 이 브라우저에만 저장돼요. 만드는
-        방법은
+        {t('settings.integrationNote1')}
         <a
           href="https://github.com/enc2586/subsift#youtube-api-키-만들기-선택"
           target="_blank"
           rel="noopener noreferrer"
         >
           README
-        </a>를 보세요. OAuth 클라이언트 ID는 YouTube에서 바로 구독 취소할 때만 써요.
+        </a>{t('settings.integrationNote2')}
       </p>
       <div class="row">
-        <button class="btn btn-primary" type="submit" disabled={!loaded}>적용</button>
+        <button class="btn btn-primary" type="submit" disabled={!loaded}>
+          {t('settings.apply')}
+        </button>
         <button
           class="btn"
           type="button"
           onclick={checkKey}
           disabled={!loaded || keyBusy || !apiKey.trim()}
         >
-          {keyBusy ? '확인 중…' : '키 확인'}
+          {keyBusy ? t('settings.checking') : t('settings.checkKey')}
         </button>
-        <button class="btn" type="button" onclick={clearThumbs}>썸네일 캐시 지우기</button>
+        <button class="btn" type="button" onclick={clearThumbs}>{t('settings.clearThumbs')}</button>
       </div>
     </form>
   {/if}
 
   <section class="section">
-    <h2 class="section-title">앱 버전</h2>
+    <h2 class="section-title">{t('settings.version')}</h2>
     <ul class="list">
       <li>
-        <span>현재 버전</span>
+        <span>{t('settings.currentVersion')}</span>
         <span class="value" data-testid="build">{buildLabel(BUILD)}</span>
       </li>
       <li>
@@ -470,36 +490,34 @@
           disabled={updateBusy !== null}
         >
           {#if updateBusy === 'check'}
-            확인 중…
+            {t('settings.checking')}
           {:else if updateBusy === 'install'}
-            업데이트 중…
+            {t('settings.updating')}
           {:else if update?.kind === 'available'}
-            새 버전으로 업데이트
+            {t('settings.updateNow')}
           {:else}
-            업데이트 확인
+            {t('settings.checkUpdate')}
           {/if}
         </button>
       </li>
     </ul>
     <p class="note" role="status">
       {#if update?.kind === 'available'}
-        새 버전이 있어요 ({buildLabel(update.latest)}). 업데이트하면 앱이 다시 시작돼요. 저장된
-        데이터는 그대로예요.
+        {t('settings.updateAvailable', { version: buildLabel(update.latest) })}
       {:else if update?.kind === 'current'}
-        최신 버전이에요.
+        {t('settings.upToDate')}
       {:else if update?.kind === 'unknown'}
-        최신 버전을 확인하지 못했어요. 오프라인이거나 서버가 꺼져 있을 수 있어요. 지금 화면이 저장된
-        사본일 수도 있어요.
+        {t('settings.updateUnknown')}
       {/if}
     </p>
   </section>
 
   <section class="section">
-    <h2 class="section-title">개인정보</h2>
-    <p class="note">모든 데이터는 이 브라우저(IndexedDB)에만 저장되고 서버로 전송되지 않아요.</p>
+    <h2 class="section-title">{t('settings.privacy')}</h2>
+    <p class="note">{t('settings.privacyNote')}</p>
     <ul class="list">
       <li>
-        <button class="row-action danger" onclick={wipe}>이 기기의 Subsift 데이터 모두 삭제</button>
+        <button class="row-action danger" onclick={wipe}>{t('settings.wipe')}</button>
       </li>
     </ul>
   </section>

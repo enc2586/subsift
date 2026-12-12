@@ -4,6 +4,7 @@ import { Zip, ZipDeflate, strToU8, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { parseInputs, shouldKeep } from '../src/lib/parse-files'
 import type { InputSource, Progress } from '../src/lib/parse-files'
+import { KO as KO_I18N } from '../src/lib/i18n/core'
 
 const fx = (p: string) => new URL(`./fixtures/${p}`, import.meta.url)
 const have = (p: string) => existsSync(fx(p))
@@ -216,7 +217,7 @@ describe('fixtures', () => {
     expect(r.historyFormat).toBe('json')
     checkCounts(r, exp('ko'))
     expect(r.sources.history).toBe('시청 기록.json')
-    expect(r.notes.join(' ')).toMatch(/JSON만/)
+    expect(r.notes.map((n) => KO_I18N.text(n)).join(' ')).toMatch(/JSON만/)
   })
 
   it.skipIf(!haveKoHtml)('accepts loose HTML history', async () => {

@@ -2,12 +2,14 @@ import { SvelteMap } from 'svelte/reactivity'
 import { getDb } from './db'
 import type { ChannelInfo } from './db'
 import { ensureInfo } from './channel-info'
+import { msg } from './i18n/msg'
+import type { Msg } from './i18n/msg'
 
 /** Reactive cache of YouTube API channel info, mirrored in IndexedDB (`channelInfo`). */
 class ChannelInfoStore {
   readonly map = new SvelteMap<string, ChannelInfo>()
   /** Korean status line for Settings / Result; '' when all is well. */
-  status = $state('')
+  status = $state<Msg | string>('')
   running = $state(false)
   #loaded: Promise<void> | null = null
   #abort: AbortController | null = null
@@ -62,7 +64,7 @@ class ChannelInfoStore {
       })
       if (gen === this.#generation && r.error) this.status = r.error
     } catch {
-      if (gen === this.#generation) this.status = '썸네일을 저장하지 못했어요'
+      if (gen === this.#generation) this.status = msg('settings.thumbsSaveFailed')
     } finally {
       if (gen === this.#generation) this.running = false
     }
