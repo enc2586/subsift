@@ -102,7 +102,7 @@ describe('computeInsights', () => {
     })
   })
 
-  it('uses video durations for watch time and Shorts when known', () => {
+  it('counts Shorts and long-form separately, using durations for watch time', () => {
     const r = computeInsights(
       [ev(MON, 'A', 'short'), ev(MON + H, 'A', 'long'), ev(MON + 2 * H, 'B', 'unknown')],
       subs,
@@ -111,9 +111,9 @@ describe('computeInsights', () => {
     expect(r.durations).toEqual({
       coverage: 2 / 3,
       watchSec365d: 1230,
-      shortsShare: 0.5,
-      shortsShareByMonth: [0.5],
     })
+    expect(r.formats).toEqual({ all: { short: 1, long: 1 }, last365d: { short: 1, long: 1 } })
+    expect(r.formatsByMonth).toEqual([{ short: 1, long: 1 }])
     expect(computeInsights([ev(MON, 'A', 'x')], subs)!.durations).toBeUndefined()
   })
 

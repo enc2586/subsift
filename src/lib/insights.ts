@@ -2,8 +2,8 @@
  * "내 시청 통계": viewer-level statistics over the whole watch history (all channels, not only
  * subscribed ones). Pure: no DOM or IndexedDB, so it is tested in Node.
  */
-import { SHORTS_MAX_SECONDS } from './analysis'
-import type { WatchEvent } from './types'
+import { formatOf } from './format-split'
+import type { FormatCounts, WatchEvent } from './types'
 
 const DAY = 86_400_000
 const MIN = 60_000
@@ -61,6 +61,12 @@ export interface Insights {
   /** Watches of a video already watched before. */
   rewatches: number
   channels: number
+  /** Watches counted separately as Shorts and long-form (all history / last 365 days). */
+  formats: { all: FormatCounts; last365d: FormatCounts }
+  /** All watches in the last 365 days. */
+  watches365d: number
+  /** Same, per month, aligned with `monthly`. */
+  formatsByMonth: FormatCounts[]
   /** 0..1, watches from currently subscribed channels. */
   subscribedShare: number
 
@@ -110,10 +116,6 @@ export interface Insights {
     coverage: number
     /** Sum of lengths of watches with a known length in the last 365 days (an upper bound). */
     watchSec365d: number
-    /** 0..1, Shorts (≤ SHORTS_MAX_SECONDS) among watches with a known length. */
-    shortsShare: number
-    /** Per month, aligned with `monthly`: Shorts share among known lengths (null = none known). */
-    shortsShareByMonth: (number | null)[]
   }
 }
 
@@ -180,14 +182,14 @@ export function computeInsights(
     }
   }
   const monthChannels = months.map(() => new Set<string>())
-  const monthShorts = months.map(() => ({ known: 0, shorts: 0 }))
+  const formatsByMonth: FormatCounts[] = months.map(() => ({ short: 0, long: 0 }))
+  const formats = { all: { short: 0, long: 0 }, last365d: { short: 0, long: 0 } }
 
   const since365 = lastAt - 365 * DAY
   const since90 = lastAt - 90 * DAY
   const count365 = new Map<string, number>()
   let watches365 = 0
   let known = 0
-  let shorts = 0
   let watchSec365d = 0
 
   for (const e of sorted) {
@@ -222,13 +224,15 @@ export function computeInsights(
       const len = durations?.[e.videoId]
       if (typeof len === 'number') {
         known++
-        monthShorts[mi].known++
-        if (len <= SHORTS_MAX_SECONDS) {
-          shorts++
-          monthShorts[mi].shorts++
-        }
         if (e.watchedAt > since365) watchSec365d += len
       }
+    }
+
+    const format = formatOf(e, e.videoId ? durations?.[e.videoId] : undefined)
+    if (format !== 'unknown') {
+      formats.all[format]++
+      formatsByMonth[mi][format]++
+      if (e.watchedAt > since365) formats.last365d[format]++
     }
 
     if (e.watchedAt > since365) {
@@ -304,6 +308,9 @@ export function computeInsights(
     uniqueVideos: seenVideos.size,
     rewatches,
     channels: channelFirst.size,
+    formats,
+    watches365d: watches365,
+    formatsByMonth,
     subscribedShare: subscribedWatches / n,
     heatmap,
     byHour: Array.from({ length: 24 }, (_, h) => heatmap.reduce((s, row) => s + row[h], 0)),
@@ -331,8 +338,6 @@ export function computeInsights(
     result.durations = {
       coverage: known / n,
       watchSec365d,
-      shortsShare: shorts / known,
-      shortsShareByMonth: monthShorts.map((m) => (m.known ? m.shorts / m.known : null)),
     }
   }
   return result

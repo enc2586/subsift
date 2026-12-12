@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FormatSplit from './FormatSplit.svelte'
   import Icon from './Icon.svelte'
   import { onMount } from 'svelte'
   import { loadEvents } from '../lib/db'
@@ -151,12 +152,23 @@
           <b class="num tnum">약 {formatDuration(ins.durations.watchSec365d)}</b>
           <span class="sub">길이를 아는 {pct(ins.durations.coverage)}만, 영상 길이 합계</span>
         </div>
-        <div class="tile">
-          <span class="label">Shorts 비율</span>
-          <b class="num tnum">{pct(ins.durations.shortsShare)}</b>
-          <span class="sub">길이를 아는 영상 기준</span>
-        </div>
       {/if}
+    </section>
+
+    <section class="section">
+      <h2>숏폼 · 롱폼</h2>
+      <div class="panel">
+        <FormatSplit
+          rows={[
+            {
+              label: '최근 1년',
+              ...ins.formats.last365d,
+              total: ins.watches365d,
+            },
+            { label: '전체', ...ins.formats.all, total: ins.watches },
+          ]}
+        />
+      </div>
     </section>
 
     <section class="section">
@@ -231,7 +243,9 @@
               <thead>
                 <tr>
                   <th>월</th><th>시청</th><th>구독 채널</th><th>채널</th><th>새 채널</th>
-                  {#if ins.durations}<th>Shorts</th>{/if}
+                  {#if ins.formats.all.short + ins.formats.all.long > 0}<th>숏폼</th><th>
+                      롱폼
+                    </th>{/if}
                 </tr>
               </thead>
               <tbody>
@@ -242,12 +256,9 @@
                     <td>{pct(m.watches ? m.subscribedWatches / m.watches : 0)}</td>
                     <td>{count(m.channels)}</td>
                     <td>{count(m.newChannels)}</td>
-                    {#if ins.durations}
-                      <td>
-                        {ins.durations.shortsShareByMonth[i] === null
-                          ? '—'
-                          : pct(ins.durations.shortsShareByMonth[i] ?? 0)}
-                      </td>
+                    {#if ins.formats.all.short + ins.formats.all.long > 0}
+                      <td>{count(ins.formatsByMonth[i].short)}</td>
+                      <td>{count(ins.formatsByMonth[i].long)}</td>
                     {/if}
                   </tr>
                 {/each}

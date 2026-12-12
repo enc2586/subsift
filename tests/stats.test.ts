@@ -137,6 +137,7 @@ describe('computeStats', () => {
       rank365d: 2,
       monthly: m,
       shortsRatio: 0.4,
+      formats: { short: 2, long: 0, short365d: 1, long365d: 0 },
       recentVideos: [
         { videoId: 'vidA0000001', title: expect.any(String) as string, watchedAt: NOW },
         {
@@ -243,6 +244,7 @@ describe('computeStats', () => {
       rank365d: 5, // tied with D at 0
       monthly: zeros(),
       shortsRatio: 0,
+      formats: { short: 0, long: 0, short365d: 0, long365d: 0 },
       recentVideos: [],
       watches30d: 0,
       watchesPrev365d: 0,

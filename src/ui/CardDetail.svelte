@@ -277,12 +277,6 @@
         <dt>마지막 시청</dt>
         <dd>{date(s.lastWatchedAt)}{ago(s.lastWatchedAt)}</dd>
       </div>
-      {#if s.totalWatches > 0}
-        <div>
-          <dt>Shorts 비율</dt>
-          <dd>{pct(s.shortsRatio)}</dd>
-        </div>
-      {/if}
       {#if s.watchTimeSec !== undefined}
         <div>
           <dt>시청 시간 (전체)</dt>

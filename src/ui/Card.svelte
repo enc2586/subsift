@@ -28,6 +28,7 @@
   import type { Assessment } from '../lib/assess'
   import type { ChannelReport } from '../lib/types'
   import { clock, compactKo, count, hueOf, initial, relativeKo, shortDuration } from '../lib/format'
+  import { formatLean } from '../lib/format-split'
   import Sparkline from './Sparkline.svelte'
   import Timeline from './Timeline.svelte'
 
@@ -83,6 +84,16 @@
     ] as { key: string; label: string; value: string; sub?: string | null; tone: string }[]
   })
   const reasons = $derived(assessment ? cardReasons(assessment) : [])
+  /** Shorts vs long-form: the last year, else the whole history. Hidden when lengths are unknown. */
+  const split = $derived.by(() => {
+    const f = s.formats
+    if (!f) return null
+    const year = f.short365d + f.long365d > 0
+    const c = year ? { short: f.short365d, long: f.long365d } : { short: f.short, long: f.long }
+    const lean = formatLean(c)
+    return lean && { ...c, lean, period: year ? '최근 1년' : '전체' }
+  })
+  const LEAN_SHORT = { short: '숏폼 위주', long: '롱폼 위주', even: '반반' }
   /** One badge: the verdict when there is an assessment, else the suggestion. */
   const TONE: Record<string, string> = {
     keep: 'badge-keep',
@@ -168,6 +179,13 @@
       {/if}
     </div>
   </dl>
+
+  {#if split}
+    <p class="formats">
+      <b>{LEAN_SHORT[split.lean]}</b>
+      <span>{split.period} 숏폼 {count(split.short)}회 · 롱폼 {count(split.long)}회</span>
+    </p>
+  {/if}
 
   <div class="chart">
     {#if s.history && assessment}
@@ -369,6 +387,22 @@
     color: var(--muted);
   }
 
+  .formats {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.125rem 0.625rem;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .formats b {
+    font-weight: 650;
+  }
+  .formats span {
+    color: var(--muted);
+  }
+
   /* The chart takes the room the card has left (it is its own size container). */
   .chart {
     flex: 1 1 0;
@@ -474,6 +508,7 @@
     }
   }
   @container card (max-height: 300px) {
+    .formats,
     .why,
     .part {
       display: none;

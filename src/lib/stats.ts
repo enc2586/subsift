@@ -1,5 +1,5 @@
-import { SHORTS_MAX_SECONDS } from './analysis'
 import type { ChannelEnrichment } from './analysis'
+import { formatOf } from './format-split'
 import type {
   ChannelActivity,
   ChannelReport,
@@ -17,7 +17,7 @@ export const DAY = 86_400_000
  * Bump when ChannelStats gains fields: stored server imports with an older version are
  * re-imported automatically (decisions are kept).
  */
-export const STATS_VERSION = 3
+export const STATS_VERSION = 4
 
 export interface Thresholds {
   /** Last watch older than this many days → 'stale'. */
@@ -81,7 +81,7 @@ interface Acc {
   hist: number[]
   histSec: number[]
   known: number
-  knownShorts: number
+  formats: { short: number; long: number; short365d: number; long365d: number }
 }
 
 function monthKey(t: number, tzMs: number): number {
@@ -94,8 +94,7 @@ function pushRecent(list: RecentVideo[], e: WatchEvent, sec?: number | null): vo
   if (list.length === RECENT && e.watchedAt <= list[RECENT - 1].watchedAt) return
   let i = list.length
   while (i > 0 && list[i - 1].watchedAt < e.watchedAt) i--
-  // 0 is what the API reports for live streams, so it is not a short video.
-  const short = e.isShorts || (!!sec && sec <= SHORTS_MAX_SECONDS)
+  const short = formatOf(e, sec) === 'short'
   list.splice(i, 0, {
     videoId: e.videoId,
     title: e.title,
@@ -159,7 +158,7 @@ export function computeStats(
       hist: new Array<number>(histLen).fill(0),
       histSec: new Array<number>(histLen).fill(0),
       known: 0,
-      knownShorts: 0,
+      formats: { short: 0, long: 0, short365d: 0, long365d: 0 },
     })
   }
 
@@ -197,8 +196,12 @@ export function computeStats(
           a.wtPrev += d
         }
         if (hi >= 0 && hi < histLen) a.histSec[hi] += d
-        if (d <= SHORTS_MAX_SECONDS) a.knownShorts++
       }
+    }
+    const format = formatOf(e, e.videoId === null ? null : durations?.[e.videoId])
+    if (format !== 'unknown') {
+      a.formats[format]++
+      if (in365) a.formats[`${format}365d`]++
     }
     if (e.videoId !== null) a.videos.add(e.videoId)
     if (a.first === null || t < a.first) a.first = t
@@ -229,7 +232,13 @@ export function computeStats(
       share365d: totalWatches365d > 0 ? a.w365 / totalWatches365d : 0,
       rank365d: rankOf.get(a.w365) ?? subCount,
       monthly: a.monthly,
-      shortsRatio: a.known > 0 ? a.knownShorts / a.known : a.total > 0 ? a.shorts / a.total : 0,
+      shortsRatio:
+        a.known > 0
+          ? a.formats.short / (a.formats.short + a.formats.long)
+          : a.total > 0
+            ? a.shorts / a.total
+            : 0,
+      formats: a.formats,
       recentVideos: a.recent,
       watches30d: a.w30,
       watchesPrev365d: a.wPrev365,

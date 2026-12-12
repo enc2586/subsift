@@ -71,8 +71,8 @@ describe('computeStats with enrichment', () => {
     const r = stats()
     // A: known durations 600, 600, 100 -> 1 of 3 <= 180
     expect(by(r, 'A').stats.shortsRatio).toBeCloseTo(1 / 3)
-    // B: 181 s and 10 s -> 1 of 2
-    expect(by(r, 'B').stats.shortsRatio).toBe(0.5)
+    // B: a /shorts/ URL counts whatever its length, and 10 s is short -> 2 of 2
+    expect(by(r, 'B').stats.shortsRatio).toBe(1)
     expect(by(r, 'C').stats.durationCoverage).toBe(0)
     expect(by(r, 'C').stats.watchTimeSec).toBe(0)
 
@@ -82,6 +82,23 @@ describe('computeStats with enrichment', () => {
     })
     expect(by(none, 'B').stats.shortsRatio).toBe(0.5) // 1 of 2 isShorts
     expect(by(none, 'B').stats.durationCoverage).toBe(0)
+  })
+
+  it('counts Shorts and long-form watches separately', () => {
+    // A: 600 s twice in the year, 100 s before it; unknown and deleted videos are in neither.
+    expect(by(stats(), 'A').stats.formats).toEqual({
+      short: 1,
+      long: 2,
+      short365d: 0,
+      long365d: 2,
+    })
+    // Without lengths only a /shorts/ URL counts, and nothing is assumed to be long-form.
+    expect(by(computeStats(events, subs, { now: NOW }), 'B').stats.formats).toEqual({
+      short: 1,
+      long: 0,
+      short365d: 1,
+      long365d: 0,
+    })
   })
 
   it('leaves the optional fields absent without enrichment', () => {

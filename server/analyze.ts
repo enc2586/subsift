@@ -162,7 +162,11 @@ export async function parseFound(
   }
 }
 
-/** Subscribed channel ids and watched video ids of those channels, most watched channels first. */
+/**
+ * Subscribed channel ids, most watched first, and every watched video id: those of subscribed
+ * channels first (the deck needs them), then the rest, newest watch first (for the Shorts vs
+ * long-form counts over the whole history).
+ */
 export function enrichmentTargets(core: AnalysisCore): {
   channelIds: string[]
   videoIds: string[]
@@ -179,7 +183,10 @@ export function enrichmentTargets(core: AnalysisCore): {
       videos.set(e.videoId, rank(e.channelId))
   }
   const videoIds = [...videos.keys()].sort((a, b) => videos.get(b)! - videos.get(a)!)
-  return { channelIds, videoIds }
+  const others = core.events
+    .filter((e) => e.videoId !== null && !videos.has(e.videoId))
+    .sort((a, b) => b.watchedAt - a.watchedAt)
+  return { channelIds, videoIds: [...new Set([...videoIds, ...others.map((e) => e.videoId!)])] }
 }
 
 /** Core + cache → Analysis. `error` is the Korean message of the last enrichment run. */

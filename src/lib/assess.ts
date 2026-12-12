@@ -208,7 +208,7 @@ export function assess(
     }
   }
 
-  if (s.totalWatches >= 5 && s.shortsRatio >= 0.8) add(0, `시청의 ${pct(s.shortsRatio)}가 Shorts`)
+  if (s.totalWatches >= 5 && s.shortsRatio >= 0.8) add(0, `시청의 ${pct(s.shortsRatio)}가 숏폼`)
 
   const score = reasons.reduce((n, x) => n + x.points, 0)
   const verdict: Verdict = score >= VERDICT_CUT ? 'keep' : score <= -VERDICT_CUT ? 'unsub' : 'hold'
@@ -387,7 +387,7 @@ function highlightsOf(
   if (s.totalWatches >= 5 && s.shortsRatio >= 0.8) {
     add({
       key: 'shorts',
-      label: 'Shorts 비중',
+      label: '숏폼 비중',
       value: pct(s.shortsRatio),
       sub: '대부분 짧은 영상',
       tone: 'neutral',

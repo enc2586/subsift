@@ -11,6 +11,7 @@
   import { DAY } from '../lib/stats'
   import type { ChannelReport } from '../lib/types'
   import { count, formatDuration, pct, relativeKo, ymd } from '../lib/format'
+  import FormatSplit from './FormatSplit.svelte'
   import Timeline from './Timeline.svelte'
 
   interface Props {
@@ -85,6 +86,19 @@
     return assessment.reasons.filter((r) => !shown.has(r))
   })
   const a = $derived(report.activity)
+  const formatRows = $derived(
+    s.formats
+      ? [
+          {
+            label: '최근 1년',
+            short: s.formats.short365d,
+            long: s.formats.long365d,
+            total: s.watches365d,
+          },
+          { label: '전체', short: s.formats.short, long: s.formats.long, total: s.totalWatches },
+        ]
+      : [],
+  )
 </script>
 
 <div class="insight" class:compact>
@@ -158,6 +172,11 @@
       {/each}
     </tbody>
   </table>
+
+  {#if s.formats && s.totalWatches > 0}
+    <h3>숏폼 · 롱폼</h3>
+    <FormatSplit rows={formatRows} />
+  {/if}
 
   {#if s.history && assessment}
     {#if !compact}
@@ -246,12 +265,6 @@
         <div>
           <dt>본 날 (1년)</dt>
           <dd>{count(s.activeDays365d)}일</dd>
-        </div>
-      {/if}
-      {#if s.totalWatches > 0}
-        <div>
-          <dt>Shorts 비율</dt>
-          <dd>{pct(s.shortsRatio)}</dd>
         </div>
       {/if}
       {#if a}

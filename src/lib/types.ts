@@ -51,6 +51,12 @@ export interface RecentVideo {
   short?: true
 }
 
+/** Watch counts by video format. Watches of unknown length are in neither. */
+export interface FormatCounts {
+  short: number
+  long: number
+}
+
 export interface ChannelStats {
   totalWatches: number
   watches90d: number
@@ -69,6 +75,11 @@ export interface ChannelStats {
    * at most SHORTS_MAX_SECONDS long, among watches with a known duration. Otherwise: `/shorts/` URLs.
    */
   shortsRatio: number
+  /**
+   * Added in stats version 4: watches counted separately as Shorts and long-form, over the whole
+   * history and the last 365 days (see formatOf).
+   */
+  formats?: FormatCounts & { short365d: number; long365d: number }
   /** Up to 5, newest first. */
   recentVideos: RecentVideo[]
   /**
