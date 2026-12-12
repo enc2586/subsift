@@ -26,12 +26,18 @@
     onback,
     oncontinue,
     onsettings,
+    bulkUnsubscribe = true,
   }: {
     deck: DeckState
     now: number
     onback: () => void
     oncontinue: () => void
     onsettings: () => void
+    /**
+     * Hosted app: bulk unsubscribe needs the operator's OAuth client. Without one the panel is
+     * hidden (a regular user cannot create a GCP project) and the manual steps are shown instead.
+     */
+    bulkUnsubscribe?: boolean
   } = $props()
 
   const c = $derived(deck.counts)
@@ -203,7 +209,17 @@
     </div>
   </section>
 
-  <UnsubscribePanel {deck} />
+  {#if bulkUnsubscribe}
+    <UnsubscribePanel {deck} />
+  {:else if !empty}
+    <section class="section">
+      <h2 class="section-title">YouTube에서 구독 취소하는 법</h2>
+      <ol class="steps muted">
+        <li>목록에서 "채널 열기"를 누르면 YouTube 앱이나 새 탭에서 채널이 열려요.</li>
+        <li>"구독중"을 누르고 "구독 취소"를 고른 다음 이 화면으로 돌아오세요.</li>
+      </ol>
+    </section>
+  {/if}
 
   <section class="section">
     <h2 class="section-title">결정 백업</h2>
@@ -251,6 +267,12 @@
 <Toast message={toast} onclear={() => (toast = '')} />
 
 <style>
+  .steps {
+    margin: 0;
+    padding: 0 0.25rem 0 1.5rem;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+  }
   .section p,
   .confirm p {
     margin: 0;
