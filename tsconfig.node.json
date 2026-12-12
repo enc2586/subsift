@@ -25,6 +25,7 @@
     "playwright.config.ts",
     "e2e/**/*.ts",
     "scripts/**/*.ts",
+    "server/**/*.ts",
     "tests/**/*.ts"
   ]
 }

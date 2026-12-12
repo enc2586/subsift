@@ -1,14 +1,20 @@
 # Subsift 명세서
 
-Dec 11, 2026
+Dec 11, 2026 (Dec 12 개정: 로컬 분석 서버와 상세 분석 추가)
 
 ## 개요
 
-Subsift는 내 유튜브 시청 기록(watch history)으로 구독 채널마다 통계를 내고, 카드를 한 장씩 스와이프해서 keep / unsubscribe를 고르는 개인용 웹앱이다. 모든 데이터는 브라우저 안에서만 처리하고, 실제 구독 취소는 맨 마지막에 사용자가 직접 승인할 때만 한다.
+Subsift는 내 유튜브 시청 기록(watch history)으로 구독 채널마다 통계를 내고, 카드를 한 장씩 스와이프해서 keep / unsubscribe를 고르는 개인용 웹앱이다. 모든 데이터는 **내 기기 안**(내 Mac의 로컬 분석 서버와 브라우저)에서만 처리하고, 실제 구독 취소는 맨 마지막에 사용자가 직접 승인할 때만 한다.
+
+두 가지 방식으로 쓸 수 있다.
+
+- **서버 모드(기본):** Takeout 파일을 Mac의 `private/inbox/` 폴더에 넣으면 로컬 서버가 분석하고, YouTube Data API로 영상 길이·채널 활동을 받아 상세 분석을 만든다. 태블릿 브라우저는 결과를 받아 카드로 보여준다.
+- **정적 모드:** 서버 없이 빌드 결과물만 올리고, 브라우저에 Takeout 파일을 끌어 놓는다. 상세 분석(영상 길이·채널 활동)은 없다.
 
 ### 목표 (Goals)
 
 - Google Takeout 파일만으로 구독 채널별 시청 통계를 계산한다.
+- Takeout을 폴더에 넣어 두면 자동으로 분석하고, API 키가 있으면 영상 길이와 채널 활동으로 더 자세히 분석한다.
 - Slack unreads처럼 카드 한 장에 채널명, 썸네일, 내 통계를 보여주고 스와이프로 결정한다.
 - 결정은 기기에 저장되어, 중간에 닫아도 이어서 할 수 있다.
 - 마지막에 unsubscribe 목록을 (a) 링크 목록으로 내보내거나 (b) 본인 OAuth로 일괄 취소한다.
@@ -16,8 +22,8 @@ Subsift는 내 유튜브 시청 기록(watch history)으로 구독 채널마다 
 
 ### 비목표 (Non-goals)
 
-- 여러 사용자용 서비스, 회원가입, 서버 DB.
-- 시청 기록을 서버로 보내는 분석, 외부 분석 도구(analytics), 광고.
+- 여러 사용자용 서비스, 회원가입, 인터넷에 공개되는 서버.
+- 시청 기록을 외부(내 기기가 아닌 곳)로 보내는 분석, 외부 분석 도구(analytics), 광고.
 - 추천 알고리즘이나 새 채널 추천.
 - 구독 추가, 재생목록 관리, 댓글 등 구독 정리 외의 YouTube 기능.
 - 유튜브 페이지를 자동으로 클릭하는 확장 프로그램이나 스크래핑.
@@ -57,15 +63,37 @@ Takeout에서 "YouTube 및 YouTube Music"만 고른다. 기록(history) 형식�
 - 광고 항목(`세부정보`)은 한 건도 없었다. 광고 판별은 영어·한국어 문구를 느슨하게 맞추는 수준으로 둔다.
 - 채널 링크가 없는 시청(삭제·비공개 영상)이 전체의 10% 정도였다.
 
+### Takeout에 들어 있는 것 (실제 한국어 계정 내보내기, 2026-12)
+
+"YouTube 및 YouTube Music"을 모든 항목 포함으로 내보냈을 때의 구성이다. 앱이 쓰는 것은 굵게 표시한 두 파일뿐이고, 나머지는 읽지 않는다(동영상은 스트리밍 중 건너뛴다).
+
+| 폴더/파일 | 내용 | 열(머리글) | 앱 |
+| --- | --- | --- | --- |
+| **`시청 기록/시청 기록.html`** | 시청·조회 1건 = `outer-cell` 1개. 제목 링크(`watch?v=`), 채널 링크(`/channel/UC…`), 시각, "제품: YouTube / YouTube Music" | — | 사용 |
+| **`구독정보/구독정보.csv`** | 구독 채널 1개 = 1행 | 채널 ID, 채널 URL, 채널 제목 | 사용 |
+| `재생목록/재생목록.csv` | 내 재생목록 목록 | 재생목록 ID, 제목·설명, 공개 상태, 생성·수정 시각 등 | — |
+| `재생목록/<재생목록 제목>.csv` | 재생목록마다 담긴 영상 | 동영상 ID, 추가 시각 | — |
+| `댓글/댓글.csv` | 내가 쓴 댓글 | 댓글 ID, 채널 ID, 동영상 ID, 댓글 텍스트, 작성 시각 | — |
+| `실시간 채팅/실시간 채팅.csv` | 내가 쓴 실시간 채팅 | 채널 ID, 동영상 ID, 채팅 텍스트, 시각 | — |
+| `동영상/…mp4`, `동영상 메타데이터/*.csv` | 내가 올린 영상 파일과 메타데이터(길이, 위치 등) | — | — (수 GB, 건너뜀) |
+| `채널/*.csv` | 내 채널 설정(제목, URL, 이미지, 기본값) | — | — |
+| `music (library and uploads)/music library songs.csv` | YouTube Music 보관함 노래 | 동영상 ID, 노래·앨범·아티스트 | — |
+
+시청 기록에 **없는** 것: 실제로 몇 초를 봤는지(시청 시간), 영상 길이, 구독한 날짜, 좋아요, 검색 기록(따로 고르지 않으면). 그래서 영상 길이는 API로 받고, "시청 시간"은 영상 길이 합계로 추정한다(상한값).
+
 ### YouTube Data API (선택)
 
 | 용도 | 호출 | 인증 | 비용 |
 | --- | --- | --- | --- |
-| 썸네일, 구독자 수, 최근 업로드일 | `channels.list` (`part=snippet,statistics,contentDetails`, `id`에 최대 50개) | API 키 | 요청당 1 unit |
+| 썸네일, 구독자 수, 영상 수, 채널 개설일 | `channels.list` (`part=snippet,statistics`, `id`에 최대 50개) | API 키 | 요청당 1 unit |
+| 채널 최근 업로드(마지막 업로드일, 최근 90·365일 업로드 수) | `playlistItems.list` (`playlistId`=업로드 재생목록 `UU…`, `maxResults=50`) | API 키 (서버) | 채널당 1 unit |
+| 영상 길이 | `videos.list` (`part=contentDetails`, `id`에 최대 50개) | API 키 (서버) | 요청당 1 unit |
 | 구독 ID 찾기 | `subscriptions.list` (`mine=true`, `maxResults=50`) | OAuth | 요청당 1 unit |
 | 구독 취소 | `subscriptions.delete` (`id`=구독 ID, 채널 ID 아님) | OAuth, `youtube` 범위 | 1건당 50 units |
 
-기본 할당량은 하루 10,000 units라서 취소는 하루 약 190건까지다 ([quota](https://developers.google.com/youtube/v3/determine_quota_cost)). API 키와 OAuth 클라이언트는 사용자의 GCP 프로젝트에서 만들고, 앱 설정 화면에 붙여 넣는다.
+기본 할당량은 하루 10,000 units라서 취소는 하루 약 190건까지다 ([quota](https://developers.google.com/youtube/v3/determine_quota_cost)). 상세 분석은 구독 채널의 영상만 받는다. 구독 500개, 그 채널들에서 본 영상 5만 개라면 약 10 + 500 + 1,000 = 1,510 units로 하루 안에 끝난다. 서버는 하루 사용량을 `dailyQuota`(기본 9,000) 아래로 지키고, 넘으면 다음 날(태평양 시간 기준) 이어서 받는다. 결과는 캐시해서 다시 받지 않는다(채널 정보는 7일마다 갱신).
+
+API 키와 OAuth 클라이언트는 사용자의 GCP 프로젝트에서 만든다. 서버 모드에서는 `private/config.json`에, 정적 모드에서는 앱 설정 화면에 넣는다.
 
 ## 채널별 통계 정의
 
@@ -82,7 +110,12 @@ Takeout에서 "YouTube 및 YouTube Music"만 고른다. 기록(history) 형식�
 | `share365d` | 최근 365일 전체 시청 중 이 채널 비율 | "내 시청의 2.1%" |
 | `rank365d` | 구독 채널 중 `watches365d` 순위 | "구독 중 7위" |
 | `monthly` | 최근 24개월 월별 시청 횟수 배열 | 스파크라인(sparkline) |
-| `shortsRatio` | 시청 중 Shorts 비율 | 50% 이상일 때만 표시 |
+| `shortsRatio` | 시청 중 Shorts 비율. 영상 길이를 알면 3분(180초) 이하 영상의 비율, 모르면 `/shorts/` 링크 비율 | 50% 이상일 때만 표시 |
+| `watchTimeSec` | (서버, API 키) 본 영상 길이의 합. 같은 영상을 다시 보면 다시 더한다. Takeout에 실제 시청 시간이 없으므로 **상한값** | "약 12시간 시청" |
+| `watchTime365dSec` | (서버, API 키) 최근 365일 기준 같은 값 | 상세 보기 |
+| `durationCoverage` | (서버, API 키) 시청 중 영상 길이를 아는 비율 (삭제·비공개 영상은 모름) | 상세 보기 "영상 길이 확인 87%" |
+| `activity.lastUploadAt` | (서버, API 키) 채널의 마지막 업로드 시각 (없으면 "업로드 없음") | "마지막 업로드 2년 전" |
+| `activity.uploads90d/365d` | (서버, API 키) 분석 시점 기준 최근 90·365일 업로드 수 (최신 50개 기준) | 상세 보기 |
 
 ### 제안 라벨 (suggestion)
 
@@ -92,23 +125,24 @@ Takeout에서 "YouTube 및 YouTube Music"만 고른다. 기록(history) 형식�
 2. **오래 안 봄:** `lastWatchedAt`이 365일보다 전 → 취소 제안.
 3. **뜸함:** `watches365d` 1\~2회 → 판단 보류.
 4. **자주 봄:** `watches90d ≥ 5` 또는 `rank365d` 상위 20% → keep 제안.
+5. **채널 활동 중단:** (서버, API 키) 채널의 마지막 업로드가 `staleDays`(365일)보다 전이거나 업로드가 없음 → 취소 제안. 3·4번이 아닌 경우(뜸함·보통)에만 붙고, 1·2·4번을 덮어쓰지 않는다.
 
 ### 카드 순서
 
-기본 순서는 취소 가능성이 높은 순서다: 본 적 없음 → 오래 안 봄 → 뜸함 → 자주 봄. 같은 그룹 안에서는 `lastWatchedAt`이 오래된 순서. 정렬은 설정에서 이름순, 시청 많은 순으로 바꿀 수 있다.
+기본 순서는 취소 가능성이 높은 순서다: 본 적 없음 → 오래 안 봄 → 채널 활동 중단 → 뜸함 → 보통 → 자주 봄. 같은 그룹 안에서는 `lastWatchedAt`이 오래된 순서. 정렬은 설정에서 이름순, 시청 많은 순으로 바꿀 수 있다.
 
 ## UI와 상호작용
 
 화면은 네 개다: 불러오기, 요약, 카드 덱, 정리 결과. 기준 기기는 갤럭시탭 S10 Ultra의 Chrome(가로·세로 모두)이고, 데스크톱에서도 키보드로 쓸 수 있어야 한다.
 
-1. **불러오기:** Takeout zip 또는 두 파일을 드래그·선택한다. "파일은 이 기기 밖으로 나가지 않습니다" 문구를 보여준다. 파싱 진행률과 결과(시청 n건, 구독 n개, 제외된 광고·Music n건)를 표시한다.
-2. **요약:** 제안 라벨별 채널 수, 시청 기록 기간(처음\~마지막 날짜), "시작하기" 버튼.
+1. **불러오기:** 서버 모드에서는 앱을 열면 서버의 분석 결과를 자동으로 불러온다. 아직 없으면 "`private/inbox` 폴더에 Takeout을 넣으면 자동으로 분석합니다" 안내와 서버의 진행률을 보여준다. 정적 모드(또는 "파일 직접 불러오기")에서는 Takeout zip 또는 두 파일을 드래그·선택하고 "파일은 이 기기 밖으로 나가지 않습니다" 문구를 보여준다. 파싱 진행률과 결과(시청 n건, 구독 n개, 제외된 광고·Music n건)를 표시한다.
+2. **요약:** 제안 라벨별 채널 수, 시청 기록 기간(처음\~마지막 날짜), "시작하기" 버튼. 서버 모드에서는 분석한 파일과 시각, 상세 분석 상태(완료 / 할당량 때문에 남은 영상·채널 수 / 오류)를 보여주고, 서버에 새 분석이 생기면 "새 분석 결과가 있습니다 · 불러오기" 배너를 띄운다(결정은 유지).
 3. **카드 덱:** 한 번에 카드 한 장.
-   - 카드 내용: 썸네일(없으면 채널명 첫 글자), 채널명, 제안 라벨, 통계 3줄(총 시청, 최근 90일, 마지막 시청), 24개월 스파크라인, 구독자 수(API 키가 있을 때).
+   - 카드 내용: 썸네일(없으면 채널명 첫 글자), 채널명, 제안 라벨, 통계 3줄(총 시청, 최근 90일, 마지막 시청), 24개월 스파크라인, 구독자 수(API 키가 있을 때). 상세 분석이 있으면 추정 시청 시간과 마지막 업로드도 보인다.
    - 오른쪽 스와이프 = keep, 왼쪽 = unsubscribe, 위 = 나중에(skip, 덱 끝으로).
    - 드래그 거리가 카드 너비의 30%를 넘으면 확정하고, 넘지 않으면 제자리로 돌아온다. 드래그 중 카드가 기울고 KEEP / UNSUB 도장이 비친다.
    - 버튼도 같이 둔다: ✕ 취소, ↺ 되돌리기, ✓ keep. 키보드는 ← → ↑, 되돌리기는 Z 또는 Backspace.
-   - 카드를 탭하면 상세: 최근 본 영상 5개(제목, 날짜), `uniqueVideos`, `share365d`, 채널 열기 링크(새 탭).
+   - 카드를 탭하면 상세: 최근 본 영상 5개(제목, 날짜), `uniqueVideos`, `share365d`, 채널 열기 링크(새 탭). 상세 분석이 있으면 시청 시간(전체·365일, 상한값이라는 설명), 영상 길이 확인 비율, 최근 90·365일 업로드 수, 영상 수.
    - 위쪽에 진행 막대("84 / 312")와 keep·unsub 개수.
 4. **정리 결과:** unsubscribe로 고른 목록(썸네일, 이름, 결정 취소 버튼).
    - "링크 목록 내보내기": 채널 URL 목록을 텍스트·CSV로 복사·다운로드.
@@ -119,7 +153,10 @@ Takeout에서 "YouTube 및 YouTube Music"만 고른다. 기록(history) 형식�
 
 ## 아키텍처
 
-서버 코드 없는 정적 웹앱(static SPA)이다. 빌드 결과물을 홈서버에 올리고 Tailscale로 접속하거나, Termux에서 `localhost`로 띄워 쓴다.
+브라우저 앱(static SPA)과, 선택적인 **로컬 분석 서버**(Node, 의존성 없음)로 이루어진다.
+
+- 서버 모드: 내 Mac에서 `npm run serve`가 `127.0.0.1:4180`에 앱(`dist/`)과 분석 API를 함께 띄우고, `tailscale serve`로 tailnet 안에서만 HTTPS로 연다. 태블릿은 그 주소로 접속한다.
+- 정적 모드: 빌드 결과물만 아무 정적 서버(nginx, `tailscale serve <폴더>`, Termux)에 올린다. 앱은 서버 API가 없으면 자동으로 정적 모드로 동작한다.
 
 ### 기술 선택
 
@@ -127,7 +164,8 @@ Takeout에서 "YouTube 및 YouTube Music"만 고른다. 기록(history) 형식�
 - zip 해제: `fflate`. 저장: IndexedDB (`idb` 또는 `idb-keyval`).
 - 스와이프: Pointer Events로 직접 구현한다 (제스처 라이브러리 없이).
 - OAuth: Google Identity Services의 token client(브라우저 전용, 액세스 토큰만). 리프레시 토큰은 받지 않는다.
-- 테스트: Vitest(파서·통계), Playwright(카드 스와이프 1개 시나리오).
+- 서버: Node 내장 모듈만 쓴다(`node:http`, `node:zlib`, `fs.watch`). TypeScript는 Node의 타입 스트리핑으로 바로 실행하고, 파서는 브라우저와 같은 `src/lib` 코드를 쓴다.
+- 테스트: Vitest(파서·통계·서버), Playwright(카드 스와이프, 서버 모드는 API를 흉내 내서).
 
 ### 데이터 흐름
 
@@ -137,6 +175,20 @@ Takeout에서 "YouTube 및 YouTube Music"만 고른다. 기록(history) 형식�
 4. API 키가 있으면 `channels.list`로 썸네일·구독자 수를 50개씩 받아 캐시한다.
 5. 카드 덱에서 결정이 생길 때마다 바로 저장한다.
 6. 실제 취소: OAuth 토큰 → `subscriptions.list`로 채널 ID → 구독 ID 매핑 → `subscriptions.delete`를 순서대로 호출하고, 결과를 큐에 기록한다.
+
+서버 모드의 흐름:
+
+1. `private/inbox/`에 Takeout(.zip/.tgz, 분할 파일 가능)을 넣는다. 서버가 폴더를 감시하다가 파일 크기가 더 이상 바뀌지 않으면 분석을 시작한다.
+2. 같은 파서로 시청 이벤트와 구독 목록을 만들고, 곧바로 `private/out/analysis.json.gz`로 저장한다(캐시된 상세 데이터 포함). 앱은 이때부터 쓸 수 있다.
+3. API 키가 있으면 `channels.list` → `playlistItems.list` → `videos.list` 순서로 상세 데이터를 받아 `private/cache/youtube.json`에 쌓고, 새 데이터가 생기면 분석 파일을 다시 쓴다(분석 `id`가 바뀜). 할당량이 다하면 멈추고 1시간마다 다시 시도한다.
+4. 앱은 `api/status`로 상태를 보고, `api/analysis`를 받아 브라우저에서 통계를 계산해 IndexedDB에 저장한다(결정은 브라우저에 남는다).
+
+| 서버 API (상대 경로) | 내용 |
+| --- | --- |
+| `GET api/status` | 상태(idle/analyzing/enriching/error), 진행률, 분석 id, 상세 분석 상태 |
+| `GET api/analysis` | 분석 결과 JSON(gzip). 타입은 `src/lib/analysis.ts` |
+| `GET api/config` | OAuth 클라이언트 ID와 API 키 유무. **API 키 자체는 보내지 않는다** |
+| `POST api/analyze` | 폴더를 다시 읽고 분석을 다시 실행 |
 
 ### IndexedDB 저장소
 
@@ -148,6 +200,15 @@ Takeout에서 "YouTube 및 YouTube Music"만 고른다. 기록(history) 형식�
 | `history` | 자동 증가 | 되돌리기용 결정 기록 |
 | `unsubQueue` | channelId | 구독 ID, 상태(`pending`/`done`/`failed`), 오류 메시지 |
 | `settings` | 고정 키 | API 키, OAuth 클라이언트 ID, 제안 기준값, Music 포함 여부 |
+
+### `private/` 폴더 (git 제외)
+
+| 경로 | 내용 |
+| --- | --- |
+| `private/inbox/` | Takeout 파일을 넣는 곳 |
+| `private/config.json` | API 키, OAuth 클라이언트 ID, 포트 등 (예시: `server/config.example.json`) |
+| `private/out/analysis.json.gz` | 분석 결과 |
+| `private/cache/youtube.json` | API 응답 캐시와 하루 할당량 사용량 |
 
 ### 폴더 구조 (제안)
 
@@ -169,7 +230,7 @@ OAuth의 JavaScript origin은 `http://localhost` 또는 HTTPS 주소여야 한�
 
 ## 개인정보 제약
 
-시청 기록은 어떤 경우에도 기기 밖으로 나가지 않는다. 앱이 외부로 보내는 요청은 Google API 호출뿐이고, 거기에도 채널 ID와 구독 ID만 담긴다.
+시청 기록은 어떤 경우에도 내 기기 밖으로 나가지 않는다. 내 기기란 내 Mac(로컬 분석 서버)과, 내 tailnet으로 그 서버에 접속하는 내 브라우저다. 앱과 서버가 외부로 보내는 요청은 Google API 호출뿐이고, 거기에도 채널 ID·영상 ID·구독 ID와 키만 담긴다.
 
 1. **외부 전송 금지:** 분석 도구, 에러 리포팅(Sentry 등), 폰트·아이콘 CDN을 쓰지 않는다. 모든 의존성은 번들에 포함한다.
 2. **CSP:** `connect-src`는 `'self'`, `https://www.googleapis.com`, `https://oauth2.googleapis.com`만 허용한다. `script-src`는 `'self'`와 GIS 스크립트(`https://accounts.google.com`)만 허용한다. 이미지는 `'self'`, `https://yt3.ggpht.com`, `https://*.googleusercontent.com`, `data:`.
@@ -177,8 +238,10 @@ OAuth의 JavaScript origin은 `http://localhost` 또는 HTTPS 주소여야 한�
 4. **토큰:** 액세스 토큰은 메모리에만 두고 IndexedDB·localStorage에 저장하지 않는다. 취소가 끝나면 `google.accounts.oauth2.revoke`로 철회한다.
 5. **확인 없는 쓰기 금지:** `subscriptions.delete`는 확인 대화상자에서 개수를 보여주고 사용자가 승인한 뒤에만 호출한다. 자동 실행이나 백그라운드 실행은 없다.
 6. **삭제 기능:** 설정에 "이 기기의 Subsift 데이터 모두 삭제" 버튼을 둔다 (IndexedDB 전체 삭제).
-7. **키 보관:** API 키와 클라이언트 ID는 사용자가 설정에 입력한다. 저장소나 빌드 결과물에 넣지 않는다.
+7. **키 보관:** 서버 모드에서는 `private/config.json`(git 제외)에, 정적 모드에서는 앱 설정(IndexedDB)에 넣는다. 저장소나 빌드 결과물에 넣지 않는다. 서버는 API 키를 브라우저로 보내지 않는다(OAuth 클라이언트 ID는 공개 값이라 보내서 설정에 미리 채운다).
 8. **테스트 데이터:** 저장소에는 가짜 Takeout 샘플만 둔다. 실제 시청 기록 파일은 `.gitignore`로 막는다.
+9. **로컬 서버:** `127.0.0.1`에만 바인드하고, 다른 기기에서는 `tailscale serve`(tailnet 전용, Funnel 금지)로만 연다. `Host` 헤더는 localhost·`*.ts.net`·설정한 이름만 허용하고(DNS 리바인딩 방어), CORS 헤더는 보내지 않으며, 다른 출처의 POST는 거부한다. 모든 응답에 같은 CSP를 붙인다.
+10. **로그:** 서버는 영상 제목·채널명·시각을 로그에 남기지 않는다. 개수, 크기, 할당량만 출력한다.
 
 ## 마일스톤
 
@@ -191,6 +254,7 @@ OAuth의 JavaScript origin은 `http://localhost` 또는 HTTPS 주소여야 한�
 5. **M4 썸네일:** 설정에 API 키 입력, `channels.list` 50개 단위 조회와 캐시, 키가 없으면 글자 아바타.
 6. **M5 OAuth 일괄 취소:** GIS token client, 구독 ID 매핑, 확인 대화상자, 순차 삭제와 재시도, 할당량 초과(`quotaExceeded`) 시 대기 후 다음 날 이어하기, 토큰 철회.
 7. **M6 마무리:** CSP 헤더, PWA(홈 화면 추가, 오프라인), README(Takeout 받는 법, GCP 키 만드는 법, 홈서버 배포).
+8. **M7 로컬 분석 서버와 상세 분석:** 폴더 감시와 자동 분석, `private/config.json`, 서버 API, 영상 길이·채널 활동 보강과 캐시·할당량 관리, 앱의 자동 불러오기·새 분석 배너, 시청 시간·채널 활동 표시와 "채널 활동 중단" 제안.
 
 ## 인수 조건
 
@@ -226,6 +290,16 @@ OAuth의 JavaScript origin은 `http://localhost` 또는 HTTPS 주소여야 한�
 - [ ] 파일을 불러와 덱을 끝까지 넘기는 동안 네트워크 요청이 같은 출처(self)와 googleapis.com 외에는 없다.
 - [ ] "데이터 모두 삭제" 후 IndexedDB가 비어 있다.
 - [ ] 저장소에 실제 시청 기록, API 키, 클라이언트 ID가 없다.
+
+### 로컬 분석 서버와 상세 분석 (M7)
+
+- [ ] Takeout을 `private/inbox/`에 넣으면 손대지 않아도 분석이 시작되고, 태블릿에서 앱을 열면 결과가 자동으로 보인다.
+- [ ] 서버 API가 없는 환경(정적 배포, 개발 서버)에서는 지금처럼 파일 끌어 놓기로 동작한다.
+- [ ] `api/config` 응답과 분석 파일에 API 키가 없다.
+- [ ] 허용하지 않은 `Host` 헤더는 403, 다른 출처의 POST는 거부된다.
+- [ ] 할당량을 넘으면 남은 영상·채널 수가 요약에 보이고, 다음 날 저절로 이어서 받는다. 이미 받은 데이터는 다시 요청하지 않는다.
+- [ ] 새 분석을 불러와도 내린 결정이 유지된다.
+- [ ] 시청 시간은 같은 영상을 다시 본 횟수만큼 더해지고, 상세 보기에서 상한값이라는 설명과 영상 길이 확인 비율이 보인다.
 
 ## 참고
 

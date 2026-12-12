@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import type { ChannelReport } from '../lib/types'
-  import { count, pct, relativeKo, ymd } from '../lib/format'
+  import { count, formatDuration, pct, relativeKo, ymd } from '../lib/format'
   import { SUGGESTION_LABEL } from './Card.svelte'
 
   interface Props {
@@ -15,6 +15,7 @@
   let dialog: HTMLDialogElement
   let closeBtn: HTMLButtonElement
   const s = $derived(report.stats)
+  const a = $derived(report.activity)
   const titleId = `detail-title-${Math.random().toString(36).slice(2, 8)}`
 
   onMount(() => {
@@ -99,7 +100,44 @@
           <dd>{pct(s.shortsRatio)}</dd>
         </div>
       {/if}
+      {#if s.watchTimeSec !== undefined}
+        <div>
+          <dt>시청 시간 (전체)</dt>
+          <dd>약 {formatDuration(s.watchTimeSec)}</dd>
+        </div>
+        <div>
+          <dt>시청 시간 (365일)</dt>
+          <dd>약 {formatDuration(s.watchTime365dSec ?? 0)}</dd>
+        </div>
+        <div>
+          <dt>영상 길이 확인</dt>
+          <dd>{pct(s.durationCoverage ?? 0)}</dd>
+        </div>
+      {/if}
+      {#if a}
+        <div>
+          <dt>마지막 업로드</dt>
+          <dd>
+            {a.lastUploadAt === null
+              ? '업로드 없음'
+              : `${ymd(a.lastUploadAt)} (${relativeKo(a.lastUploadAt, a.asOf)})`}
+          </dd>
+        </div>
+        <div>
+          <dt>업로드 (90일 / 365일)</dt>
+          <dd>{count(a.uploads90d)}개 / {count(a.uploads365d)}개</dd>
+        </div>
+        {#if a.videoCount !== undefined}
+          <div>
+            <dt>채널 영상 수</dt>
+            <dd>{count(a.videoCount)}개</dd>
+          </div>
+        {/if}
+      {/if}
     </dl>
+    {#if s.watchTimeSec !== undefined}
+      <p class="note">영상 길이 합계 기준이라 실제 시청 시간보다 길 수 있습니다.</p>
+    {/if}
 
     <h3>최근 본 영상</h3>
     {#if s.recentVideos.length === 0}
@@ -226,6 +264,11 @@
     grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
     gap: 0.5rem;
     margin: 0 0 1.25rem;
+  }
+  .note {
+    margin: -0.5rem 0 1.25rem;
+    color: var(--muted, GrayText);
+    font-size: 0.8125rem;
   }
   .grid > div {
     padding: 0.6rem 0.75rem;

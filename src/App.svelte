@@ -1,9 +1,16 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import type { ServerStatus } from './lib/analysis'
   import { channelInfo } from './lib/channel-info.svelte'
   import { getSettings, loadImport } from './lib/db'
   import type { ImportMeta } from './lib/db'
   import { DeckState } from './lib/deck.svelte'
+  import {
+    fetchAnalysis,
+    getServerConfig,
+    getServerStatus,
+    importAnalysis,
+  } from './lib/local-server'
   import Deck from './ui/Deck.svelte'
   import Import from './ui/Import.svelte'
   import Result from './ui/Result.svelte'
@@ -17,6 +24,77 @@
   let meta = $state.raw<ImportMeta | null>(null)
   let loadError = $state('')
   let apiKey = $state('')
+  let server = $state.raw<ServerStatus | null>(null)
+  let importing = $state(false)
+
+  /** Poll fast while the server is working or has nothing yet; slowly while only enrichment waits (quota). */
+  const pollMs = $derived.by(() => {
+    if (server === null) return 0
+    if (server.state === 'analyzing' || server.state === 'enriching' || server.analysis === null)
+      return 3_000
+    const e = server.analysis.enrichment
+    return e.enabled && !e.complete ? 60_000 : 0
+  })
+  const pollWanted = $derived(pollMs > 0)
+
+  /** Fetches the server's analysis into IndexedDB. Returns false (and sets loadError) on failure. */
+  async function importFromServer(): Promise<boolean> {
+    if (importing) return false
+    importing = true
+    try {
+      const [analysis, config, settings] = await Promise.all([
+        fetchAnalysis(),
+        getServerConfig(),
+        getSettings(),
+      ])
+      if (!analysis) throw new Error('서버에서 분석 결과를 받지 못했습니다')
+      await importAnalysis(analysis, settings, config)
+      await channelInfo.reload()
+      await loadKey()
+      await reload()
+      loadError = ''
+      return true
+    } catch (e) {
+      loadError = e instanceof Error ? e.message : String(e)
+      return false
+    } finally {
+      importing = false
+    }
+  }
+
+  async function autoImport() {
+    const prev = screen
+    if (await importFromServer()) {
+      go('summary')
+      kick()
+    } else if (prev === 'loading') {
+      screen = 'import'
+    }
+  }
+
+  async function loadNew() {
+    if (await importFromServer()) kick()
+  }
+
+  let polling = false
+  async function tick() {
+    if (polling) return
+    polling = true
+    try {
+      const s = await getServerStatus()
+      if (!s) return
+      server = s
+      if (!deck && s.analysis && !importing && screen === 'import') await autoImport()
+    } finally {
+      polling = false
+    }
+  }
+
+  $effect(() => {
+    if (!pollMs) return
+    const t = setInterval(() => void tick(), pollMs)
+    return () => clearInterval(t)
+  })
 
   /** Background thumbnail fetch: unsub list first (on Result), then undecided cards in deck order. */
   function kick() {
@@ -65,8 +143,15 @@
   onMount(() => {
     void (async () => {
       try {
-        const has = await reload()
-        await Promise.all([channelInfo.load(), loadKey()])
+        const [loaded, status] = await Promise.all([
+          reload(),
+          getServerStatus(),
+          channelInfo.load(),
+          loadKey(),
+        ]).then(([h, st]) => [h, st] as const)
+        server = status
+        let has = loaded
+        if (!has && status?.analysis) has = await importFromServer()
         const hash = location.hash.slice(1)
         // Always land on a valid screen: a deck needs data, otherwise import.
         const target: Screen = !has
@@ -85,6 +170,10 @@
       }
     })()
 
+    const onvisible = () => {
+      if (document.visibilityState === 'visible' && server && !pollWanted) void tick()
+    }
+    document.addEventListener('visibilitychange', onvisible)
     const onhash = () => {
       const h = location.hash.slice(1) as Screen
       if (screen === 'loading' || !HASHED.includes(h)) return
@@ -94,6 +183,7 @@
     window.addEventListener('hashchange', onhash)
     window.addEventListener('popstate', onhash)
     return () => {
+      document.removeEventListener('visibilitychange', onvisible)
       window.removeEventListener('hashchange', onhash)
       window.removeEventListener('popstate', onhash)
     }
@@ -114,11 +204,11 @@
   }
 </script>
 
-{#if screen === 'loading'}
-  <p class="boot muted">불러오는 중…</p>
+{#if screen === 'loading' || (importing && !deck)}
+  <p class="boot muted">{importing ? 'Mac의 분석 결과를 불러오는 중…' : '불러오는 중…'}</p>
 {:else if screen === 'import'}
   {#if loadError}<p class="boot err">저장된 데이터를 읽지 못했습니다: {loadError}</p>{/if}
-  <Import hasData={deck !== null} onimported={imported} oncancel={() => go('summary')} />
+  <Import hasData={deck !== null} {server} onimported={imported} oncancel={() => go('summary')} />
 {:else if screen === 'summary' && deck && meta}
   <Summary
     {deck}
@@ -127,13 +217,15 @@
     onreimport={() => go('import')}
     onresult={() => go('result')}
     onsettings={openSettings}
+    {server}
+    loadingNew={importing}
+    onloadnew={loadNew}
   />
 {:else if screen === 'deck' && deck && meta}
   <Deck
     {deck}
     now={meta.now}
-    apiKeyPresent={apiKey !== ''}
-    extra={(id) => (apiKey ? channelInfo.get(id) : undefined)}
+    extra={(id) => channelInfo.get(id)}
     onfinish={() => go('result')}
     onsettings={openSettings}
   />

@@ -74,3 +74,14 @@ export function hueOf(id: string): number {
   }
   return (h >>> 0) % 360
 }
+
+/** Duration in Korean: 45000 → "12시간 30분", 2700 → "45분", 30 → "1분 미만", 0 → "0분". */
+export function formatDuration(sec: number): string {
+  if (!Number.isFinite(sec) || sec <= 0) return '0분'
+  if (sec < 60) return '1분 미만'
+  const totalMin = Math.round(sec / 60)
+  const h = Math.floor(totalMin / 60)
+  const m = totalMin % 60
+  if (h === 0) return `${m}분`
+  return m === 0 ? `${h}시간` : `${h}시간 ${m}분`
+}

@@ -1,4 +1,7 @@
+import { SHORTS_MAX_SECONDS } from './analysis'
+import type { ChannelEnrichment } from './analysis'
 import type {
+  ChannelActivity,
   ChannelReport,
   ChannelStats,
   RecentVideo,
@@ -28,7 +31,16 @@ export const DEFAULT_THRESHOLDS: Thresholds = {
   frequentTopRatio: 0.2,
 }
 
+/** Server data that enriches the stats (see Analysis in analysis.ts). */
+export interface EnrichmentInput {
+  videoDurations: Record<string, number | null>
+  channels: Record<string, ChannelEnrichment>
+  /** Analysis.generatedAt: reference time of the channel activity. */
+  asOf: number
+}
+
 export interface StatsOptions {
+  enrichment?: EnrichmentInput
   thresholds?: Thresholds
   /** Minutes to add to UTC for month bucketing. App passes -new Date().getTimezoneOffset(). */
   tzOffsetMinutes?: number
@@ -50,6 +62,10 @@ interface Acc {
   last: number | null
   monthly: number[]
   recent: RecentVideo[]
+  wt: number
+  wt365: number
+  known: number
+  knownShorts: number
 }
 
 function monthKey(t: number, tzMs: number): number {
@@ -102,9 +118,14 @@ export function computeStats(
       last: null,
       monthly: new Array<number>(MONTHS).fill(0),
       recent: [],
+      wt: 0,
+      wt365: 0,
+      known: 0,
+      knownShorts: 0,
     })
   }
 
+  const durations = opts.enrichment?.videoDurations
   let totalWatches365d = 0
   for (const e of events) {
     const t = e.watchedAt
@@ -118,6 +139,15 @@ export function computeStats(
       if (t >= from90) a.w90++
     }
     if (e.isShorts) a.shorts++
+    if (durations && e.videoId !== null) {
+      const d = durations[e.videoId]
+      if (typeof d === 'number') {
+        a.known++
+        a.wt += d
+        if (in365) a.wt365 += d
+        if (d <= SHORTS_MAX_SECONDS) a.knownShorts++
+      }
+    }
     if (e.videoId !== null) a.videos.add(e.videoId)
     if (a.first === null || t < a.first) a.first = t
     if (a.last === null || t > a.last) a.last = t
@@ -147,19 +177,41 @@ export function computeStats(
       share365d: totalWatches365d > 0 ? a.w365 / totalWatches365d : 0,
       rank365d: rankOf.get(a.w365) ?? subCount,
       monthly: a.monthly,
-      shortsRatio: a.total > 0 ? a.shorts / a.total : 0,
+      shortsRatio: a.known > 0 ? a.knownShorts / a.known : a.total > 0 ? a.shorts / a.total : 0,
       recentVideos: a.recent,
     }
+    if (durations) {
+      stats.watchTimeSec = a.wt
+      stats.watchTime365dSec = a.wt365
+      stats.durationCoverage = a.total > 0 ? a.known / a.total : 0
+    }
+    const activity = activityOf(opts.enrichment?.channels[a.sub.channelId], opts.enrichment?.asOf)
     return {
       channelId: a.sub.channelId,
       title: a.sub.title,
       url: a.sub.url,
       stats,
-      suggestion: suggest(stats, subCount, now, thresholds),
+      suggestion: suggest(stats, subCount, now, thresholds, activity),
+      ...(activity ? { activity } : {}),
     }
   })
 
   return { channels, now, firstAt, totalWatches365d }
+}
+
+function activityOf(
+  e: ChannelEnrichment | undefined,
+  asOf: number | undefined,
+): ChannelActivity | undefined {
+  if (!e || !e.found || e.lastUploadAt === undefined || asOf === undefined) return undefined
+  return {
+    lastUploadAt: e.lastUploadAt,
+    uploads90d: e.uploads90d ?? 0,
+    uploads365d: e.uploads365d ?? 0,
+    ...(e.videoCount !== undefined ? { videoCount: e.videoCount } : {}),
+    ...(e.subscriberCount !== undefined ? { subscriberCount: e.subscriberCount } : {}),
+    asOf,
+  }
 }
 
 export function suggest(
@@ -167,7 +219,20 @@ export function suggest(
   subCount: number,
   now: number,
   t: Thresholds = DEFAULT_THRESHOLDS,
+  activity?: ChannelActivity,
 ): Suggestion {
+  const base = baseSuggestion(s, subCount, now, t)
+  if (
+    activity &&
+    (base === 'rare' || base === 'neutral') &&
+    (activity.lastUploadAt === null || activity.lastUploadAt < activity.asOf - t.staleDays * DAY)
+  ) {
+    return 'inactive'
+  }
+  return base
+}
+
+function baseSuggestion(s: ChannelStats, subCount: number, now: number, t: Thresholds): Suggestion {
   if (s.totalWatches === 0) return 'never'
   if (s.lastWatchedAt !== null && s.lastWatchedAt < now - t.staleDays * DAY) return 'stale'
   if (s.watches365d >= 1 && s.watches365d <= t.rareMax) return 'rare'
@@ -185,9 +250,10 @@ export type SortMode = 'suggestion' | 'name' | 'most'
 const GROUP_ORDER: Record<Suggestion, number> = {
   never: 0,
   stale: 1,
-  rare: 2,
-  neutral: 3,
-  frequent: 4,
+  inactive: 2,
+  rare: 3,
+  neutral: 4,
+  frequent: 5,
 }
 
 const byTitle = (a: ChannelReport, b: ChannelReport): number => a.title.localeCompare(b.title, 'ko')

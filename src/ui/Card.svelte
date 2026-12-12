@@ -4,6 +4,7 @@
   export const SUGGESTION_LABEL: Record<Suggestion, string> = {
     never: '본 적 없음',
     stale: '오래 안 봄',
+    inactive: '채널 활동 중단',
     rare: '뜸함',
     neutral: '보통',
     frequent: '자주 봄',
@@ -12,6 +13,7 @@
   export const SUGGESTION_HINT: Record<Suggestion, string> = {
     never: '취소 제안',
     stale: '취소 제안',
+    inactive: '취소 제안',
     rare: '판단 보류',
     neutral: '판단 보류',
     frequent: 'keep 제안',
@@ -20,7 +22,7 @@
 
 <script lang="ts">
   import type { ChannelReport } from '../lib/types'
-  import { count, hueOf, initial, pct, relativeKo } from '../lib/format'
+  import { count, formatDuration, hueOf, initial, pct, relativeKo } from '../lib/format'
   import Sparkline from './Sparkline.svelte'
 
   interface Props {
@@ -78,7 +80,7 @@
     </li>
   </ul>
 
-  {#if s.watches365d > 0 || s.shortsRatio >= 0.5}
+  {#if s.watches365d > 0 || s.shortsRatio >= 0.5 || s.watchTimeSec !== undefined || report.activity}
     <p class="secondary">
       {#if s.watches365d > 0}
         <span>내 시청의 {pct(s.share365d)}</span>
@@ -86,6 +88,16 @@
       {/if}
       {#if s.shortsRatio >= 0.5}
         <span>Shorts {pct(s.shortsRatio)}</span>
+      {/if}
+      {#if s.watchTimeSec !== undefined && s.watchTimeSec > 0}
+        <span>약 {formatDuration(s.watchTimeSec)} 시청</span>
+      {/if}
+      {#if report.activity}
+        <span>
+          {report.activity.lastUploadAt === null
+            ? '업로드 없음'
+            : `마지막 업로드 ${relativeKo(report.activity.lastUploadAt, report.activity.asOf)}`}
+        </span>
       {/if}
     </p>
   {/if}
@@ -170,7 +182,8 @@
     color: var(--muted, GrayText);
   }
   .chip.never,
-  .chip.stale {
+  .chip.stale,
+  .chip.inactive {
     color: var(--unsub, #d33);
   }
   .chip.rare {

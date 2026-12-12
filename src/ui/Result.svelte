@@ -341,7 +341,8 @@
     color: var(--muted);
   }
   .chip.never,
-  .chip.stale {
+  .chip.stale,
+  .chip.inactive {
     color: var(--unsub);
   }
   .chip.rare {

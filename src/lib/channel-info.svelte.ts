@@ -21,6 +21,12 @@ class ChannelInfoStore {
     return this.#loaded
   }
 
+  /** Re-reads IndexedDB (after the server analysis wrote new entries). */
+  reload(): Promise<void> {
+    this.#loaded = null
+    return this.load()
+  }
+
   get(channelId: string): ChannelInfo | undefined {
     return this.map.get(channelId)
   }

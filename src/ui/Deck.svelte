@@ -25,15 +25,13 @@
     deck: DeckState
     /** Reference time (meta.now = latest watch in history) for relative dates. */
     now: number
-    /** When true, subscriber counts from `extra` are shown (M4). */
-    apiKeyPresent?: boolean
     /** Optional per-channel API data (M4): thumbnail and subscriber count. */
     extra?: (channelId: string) => ChannelExtra | undefined
     onfinish: () => void
     onsettings?: () => void
   }
 
-  let { deck, now, apiKeyPresent = false, extra, onfinish, onsettings }: Props = $props()
+  let { deck, now, extra, onfinish, onsettings }: Props = $props()
 
   const FLY_MS = 260
   const RETURN_MS = 340
@@ -429,7 +427,7 @@
             report={c}
             {now}
             thumbnailUrl={info?.thumbnailUrl}
-            subscriberCount={apiKeyPresent ? info?.subscriberCount : undefined}
+            subscriberCount={info?.subscriberCount}
           />
           {#if top}
             <span class="stamp keep" style:opacity={stamps.right} aria-hidden="true">KEEP</span>

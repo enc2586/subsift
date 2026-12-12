@@ -232,7 +232,7 @@ export class DeckState {
     const total = this.#channels.length
     const updated = this.#channels.map((c) => ({
       ...c,
-      suggestion: suggest(c.stats, total, this.#now, t),
+      suggestion: suggest(c.stats, total, this.#now, t, c.activity),
     }))
     this.#byId = new Map(updated.map((c) => [c.channelId, c]))
     this.#channels = sortChannels(updated, this.#sortMode)

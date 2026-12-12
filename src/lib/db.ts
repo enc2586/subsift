@@ -1,5 +1,6 @@
 import { deleteDB, openDB } from 'idb'
 import type { DBSchema, IDBPDatabase } from 'idb'
+import type { EnrichmentStatus } from './analysis'
 import { DEFAULT_THRESHOLDS } from './stats'
 import type { SortMode, Thresholds } from './stats'
 import type { ChannelReport, ParseCounts, WatchEvent } from './types'
@@ -21,6 +22,13 @@ export interface ImportMeta {
   totalWatches365d: number
   subscriptionCount: number
   eventCount: number
+  /** 'server' = imported from the local analysis server; absent/'file' = Takeout file. */
+  origin?: 'server' | 'file'
+  /** Server analysis only: Analysis.id / generatedAt / source.name, and the enrichment state. */
+  analysisId?: string
+  analysisGeneratedAt?: number
+  analysisSource?: string
+  enrichment?: EnrichmentStatus
 }
 
 export interface Settings {

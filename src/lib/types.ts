@@ -60,13 +60,40 @@ export interface ChannelStats {
   rank365d: number
   /** 24 numbers, oldest month first, last element = month of `now`. */
   monthly: number[]
-  /** 0..1 */
+  /**
+   * 0..1. With known video durations (server analysis): share of watches whose video is
+   * at most SHORTS_MAX_SECONDS long, among watches with a known duration. Otherwise: `/shorts/` URLs.
+   */
   shortsRatio: number
   /** Up to 5, newest first. */
   recentVideos: RecentVideo[]
+  /**
+   * Server analysis only (needs video durations). Sum of the lengths of watched videos, in
+   * seconds: an upper bound, since Takeout does not record how long each video was watched.
+   */
+  watchTimeSec?: number
+  watchTime365dSec?: number
+  /** 0..1, share of watches whose video duration is known (how complete watchTimeSec is). */
+  durationCoverage?: number
 }
 
-export type Suggestion = 'never' | 'stale' | 'rare' | 'neutral' | 'frequent'
+/** Channel activity from the YouTube Data API (server analysis only). */
+export interface ChannelActivity {
+  /** Unix ms; null = no public uploads. */
+  lastUploadAt: number | null
+  uploads90d: number
+  uploads365d: number
+  videoCount?: number
+  subscriberCount?: number
+  /** Reference time for uploads90d/365d (Analysis.generatedAt). */
+  asOf: number
+}
+
+/**
+ * 'inactive' (server analysis only): the channel itself has not uploaded for `staleDays`;
+ * replaces 'rare' / 'neutral' (never overrides never/stale/frequent).
+ */
+export type Suggestion = 'never' | 'stale' | 'inactive' | 'rare' | 'neutral' | 'frequent'
 
 export interface ChannelReport {
   channelId: string
@@ -74,6 +101,8 @@ export interface ChannelReport {
   url: string
   stats: ChannelStats
   suggestion: Suggestion
+  /** Server analysis with an API key only. */
+  activity?: ChannelActivity
 }
 
 export interface StatsResult {

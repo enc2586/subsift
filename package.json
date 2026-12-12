@@ -16,7 +16,9 @@
     "fixtures": "node scripts/make-fixtures.ts",
     "fixtures:big": "node scripts/make-fixtures.ts --big",
     "guard": "node scripts/check-sensitive.mjs",
-    "prepare": "git config core.hooksPath .githooks || true"
+    "prepare": "git config core.hooksPath .githooks || true",
+    "serve": "node --import ./server/register.ts server/cli.ts serve",
+    "analyze": "node --import ./server/register.ts server/cli.ts analyze"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

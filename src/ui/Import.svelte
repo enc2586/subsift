@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte'
+  import type { ServerStatus } from '../lib/analysis'
   import { getSettings, putSettings, saveImport } from '../lib/db'
   import type { ImportMeta } from '../lib/db'
   import { parseInWorker } from '../lib/parse-client'
@@ -9,9 +10,15 @@
 
   let {
     hasData = false,
+    server = null,
     onimported,
     oncancel,
-  }: { hasData?: boolean; onimported: () => void; oncancel?: () => void } = $props()
+  }: {
+    hasData?: boolean
+    server?: ServerStatus | null
+    onimported: () => void
+    oncancel?: () => void
+  } = $props()
 
   const ACCEPT =
     '.zip,.tgz,.tar,.gz,.json,.csv,.html,application/zip,application/gzip,application/x-gzip,application/x-tar,application/json,text/csv,text/html'
@@ -108,7 +115,32 @@
 <main class="screen">
   <Header subtitle="유튜브 구독을 스와이프로 정리" />
 
-  <p class="privacy">🔒 파일은 이 기기 밖으로 나가지 않습니다</p>
+  <p class="privacy">
+    {server ? '🔒 분석은 내 Mac 안에서만 합니다' : '🔒 파일은 이 기기 밖으로 나가지 않습니다'}
+  </p>
+
+  {#if server && (server.state === 'analyzing' || server.state === 'enriching' || server.state === 'error' || !server.analysis)}
+    <div class="panel server" class:err={server.state === 'error'} aria-live="polite">
+      {#if server.state === 'analyzing' || server.state === 'enriching'}
+        <strong>{server.message ?? '분석 중…'}</strong>
+        <div class="bar" class:indet={server.percent == null}>
+          <div
+            style:width={server.percent != null ? `${Math.min(100, server.percent)}%` : undefined}
+          ></div>
+        </div>
+        {#if server.percent != null}<p class="muted small">{Math.round(server.percent)}%</p>{/if}
+      {:else if server.state === 'error'}
+        <strong>분석하지 못했습니다</strong>
+        <p>{server.message ?? ''}</p>
+      {:else if !server.inboxHasTakeout}
+        <p>
+          Mac의 <code>{server.inbox}</code> 폴더에 Takeout 파일(.zip/.tgz)을 넣으면 자동으로 분석합니다
+        </p>
+      {:else}
+        <strong>분석을 기다리는 중…</strong>
+      {/if}
+    </div>
+  {/if}
 
   {#if phase === 'idle' || phase === 'error'}
     {#if phase === 'error'}
@@ -258,6 +290,12 @@
   .howto ol {
     margin: 0.5rem 0 0;
     padding-left: 1.25rem;
+  }
+  .server p {
+    margin: 0;
+  }
+  .server code {
+    overflow-wrap: anywhere;
   }
   .err {
     border-color: var(--unsub);

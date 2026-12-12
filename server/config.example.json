@@ -1,0 +1,10 @@
+{
+  "apiKey": "",
+  "oauthClientId": "",
+  "port": 4180,
+  "host": "127.0.0.1",
+  "inbox": "private/inbox",
+  "includeMusic": false,
+  "dailyQuota": 9000,
+  "allowedHosts": []
+}
