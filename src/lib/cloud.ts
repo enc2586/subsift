@@ -80,10 +80,13 @@ export async function getCloudConfig(
 
 export class CloudError extends Error {
   readonly code: CloudErrorCode
-  constructor(code: CloudErrorCode, message: string = code) {
+  /** Seconds to wait before asking again (429 Retry-After). */
+  readonly retryAfter?: number
+  constructor(code: CloudErrorCode, message: string = code, retryAfter?: number) {
     super(message)
     this.name = 'CloudError'
     this.code = code
+    this.retryAfter = retryAfter
   }
 }
 
@@ -106,7 +109,10 @@ async function post<T>(path: string, ids: string[], fetchFn: FetchFn, signal?: A
   } catch {
     // non-JSON
   }
-  if (res.status === 429) throw new CloudError('rate_limited')
+  if (res.status === 429) {
+    const ra = Number(res.headers.get('retry-after'))
+    throw new CloudError('rate_limited', 'rate_limited', Number.isFinite(ra) && ra > 0 ? ra : 10)
+  }
   if (!res.ok || !isObj(body) || body.version !== CLOUD_API_VERSION)
     throw new CloudError('unavailable', `HTTP ${res.status}`)
   return body as T
@@ -179,6 +185,32 @@ export interface EnrichDeps {
   onProgress?: (p: EnrichProgress) => void
   /** Called after each channel batch (show thumbnails as they arrive). */
   onChannels?: (batch: Record<string, ChannelEnrichment>) => void | Promise<void>
+  /** Waits (tests pass a fake). */
+  sleep?: (ms: number) => Promise<void>
+}
+
+/** Short rate-limit waits are retried this many times per request; longer ones end the run. */
+const RETRIES = 4
+const MAX_WAIT_S = 90
+
+const realSleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    const t = setTimeout(resolve, ms)
+    signal?.addEventListener('abort', () => (clearTimeout(t), resolve()), { once: true })
+  })
+
+/** Calls `fn`, waiting out short 429s (the server allows a burst per minute). */
+async function withRetry<T>(fn: () => Promise<T>, deps: EnrichDeps): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn()
+    } catch (e) {
+      const wait = e instanceof CloudError && e.code === 'rate_limited' ? e.retryAfter : undefined
+      if (wait === undefined || wait > MAX_WAIT_S || attempt >= RETRIES || deps.signal?.aborted)
+        throw e
+      await (deps.sleep ? deps.sleep(wait * 1000) : realSleep(wait * 1000, deps.signal))
+    }
+  }
 }
 
 function chunk<T>(a: T[], n: number): T[][] {
@@ -208,7 +240,7 @@ export async function runLookups(
   for (const ids of chunk(plan.channels, MAX_CHANNEL_IDS)) {
     if (out.error || deps.signal?.aborted) break
     try {
-      const r = await lookupChannels(ids, fetchFn, deps.signal)
+      const r = await withRetry(() => lookupChannels(ids, fetchFn, deps.signal), deps)
       const batch: Record<string, ChannelEnrichment> = {}
       for (const id of ids) {
         const c = r.channels[id]
@@ -231,7 +263,7 @@ export async function runLookups(
   for (const ids of chunk(plan.videos, MAX_VIDEO_IDS)) {
     if (out.error || deps.signal?.aborted) break
     try {
-      const r = await lookupVideos(ids, fetchFn, deps.signal)
+      const r = await withRetry(() => lookupVideos(ids, fetchFn, deps.signal), deps)
       for (const id of ids) {
         if (!(id in r.durations)) continue
         out.durations[id] = r.durations[id]

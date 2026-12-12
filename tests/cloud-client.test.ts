@@ -109,8 +109,32 @@ describe('runLookups', () => {
   })
   it('maps 429 to rate_limited', async () => {
     const fetchFn = (async () => json({ error: 'rate_limited' }, 429)) as unknown as typeof fetch
-    const r = await runLookups({ channels: [ch(1)], videos: [] }, { fetchFn })
+    const waits: number[] = []
+    const r = await runLookups(
+      { channels: [ch(1)], videos: [] },
+      { fetchFn, sleep: async (ms) => void waits.push(ms) },
+    )
+    expect(waits).toHaveLength(4)
     expect(r.error).toBe('rate_limited')
     expect(r.pendingChannels).toBe(1)
+  })
+})
+
+describe('rate limit retry', () => {
+  it('waits out a short 429 and continues', async () => {
+    let n = 0
+    const fetchFn = (async (_u: string, init: RequestInit) => {
+      if (n++ === 0) return new Response('{}', { status: 429, headers: { 'retry-after': '3' } })
+      const ids = (JSON.parse(String(init.body)) as { ids: string[] }).ids
+      return json({ version: 1, durations: { [ids[0]]: 5 }, pending: [] })
+    }) as unknown as typeof fetch
+    const waits: number[] = []
+    const r = await runLookups(
+      { channels: [], videos: [vid(1)] },
+      { fetchFn, sleep: async (ms) => void waits.push(ms) },
+    )
+    expect(waits).toEqual([3000])
+    expect(r.error).toBeUndefined()
+    expect(r.durations[vid(1)]).toBe(5)
   })
 })
