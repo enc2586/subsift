@@ -7,6 +7,7 @@
   import { ymd } from '../lib/format'
   import type { Suggestion } from '../lib/types'
   import Header from './Header.svelte'
+  import { cloudSync } from '../lib/cloud-sync.svelte'
 
   let {
     deck,
@@ -19,6 +20,7 @@
     server = null,
     loadingNew = false,
     onloadnew,
+    onprivacy,
   }: {
     deck: DeckState
     meta: ImportMeta
@@ -30,6 +32,7 @@
     server?: ServerStatus | null
     loadingNew?: boolean
     onloadnew?: () => void
+    onprivacy?: () => void
   } = $props()
 
   const LABELS: [Suggestion, string][] = [
@@ -121,6 +124,18 @@
     </section>
   {/if}
 
+  {#if !isServer && (cloudSync.running || cloudSync.status)}
+    <section class="source small" aria-live="polite">
+      {#if cloudSync.running}
+        <p class="muted tnum">
+          썸네일과 영상 길이를 받는 중{cloudSync.percent != null ? ` · ${cloudSync.percent}%` : ''}
+        </p>
+      {:else}
+        <p class="warn">{cloudSync.status}</p>
+      {/if}
+    </section>
+  {/if}
+
   <div class="actions">
     {#if started && !deck.done}
       <p class="muted small progress tnum">{counts.decided} / {counts.total} 완료</p>
@@ -161,6 +176,15 @@
         {@render chev()}
       </button>
     </li>
+    {#if onprivacy}
+      <li>
+        <button class="row-action" onclick={onprivacy}>
+          <Icon name="lock" class="lead" />
+          개인정보와 이용 안내
+          {@render chev()}
+        </button>
+      </li>
+    {/if}
   </ul>
   <AdSlot placement="summary" />
 </main>
