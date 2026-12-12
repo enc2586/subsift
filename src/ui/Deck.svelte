@@ -1,4 +1,6 @@
 <script lang="ts">
+  import AdSlot from './AdSlot.svelte'
+  import { ads, breakAdDue } from '../lib/ads.svelte'
   import Icon from './Icon.svelte'
   import { onMount, tick, untrack } from 'svelte'
   import { fade } from 'svelte/transition'
@@ -1179,6 +1181,7 @@
           저장돼요.
         </p>
       </div>
+      {#if breakAdDue(nudge, ads.config.breakEvery)}<AdSlot placement="deck-break" />{/if}
       <div class="modal-actions">
         <button class="btn" type="button" onclick={keepGoing}>계속하기</button>
         <button class="btn btn-primary" type="button" data-autofocus onclick={takeBreak}>

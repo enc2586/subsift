@@ -1,0 +1,64 @@
+<script lang="ts">
+  import { ads } from '../lib/ads.svelte'
+  import type { AdPlacement } from '../lib/cloud-api'
+
+  let { placement }: { placement: AdPlacement } = $props()
+
+  const slot = $derived(ads.slot(placement))
+  /** The frame reports a no-fill: collapse the slot instead of leaving an empty box. */
+  let empty = $state(false)
+
+  $effect(() => {
+    if (!slot) return
+    const origin = ads.config.frameOrigin
+    const onmessage = (e: MessageEvent) => {
+      if (e.origin !== origin) return
+      const d: unknown = e.data
+      if (typeof d !== 'object' || d === null) return
+      const m = d as { type?: unknown; slot?: unknown; filled?: unknown }
+      if (m.type === 'subsift-ad' && m.slot === placement) empty = m.filled === false
+    }
+    window.addEventListener('message', onmessage)
+    return () => window.removeEventListener('message', onmessage)
+  })
+</script>
+
+{#if slot && !empty}
+  <aside class="ad" aria-label="광고" style:--w="{slot.width}px" style:--h="{slot.height}px">
+    <span class="label small muted">광고</span>
+    <!-- Cross-origin and sandboxed: no access to this page or its storage. -->
+    <iframe
+      title="광고"
+      src={ads.frameUrl(placement)}
+      width={slot.width}
+      height={slot.height}
+      loading="lazy"
+      referrerpolicy="no-referrer"
+      sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+    ></iframe>
+  </aside>
+{/if}
+
+<style>
+  .ad {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    width: min(100%, var(--w));
+    margin: 1.5rem auto 0;
+  }
+  .label {
+    font-size: 0.6875rem;
+    letter-spacing: 0.02em;
+  }
+  iframe {
+    display: block;
+    width: 100%;
+    max-width: var(--w);
+    height: var(--h);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    color-scheme: normal;
+  }
+</style>

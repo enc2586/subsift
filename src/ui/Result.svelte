@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AdSlot from './AdSlot.svelte'
   import Icon from './Icon.svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { channelInfo } from '../lib/channel-info.svelte'
@@ -244,6 +245,7 @@
       </button>
     </li>
   </ul>
+  <AdSlot placement="result" />
 </main>
 
 <Toast message={toast} onclear={() => (toast = '')} />

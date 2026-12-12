@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AdSlot from './AdSlot.svelte'
   import FormatSplit from './FormatSplit.svelte'
   import Icon from './Icon.svelte'
   import { onMount } from 'svelte'
@@ -327,6 +328,7 @@
 
     <p class="muted note">시청 시간은 영상 길이를 더한 추정치예요. 30분 넘게 쉬면 세션을 나눠요.</p>
   {/if}
+  <AdSlot placement="insights" />
 </main>
 
 <style>

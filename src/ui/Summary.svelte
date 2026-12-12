@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AdSlot from './AdSlot.svelte'
   import type { ImportMeta } from '../lib/db'
   import type { DeckState } from '../lib/deck.svelte'
   import type { ServerStatus } from '../lib/analysis'
@@ -161,6 +162,7 @@
       </button>
     </li>
   </ul>
+  <AdSlot placement="summary" />
 </main>
 
 {#snippet chev()}
