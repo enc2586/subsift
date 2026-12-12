@@ -113,6 +113,25 @@ test('service worker: app shell works offline, only same-origin shell is cached'
   expect(cached.filter((u) => /dev\.html|\/dev-|\.map$/.test(u))).toEqual([])
 })
 
+test('service worker: fonts are cached on use, not precached', async ({ page }) => {
+  await page.goto('/#upload')
+  await waitForController(page)
+  const shell = await page.evaluate(async () => {
+    const keys = await caches.keys()
+    const name = keys.find((k) => k.startsWith('subsift-shell-'))!
+    return (await (await caches.open(name)).keys()).map((r) => r.url)
+  })
+  expect(shell.filter((u) => u.endsWith('.woff2'))).toEqual([])
+  // Under the worker's control, the fonts the page renders with land in the font cache.
+  await page.reload()
+  await page.evaluate(() => document.fonts.ready)
+  await expect
+    .poll(() =>
+      page.evaluate(async () => (await (await caches.open('subsift-fonts')).keys()).length),
+    )
+    .toBeGreaterThan(0)
+})
+
 test('service worker: a 5xx from a proxy in front (server down) still opens the app', async ({
   page,
   context,
