@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { SvelteSet } from 'svelte/reactivity'
+  import { channelInfo } from '../lib/channel-info.svelte'
   import { copyText, downloadText } from '../lib/download'
   import type { DecisionRecord } from '../lib/db'
   import type { DeckState } from '../lib/deck.svelte'
@@ -14,6 +16,7 @@
   import { SUGGESTION_LABEL } from './Card.svelte'
   import Header from './Header.svelte'
   import Toast from './Toast.svelte'
+  import UnsubscribePanel from './UnsubscribePanel.svelte'
 
   let {
     deck,
@@ -36,6 +39,8 @@
   let toast = $state('')
   let pending = $state.raw<DecisionRecord[] | null>(null)
   let importError = $state('')
+  /** Channels whose thumbnail failed to load (letter avatar instead). */
+  const failed = new SvelteSet<string>()
 
   /** Only plain https links from untrusted file data become hrefs. */
   const safeUrl = (u: string) => {
@@ -132,9 +137,20 @@
       <ul class="rows">
         {#each list as ch (ch.channelId)}
           {@const url = safeUrl(ch.url)}
+          {@const thumb = channelInfo.get(ch.channelId)?.thumbnailUrl}
           <li>
             <div class="avatar" style:--hue={hueOf(ch.channelId)} aria-hidden="true">
-              {initial(ch.title)}
+              {#if thumb && !failed.has(ch.channelId)}
+                <img
+                  src={thumb}
+                  alt=""
+                  loading="lazy"
+                  referrerpolicy="no-referrer"
+                  onerror={() => failed.add(ch.channelId)}
+                />
+              {:else}
+                {initial(ch.title)}
+              {/if}
             </div>
             <div class="info">
               <p class="title">{ch.title}</p>
@@ -149,12 +165,21 @@
               </p>
             </div>
             <div class="actions">
-              {#if url}
-                <a class="btn" href={url} target="_blank" rel="noopener noreferrer">채널 열기</a>
+              {#if deck.isUnsubscribed(ch.channelId)}
+                <span class="done-note">YouTube에서 취소됨</span>
+                {#if url}
+                  <a class="btn" href={url} target="_blank" rel="noopener noreferrer">
+                    다시 구독하려면 채널 열기
+                  </a>
+                {/if}
+              {:else}
+                {#if url}
+                  <a class="btn" href={url} target="_blank" rel="noopener noreferrer">채널 열기</a>
+                {/if}
+                <button class="btn" onclick={() => void deck.setDecision(ch.channelId, null)}>
+                  결정 취소
+                </button>
               {/if}
-              <button class="btn" onclick={() => void deck.setDecision(ch.channelId, null)}>
-                결정 취소
-              </button>
             </div>
           </li>
         {/each}
@@ -164,17 +189,15 @@
 
   <section class="panel">
     <h2>링크 목록 내보내기</h2>
-    <p class="muted">
-      채널을 하나씩 열어 구독 취소를 누르면 됩니다. YouTube에서 한 번에 취소하는 기능은 M5에서
-      제공됩니다.
-    </p>
+    <p class="muted">채널을 하나씩 열어 구독 취소를 누르면 됩니다.</p>
     <div class="row">
       <button class="btn" onclick={copy} disabled={empty}>텍스트 복사</button>
       <button class="btn" onclick={() => save('links')} disabled={empty}>텍스트 다운로드</button>
       <button class="btn" onclick={() => save('csv')} disabled={empty}>CSV 다운로드</button>
-      <button class="btn" disabled>YouTube에서 취소하기 (준비 중)</button>
     </div>
   </section>
+
+  <UnsubscribePanel {deck} />
 
   <section class="panel">
     <h2>결정 백업</h2>
@@ -288,6 +311,12 @@
     font-size: 1.4rem;
     font-weight: 700;
     line-height: 1;
+    overflow: hidden;
+  }
+  .avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
   .info {
     flex: 1 1 10rem;
@@ -366,5 +395,10 @@
   }
   .err {
     color: var(--unsub);
+  }
+  .done-note {
+    align-self: center;
+    font-size: 0.85rem;
+    color: var(--muted);
   }
 </style>

@@ -1,13 +1,25 @@
 <script lang="ts">
+  import { channelInfo } from '../lib/channel-info.svelte'
   import { clearAll, getSettings, putSettings } from '../lib/db'
   import type { DeckState } from '../lib/deck.svelte'
+  import { validateApiKey } from '../lib/youtube'
   import { DEFAULT_THRESHOLDS } from '../lib/stats'
   import type { SortMode, Thresholds } from '../lib/stats'
   import Header from './Header.svelte'
   import Toast from './Toast.svelte'
 
-  let { deck, onback, oncleared }: { deck: DeckState; onback: () => void; oncleared: () => void } =
-    $props()
+  let {
+    deck,
+    onback,
+    oncleared,
+    onkeychange,
+  }: {
+    deck: DeckState
+    onback: () => void
+    oncleared: () => void
+    /** Called after the API key was saved or removed. */
+    onkeychange?: () => void
+  } = $props()
 
   const SORTS: [SortMode, string][] = [
     ['suggestion', '취소 가능성 순'],
@@ -23,6 +35,11 @@
   let frequent90d = $state(DEFAULT_THRESHOLDS.frequent90d)
   let topPercent = $state(DEFAULT_THRESHOLDS.frequentTopRatio * 100)
   let toast = $state('')
+  let apiKey = $state('')
+  let oauthClientId = $state('')
+  let showKey = $state(false)
+  let keyBusy = $state(false)
+  let keyMsg = $state<{ ok: boolean; text: string } | null>(null)
 
   function fill(t: Thresholds) {
     staleDays = t.staleDays
@@ -35,6 +52,8 @@
     void getSettings().then((s) => {
       sortMode = s.sortMode
       includeMusic = s.includeMusic
+      apiKey = s.apiKey
+      oauthClientId = s.oauthClientId
       fill(s.thresholds)
       loaded = true
     })
@@ -70,6 +89,40 @@
   async function changeMusic() {
     const s = await getSettings()
     await putSettings({ ...s, includeMusic })
+  }
+
+  async function checkKey() {
+    const key = apiKey.trim()
+    if (!key) return
+    keyBusy = true
+    keyMsg = null
+    const r = await validateApiKey(key)
+    keyMsg = r.ok ? { ok: true, text: '키가 정상적으로 동작합니다' } : { ok: false, text: r.error }
+    keyBusy = false
+  }
+
+  async function saveIntegration() {
+    try {
+      const s = await getSettings()
+      const key = apiKey.trim()
+      await putSettings({ ...s, apiKey: key, oauthClientId: oauthClientId.trim() })
+      apiKey = key
+      oauthClientId = oauthClientId.trim()
+      toast = '연동 설정을 적용했습니다'
+      onkeychange?.()
+    } catch {
+      toast = '저장하지 못했습니다'
+    }
+  }
+
+  async function clearThumbs() {
+    try {
+      await channelInfo.clear()
+      toast = '썸네일 캐시를 지웠습니다'
+      onkeychange?.()
+    } catch {
+      toast = '지우지 못했습니다'
+    }
   }
 
   async function wipe() {
@@ -159,17 +212,70 @@
     <p class="muted">다음에 파일을 불러올 때 적용됩니다.</p>
   </section>
 
-  <section class="panel">
-    <h2>YouTube 연동</h2>
+  <form class="panel" onsubmit={(e) => (e.preventDefault(), void saveIntegration())}>
+    <h2>YouTube 연동 (선택)</h2>
+    <p class="muted">
+      API 키를 넣으면 채널 썸네일과 구독자 수가 보입니다. 없어도 모든 기능이 동작합니다. 키는 이
+      브라우저(IndexedDB)에만 저장되고, 요청에는 채널 ID와 키만 담깁니다. 만드는 방법은
+      <a
+        href="https://github.com/enc2586/subsift#youtube-api-키-만들기-선택"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        README
+      </a>를 보세요.
+    </p>
     <label>
       <span>API 키</span>
-      <input type="text" disabled placeholder="준비 중" />
+      <span class="keyrow">
+        <input
+          type={showKey ? 'text' : 'password'}
+          bind:value={apiKey}
+          autocomplete="off"
+          spellcheck="false"
+          autocapitalize="off"
+          aria-label="API 키"
+          disabled={!loaded}
+        />
+        <button class="btn" type="button" onclick={() => (showKey = !showKey)}>
+          {showKey ? '숨기기' : '보기'}
+        </button>
+      </span>
     </label>
+    <div class="row">
+      <button
+        class="btn"
+        type="button"
+        onclick={checkKey}
+        disabled={!loaded || keyBusy || !apiKey.trim()}
+      >
+        {keyBusy ? '확인 중…' : '키 확인'}
+      </button>
+    </div>
+    {#if keyMsg}
+      <p class:ok={keyMsg.ok} class:err={!keyMsg.ok} role="status">{keyMsg.text}</p>
+    {/if}
+    {#if channelInfo.status}<p class="err" role="status">{channelInfo.status}</p>{/if}
     <label>
       <span>OAuth 클라이언트 ID</span>
-      <input type="text" disabled placeholder="준비 중" />
+      <input
+        type="text"
+        bind:value={oauthClientId}
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="…apps.googleusercontent.com"
+        aria-label="OAuth 클라이언트 ID"
+        disabled={!loaded}
+      />
     </label>
-  </section>
+    <p class="muted">
+      YouTube에서 한 번에 취소하는 기능에만 쓰이며, 형식은 …apps.googleusercontent.com 입니다.
+    </p>
+    <div class="row">
+      <button class="btn btn-primary" type="submit" disabled={!loaded}>적용</button>
+      <button class="btn" type="button" onclick={clearThumbs}>썸네일 캐시 지우기</button>
+    </div>
+  </form>
 
   <section class="panel">
     <h2>개인정보</h2>
@@ -207,6 +313,29 @@
     border: 1px solid var(--border);
     background: var(--surface);
     width: 9rem;
+  }
+  .keyrow {
+    display: flex;
+    gap: 0.5rem;
+  }
+  input[type='password'],
+  .keyrow input {
+    min-height: 48px;
+    padding: 0 0.75rem;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    width: 12rem;
+  }
+  .err {
+    color: var(--unsub);
+  }
+  .ok {
+    color: var(--keep);
+  }
+  input[type='text'][placeholder*='googleusercontent'] {
+    width: 100%;
+    flex: 1 1 14rem;
   }
   input:disabled {
     opacity: 0.6;

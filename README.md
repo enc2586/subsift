@@ -7,7 +7,7 @@ keep / unsubscribe를 고르는 개인용 웹앱입니다.
 - 실제 구독 취소는 맨 마지막에 본인이 직접 승인할 때만 합니다.
 - 상세 기획: [docs/SPEC.md](docs/SPEC.md)
 
-> 🚧 개발 중 — 현재 M3(카드 덱, 정리 결과, 링크·CSV 내보내기, 결정 백업, 설정)까지 구현되어 있습니다. 썸네일(M4)과 YouTube 일괄 취소(M5)는 준비 중입니다.
+> 🚧 개발 중 — M0~M5 구현 완료: 카드 덱, 정리 결과, 링크·CSV 내보내기, 결정 백업, 설정, 썸네일·구독자 수(API 키 선택), YouTube 일괄 취소(OAuth 선택, [설정 방법](docs/OAUTH.md)). 남은 것: M6(CSP·PWA·배포 문서).
 
 ## 1. Takeout 받기
 
@@ -55,6 +55,20 @@ npm run fixtures      # 가짜 Takeout 샘플 재생성
 npm run fixtures:big  # 10만 건 성능용 샘플 (tests/fixtures/big/, git 무시)
 npm run guard -- --all  # 민감 파일 검사를 저장소 전체에 실행
 ```
+
+## YouTube API 키 만들기 (선택)
+
+키가 없어도 모든 화면이 동작합니다(글자 아바타). 키를 넣으면 채널 썸네일과 구독자 수가 보입니다.
+
+1. [Google Cloud Console](https://console.cloud.google.com)에서 프로젝트를 만듭니다.
+2. **API 및 서비스 → 라이브러리**에서 **YouTube Data API v3**를 사용 설정합니다.
+3. **사용자 인증 정보 → 사용자 인증 정보 만들기 → API 키**를 만듭니다.
+4. 키 **제한**: API 제한을 *YouTube Data API v3*로 하고, 원하면 *웹사이트 제한(HTTP 리퍼러)*에 앱 주소(예: `http://localhost:5173/*`)를 넣습니다.
+5. 앱 **설정 → YouTube 연동**에 붙여 넣고 **키 확인** 후 저장합니다.
+
+- 요청에는 채널 ID와 키만 담깁니다. 키는 이 브라우저(IndexedDB)에만 저장됩니다.
+- 할당량: 채널 50개당 1 unit입니다(구독 300개면 6 unit). 결과는 30일간 캐시되어 다시 받지 않습니다. 설정에서 캐시를 지울 수 있습니다.
+- 이미지는 `yt3.ggpht.com` 등 Google 서버에서 `no-referrer`로 불러옵니다.
 
 ## 라이선스
 

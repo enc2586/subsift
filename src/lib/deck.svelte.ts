@@ -14,6 +14,7 @@ import {
 } from './db'
 import type { Decision, DecisionRecord } from './db'
 import { unsubChannels } from './export'
+import { getDoneChannelIds } from './unsub-queue'
 import { buildQueue, countDecisions } from './deck-logic'
 import type { DeckCounts } from './deck-logic'
 import { sortChannels, suggest } from './stats'
@@ -26,6 +27,12 @@ export class DeckState {
   #decisions = $state.raw(new Map<string, DecisionRecord>())
   #queue = $state.raw<string[]>([])
   #historyCount = $state(0)
+  /**
+   * Channels actually unsubscribed on YouTube (unsubQueue status 'done'). Their decision is final:
+   * setDecision refuses them, importDecisions keeps their 'unsub', and undo discards history
+   * entries about them (see undo()).
+   */
+  #unsubscribed = $state.raw(new Set<string>())
   #sortMode: SortMode
   #now: number
   /** Serialises persistence so writes and undo pops hit IndexedDB in call order. */
@@ -49,13 +56,15 @@ export class DeckState {
   static async load(): Promise<DeckState | null> {
     const imp = await loadImport()
     if (!imp) return null
-    const [decisions, settings, hist] = await Promise.all([
+    const [decisions, settings, hist, done] = await Promise.all([
       getDecisions(),
       getSettings(),
       historySize(),
+      getDoneChannelIds(),
     ])
     const deck = new DeckState(imp.channels, decisions, settings.sortMode, imp.meta.now)
     deck.#historyCount = hist
+    deck.#unsubscribed = done
     return deck
   }
 
@@ -100,6 +109,21 @@ export class DeckState {
     return this.#decisions.get(channelId)
   }
 
+  /** True once the channel was actually unsubscribed on YouTube; its decision is locked. */
+  isUnsubscribed(channelId: string): boolean {
+    return this.#unsubscribed.has(channelId)
+  }
+
+  get unsubscribedIds(): ReadonlySet<string> {
+    return this.#unsubscribed
+  }
+
+  /** Called by the unsubscribe runner as each row becomes 'done' (it is persisted there). */
+  markUnsubscribed(channelId: string): void {
+    if (this.#unsubscribed.has(channelId)) return
+    this.#unsubscribed = new Set(this.#unsubscribed).add(channelId)
+  }
+
   #enqueue<T>(job: () => Promise<T>): Promise<T> {
     const run = this.#chain.then(job)
     this.#chain = run.catch(() => undefined)
@@ -124,8 +148,9 @@ export class DeckState {
     return this.#record(cur.channelId, { channelId: cur.channelId, decision: d, at: Date.now() })
   }
 
+  /** Refused (no-op) for channels already unsubscribed on YouTube. */
   setDecision(channelId: string, d: Decision | null): Promise<void> {
-    if (!this.#byId.has(channelId)) return Promise.resolve()
+    if (!this.#byId.has(channelId) || this.#unsubscribed.has(channelId)) return Promise.resolve()
     const next = d ? { channelId, decision: d, at: Date.now() } : null
     return this.#record(channelId, next)
   }
@@ -142,16 +167,29 @@ export class DeckState {
     })
   }
 
+  /**
+   * Undoes the most recent decision. History entries about channels already unsubscribed on
+   * YouTube cannot be undone (the real unsubscription is final); they are popped and discarded,
+   * and the next older entry is undone instead. Returns null when nothing undoable is left.
+   */
   async undo(): Promise<ChannelReport | null> {
     if (this.#historyCount <= 0) return null
     this.#historyCount--
+    let discarded = 0
     const entry = await this.#enqueue(async () => {
-      const e = await popHistory()
-      if (!e) return null
-      if (e.prev) await putDecision(e.prev)
-      else await deleteDecision(e.channelId)
-      return e
+      for (;;) {
+        const e = await popHistory()
+        if (!e) return null
+        if (this.#unsubscribed.has(e.channelId)) {
+          discarded++
+          continue
+        }
+        if (e.prev) await putDecision(e.prev)
+        else await deleteDecision(e.channelId)
+        return e
+      }
     })
+    this.#historyCount = Math.max(0, this.#historyCount - discarded)
     if (!entry) {
       this.#historyCount = 0
       return null
@@ -169,16 +207,21 @@ export class DeckState {
     records: DecisionRecord[],
     mode: 'merge' | 'replace',
   ): Promise<{ applied: number; ignored: number }> {
-    const valid = records.filter((r) => this.#byId.has(r.channelId))
+    // Channels already unsubscribed on YouTube keep their decision (counted as ignored).
+    const valid = records.filter(
+      (r) => this.#byId.has(r.channelId) && !this.#unsubscribed.has(r.channelId),
+    )
+    const kept = [...this.#decisions.values()].filter((r) => this.#unsubscribed.has(r.channelId))
     const decisions =
-      mode === 'replace' ? new Map<string, DecisionRecord>() : new Map(this.#decisions)
+      mode === 'replace' ? new Map(kept.map((r) => [r.channelId, r])) : new Map(this.#decisions)
     for (const r of valid) decisions.set(r.channelId, { ...r })
     this.#decisions = decisions
     this.#queue = buildQueue(this.#channels, decisions)
     this.#historyCount = 0
     const result = { applied: valid.length, ignored: records.length - valid.length }
+    const writes = mode === 'replace' ? [...kept, ...valid] : valid
     return this.#enqueue(async () => {
-      await putDecisions(valid, mode === 'replace')
+      await putDecisions(writes, mode === 'replace')
       await clearHistory()
       return result
     })

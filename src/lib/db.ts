@@ -53,10 +53,22 @@ export interface UnsubQueueItem {
   subscriptionId?: string
   status: 'pending' | 'done' | 'failed'
   error?: string
+  /** Unix ms of the last attempt. */
+  updatedAt?: number
+}
+
+/** YouTube Data API channel info cache (M4). Kept across re-imports. */
+export interface ChannelInfo {
+  channelId: string
+  thumbnailUrl?: string
+  subscriberCount?: number
+  /** False when the API returned no item (channel deleted/terminated). */
+  found: boolean
+  fetchedAt: number
 }
 
 const DB_NAME = 'subsift'
-const DB_VERSION = 1
+const DB_VERSION = 2
 const EVENT_CHUNK = 5000
 const META_KEY = 'import'
 const SETTINGS_KEY = 'settings'
@@ -70,20 +82,29 @@ interface SubsiftDB extends DBSchema {
   unsubQueue: { key: string; value: UnsubQueueItem }
   settings: { key: string; value: Settings }
   meta: { key: string; value: ImportMeta }
+  channelInfo: { key: string; value: ChannelInfo }
 }
+
+export type { SubsiftDB }
 
 let dbPromise: Promise<IDBPDatabase<SubsiftDB>> | null = null
 
-function getDb(): Promise<IDBPDatabase<SubsiftDB>> {
+/** Shared connection. Other modules (M4 cache, M5 unsubscribe queue) use it directly. */
+export function getDb(): Promise<IDBPDatabase<SubsiftDB>> {
   dbPromise ??= openDB<SubsiftDB>(DB_NAME, DB_VERSION, {
-    upgrade(db) {
-      db.createObjectStore('channels', { keyPath: 'channelId' })
-      db.createObjectStore('events', { autoIncrement: true })
-      db.createObjectStore('decisions', { keyPath: 'channelId' })
-      db.createObjectStore('history', { keyPath: 'id', autoIncrement: true })
-      db.createObjectStore('unsubQueue', { keyPath: 'channelId' })
-      db.createObjectStore('settings')
-      db.createObjectStore('meta')
+    upgrade(db, oldVersion) {
+      if (oldVersion < 1) {
+        db.createObjectStore('channels', { keyPath: 'channelId' })
+        db.createObjectStore('events', { autoIncrement: true })
+        db.createObjectStore('decisions', { keyPath: 'channelId' })
+        db.createObjectStore('history', { keyPath: 'id', autoIncrement: true })
+        db.createObjectStore('unsubQueue', { keyPath: 'channelId' })
+        db.createObjectStore('settings')
+        db.createObjectStore('meta')
+      }
+      if (oldVersion < 2) {
+        db.createObjectStore('channelInfo', { keyPath: 'channelId' })
+      }
     },
     blocking() {
       // Another tab wants to upgrade/delete: release our connection.
