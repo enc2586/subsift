@@ -169,7 +169,7 @@ const en = {
 
   // ---- hosted channel lookups (cloud.ts, cloud-sync) ----
   'cloud.quota': 'Today’s lookup limit is reached. The rest will load tomorrow',
-  'cloud.rateLimited': 'Lots of requests right now. Pausing briefly, then continuing',
+  'cloud.rateLimited': "That's all for today. The rest loads next time you open Subsift.",
   'cloud.unavailable': 'Channel details aren’t available right now. Your stats still work',
   'cloud.saveFailed': 'Couldn’t save channel details',
 
@@ -347,6 +347,9 @@ const en = {
   'result.howTo': 'How to unsubscribe on YouTube',
   'result.howTo1': 'Tap “Open channel” in the list; it opens in the YouTube app or a new tab.',
   'result.howTo2': 'Tap “Subscribed”, choose “Unsubscribe”, then come back here.',
+  'result.markDone': 'Done',
+  'result.manualProgress': '{done} of {total} unsubscribed',
+  'result.support': 'Support Subsift',
   'result.backup': 'Back up decisions',
   'result.exportJson': 'Export JSON',
   'result.importJson': 'Import JSON',

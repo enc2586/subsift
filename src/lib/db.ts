@@ -54,6 +54,11 @@ export interface Settings {
   haptics: boolean
   /** The deck's first-run swipe guide was dismissed (or a first decision was made). */
   onboarded: boolean
+  /**
+   * Hosted app without bulk unsubscribe: channels the user marked "취소했어요" after
+   * unsubscribing on YouTube by hand (a reversible checklist, unlike real API unsubscribes).
+   */
+  manualDone: string[]
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -66,6 +71,7 @@ export const DEFAULT_SETTINGS: Settings = {
   breakEvery: 50,
   haptics: true,
   onboarded: false,
+  manualDone: [],
 }
 
 export interface HistoryEntry {

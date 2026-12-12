@@ -4,7 +4,9 @@
   import { SvelteSet } from 'svelte/reactivity'
   import { channelInfo } from '../lib/channel-info.svelte'
   import { copyText, downloadText } from '../lib/download'
+  import { getSettings, putSettings } from '../lib/db'
   import type { DecisionRecord } from '../lib/db'
+  import { onMount } from 'svelte'
   import type { DeckState } from '../lib/deck.svelte'
   import {
     decisionsToJson,
@@ -28,6 +30,7 @@
     oncontinue,
     onsettings,
     bulkUnsubscribe = true,
+    supportUrl = '',
   }: {
     deck: DeckState
     now: number
@@ -39,11 +42,30 @@
      * hidden (a regular user cannot create a GCP project) and the manual steps are shown instead.
      */
     bulkUnsubscribe?: boolean
+    /** Operator's tip page (hosted config, https: only). */
+    supportUrl?: string
   } = $props()
+
+  /** Manual mode: channels the user marked as unsubscribed by hand (Settings.manualDone). */
+  const manual = new SvelteSet<string>()
+  onMount(() => {
+    if (bulkUnsubscribe) return
+    void getSettings().then((s) => {
+      for (const id of s.manualDone) manual.add(id)
+    })
+  })
+  async function toggleManual(id: string) {
+    if (manual.has(id)) manual.delete(id)
+    else manual.add(id)
+    const s = await getSettings()
+    await putSettings({ ...s, manualDone: [...manual] })
+  }
+  const support = $derived(/^https:\/\//.test(supportUrl) ? supportUrl : '')
 
   const c = $derived(deck.counts)
   const list = $derived(deck.unsubscribed)
   const empty = $derived(list.length === 0)
+  const manualCount = $derived(list.filter((ch) => manual.has(ch.channelId)).length)
 
   let toast = $state('')
   let pending = $state.raw<DecisionRecord[] | null>(null)
@@ -140,8 +162,25 @@
     {/if}
   </section>
 
+  {#if !bulkUnsubscribe && !empty}
+    <section class="section">
+      <h2 class="section-title">{t('result.howTo')}</h2>
+      <ol class="steps muted">
+        <li>{t('result.howTo1')}</li>
+        <li>{t('result.howTo2')}</li>
+      </ol>
+    </section>
+  {/if}
+
   <section class="section">
-    <h2 class="section-title">{t('result.listTitle', { n: count(list.length) })}</h2>
+    <h2 class="section-title list-head">
+      <span>{t('result.listTitle', { n: count(list.length) })}</span>
+      {#if !bulkUnsubscribe && manualCount > 0}
+        <span class="tnum">
+          {t('result.manualProgress', { done: manualCount, total: list.length })}
+        </span>
+      {/if}
+    </h2>
     {#if empty}
       <p class="muted pad">{t('result.empty')}</p>
     {:else}
@@ -188,12 +227,24 @@
                     {t('detail.openChannel')}
                   </a>
                 {/if}
-                <button
-                  class="btn btn-secondary"
-                  onclick={() => void deck.setDecision(ch.channelId, null)}
-                >
-                  {t('result.undoDecision')}
-                </button>
+                {#if !bulkUnsubscribe}
+                  <button
+                    class="btn btn-secondary manual"
+                    aria-pressed={manual.has(ch.channelId)}
+                    onclick={() => void toggleManual(ch.channelId)}
+                  >
+                    {#if manual.has(ch.channelId)}<Icon name="check" size={16} />{/if}
+                    {t('result.markDone')}
+                  </button>
+                {/if}
+                {#if !manual.has(ch.channelId)}
+                  <button
+                    class="btn btn-secondary"
+                    onclick={() => void deck.setDecision(ch.channelId, null)}
+                  >
+                    {t('result.undoDecision')}
+                  </button>
+                {/if}
               {/if}
             </div>
           </li>
@@ -217,14 +268,6 @@
 
   {#if bulkUnsubscribe}
     <UnsubscribePanel {deck} />
-  {:else if !empty}
-    <section class="section">
-      <h2 class="section-title">{t('result.howTo')}</h2>
-      <ol class="steps muted">
-        <li>{t('result.howTo1')}</li>
-        <li>{t('result.howTo2')}</li>
-      </ol>
-    </section>
   {/if}
 
   <section class="section">
@@ -267,6 +310,16 @@
       </button>
     </li>
   </ul>
+  {#if support}
+    <ul class="list">
+      <li>
+        <a class="row-action" href={support} target="_blank" rel="noopener noreferrer">
+          <span class="grow">{t('result.support')}</span>
+          <Icon name="external" size={16} class="chevron" />
+        </a>
+      </li>
+    </ul>
+  {/if}
   <AdSlot placement="result" />
 </main>
 
@@ -409,6 +462,21 @@
   }
   .err {
     color: var(--unsub);
+  }
+  .list-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .manual[aria-pressed='true'] {
+    color: var(--keep);
+    border-color: color-mix(in srgb, var(--keep) 45%, transparent);
+  }
+  .manual {
+    gap: 0.375rem;
+  }
+  .grow {
+    flex: 1;
   }
   .done-note {
     align-self: center;

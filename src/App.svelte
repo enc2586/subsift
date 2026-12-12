@@ -342,6 +342,7 @@
     oncontinue={() => go('deck')}
     onsettings={openSettings}
     bulkUnsubscribe={!cloud || cloud.oauthClientId !== ''}
+    supportUrl={cloud?.supportUrl ?? ''}
   />
 {:else if screen === 'insights' && deck && meta}
   <Insights channels={deck.channels} {meta} onback={() => go('summary')} />

@@ -150,7 +150,7 @@ const ko = {
 
   // ---- hosted channel lookups (cloud.ts, cloud-sync) ----
   'cloud.quota': '오늘 조회할 수 있는 양을 다 썼어요. 내일 이어서 받아요',
-  'cloud.rateLimited': '요청이 많아 잠시 쉬었다가 이어서 받아요',
+  'cloud.rateLimited': '오늘 받을 수 있는 만큼 받았어요. 나머지는 다음에 열면 이어서 받아요',
   'cloud.unavailable': '채널 정보를 지금은 받을 수 없어요. 통계는 그대로 볼 수 있어요',
   'cloud.saveFailed': '채널 정보를 저장하지 못했어요',
 
@@ -320,6 +320,9 @@ const ko = {
   'result.howTo': 'YouTube에서 구독 취소하는 법',
   'result.howTo1': '목록에서 "채널 열기"를 누르면 YouTube 앱이나 새 탭에서 채널이 열려요.',
   'result.howTo2': '"구독중"을 누르고 "구독 취소"를 고른 다음 이 화면으로 돌아오세요.',
+  'result.markDone': '취소했어요',
+  'result.manualProgress': '{total}개 중 {done}개 취소함',
+  'result.support': '도움이 됐다면 후원하기',
   'result.backup': '결정 백업',
   'result.exportJson': 'JSON 내보내기',
   'result.importJson': 'JSON 가져오기',
