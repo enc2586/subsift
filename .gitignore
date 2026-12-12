@@ -47,3 +47,6 @@ subsift-*.txt
 !tests/fixtures/**
 # …but the generated 100k perf sample stays local
 tests/fixtures/big/
+
+# Cache of the hosted server (cloud/, DATA_DIR)
+/data/

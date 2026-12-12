@@ -1,0 +1,159 @@
+// Environment → configuration. Bad optional settings never stop the server: they are reported as
+// warnings and the feature is turned off.
+import path from 'node:path'
+import { ADS_OFF } from '../src/lib/cloud-api.ts'
+import type { AdPlacement, AdSlotConfig, AdsConfig } from '../src/lib/cloud-api.ts'
+
+export interface AppConfig {
+  /** YouTube Data API key. Empty = enrichment off. Never sent to the browser. */
+  apiKey: string
+  oauthClientId: string
+  /** Quota units the whole server may spend per Pacific day. */
+  dailyQuota: number
+  /** Quota units one client may spend per Pacific day. */
+  clientDailyUnits: number
+  /** API POSTs one client may make per minute (also the burst size). */
+  ratePerMinute: number
+  /** Read the client address from proxy headers. Only behind a proxy that sets them. */
+  trustProxy: boolean
+  /** Fly.io sets Fly-Client-IP itself; elsewhere a client could forge it. */
+  onFly: boolean
+  /** e.g. https://subsift.example.com; empty when unknown. */
+  publicOrigin: string
+  hsts: boolean
+  distDir: string
+  ads: AdsConfig
+}
+
+export interface ServerEnvConfig {
+  port: number
+  host: string
+  dataDir: string
+  /** Answer from made-up data instead of calling YouTube. */
+  fake: boolean
+  app: AppConfig
+}
+
+type Env = Record<string, string | undefined>
+
+const PLACEMENTS: AdPlacement[] = ['summary', 'result', 'insights', 'deck-break']
+/** Same shape build/csp.ts accepts for frame-src. */
+const HTTPS_ORIGIN_RE = /^https:\/\/[a-z0-9.-]+(:\d+)?$/i
+const ADSENSE_CLIENT_RE = /^ca-pub-\d{10,20}$/
+const UNIT_RE = { adsense: /^\d{5,20}$/, adfit: /^DAN-[A-Za-z0-9]{6,40}$/ } as const
+
+const flag = (v: string | undefined) => v === '1' || v?.toLowerCase() === 'true'
+
+function integer(env: Env, name: string, fallback: number, warnings: string[]): number {
+  const raw = env[name]?.trim()
+  if (!raw) return fallback
+  const n = Number(raw)
+  if (Number.isSafeInteger(n) && n >= 0) return n
+  warnings.push(`${name} must be a non-negative integer; using ${fallback}`)
+  return fallback
+}
+
+function origin(value: string | undefined): string {
+  const raw = value?.trim()
+  if (!raw) return ''
+  try {
+    const u = new URL(raw)
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.origin : ''
+  } catch {
+    return ''
+  }
+}
+
+function parseSlots(
+  raw: string | undefined,
+  provider: 'adsense' | 'adfit',
+): AdsConfig['slots'] | string {
+  let data: unknown
+  try {
+    data = JSON.parse(raw ?? '')
+  } catch {
+    return 'ADS_SLOTS is not valid JSON'
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return 'ADS_SLOTS must be an object'
+  const out: Partial<Record<AdPlacement, AdSlotConfig>> = {}
+  for (const [name, value] of Object.entries(data)) {
+    if (!PLACEMENTS.includes(name as AdPlacement)) return `ADS_SLOTS: unknown placement "${name}"`
+    const s = (value ?? {}) as Partial<AdSlotConfig>
+    if (typeof s.unit !== 'string' || !UNIT_RE[provider].test(s.unit)) {
+      return `ADS_SLOTS.${name}.unit is not a ${provider} unit id`
+    }
+    for (const side of ['width', 'height'] as const) {
+      const n = s[side]
+      if (!Number.isInteger(n) || n! < 1 || n! > 2000) {
+        return `ADS_SLOTS.${name}.${side} must be an integer between 1 and 2000`
+      }
+    }
+    out[name as AdPlacement] = { unit: s.unit, width: s.width!, height: s.height! }
+  }
+  if (Object.keys(out).length === 0) return 'ADS_SLOTS has no slots'
+  return out
+}
+
+function parseAds(env: Env, publicOrigin: string, warnings: string[]): AdsConfig {
+  const provider = env.ADS_PROVIDER?.trim().toLowerCase() ?? ''
+  if (provider === '' || provider === 'none') return ADS_OFF
+  const off = (why: string): AdsConfig => {
+    warnings.push(`ads are off: ${why}`)
+    return ADS_OFF
+  }
+  if (provider !== 'adsense' && provider !== 'adfit') {
+    return off('ADS_PROVIDER must be adsense, adfit or none')
+  }
+  const rawFrame = env.ADS_FRAME_ORIGIN?.trim().replace(/\/$/, '') ?? ''
+  if (!HTTPS_ORIGIN_RE.test(rawFrame)) return off('ADS_FRAME_ORIGIN must be an https origin')
+  const frameOrigin = new URL(rawFrame).origin
+  if (!publicOrigin) return off('PUBLIC_ORIGIN is required (who may embed the ad frame)')
+  // The frame must be another origin, or ad scripts could read the app's data.
+  if (new URL(frameOrigin).host === new URL(publicOrigin).host) {
+    return off('ADS_FRAME_ORIGIN must use a different host than PUBLIC_ORIGIN')
+  }
+  const client = provider === 'adsense' ? (env.ADS_CLIENT?.trim() ?? '') : ''
+  if (provider === 'adsense' && !ADSENSE_CLIENT_RE.test(client)) {
+    return off('ADS_CLIENT must be an AdSense publisher id (ca-pub- and digits)')
+  }
+  const slots = parseSlots(env.ADS_SLOTS, provider)
+  if (typeof slots === 'string') return off(slots)
+  const every = integer(env, 'ADS_BREAK_EVERY', 50, warnings)
+  return {
+    enabled: true,
+    provider,
+    client,
+    frameOrigin,
+    slots,
+    breakEvery: slots['deck-break'] ? every : 0,
+  }
+}
+
+export function loadConfig(env: Env): { config: ServerEnvConfig; warnings: string[] } {
+  const warnings: string[] = []
+  const publicOrigin = origin(env.PUBLIC_ORIGIN)
+  if (env.PUBLIC_ORIGIN?.trim() && !publicOrigin) warnings.push('PUBLIC_ORIGIN is not a valid URL')
+  const fake = flag(env.YT_FAKE)
+  const config: ServerEnvConfig = {
+    port: integer(env, 'PORT', 8787, warnings),
+    host: env.HOST?.trim() || '127.0.0.1',
+    dataDir: path.resolve(env.DATA_DIR?.trim() || 'data'),
+    fake,
+    app: {
+      // Fake mode never talks to YouTube, so a real key is never used there.
+      apiKey: fake ? 'fake' : (env.YT_API_KEY?.trim() ?? ''),
+      oauthClientId: env.OAUTH_CLIENT_ID?.trim() ?? '',
+      dailyQuota: integer(env, 'DAILY_QUOTA', 9000, warnings),
+      clientDailyUnits: integer(env, 'CLIENT_DAILY_UNITS', 1500, warnings),
+      ratePerMinute: integer(env, 'RATE_PER_MINUTE', 60, warnings) || 60,
+      trustProxy: flag(env.TRUST_PROXY),
+      onFly: !!env.FLY_APP_NAME,
+      publicOrigin,
+      hsts: flag(env.HSTS),
+      distDir: path.resolve(env.DIST_DIR?.trim() || 'dist'),
+      ads: parseAds(env, publicOrigin, warnings),
+    },
+  }
+  if (!config.app.apiKey) warnings.push('YT_API_KEY is not set: enrichment is off')
+  return { config, warnings }
+}

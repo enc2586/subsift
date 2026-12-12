@@ -26,6 +26,7 @@
     "e2e/**/*.ts",
     "scripts/**/*.ts",
     "server/**/*.ts",
+    "cloud/**/*.ts",
     "tests/**/*.ts"
   ]
 }
