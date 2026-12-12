@@ -246,7 +246,7 @@ function tilesOf(
   const a = r.activity
   const { t: tr, relative: relativeKo } = l
   const times = (n: number) => tr('unit.watches', { n })
-  const timeOf = (sec: number | undefined) => (sec === undefined ? undefined : l.shortDuration(sec))
+  const timeOf = (sec: number | undefined) => (sec ? l.shortDuration(sec) : undefined)
   const join = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(' · ') || undefined
   const tile = (h: Omit<Highlight, 'weight'>): Highlight => ({ ...h, weight: 0 })
   const tileOf = (key: string, label: string, value: string, tone: Tone, sub?: string) =>
@@ -367,7 +367,7 @@ function highlightsOf(
   const add = (h: Highlight) => out.push(h)
   const { t: tr, relative: relativeKo } = l
   const times = (n: number) => tr('unit.watches', { n })
-  const timeOf = (sec: number | undefined) => (sec === undefined ? undefined : l.shortDuration(sec))
+  const timeOf = (sec: number | undefined) => (sec ? l.shortDuration(sec) : undefined)
   let change = false
 
   if (s.totalWatches === 0) {

@@ -53,7 +53,8 @@
           ago: l().relative(v.publishedAt, today),
         })
   const failedThumbs = new SvelteSet<string>()
-  const time = (sec: number | undefined) => (sec === undefined ? null : l().shortDuration(sec))
+  // "0분" under "0회" says nothing; a length only shows once something was watched.
+  const time = (sec: number | undefined) => (sec ? l().shortDuration(sec) : null)
 
   const s = $derived(report.stats)
   /** The channel itself stopped uploading (or has nothing left): said before any number. */
