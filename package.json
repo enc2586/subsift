@@ -18,7 +18,9 @@
     "guard": "node scripts/check-sensitive.mjs",
     "prepare": "git config core.hooksPath .githooks || true",
     "serve": "node --import ./server/register.ts server/cli.ts serve",
-    "analyze": "node --import ./server/register.ts server/cli.ts analyze"
+    "analyze": "node --import ./server/register.ts server/cli.ts analyze",
+    "cloud": "node cloud/main.ts",
+    "cloud:dev": "node --watch cloud/main.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -41,7 +43,9 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@hono/node-server": "^2.1.11",
     "fflate": "^0.8.4",
+    "hono": "^4.13.26",
     "idb": "^8.0.4",
     "pretendard": "^1.3.9"
   },

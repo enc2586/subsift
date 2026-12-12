@@ -24,6 +24,7 @@ npm run guard -- --all   # 민감 파일·키 검사를 저장소 전체에 실�
 node build/print-csp.ts  # 서버 헤더용 CSP 값 출력
 npm run serve        # 로컬 분석 서버 (127.0.0.1:4180, dist/ + api/*). 먼저 npm run build
 npm run analyze      # private/inbox 한 번 분석 (+ API 보강)
+npm run cloud        # 공개 서비스 서버 (cloud/, 8787). YT_FAKE=1이면 키 없이 가짜 데이터
 ```
 
 작업을 끝냈다고 하기 전에 test, check, lint, prettier, `npx vite build`, e2e를 모두 통과시킨다. CI(`.github/workflows/ci.yml`)도 같은 순서로 돌린다.
@@ -74,6 +75,7 @@ npm run analyze      # private/inbox 한 번 분석 (+ API 보강)
 - **실제 Takeout 데이터는 `private/`에 있다(git 제외).** 서브에이전트에게 그 폴더를 읽히지 않는다. 직접 확인할 때도 개수, 마스킹한 구조, 집계만 출력한다. 영상 제목, 채널명, 시각 같은 원본 내용은 출력하지 않는다. 확인용 스크립트는 저장소 밖(scratch)에 두고, 저장소 안에 만들었으면 지운다.
 - 저장소에 실제 시청 기록, API 키, OAuth 클라이언트 ID·시크릿, 토큰을 넣지 않는다. 테스트에는 `test-key`, `test-client.apps.googleusercontent.com`처럼 누가 봐도 가짜인 값을 쓴다. guard가 잡는 형식(`AIza…`, `숫자-…apps.googleusercontent.com`, `ya29.…`, `GOCSPX-…`)은 쓰지 않는다.
 - 외부 요청은 Google API(`www.googleapis.com`, `oauth2.googleapis.com`, `accounts.google.com`의 GIS)와 썸네일 이미지(`yt3.ggpht.com`, `*.googleusercontent.com`, 영상 썸네일 `i.ytimg.com`)만 허용한다. 외부 폰트, CDN, 분석 도구, 에러 리포팅은 쓰지 않는다(글꼴 Pretendard는 npm 패키지 `pretendard`를 번들해 같은 출처에서 내려준다). e2e가 같은 출처(same-origin) 외의 요청이 없는지 검사한다.
+- 공개 서비스 서버(`cloud/`, [docs/HOSTING.md](docs/HOSTING.md))는 채널·영상 ID만 받는다. ID, IP, 요청 본문을 로그나 디스크에 남기지 않고, YouTube 데이터는 30일을 넘겨 두지 않는다. 광고는 앱과 다른 원본의 프레임에서만 돌린다.
 - 액세스 토큰은 메모리에만 둔다. `subscriptions.delete`는 확인 대화상자에서 사용자가 승인한 뒤에만 호출한다.
 - 공개 커밋에 개인 메일이나 호스트 이름을 넣지 않는다. git 작성자는 저장소 로컬 설정(이름 + GitHub noreply 주소)을 그대로 쓴다. 작성자 이름은 공개돼도 된다.
 

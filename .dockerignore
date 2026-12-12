@@ -1,0 +1,25 @@
+# Allow list: anything not named here (Takeout files, decision exports, local data) stays out of
+# the build context.
+*
+!package.json
+!package-lock.json
+!index.html
+!dev.html
+!vite.config.ts
+!svelte.config.js
+!tsconfig*.json
+!build
+!cloud
+!public
+!server
+!src
+
+# Never, wherever they are.
+private
+**/node_modules
+**/test-results
+**/playwright-report
+.git
+**/.env
+**/.env.*
+**/*.sqlite*

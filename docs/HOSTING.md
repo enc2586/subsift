@@ -1,0 +1,196 @@
+# 공개 서비스로 올리기 (`cloud/`)
+
+누구나 휴대폰에서 자기 Takeout을 넣어 쓰는 웹앱으로 띄우는 방법이다. 혼자 쓰는 로컬 분석 서버와 정적 모드는 [DEPLOY.md](DEPLOY.md)를 본다.
+
+## 구조와 개인정보 모델
+
+```
+브라우저 ── Takeout을 직접 파싱 (파일은 업로드하지 않는다, IndexedDB에 저장)
+   │
+   ├─ 채널 ID·영상 ID만 ──▶ cloud/ 서버 ──▶ YouTube Data API (운영자 키)
+   │                          └─ SQLite 캐시 (공개 데이터만, 모두가 함께 씀)
+   ├─ 구독 취소 ──▶ Google API (사용자의 OAuth 토큰, 서버를 거치지 않는다)
+   └─ 광고(선택) ──▶ 별도 원본의 iframe
+```
+
+- 서버가 받는 것은 ID 목록뿐이다. 시청 시각, 제목, 기록 파일은 오지 않는다. 다만 **ID 목록만으로도 어떤 채널을 구독하고 어떤 영상을 봤는지 알 수 있으므로** 개인정보 처리방침에 적는다.
+- 로그는 API 요청마다 한 줄(메서드, 경로, 상태, 걸린 시간, ID 개수)이다. ID, IP, 본문은 남기지 않는다. YouTube 오류는 종류와 이유 코드만 남긴다.
+- 클라이언트별 제한은 IP를 프로세스마다 새로 만드는 비밀값으로 HMAC한 값을 메모리에만 둔다. 재시작하면 사라진다. (IPv6는 /64 단위로 묶는다.)
+- **앞단의 로그는 서버가 통제하지 못한다.** 리버스 프록시나 호스팅의 접근 로그에는 IP가 남을 수 있으니 설정을 확인한다.
+- 캐시한 데이터는 30일을 넘겨 두지 않는다(YouTube API 정책). 채널 정보는 7일마다, 영상 길이는 30일마다 다시 받고, 오래된 행은 6시간마다 지운다.
+
+## 실행
+
+```bash
+npm ci && npm run build
+YT_FAKE=1 npm run cloud                         # 키 없이 가짜 데이터로 화면 확인
+node --env-file=cloud/.env cloud/main.ts        # 설정 파일로 실행 (cloud/env.example 참고)
+npm run cloud:dev                               # 서버 코드를 고치면 다시 시작
+```
+
+Node 24 이상이 필요하다. 빌드 단계 없이 TypeScript를 바로 실행한다.
+
+## 환경 변수
+
+| 이름 | 기본값 | 설명 |
+| --- | --- | --- |
+| `PORT` / `HOST` | `8787` / `127.0.0.1` | 듣는 주소. 컨테이너에서는 `0.0.0.0` (Dockerfile에 설정됨) |
+| `YT_API_KEY` | 없음 | YouTube Data API 키. 없으면 상세 정보만 꺼지고 앱은 동작한다. 브라우저로 보내지 않는다 |
+| `OAUTH_CLIENT_ID` | 없음 | 일괄 구독 취소용 OAuth 클라이언트 ID. 없으면 기능을 숨긴다 |
+| `DATA_DIR` | `./data` | SQLite 파일(`cloud.sqlite`) 위치. 쓰기 권한이 필요하다 |
+| `DIST_DIR` | `dist` | 빌드한 앱 |
+| `DAILY_QUOTA` | `9000` | 서버 전체가 하루(태평양 시간)에 쓰는 할당량 |
+| `CLIENT_DAILY_UNITS` | `1500` | 클라이언트 하나가 하루에 쓰는 할당량 |
+| `RATE_PER_MINUTE` | `60` | 클라이언트 하나의 분당 API 요청 수. 넘으면 429 |
+| `TRUST_PROXY` | `0` | `1`이면 `X-Forwarded-For`의 **마지막** 값을 클라이언트 주소로 쓴다. Fly.io에서는 `Fly-Client-IP`를 쓴다 |
+| `PUBLIC_ORIGIN` | 없음 | 사용자가 여는 주소(경로 없이). `Origin` 검사와 광고 프레임에 쓴다 |
+| `HSTS` | `0` | `1`이면 `Strict-Transport-Security`를 보낸다 |
+| `YT_FAKE` | `0` | `1`이면 가짜 데이터로 답한다. 캐시는 메모리에만 둔다. **운영에 쓰지 않는다** |
+| `ADS_PROVIDER` | 없음 | `adsense`, `adfit`, `none` |
+| `ADS_CLIENT` | 없음 | AdSense 게시자 ID(`ca-pub-…`) |
+| `ADS_FRAME_ORIGIN` | 없음 | 광고 프레임의 원본. `https`이고 앱과 다른 호스트여야 한다 |
+| `ADS_SLOTS` | 없음 | 위치별 광고 단위 JSON. 위치는 `summary`, `result`, `insights`, `deck-break` |
+| `ADS_BREAK_EVERY` | `50` | 결정 몇 번마다 `deck-break` 광고를 보일지 (`0` = 안 보임) |
+
+광고 설정이 하나라도 잘못되면 광고만 끄고 시작하면서 이유를 로그에 남긴다.
+
+## 할당량 계산
+
+YouTube Data API 기본 할당량은 **프로젝트당 하루 10,000 units**이고, 태평양 시간 자정(한국 시간 오후 4시, 겨울에는 5시)에 초기화된다.
+
+| 작업 | 비용 |
+| --- | --- |
+| 채널 정보 (`channels.list`) | 채널 50개당 1 |
+| 최근 업로드 (`playlistItems.list`) | 채널 1개당 1 |
+| 최근 업로드의 길이·조회수 (`videos.list`) | 채널 약 8개당 1 |
+| 시청한 영상 길이 (`videos.list`) | 영상 50개당 1 |
+| 구독 목록 조회 / 구독 취소 (사용자 OAuth) | 1 / **50** |
+
+- 구독 300개, 시청한 영상 1만 개인 사용자가 처음 오면 약 `6 + 300 + 36 + 200 = 540` units이다. 캐시에 없는 사용자는 **하루 16명 정도**면 9,000을 다 쓴다. 인기 채널과 영상은 캐시가 겹쳐 점점 늘어난다.
+- 다 쓰면 캐시에 있는 것만 답하고 `error: "quota"`를 돌려준다. 앱은 길이·활동 정보 없이 계속 동작한다.
+- **구독 취소도 같은 프로젝트의 할당량을 쓴다.** 채널 100개 취소가 5,000 units이다. 취소 기능을 켜면 `DAILY_QUOTA`를 낮춰 몫을 남기거나, 공개하기 전에 [할당량 증설](https://support.google.com/youtube/contact/yt_api_form)을 신청한다. 할당량을 늘리려고 프로젝트를 나누는 것은 YouTube API 정책 위반이다.
+- `CLIENT_DAILY_UNITS`와 분당 제한은 IP 단위다. 통신사 NAT처럼 여러 사람이 한 IP를 쓰면 몫을 함께 쓰므로, 휴대폰 사용자가 많으면 값을 올린다.
+- 서버는 **한 대만** 띄운다. 할당량 장부와 캐시가 로컬 SQLite에 있어서 여러 대면 각자 9,000까지 쓰려고 한다.
+
+## 배포
+
+HTTPS가 꼭 필요하다(PWA, Google 로그인). 운영에서는 `PUBLIC_ORIGIN`, `HSTS=1`, `TRUST_PROXY=1`을 설정한다.
+
+`TRUST_PROXY=1`은 **프록시가 정확히 한 겹**이고 서버에 직접 접속할 길이 없을 때만 쓴다. CDN을 프록시 앞에 하나 더 두면 모든 사용자가 CDN 주소 하나로 묶인다. 프록시는 `Host` 헤더를 그대로 넘겨야 한다(출처 검사와 광고 호스트 구분에 쓴다).
+
+### Docker + 리버스 프록시 (VPS)
+
+```bash
+docker build -t subsift .
+docker run -d --name subsift --restart unless-stopped \
+  -p 127.0.0.1:8787:8787 -v subsift-data:/data \
+  --env-file cloud/.env -e HOST=0.0.0.0 -e DATA_DIR=/data -e DIST_DIR=/app/dist subsift
+```
+
+`env.example`에서 복사한 파일에는 `HOST`, `DATA_DIR`, `DIST_DIR`가 로컬용 값으로 들어 있어서 위처럼 `-e`로 덮어쓴다(또는 파일에서 지운다).
+
+Caddy (인증서는 자동):
+
+```caddy
+subsift.example.com {
+    reverse_proxy 127.0.0.1:8787
+}
+```
+
+nginx를 쓰면 `proxy_set_header Host $host;`와 `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`를 넣는다. 보안 헤더와 압축, 캐시 헤더는 서버가 붙이므로 프록시에서 다시 붙이지 않는다.
+
+### Fly.io
+
+```bash
+fly launch --no-deploy                      # Dockerfile을 그대로 쓴다
+fly volumes create subsift_data --size 1 --region nrt
+fly secrets set YT_API_KEY=발급받은_키
+```
+
+`fly.toml`:
+
+```toml
+[env]
+  PUBLIC_ORIGIN = "https://앱이름.fly.dev"
+  TRUST_PROXY = "1"
+  HSTS = "1"
+
+[http_service]
+  internal_port = 8787
+  force_https = true
+  min_machines_running = 1
+
+[[mounts]]
+  source = "subsift_data"
+  destination = "/data"
+```
+
+```bash
+fly deploy
+fly scale count 1
+```
+
+서버는 `node` 사용자로 돈다. 시작할 때 `Cannot open the cache`가 나오면 볼륨 소유자를 한 번 바꾼다: `fly ssh console -C "chown -R node:node /data"`.
+
+### Cloud Run
+
+```bash
+gcloud run deploy subsift --source . --region asia-northeast3 \
+  --allow-unauthenticated --port 8787 --max-instances 1 \
+  --set-env-vars TRUST_PROXY=1,HSTS=1,PUBLIC_ORIGIN=https://subsift.example.com \
+  --set-secrets YT_API_KEY=subsift-yt-key:latest
+```
+
+디스크가 인스턴스와 함께 사라지므로 새로 뜰 때마다 캐시와 할당량 장부가 비어 있다(실제 할당량은 Google이 막고, 서버는 그 오류를 보면 그날을 마감한다). 할당량을 아끼려면 볼륨이 있는 곳이 낫다.
+
+### 확인
+
+```bash
+curl https://subsift.example.com/api/v1/health     # {"ok":true}
+curl https://subsift.example.com/api/v1/config     # enrichment, oauthClientId, ads
+```
+
+## Google Cloud 설정
+
+### API 키
+
+1. 프로젝트를 만들고 **YouTube Data API v3**를 켠다.
+2. **사용자 인증 정보 → API 키**를 만든다.
+3. **API 제한**을 *YouTube Data API v3* 하나로 건다. 서버가 호출하므로 HTTP 리퍼러 제한은 걸지 않는다. 고정 IP가 있으면 IP 제한을 더한다.
+4. 키는 비밀 저장소나 `cloud/.env`(git 제외)에만 둔다.
+
+### OAuth 클라이언트 (일괄 구독 취소)
+
+1. **OAuth 동의 화면**: 사용자 유형 *외부*, 앱 이름, 지원 메일, 홈페이지, 개인정보 처리방침 URL, 승인된 도메인을 채운다.
+2. **OAuth 클라이언트 ID → 웹 애플리케이션**. **승인된 JavaScript 원본**에 `PUBLIC_ORIGIN`을 넣는다. 리디렉션 URI와 클라이언트 보안 비밀은 쓰지 않는다.
+3. 앱이 요청하는 `https://www.googleapis.com/auth/youtube`는 **민감한 범위**다. 확인(verification)을 받기 전에는 "확인하지 않은 앱" 경고가 나오고 **사용자 100명**까지만 쓸 수 있다. 그보다 많이 받으려면 Google 확인을 신청한다(개인정보 처리방침, 범위를 쓰는 이유, 시연 영상이 필요하고 몇 주 걸릴 수 있다).
+
+### 공개하기 전에
+
+- 개인정보 처리방침에 다음을 적는다: 기록 파일은 업로드하지 않음, 서버로 가는 것(채널·영상 ID), YouTube API Services 사용, [Google 개인정보처리방침](https://policies.google.com/privacy) 링크, 권한 철회 방법([Google 계정](https://myaccount.google.com/permissions)).
+- 이용약관에 [YouTube 서비스 약관](https://www.youtube.com/t/terms)에 동의한다는 내용을 넣는다(API 서비스 정책 요구 사항).
+
+## 광고 프레임 (선택)
+
+광고 스크립트가 앱의 IndexedDB(시청 기록)와 화면을 읽지 못하도록, 광고는 **다른 원본**의 iframe 안에서만 돈다. 같은 서버가 `Host`를 보고 광고 호스트에는 `/frame?slot=위치` 페이지만 내려준다.
+
+1. 서브도메인(`ads.example.com`)을 같은 서버로 연결하고 인증서를 붙인다(Caddy라면 `subsift.example.com, ads.example.com { … }`, Fly는 `fly certs add ads.example.com`).
+2. 환경 변수:
+
+   ```
+   PUBLIC_ORIGIN=https://subsift.example.com
+   ADS_PROVIDER=adfit
+   ADS_FRAME_ORIGIN=https://ads.example.com
+   ADS_SLOTS={"summary":{"unit":"DAN-발급받은값","width":320,"height":100}}
+   ```
+
+3. 서버가 앱 페이지의 CSP(헤더와 meta)에 `frame-src`를 넣으므로 다시 빌드할 필요는 없다.
+4. `curl -H 'Host: ads.example.com' http://127.0.0.1:8787/frame?slot=summary`로 확인한다.
+
+알아 둘 것:
+
+- 프레임은 `{type: 'subsift-ad', slot, filled}`를 `PUBLIC_ORIGIN`에만 `postMessage`한다. 앱은 `filled: false`면 자리를 접는다.
+- 프레임의 CSP는 광고사의 도메인만 허용한다([cloud/ads.ts](../cloud/ads.ts)). 광고사가 도메인을 바꾸면 광고가 비어 보일 수 있으니 콘솔의 CSP 오류를 보고 고친다. 실제 광고 계정으로는 아직 확인하지 않았다.
+- **신청 전에 광고사 정책을 확인한다.** AdSense는 광고 코드를 iframe에 넣는 것과 콘텐츠 없는 화면의 광고를 제한하므로, 이 격리 구조가 승인되지 않을 수 있다. 승인 때문에 광고를 앱 원본에 직접 넣으면 광고 스크립트가 시청 기록을 읽을 수 있게 되므로 그렇게 하지 않는다.
+- AdSense가 요구하는 `ads.txt`는 최상위 도메인에 둔다. 앱이 최상위 도메인이면 `public/ads.txt`를 만들어 빌드한다.
+- 더 강하게 나누려면 광고용으로 아예 다른 도메인을 쓴다.
