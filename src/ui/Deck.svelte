@@ -758,7 +758,8 @@
 {/snippet}
 
 <section class="deck" class:wide aria-label="카드 덱">
-  <header class="bar material">
+  <!-- Wide: above the cards like the panel, except under the guide's scrim. -->
+  <header class="bar material" class:raised={wide && !coach}>
     <div class="bar-inner">
       <div class="meta">
         <p class="fraction">
@@ -929,15 +930,25 @@
         <span class="cap">유지</span>
       </button>
     </div>
-
-    {#if wide && deck.current}
-      {@const cur = deck.current}
-      <aside class="side" aria-label="채널 분석" bind:this={sideEl}>
-        <h2 class="sr-only">{cur.title}</h2>
-        <ChannelInsight report={cur} {now} assessment={deck.assess(cur)} compact />
-      </aside>
-    {/if}
   </div>
+
+  <!-- A raised sheet above the deck: cards thrown to the right slide underneath it. -->
+  {#if wide}
+    <aside
+      class="side"
+      class:dimmed={coach && deck.current}
+      class:faded={dragging}
+      aria-label="채널 분석"
+    >
+      <div class="side-scroll" bind:this={sideEl}>
+        {#if deck.current}
+          {@const cur = deck.current}
+          <h2 class="sr-only">{cur.title}</h2>
+          <ChannelInsight report={cur} {now} assessment={deck.assess(cur)} compact />
+        {/if}
+      </div>
+    </aside>
+  {/if}
 
   <!-- Keyboard hint: mouse/keyboard devices and landscape tablets (CSS decides). -->
   <p class="keys" aria-hidden="true">
@@ -1216,20 +1227,57 @@
     grid-template-rows: minmax(0, 1fr);
     padding: 0 max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left));
   }
-  .wide .body {
-    width: min(100%, 1440px);
-    margin-inline: auto;
+  .deck.wide {
     --side-w: clamp(380px, 32vw, 440px);
-    grid-template-columns: minmax(0, 1fr) var(--side-w);
-    column-gap: 1.5rem;
+    /* Past 1440px the content stays centred and the panel still reaches the screen edge. */
+    --gutter: max(0px, (100% - 1440px) / 2);
+    grid-template-columns: minmax(0, 1fr) calc(var(--side-w) + var(--gutter));
   }
-  /* A plain secondary column: a hairline, no box. */
+  .wide .bar {
+    grid-column: 1 / -1;
+  }
+  .bar.raised {
+    z-index: 25;
+  }
+  .wide .body {
+    grid-area: 2 / 1;
+    padding-left: max(1rem, env(safe-area-inset-left), (100vw - 1440px) / 2);
+    padding-right: 1.5rem;
+  }
+  .wide .keys {
+    grid-area: 3 / 1;
+  }
+  /* Above every card, flying ones included (z-index 20). */
   .side {
+    grid-area: 2 / 2 / 4 / 3;
+    position: relative;
+    z-index: 25;
     min-height: 0;
+    margin-bottom: calc(-1 * env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    box-shadow: var(--shadow-side);
+  }
+  .side-scroll {
+    box-sizing: border-box;
+    height: 100%;
+    max-width: var(--side-w);
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 1.25rem 0.25rem 1.5rem 1.5rem;
-    border-left: 1px solid var(--border);
+    padding: 1.25rem max(1.5rem, env(safe-area-inset-right))
+      max(1.5rem, env(safe-area-inset-bottom)) 1.5rem;
+  }
+  /* The first-run guide's scrim sits below the panel, so the panel dims itself. */
+  .side.dimmed::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--scrim);
+    pointer-events: none;
+    transition: opacity 150ms ease-out;
+  }
+  .side.dimmed.faded::after {
+    opacity: 0.15;
   }
 
   /* ---- main area: stage + buttons. Portrait: card and button row centred as one group. ---- */
@@ -1412,6 +1460,14 @@
   .act.primary {
     --disc: 64px;
   }
+  .act.unsub {
+    --tone: var(--unsub);
+    --tone-fg: var(--unsub-fg);
+  }
+  .act.keep {
+    --tone: var(--keep);
+    --tone-fg: var(--keep-fg);
+  }
   .disc {
     display: grid;
     place-items: center;
@@ -1438,11 +1494,11 @@
   .act.keep {
     grid-area: keep;
   }
-  .act.unsub .disc {
-    color: var(--unsub);
-  }
-  .act.keep .disc {
-    color: var(--keep);
+  /* The two main actions are filled with their decision colour. */
+  .act.primary .disc {
+    color: var(--tone-fg);
+    background: var(--tone);
+    border-color: var(--tone);
   }
   .act.skip .disc {
     color: var(--skip);
@@ -1459,6 +1515,14 @@
     .act:hover:not(:disabled) .disc {
       background: var(--surface-2);
     }
+  }
+  @media (hover: hover) {
+    .act.primary:hover:not(:disabled) .disc {
+      background: color-mix(in srgb, var(--tone) 88%, var(--bg));
+    }
+  }
+  .act.primary:active:not(:disabled) .disc {
+    background: color-mix(in srgb, var(--tone) 82%, var(--bg));
   }
   .act:disabled {
     cursor: default;
