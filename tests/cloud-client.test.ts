@@ -59,7 +59,7 @@ describe('getCloudConfig', () => {
 
 describe('planLookups', () => {
   it('orders videos: subscribed first, newest first; skips known and complete', () => {
-    const done: ChannelEnrichment = { found: true, fetchedAt: 1, recentUploads: [] }
+    const done: ChannelEnrichment = { found: true, fetchedAt: 1000, recentUploads: [] }
     const events = [
       ev(vid(1), ch(1), 10),
       ev(vid(2), ch(9), 30), // not subscribed
@@ -68,12 +68,24 @@ describe('planLookups', () => {
       ev(vid(4), ch(1), 5), // known
       ev(null, ch(1), 50),
     ]
-    const p = planLookups([ch(1), ch(2), ch(3)], events, {
-      channels: { [ch(3)]: done, [ch(2)]: { found: true, fetchedAt: 1 } },
-      durations: { [vid(4)]: 60 },
-    })
+    const p = planLookups(
+      [ch(1), ch(2), ch(3)],
+      events,
+      {
+        channels: { [ch(3)]: done, [ch(2)]: { found: true, fetchedAt: 1 } },
+        durations: { [vid(4)]: 60 },
+      },
+      2000,
+    )
     expect(p.channels).toEqual([ch(1), ch(2)])
     expect(p.videos).toEqual([vid(3), vid(1), vid(2)])
+    const later = planLookups(
+      [ch(3)],
+      [],
+      { channels: { [ch(3)]: done }, durations: {} },
+      31 * 86_400_000,
+    )
+    expect(later.channels).toEqual([ch(3)])
   })
 })
 

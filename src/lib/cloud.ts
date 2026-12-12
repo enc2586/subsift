@@ -136,6 +136,12 @@ export interface CloudCache {
 export const channelComplete = (c: ChannelEnrichment | undefined): boolean =>
   !!c && (c.found === false || c.recentUploads !== undefined)
 
+/** YouTube API policy: stored API data is refreshed (or dropped) within 30 days. */
+export const CLOUD_TTL_MS = 30 * 86_400_000
+
+const channelFresh = (c: ChannelEnrichment | undefined, now: number) =>
+  channelComplete(c) && now - c!.fetchedAt < CLOUD_TTL_MS
+
 /**
  * IDs to look up, most useful first. Channels: in the given (deck) order. Videos: those of
  * subscribed channels first, newest watch first, then everything else (내 시청 통계), unique.
@@ -144,9 +150,10 @@ export function planLookups(
   channelIds: string[],
   events: WatchEvent[],
   cache: CloudCache,
+  now: number = Date.now(),
 ): { channels: string[]; videos: string[] } {
   const channels = [...new Set(channelIds)].filter(
-    (id) => CHANNEL_ID_RE.test(id) && !channelComplete(cache.channels[id]),
+    (id) => CHANNEL_ID_RE.test(id) && !channelFresh(cache.channels[id], now),
   )
   const subscribed = new Set(channelIds)
   const sorted = [...events].sort((a, b) => b.watchedAt - a.watchedAt)
