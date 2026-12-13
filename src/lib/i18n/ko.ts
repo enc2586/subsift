@@ -167,12 +167,11 @@ const ko = {
     '지난 {n}개월 월별 시청: 합계 {total}회, 시청한 달 {active}개, 가장 많은 달 {max}회, 이번 달 {current}회',
   'spark.max': '최대 {n}회/월',
   'spark.thisMonth': '이번 달',
-  'split.headline': '{label}에는 {lean}.',
+  'split.headline': '{label}에는 {lean}',
   'split.short': '숏폼 {n}회',
   'split.long': '롱폼 {n}회',
   'split.unknown': '모름 {n}회',
   'split.ratio': '숏폼 비율 {pct}',
-  'split.rule': '{n}분 이하 영상을 숏폼으로 세요.',
   'split.noLengths': '영상 길이를 몰라서 숏폼과 롱폼을 나눌 수 없어요.',
 
   // ---- App.svelte ----
@@ -272,7 +271,6 @@ const ko = {
   'insight.cut': '+{n} 이상 유지 · −{n} 이하 구독 취소',
   'insight.formats': '숏폼 · 롱폼',
   'insight.flow': '시청 흐름',
-  'insight.passion': '월 {min}회 이상 본 달 {n}개 ({from} – {to})',
   'insight.byYear': '연도별',
   'insight.otherFacts': '그 밖의 수치',
   'insight.share': '내 시청 비중 (1년)',

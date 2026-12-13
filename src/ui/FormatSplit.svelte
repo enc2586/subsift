@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { SHORTS_MAX_SECONDS } from '../lib/analysis'
   import { pct } from '../lib/format'
   import { formatLean, LEAN_KEY } from '../lib/format-split'
   import { t } from '../lib/i18n.svelte'
@@ -24,7 +23,18 @@
       {#each rows as r (r.label)}
         {@const known = r.short + r.long}
         <li>
-          <span class="label">{r.label}</span>
+          <div class="top">
+            <span class="label">{r.label}</span>
+            {#if known > 0}
+              <span class="ratio">{t('split.ratio', { pct: pct(r.short / known) })}</span>
+            {/if}
+          </div>
+          <span class="bar" aria-hidden="true">
+            {#if known > 0}
+              <span class="s" style:width="{(r.short / known) * 100}%"></span>
+              <span class="l" style:width="{(r.long / known) * 100}%"></span>
+            {/if}
+          </span>
           <span class="nums">
             <span><i class="s"></i>{t('split.short', { n: r.short })}</span>
             <span><i class="l"></i>{t('split.long', { n: r.long })}</span>
@@ -32,19 +42,9 @@
                 {t('split.unknown', { n: unknown(r) })}
               </span>{/if}
           </span>
-          <span class="bar" aria-hidden="true">
-            {#if known > 0}
-              <span class="s" style:width="{(r.short / known) * 100}%"></span>
-              <span class="l" style:width="{(r.long / known) * 100}%"></span>
-            {/if}
-          </span>
-          {#if known > 0}<span class="sr-only">
-              {t('split.ratio', { pct: pct(r.short / known) })}
-            </span>{/if}
         </li>
       {/each}
     </ul>
-    <p class="note">{t('split.rule', { n: SHORTS_MAX_SECONDS / 60 })}</p>
   {:else}
     <p class="note">{t('split.noLengths')}</p>
   {/if}
@@ -57,28 +57,43 @@
     font-variant-numeric: tabular-nums;
   }
   .headline {
-    margin: 0 0 var(--space-3);
-    font-weight: 600;
+    margin: 0 0 var(--space-5);
+    font-size: var(--text-xl);
+    line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-tight);
+    font-weight: 700;
+    text-wrap: balance;
   }
   ul {
     list-style: none;
     margin: 0;
     padding: 0;
     display: grid;
-    gap: var(--space-3);
+    gap: var(--space-5);
   }
   li {
     display: grid;
     gap: var(--space-2);
   }
+  .top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-3);
+  }
   .label {
-    font-size: var(--text-xs);
+    font-size: var(--text-sm);
     color: var(--muted);
+  }
+  .ratio {
+    font-size: var(--text-base);
+    font-weight: 650;
   }
   .nums {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-1) var(--space-4);
+    font-size: var(--text-sm);
   }
   i {
     display: inline-block;
@@ -94,7 +109,7 @@
   .bar {
     display: flex;
     gap: var(--space-half);
-    height: 0.375rem;
+    height: 0.75rem;
     overflow: hidden;
     border-radius: var(--radius-full);
     background: var(--surface-2);
@@ -104,9 +119,5 @@
   }
   .l {
     background: var(--long);
-  }
-  .note {
-    margin: var(--space-2) 0 0;
-    font-size: var(--text-xs);
   }
 </style>

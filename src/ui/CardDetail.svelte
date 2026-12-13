@@ -403,8 +403,8 @@
     {#if uploads && uploads.length > 0}
       <h3>{t('card.uploads')}</h3>
       <ul class="uploads">
-        {#each uploads.slice(0, uploadsShown) as v (v.id)}
-          <li>
+        {#each uploads.slice(0, uploadsShown) as v, i (v.id)}
+          <li class:more={i >= PAGE} style:--i={i % PAGE}>
             <a
               href="https://www.youtube.com/watch?v={encodeURIComponent(v.id)}"
               target="_blank"
@@ -448,7 +448,7 @@
       <ul class="uploads">
         {#each s.recentVideos.slice(0, watchedShown) as v, i (i)}
           {@const thumb = remoteImages && v.videoId && !failedThumbs.has(v.videoId)}
-          <li>
+          <li class:more={i >= PAGE} style:--i={i % PAGE}>
             <svelte:element
               this={v.videoId ? 'a' : 'div'}
               class="row"
@@ -499,50 +499,46 @@
     </div>
 
     <h3>{t('detail.facts')}</h3>
-    <dl class="facts">
-      <div>
-        <dt>{t('detail.totalWatches')}</dt>
-        <dd>{t('unit.watches', { n: s.totalWatches })}</dd>
-      </div>
-      <div>
-        <dt>{t('detail.uniqueVideos')}</dt>
-        <dd>{t('unit.videos', { n: s.uniqueVideos })}</dd>
-      </div>
-      <div>
-        <dt>{t('detail.last90')}</dt>
-        <dd>{t('unit.watches', { n: s.watches90d })}</dd>
-      </div>
-      <div>
-        <dt>{t('detail.last365')}</dt>
-        <dd>{t('unit.watches', { n: s.watches365d })}</dd>
-      </div>
-      <div>
-        <dt>{t('detail.share')}</dt>
-        <dd>{pct(s.share365d)}</dd>
-      </div>
-      <div>
-        <dt>{t('detail.rank')}</dt>
-        <dd>{s.watches365d > 0 ? t('hl.rankValue', { n: s.rank365d }) : '—'}</dd>
-      </div>
-      <div>
-        <dt>{t('tile.first')}</dt>
-        <dd>{date(s.firstWatchedAt)}</dd>
-      </div>
-      <div>
-        <dt>{t('tile.last')}</dt>
-        <dd>{date(s.lastWatchedAt)}{ago(s.lastWatchedAt)}</dd>
-      </div>
-      {#if s.watchTimeSec !== undefined}
-        <div>
-          <dt>{t('detail.timeAll')}</dt>
-          <dd>{t('common.about', { value: l().duration(s.watchTimeSec) })}</dd>
+    <div class="stats">
+      {#snippet stat(label: string, value: string)}
+        <div class="stat">
+          <dt>{label}</dt>
+          <dd>{value}</dd>
         </div>
-        <div>
-          <dt>{t('detail.time365')}</dt>
-          <dd>{t('common.about', { value: l().duration(s.watchTime365dSec ?? 0) })}</dd>
-        </div>
-      {/if}
-    </dl>
+      {/snippet}
+      <dl class="tiles">
+        {@render stat(t('detail.totalWatches'), t('unit.watches', { n: s.totalWatches }))}
+        {@render stat(t('detail.uniqueVideos'), t('unit.videos', { n: s.uniqueVideos }))}
+        {@render stat(t('detail.last365'), t('unit.watches', { n: s.watches365d }))}
+        {@render stat(t('detail.last90'), t('unit.watches', { n: s.watches90d }))}
+        {#if s.watchTimeSec !== undefined}
+          {@render stat(
+            t('detail.timeAll'),
+            t('common.about', { value: l().duration(s.watchTimeSec) }),
+          )}
+          {@render stat(
+            t('detail.time365'),
+            t('common.about', { value: l().duration(s.watchTime365dSec ?? 0) }),
+          )}
+        {/if}
+        {@render stat(t('detail.share'), pct(s.share365d))}
+        {@render stat(
+          t('detail.rank'),
+          s.watches365d > 0 ? t('hl.rankValue', { n: s.rank365d }) : '—',
+        )}
+      </dl>
+      <p class="span">
+        <span>
+          <small>{t('tile.first')}</small>
+          <time>{date(s.firstWatchedAt)}</time>
+        </span>
+        <i aria-hidden="true"></i>
+        <span class="end">
+          <small>{t('tile.last')}</small>
+          <time>{date(s.lastWatchedAt)}{ago(s.lastWatchedAt)}</time>
+        </span>
+      </p>
+    </div>
 
     <Button
       variant="outline"
@@ -713,32 +709,63 @@
     margin: var(--space-8) 0 var(--space-2);
   }
 
-  /* Facts: hairline rows, label left, value right (two columns when there is room). */
-  .facts {
+  /* Details: figures as tiles, the first and last watch as the ends of a line. */
+  .tiles {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-    column-gap: var(--space-8);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
     margin: 0;
   }
-  .facts > div {
+  .stat {
     display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: var(--space-4);
-    min-height: 2.75rem;
-    padding: var(--space-3) 0;
-    border-bottom: 1px solid var(--border);
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--surface-2);
   }
-  dt {
-    font-size: var(--text-md);
+  .stat dt {
+    font-size: var(--text-sm);
     color: var(--muted);
   }
-  dd {
-    margin: 0;
+  .stat dd {
+    font-size: var(--text-xl);
+    line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-tight);
+    font-weight: 700;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  .span {
+    display: flex;
+    align-items: stretch;
+    gap: var(--space-3);
+    margin: var(--space-4) 0 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .span span {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-half);
+    min-width: 0;
+  }
+  .span .end {
+    text-align: right;
+  }
+  .span i {
+    flex: 1;
+    align-self: center;
+    min-width: var(--space-4);
+    height: 1px;
+    background: var(--border-strong);
+  }
+  .span small {
+    font-size: var(--text-sm);
+    color: var(--muted);
+  }
+  .span time {
     font-size: var(--text-base);
     font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    text-align: right;
   }
 
   .uploads {
@@ -755,7 +782,36 @@
     min-height: 48px;
     color: inherit;
     text-decoration: none;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
+    /* Bleeds the press highlight past the content without moving it. */
+    margin: calc(var(--space-2) * -1);
+    padding: var(--space-2);
+    transition: background-color var(--dur-fast) ease-out;
+  }
+  .uploads a:active {
+    background: var(--surface-2);
+    transition: none;
+  }
+  /* Rows added by "더보기" ease in, one after another. */
+  .uploads li.more {
+    animation: more-in var(--dur) var(--ease-out) both;
+    animation-delay: calc(var(--i) * 40ms);
+  }
+  @keyframes more-in {
+    from {
+      opacity: 0;
+      translate: 0 var(--space-2);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .uploads li.more {
+      animation-name: more-fade;
+    }
+    @keyframes more-fade {
+      from {
+        opacity: 0;
+      }
+    }
   }
   .uploads .thumb {
     position: relative;

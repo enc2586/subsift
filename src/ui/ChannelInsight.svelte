@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { PASSION_MIN, RECOMMEND_KEY, VERDICT_CUT, yearlyOf } from '../lib/assess'
+  import { RECOMMEND_KEY, VERDICT_CUT, yearlyOf } from '../lib/assess'
   import type { Assessment } from '../lib/assess'
   import type { ChannelReport } from '../lib/types'
   import { pct, ymd } from '../lib/format'
@@ -23,12 +23,22 @@
   let { report, now, assessment, compact = false }: Props = $props()
   const s = $derived(report.stats)
 
+  /** One dot per point, up to four. */
+  const pips = (points: number) =>
+    Array.from({ length: Math.min(Math.abs(points), 4) }, (_, i) => i)
   const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0')
 
   const years = $derived(s.history ? yearlyOf(s.history) : [])
-  const yearMax = $derived(Math.max(0, ...years.map((y) => y.count)))
+  /** Bars are watch time when the lengths are known, watches otherwise. */
+  const byTime = $derived(years.some((y) => (y.sec ?? 0) > 0))
+  const yearSize = (y: { count: number; sec?: number }) => (byTime ? (y.sec ?? 0) : y.count)
+  const yearMax = $derived(Math.max(0, ...years.map(yearSize)))
   /** Score breakdown: the card shows the numbers toned; the reasons with their points go here. */
   const reasons = $derived(assessment?.reasons ?? [])
+  /** Gauge from -range to +range; the tinted zones are the verdict cut-offs. */
+  const range = $derived(Math.max(VERDICT_CUT * 4, Math.ceil(Math.abs(assessment?.score ?? 0)) + 2))
+  const zone = (n: number) => `${(n / (range * 2)) * 100}%`
+  const markerAt = $derived(zone(Math.max(-range, Math.min(range, assessment?.score ?? 0)) + range))
   const a = $derived(report.activity)
   const formatRows = $derived(
     s.formats
@@ -50,6 +60,33 @@
   )
 </script>
 
+{#snippet gauge(score: number)}
+  <div class="gauge" aria-hidden="true" data-score={score}>
+    <span class="zone unsub" style:width={zone(range - VERDICT_CUT)}></span>
+    <span class="zone skip" style:width={zone(VERDICT_CUT * 2)}></span>
+    <span class="zone keep" style:width={zone(range - VERDICT_CUT)}></span>
+    <span class="marker" style:left={markerAt}></span>
+  </div>
+{/snippet}
+
+{#snippet reasonList()}
+  {#if reasons.length > 0}
+    <ul class="reasons">
+      {#each reasons as r, i (i)}
+        <li class:plus={r.points > 0} class:minus={r.points < 0}>
+          <span class="pts" aria-hidden="true">
+            {#if r.points === 0}·{:else}
+              {#each pips(r.points) as k (k)}<i></i>{/each}
+            {/if}
+          </span>
+          <span class="sr-only">{signed(r.points)}</span>
+          <span>{r.text}</span>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+{/snippet}
+
 <div class="insight" class:compact>
   {#if assessment && !compact}
     <section class="verdict {assessment.verdict}" aria-label={t('insight.recommendation')}>
@@ -57,33 +94,17 @@
         <b>{t(RECOMMEND_KEY[assessment.verdict])}</b>
         <span>{t('insight.score', { score: signed(assessment.score) })}</span>
       </p>
-      {#if reasons.length > 0}
-        <ul class="reasons">
-          {#each reasons as r, i (i)}
-            <li class:plus={r.points > 0} class:minus={r.points < 0}>
-              <span class="pts">{r.points === 0 ? '·' : signed(r.points)}</span>
-              <span>{r.text}</span>
-            </li>
-          {/each}
-        </ul>
-      {/if}
+      {@render gauge(assessment.score)}
+      {@render reasonList()}
     </section>
   {:else if assessment}
-    <section class="score" aria-label={t('insight.scoreLabel')}>
+    <section class="score {assessment.verdict}" aria-label={t('insight.scoreLabel')}>
       <p class="vhead">
         <b>{t('insight.score', { score: signed(assessment.score) })}</b>
         <span>{t('insight.cut', { n: VERDICT_CUT })}</span>
       </p>
-      {#if reasons.length > 0}
-        <ul class="reasons">
-          {#each reasons as r, i (i)}
-            <li class:plus={r.points > 0} class:minus={r.points < 0}>
-              <span class="pts">{r.points === 0 ? '·' : signed(r.points)}</span>
-              <span>{r.text}</span>
-            </li>
-          {/each}
-        </ul>
-      {/if}
+      {@render gauge(assessment.score)}
+      {@render reasonList()}
     </section>
   {/if}
 
@@ -95,22 +116,9 @@
     {#if !compact}
       <h3>{t('insight.flow')}</h3>
       <div class="flow">
-        <Timeline history={s.history} peak={assessment.peak} passion={assessment.passion} />
+        <Timeline history={s.history} peak={assessment.peak} passion={assessment.passion} callout />
       </div>
     {/if}
-    <p class="note">
-      {#if assessment.passion}
-        {t('insight.passion', {
-          min: PASSION_MIN,
-          n: assessment.passion.months,
-          from: l().month(assessment.passion.from),
-          to: l().month(assessment.passion.to),
-        })}
-      {:else}
-        {t('timeline.noPassionLabel', { min: PASSION_MIN })}
-      {/if}
-    </p>
-
     {#if yearMax > 0}
       <h3>{t('insight.byYear')}</h3>
       <ul class="yearly">
@@ -118,13 +126,13 @@
           <li>
             <span class="yl">{y.year}</span>
             <span class="ybar">
-              {#if y.count > 0}
-                <span class="fill" style:width="{(y.count / yearMax) * 100}%"></span>
+              {#if yearSize(y) > 0}
+                <span class="fill" style:width="{(yearSize(y) / yearMax) * 100}%"></span>
               {/if}
             </span>
             <span class="yv">
-              {y.sec !== undefined && y.sec > 0
-                ? `${t('unit.watches', { n: y.count })} · ${t('common.about', { value: l().duration(y.sec) })}`
+              {byTime
+                ? t('common.about', { value: l().duration(y.sec ?? 0) })
                 : t('unit.watches', { n: y.count })}
             </span>
           </li>
@@ -286,17 +294,64 @@
   }
   .pts {
     flex: none;
-    min-width: 1.75rem;
-    font-size: var(--text-sm);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--space-half);
+    width: 2rem;
+    align-self: center;
     color: var(--muted, GrayText);
+  }
+  .pts i {
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: 50%;
+    background: currentColor;
   }
   .plus .pts {
     color: var(--keep, #1a8f4c);
   }
   .minus .pts {
     color: var(--unsub, #d33);
+  }
+
+  /* Score gauge: unsubscribe | undecided | keep zones, a marker at the score. */
+  .gauge {
+    position: relative;
+    display: flex;
+    gap: var(--space-half);
+    height: 0.625rem;
+    margin: 0 0 var(--space-4);
+  }
+  .zone {
+    flex: none;
+    border-radius: var(--radius-full);
+  }
+  .zone.unsub {
+    background: color-mix(in srgb, var(--unsub, #d33) 38%, transparent);
+  }
+  .zone.skip {
+    background: var(--surface-2);
+  }
+  .zone.keep {
+    background: color-mix(in srgb, var(--keep, #1a8f4c) 38%, transparent);
+  }
+  .marker {
+    position: absolute;
+    top: 50%;
+    width: 1rem;
+    height: 1rem;
+    translate: -50% -50%;
+    border-radius: 50%;
+    background: var(--surface, #fff);
+    border: 3px solid var(--skip, #c80);
+    box-shadow: var(--shadow-sm, 0 1px 2px rgb(0 0 0 / 0.2));
+  }
+  .keep .marker {
+    border-color: var(--keep, #1a8f4c);
+  }
+  .unsub .marker {
+    border-color: var(--unsub, #d33);
   }
 
   .watched {
@@ -362,10 +417,7 @@
   }
   .flow {
     --timeline-height: 5rem;
-    margin-bottom: var(--space-1);
-  }
-  .flow + .note {
-    margin: 0 0 var(--space-6);
+    margin-bottom: var(--space-6);
   }
   .yearly {
     margin: 0 0 var(--space-6);
@@ -394,8 +446,7 @@
     margin-bottom: var(--space-2);
   }
   .compact .verdict,
-  .compact .yearly,
-  .compact .flow + .note {
+  .compact .yearly {
     margin-bottom: var(--space-5);
   }
   .compact .reasons {

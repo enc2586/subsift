@@ -188,12 +188,11 @@ const en = {
     'Monthly watches over the last {n} months: {total} in total, {active} months with any, busiest month {max}, this month {current}',
   'spark.max': 'Max {n}/mo',
   'spark.thisMonth': 'This month',
-  'split.headline': '{label}: {lean}.',
+  'split.headline': '{label}: {lean}',
   'split.short': 'Shorts {n}',
   'split.long': 'Long-form {n}',
   'split.unknown': 'Unknown {n}',
   'split.ratio': 'Shorts share {pct}',
-  'split.rule': 'Videos of {n} min or less count as Shorts.',
   'split.noLengths': 'Video lengths are unknown, so Shorts and long-form can’t be told apart.',
 
   // ---- App.svelte ----
@@ -296,10 +295,6 @@ const en = {
   'insight.cut': '+{n} or more: Keep · −{n} or less: Unsubscribe',
   'insight.formats': 'Shorts · long-form',
   'insight.flow': 'Over time',
-  'insight.passion': {
-    one: '{n} month with {min}+ watches ({from} – {to})',
-    other: '{n} months with {min}+ watches ({from} – {to})',
-  },
   'insight.byYear': 'By year',
   'insight.otherFacts': 'More numbers',
   'insight.share': 'Share of my watching (1 yr)',
