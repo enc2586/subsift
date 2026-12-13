@@ -1,5 +1,5 @@
 // Cached lookups of public channel and video data. The field mapping and freshness rules follow
-// server/enrich.ts; unlike the local mode, nothing is kept or served past MAX_AGE_MS.
+// channel-cache.ts; nothing is kept or served past MAX_AGE_MS.
 import { RECENT_UPLOADS } from '../src/lib/analysis.ts'
 import type { ChannelEnrichment } from '../src/lib/analysis.ts'
 import type { CloudErrorCode } from '../src/lib/cloud-api.ts'
@@ -9,8 +9,8 @@ import {
   NULL_VIDEO_TTL_MS,
   pacificDay,
   toEnrichment,
-} from '../server/enrich.ts'
-import type { CachedChannel } from '../server/enrich.ts'
+} from './channel-cache.ts'
+import type { CachedChannel } from './channel-cache.ts'
 import {
   classifyError,
   fetchChannels,
@@ -18,8 +18,8 @@ import {
   fetchVideoDurations,
   fetchVideoStats,
   YtError,
-} from '../server/youtube.ts'
-import type { FetchFn } from '../server/youtube.ts'
+} from './youtube.ts'
+import type { FetchFn } from './youtube.ts'
 import type { Store, VideoRow } from './store.ts'
 
 const DAY_MS = 86400_000

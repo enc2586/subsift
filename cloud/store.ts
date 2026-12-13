@@ -1,6 +1,6 @@
 // SQLite cache of public YouTube data and the quota ledger. No client data is ever stored here.
 import { DatabaseSync } from 'node:sqlite'
-import type { CachedChannel } from '../server/enrich.ts'
+import type { CachedChannel } from './channel-cache.ts'
 
 export interface VideoRow {
   /** Seconds; null = the API has no such video. */

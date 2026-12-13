@@ -118,15 +118,6 @@ const ko = {
   'import.badDecision': '{n}번째 결정의 값이 올바르지 않아요.',
   'import.badTime': '{n}번째 결정의 시각이 올바르지 않아요.',
 
-  // ---- YouTube API key errors (youtube.ts) ----
-  'yt.unknown': '알 수 없는 오류가 발생했어요',
-  'yt.keyInvalid': 'API 키가 올바르지 않아요',
-  'yt.quota': '오늘의 API 할당량을 모두 썼어요. 내일 다시 시도돼요',
-  'yt.notEnabled': 'GCP 프로젝트에서 YouTube Data API v3를 사용 설정해 주세요',
-  'yt.forbidden': '이 키로는 호출할 수 없어요. 키 제한(API·referrer) 설정을 확인해 주세요',
-  'yt.network': '네트워크에 연결할 수 없어요',
-  'yt.other': 'YouTube API 오류 ({reason})',
-
   // ---- Google sign-in (auth.ts) ----
   'auth.noClientId': '지금은 YouTube에서 바로 구독 취소할 수 없어요.',
   'auth.loadFailed': 'Google 로그인 스크립트를 불러오지 못했어요. 네트워크를 확인해 주세요.',
@@ -182,12 +173,9 @@ const ko = {
   'split.unknown': '모름 {n}회',
   'split.ratio': '숏폼 비율 {pct}',
   'split.rule': '{n}분 이하 영상을 숏폼으로 세요.',
-  'split.noLengths':
-    '영상 길이를 몰라서 숏폼과 롱폼을 나눌 수 없어요. API 키로 상세 분석을 하면 나와요.',
+  'split.noLengths': '영상 길이를 몰라서 숏폼과 롱폼을 나눌 수 없어요.',
 
   // ---- App.svelte ----
-  'app.noAnalysis': '서버에서 분석 결과를 받지 못했어요',
-  'app.importingServer': '분석 결과를 불러오는 중…',
   'app.loading': '불러오는 중…',
   'app.loadingWait': '조금만 기다려주세요!',
   'app.loadError': '저장된 데이터를 읽지 못했어요: {error}',
@@ -223,16 +211,10 @@ const ko = {
 
   // ---- Summary.svelte ----
   'summary.subtitle': '요약',
-  'summary.newAnalysis': '새 분석 결과가 있어요',
-  'summary.load': '불러오기',
-  'summary.enrichDone': '영상 길이·채널 활동 분석 완료',
-  'summary.enrichPending':
-    '영상 길이 {videos}개·채널 {channels}개는 할당량 때문에 아직 못 받았어요. 자동으로 이어서 받아요.',
   'summary.cloudLoading': '썸네일과 영상 길이를 받는 중',
   'summary.progress': '{done} / {total} 완료',
   'summary.continue': '이어하기',
   'summary.start': '시작하기',
-  'summary.importFile': '파일 직접 불러오기',
   'summary.importOther': '다른 파일 불러오기',
   'summary.sift': '구독 정리',
   'summary.siftDesc': '카드를 넘기면서 빠르게 구독 목록을 정리해요',
@@ -489,11 +471,6 @@ const ko = {
   'settings.updateFailed': '업데이트하지 못했어요',
   'settings.thresholdsSaved': '기준값을 저장했어요',
   'settings.reshuffled': '카드 순서를 다시 섞었어요',
-  'settings.keyOk': '키가 정상적으로 동작해요',
-  'settings.integrationSaved': '연동 설정을 적용했어요',
-  'settings.thumbsCleared': '썸네일 캐시를 지웠어요',
-  'settings.thumbsSaveFailed': '썸네일을 저장하지 못했어요',
-  'settings.clearFailed': '지우지 못했어요',
   'settings.wipeConfirm': '이 기기에 저장된 Subsift 데이터를 모두 삭제할까요? 되돌릴 수 없어요.',
   'settings.thresholds': '제안 기준값',
   'settings.staleDays': '마지막 시청 후 {n}일 넘게 안 봄',
@@ -531,19 +508,7 @@ const ko = {
   'settings.languageAuto': '자동 (기기 언어)',
   'settings.vibrateOnSwipe': '카드 넘길 때 진동',
   'settings.vibrationNote': '무음 모드에서는 작동하지 않아요.',
-  'settings.integration': 'YouTube 연동 (선택)',
-  'settings.apiKey': 'API 키',
-  'settings.hide': '숨기기',
-  'settings.show': '보기',
-  'settings.clientId': 'OAuth 클라이언트 ID',
-  'settings.integrationNote1':
-    'API 키를 넣으면 채널 썸네일과 구독자 수가 보여요. 키는 이 브라우저에만 저장돼요. 만드는 방법은',
-  'settings.integrationNote2':
-    '를 보세요. OAuth 클라이언트 ID는 YouTube에서 바로 구독 취소할 때만 써요.',
-  'settings.apply': '적용',
   'settings.checking': '확인 중…',
-  'settings.checkKey': '키 확인',
-  'settings.clearThumbs': '썸네일 캐시 지우기',
   'settings.version': '앱 버전',
   'settings.currentVersion': '현재 버전',
   'settings.updating': '업데이트 중…',
@@ -569,11 +534,6 @@ const ko = {
   'upload.stageDone': '통계 계산 중',
   'upload.saving': '저장 중',
   'upload.title': '테이크아웃 파일 고르기',
-  'upload.analyzing': '분석 중…',
-  'upload.analyzeFailed': '분석하지 못했어요',
-  'upload.inbox1': '분석 서버의 ',
-  'upload.inbox2': ' 폴더에 Takeout 파일(.zip/.tgz)을 넣으면 자동으로 분석해요',
-  'upload.waiting': '분석을 기다리는 중…',
   'upload.musicTitle': 'YouTube Music 기록도 넣을까요?',
   'upload.musicNote': '넣으면 음악을 들은 것도 채널 시청 횟수에 더해요.',
   'upload.musicInclude': '넣기',
@@ -584,7 +544,6 @@ const ko = {
   'upload.hint1': 'Google에서 받은 ',
   'upload.hint2': '으로 시작하는 .zip 파일이에요.',
   'upload.types': '.zip · .tgz, 압축을 푼 .json · .html · .csv도 돼요',
-  'upload.privacyServer': '시청 기록은 외부로 보내지 않아요',
   'upload.privacy': '파일은 이 기기에서만 열어요. 어디에도 올리지 않아요.',
   'upload.where': '파일이 어디 있는지 모르겠어요',
   'upload.whereAndroid': '‘내 파일’이나 ‘파일’ 앱의 다운로드 폴더에 있어요.',

@@ -1,12 +1,16 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { startAll } from './plan'
+import { ORIGIN } from './ports'
 
 const KO_ZIP = new URL('../tests/fixtures/takeout-ko.zip', import.meta.url).pathname
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',
   'base64',
 )
+
+// The app itself, channel avatars, and video thumbnails of watched videos (i.ytimg.com).
+const ALLOWED = new Set([ORIGIN, 'https://yt3.ggpht.com', 'https://i.ytimg.com'])
 
 /** Stands in for the hosted server (cloud/): config, channel and video lookups. */
 async function mockCloud(page: Page, extra: Record<string, unknown> = {}) {
@@ -65,12 +69,20 @@ async function mockCloud(page: Page, extra: Record<string, unknown> = {}) {
   await page.route('https://yt3.ggpht.com/**', (route) =>
     route.fulfill({ contentType: 'image/png', body: PNG }),
   )
+  await page.route('https://i.ytimg.com/**', (route) =>
+    route.fulfill({ contentType: 'image/png', body: PNG }),
+  )
   return bodies
 }
 
-test('hosted: lookups send only IDs, cards get thumbnails, key fields are hidden', async ({
+test('hosted: lookups send only IDs, cards get thumbnails, only allowed origins', async ({
   page,
+  context,
 }) => {
+  const origins: string[] = []
+  context.on('request', (r) => {
+    if (!/^(data|blob|about):/.test(r.url())) origins.push(new URL(r.url()).origin)
+  })
   const bodies = await mockCloud(page)
   await page.goto('/#upload')
   await page.locator('input[type=file]').first().setInputFiles(KO_ZIP)
@@ -90,7 +102,11 @@ test('hosted: lookups send only IDs, cards get thumbnails, key fields are hidden
   await page.getByRole('button', { name: '돌아가기' }).click()
 
   await startAll(page)
-  await expect(page.locator('[data-top] img')).toBeVisible()
+  const card = page.locator('[data-top]')
+  await expect(card.locator('img')).toBeVisible()
+  await expect(card.getByText('1.2만명')).toBeVisible()
+  // No Google API calls from the browser: lookups go through the hosted server only.
+  expect([...new Set(origins)].filter((o) => !ALLOWED.has(o))).toEqual([])
 })
 
 test('hosted: the welcome links to the privacy notes', async ({ page }) => {

@@ -71,6 +71,27 @@ describe('cloudSync', () => {
     expect(await cloudSync.run(fakeFetch())).toBe(false)
   })
 
+  it('enriches data imported from the former local server, reusing its video lengths', async () => {
+    const legacy: ImportMeta = {
+      ...meta(1),
+      origin: 'server',
+      analysisId: 'old',
+      videoDurations: { [VID(1)]: 120 },
+    }
+    await saveImport([ch(CH(1))], [ev], legacy)
+    let videoCalls = 0
+    const base = fakeFetch()
+    const fetchFn = (async (url: string, init: RequestInit) => {
+      if (!url.endsWith('channels')) videoCalls++
+      return base(url, init)
+    }) as unknown as typeof fetch
+    expect(await cloudSync.run(fetchFn)).toBe(true)
+    expect(videoCalls).toBe(0)
+    const imp = await loadImport()
+    expect(imp?.meta.cloudChannels?.[CH(1)]?.found).toBe(true)
+    expect(imp?.meta.videoDurations?.[VID(1)]).toBe(120)
+  })
+
   it('never writes over a file imported while the lookups ran', async () => {
     await saveImport([ch(CH(1))], [ev], meta(1))
     let swapped = false

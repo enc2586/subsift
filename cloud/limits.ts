@@ -1,7 +1,7 @@
 // Per-client limits, kept in memory only. A client is an HMAC of its address under a key that
 // lives as long as the process, so no address is ever stored or logged.
 import { createHmac, randomBytes } from 'node:crypto'
-import { pacificDay } from '../server/enrich.ts'
+import { pacificDay } from './channel-cache.ts'
 
 const MINUTE_MS = 60_000
 const PRUNE_AT = 10_000

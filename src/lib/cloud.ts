@@ -52,7 +52,7 @@ function parseAds(v: unknown): AdsConfig {
   }
 }
 
-/** The hosted server's config, or null when this is not the hosted app (static/local server). */
+/** The hosted server's config, or null when this is not the hosted app (static hosting, the dev server). */
 export async function getCloudConfig(
   fetchFn: FetchFn = fetch,
   timeoutMs = 4000,

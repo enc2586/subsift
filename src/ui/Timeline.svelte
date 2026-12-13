@@ -27,7 +27,7 @@
   const max = $derived(Math.max(0, ...history.counts))
 
   /*
-   * With video lengths (server analysis) the bars show watch time per month, stacked as
+   * With video lengths (hosted lookups) the bars show watch time per month, stacked as
    * long-form (bottom) and Shorts (top). Without them, watch counts as before.
    */
   const time = $derived.by(() => {

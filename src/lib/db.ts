@@ -26,26 +26,31 @@ export interface ImportMeta {
   totalWatches365d: number
   subscriptionCount: number
   eventCount: number
-  /** 'server' = imported from the local analysis server; absent/'file' = Takeout file. */
+  /**
+   * Absent/'file' = Takeout file. 'server' only appears in records imported from the former local
+   * analysis server (removed); their events are stored like a file import's, so they are treated
+   * the same way.
+   */
   origin?: 'server' | 'file'
   /**
    * Hosted app only: channel details looked up through the hosted server (cloud.ts), keyed by
    * channel ID. Video lengths from the same lookups go to `videoDurations`.
    */
   cloudChannels?: Record<string, ChannelEnrichment>
-  /** Server analysis only: Analysis.id / generatedAt / source.name, and the enrichment state. */
+  /** Former local server imports only (unused now): its analysis id, time and file name. */
   analysisId?: string
   analysisGeneratedAt?: number
   analysisSource?: string
+  /** State of the hosted lookups (cloud-sync.svelte.ts). */
   enrichment?: EnrichmentStatus
   /** stats.ts STATS_VERSION the channels were computed with (absent = 1). */
   statsVersion?: number
-  /** Server analysis only: video length in seconds by video ID (for 내 시청 통계). */
+  /** Video length in seconds by video ID, from the hosted lookups (for 내 시청 통계). */
   videoDurations?: Record<string, number | null>
 }
 
 export interface Settings {
-  apiKey: string
+  /** Bulk unsubscribe: set in Settings, or by the hosted config (CloudConfig.oauthClientId). */
   oauthClientId: string
   includeMusic: boolean
   thresholds: Thresholds
@@ -66,7 +71,6 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  apiKey: '',
   oauthClientId: '',
   includeMusic: false,
   thresholds: { ...DEFAULT_THRESHOLDS },
@@ -96,7 +100,7 @@ export interface UnsubQueueItem {
   updatedAt?: number
 }
 
-/** YouTube Data API channel info cache (M4). Kept across re-imports. */
+/** Channel details from the hosted lookups, for the cards. Kept across re-imports. */
 export interface ChannelInfo {
   channelId: string
   thumbnailUrl?: string
@@ -104,7 +108,7 @@ export interface ChannelInfo {
   handle?: string
   /** Untrusted text: never render as HTML. */
   description?: string
-  /** Server analysis only: newest uploads, newest first. */
+  /** Newest uploads, newest first. */
   recentUploads?: UploadedVideo[]
   /** False when the API returned no item (channel deleted/terminated). */
   found: boolean
@@ -133,7 +137,7 @@ export type { SubsiftDB }
 
 let dbPromise: Promise<IDBPDatabase<SubsiftDB>> | null = null
 
-/** Shared connection. Other modules (M4 cache, M5 unsubscribe queue) use it directly. */
+/** Shared connection. Other modules (channel info cache, M5 unsubscribe queue) use it directly. */
 export function getDb(): Promise<IDBPDatabase<SubsiftDB>> {
   dbPromise ??= openDB<SubsiftDB>(DB_NAME, DB_VERSION, {
     upgrade(db, oldVersion) {
@@ -284,12 +288,16 @@ export async function historySize(): Promise<number> {
 
 export async function getSettings(): Promise<Settings> {
   const db = await getDb()
-  const s = await db.get('settings', SETTINGS_KEY)
+  const s: Partial<Settings> & { apiKey?: unknown } = {
+    ...(await db.get('settings', SETTINGS_KEY)),
+  }
+  // Older versions stored a YouTube API key here; it is dropped on the next save.
+  delete s.apiKey
   return {
     ...DEFAULT_SETTINGS,
     ...s,
-    thresholds: { ...DEFAULT_SETTINGS.thresholds, ...s?.thresholds },
-    siftPlan: sanitizePlan(s?.siftPlan),
+    thresholds: { ...DEFAULT_SETTINGS.thresholds, ...s.thresholds },
+    siftPlan: sanitizePlan(s.siftPlan),
   }
 }
 

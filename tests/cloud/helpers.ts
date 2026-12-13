@@ -6,7 +6,7 @@ import { createApp } from '../../cloud/app.ts'
 import { loadConfig } from '../../cloud/config.ts'
 import type { AppConfig } from '../../cloud/config.ts'
 import { openStore } from '../../cloud/store.ts'
-import type { FetchFn } from '../../server/youtube.ts'
+import type { FetchFn } from '../../cloud/youtube.ts'
 
 export const channelId = (i: number) => `UC${String(i).padStart(22, '0')}`
 export const videoId = (i: number) => `v${String(i).padStart(10, '0')}`

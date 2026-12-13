@@ -51,7 +51,7 @@
     deck: DeckState
     /** Reference time (meta.now = latest watch in history) for relative dates. */
     now: number
-    /** Optional per-channel API data (M4): thumbnail and subscriber count. */
+    /** Optional per-channel details (hosted lookups): thumbnail and subscriber count. */
     extra?: (channelId: string) => ChannelExtra | undefined
     onfinish: () => void
     onsettings?: () => void

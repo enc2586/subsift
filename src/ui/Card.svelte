@@ -32,13 +32,13 @@
     now: number
     /** Recommendation with reasons (DeckState.assess). */
     assessment?: Assessment
-    /** Channel avatar (M4, YouTube API). Falls back to a letter avatar. */
+    /** Channel avatar (hosted lookups). Falls back to a letter avatar. */
     thumbnailUrl?: string
-    /** Subscriber count (M4, YouTube API). Hidden when undefined. */
+    /** Subscriber count (hosted lookups). Hidden when undefined. */
     subscriberCount?: number
     /** "@name" (YouTube API). */
     handle?: string
-    /** Newest uploads, newest first (server analysis). */
+    /** Newest uploads, newest first (hosted lookups). */
     uploads?: UploadedVideo[]
     /**
      * Thumbnails of the videos I watched come from i.ytimg.com. Only once the person has turned on

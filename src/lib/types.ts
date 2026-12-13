@@ -145,7 +145,7 @@ export interface ChannelReport {
   url: string
   stats: ChannelStats
   suggestion: Suggestion
-  /** Server analysis with an API key only. */
+  /** Only with channel details from the hosted lookups. */
   activity?: ChannelActivity
   /**
    * YouTube returned no such channel: deleted, terminated or hidden by its owner (the API does not

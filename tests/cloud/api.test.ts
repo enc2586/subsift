@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { MAX_AGE_MS } from '../../cloud/lookup.ts'
 import { normalizeIp } from '../../cloud/limits.ts'
-import { CHANNEL_TTL_MS, NULL_VIDEO_TTL_MS, pacificDay } from '../../server/enrich.ts'
+import { CHANNEL_TTL_MS, NULL_VIDEO_TTL_MS, pacificDay } from '../../cloud/channel-cache.ts'
 import type { ChannelsResponse, CloudConfig, VideosResponse } from '../../src/lib/cloud-api.ts'
 import { channelId, channelIds, NOW, post, setup, videoId, videoIds } from './helpers.ts'
 import type { Setup } from './helpers.ts'

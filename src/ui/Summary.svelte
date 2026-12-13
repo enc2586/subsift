@@ -2,7 +2,6 @@
   import AdSlot from './AdSlot.svelte'
   import type { ImportMeta } from '../lib/db'
   import type { DeckState } from '../lib/deck.svelte'
-  import type { ServerStatus } from '../lib/analysis'
   import Icon from './Icon.svelte'
   import { l, t, tm } from '../lib/i18n.svelte'
   import Header from './Header.svelte'
@@ -18,9 +17,6 @@
     onresult,
     onsettings,
     oninsights,
-    server = null,
-    loadingNew = false,
-    onloadnew,
     onprivacy,
   }: {
     deck: DeckState
@@ -30,17 +26,8 @@
     onresult: () => void
     onsettings: () => void
     oninsights?: () => void
-    server?: ServerStatus | null
-    loadingNew?: boolean
-    onloadnew?: () => void
     onprivacy?: () => void
   } = $props()
-
-  const isServer = $derived(meta.origin === 'server')
-  const newAnalysis = $derived(
-    server?.analysis != null && server.analysis.id !== meta.analysisId && onloadnew !== undefined,
-  )
-  const enr = $derived(meta.enrichment)
 
   /** The "coming soon" dialog behind the 다른 사람과 비교 tile. */
   let soonOpen = $state(false)
@@ -109,15 +96,6 @@
 
 <main class="screen">
   <Header title="Subsift" />
-
-  {#if newAnalysis}
-    <div class="banner" role="status">
-      <strong>{t('summary.newAnalysis')}</strong>
-      <Button variant="secondary" onclick={onloadnew} disabled={loadingNew}>
-        {loadingNew ? t('app.loading') : t('summary.load')}
-      </Button>
-    </div>
-  {/if}
 
   <div class="bento" {@attach pauseWhenHidden}>
     <section class="bento-tile tappable tile-sift area-sift" aria-labelledby="tile-sift">
@@ -209,24 +187,7 @@
     </button>
   </div>
 
-  {#if isServer && enr && (enr.error || enr.enabled)}
-    <section class="source small">
-      {#if enr.error}
-        <p class="warn">{tm(enr.error)}</p>
-      {:else if enr.complete}
-        <p class="muted">{t('summary.enrichDone')}</p>
-      {:else}
-        <p class="muted">
-          {t('summary.enrichPending', {
-            videos: enr.pendingVideos,
-            channels: enr.pendingChannels,
-          })}
-        </p>
-      {/if}
-    </section>
-  {/if}
-
-  {#if !isServer && (cloudSync.running || cloudSync.status)}
+  {#if cloudSync.running || cloudSync.status}
     <section class="source small" aria-live="polite">
       {#if cloudSync.running}
         <p class="muted tnum">
@@ -242,7 +203,7 @@
     <li>
       <button class="row-action" onclick={onreimport}>
         <Icon name="upload" class="lead" />
-        {isServer ? t('summary.importFile') : t('summary.importOther')}
+        {t('summary.importOther')}
         {@render chev()}
       </button>
     </li>
@@ -746,16 +707,6 @@
       transform: translateY(calc((3 - var(--lag)) * 7%)) scale(calc(1 - (3 - var(--lag)) * 0.07));
       z-index: calc(var(--lag) + 1);
     }
-  }
-  .banner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
-    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-lg);
-    background: var(--surface);
   }
   .source {
     padding: 0 var(--space-1);

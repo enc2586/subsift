@@ -1,12 +1,10 @@
 <script lang="ts">
   /**
    * Picking the Takeout file: the last step of the onboarding, and "다른 파일 불러오기" from the
-   * summary. Parses in the worker, saves, then shows what was read. In server mode it also shows
-   * the server's own analysis status.
+   * summary. Parses in the worker, saves, then shows what was read.
    */
   import Icon from './Icon.svelte'
   import { onDestroy, onMount } from 'svelte'
-  import type { ServerStatus } from '../lib/analysis'
   import { getSettings, putSettings, saveImport } from '../lib/db'
   import type { ImportMeta } from '../lib/db'
   import { clearProgress } from '../lib/onboarding'
@@ -19,18 +17,15 @@
   import type { PlainKey } from '../lib/i18n.svelte'
   import { Button } from '$ui/primitives/button'
   import { Card } from '$ui/primitives/card'
-  import { cn } from '$lib/utils'
 
   let {
     hasData = false,
-    server = null,
     onimported,
     oncancel,
     onback,
     onguide,
   }: {
     hasData?: boolean
-    server?: ServerStatus | null
     onimported: () => void
     /** Back to the summary (when there is data). */
     oncancel?: () => void
@@ -150,47 +145,16 @@
   }
 
   const pct = $derived(progress?.percent)
-  const onboarding = $derived(!hasData && !server)
+  const onboarding = $derived(!hasData)
   const back = $derived(hasData ? oncancel : onback)
 </script>
 
 <main class="screen">
-  {#if server && !hasData}
-    <Header title="Subsift" subtitle={t('app.tagline')} />
-  {:else}
-    <Header
-      title={hasData ? t('summary.importOther') : t('upload.title')}
-      {back}
-      backLabel={hasData ? t('summary.subtitle') : t('common.back')}
-    />
-  {/if}
-
-  {#if server && (server.state === 'analyzing' || server.state === 'enriching' || server.state === 'error' || !server.analysis)}
-    <Card class={cn('block p-5', server.state === 'error' && 'border-unsub')} aria-live="polite">
-      <div class="body server" class:err={server.state === 'error'}>
-        {#if server.state === 'analyzing' || server.state === 'enriching'}
-          <strong>{server.message ?? t('upload.analyzing')}</strong>
-          <div class="bar" class:indet={server.percent == null}>
-            <div
-              style:width={server.percent != null ? `${Math.min(100, server.percent)}%` : undefined}
-            ></div>
-          </div>
-          {#if server.percent != null}<p class="muted small tnum">
-              {Math.round(server.percent)}%
-            </p>{/if}
-        {:else if server.state === 'error'}
-          <strong>{t('upload.analyzeFailed')}</strong>
-          <p>{server.message ?? ''}</p>
-        {:else if !server.inboxHasTakeout}
-          <p>
-            {t('upload.inbox1')}<code>{server.inbox}</code>{t('upload.inbox2')}
-          </p>
-        {:else}
-          <strong>{t('upload.waiting')}</strong>
-        {/if}
-      </div>
-    </Card>
-  {/if}
+  <Header
+    title={hasData ? t('summary.importOther') : t('upload.title')}
+    {back}
+    backLabel={hasData ? t('summary.subtitle') : t('common.back')}
+  />
 
   {#if phase === 'idle' || phase === 'error'}
     {#if phase === 'error'}
@@ -227,9 +191,7 @@
 
     <p class="privacy muted small">
       <Icon name="lock" size={14} />
-      <span>
-        {server ? t('upload.privacyServer') : t('upload.privacy')}
-      </span>
+      <span>{t('upload.privacy')}</span>
     </p>
 
     <ul class="list opts">
@@ -497,12 +459,6 @@
     word-break: keep-all;
   }
 
-  .server p {
-    margin: 0;
-  }
-  .server code {
-    overflow-wrap: anywhere;
-  }
   .err p {
     margin: var(--space-2) 0 var(--space-4);
   }

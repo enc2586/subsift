@@ -129,36 +129,33 @@ async function fakeGoogle(page: Page, opts: { onDelete?: DeleteReply } = {}) {
   return state
 }
 
-async function setClientId(page: Page) {
-  await page.evaluate(async (clientId) => {
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const r = indexedDB.open('subsift')
-      r.onsuccess = () => resolve(r.result)
-      r.onerror = () => reject(r.error)
-    })
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction('settings', 'readwrite')
-      const store = tx.objectStore('settings')
-      const get = store.get('settings')
-      get.onsuccess = () => {
-        store.put({ ...(get.result as object | undefined), oauthClientId: clientId }, 'settings')
-      }
-      tx.oncomplete = () => resolve()
-      tx.onerror = () => reject(tx.error)
-    })
-    db.close()
-  }, FAKE_CLIENT_ID)
+/**
+ * Stands in for the hosted server's config (cloud/): bulk unsubscribe needs its OAuth client ID.
+ * Lookups are off, so no other hosted endpoint is called.
+ */
+async function mockHostedConfig(page: Page) {
+  await page.route('**/api/v1/config', (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        version: 1,
+        enrichment: false,
+        oauthClientId: FAKE_CLIENT_ID,
+        ads: { enabled: false, provider: 'none', client: '', frameOrigin: '', slots: {} },
+      }),
+    }),
+  )
 }
 
 /** Imports the fixture, unsubs the first 3 cards and keeps the rest; returns unsub titles. */
 async function toResultWithThreeUnsubs(page: Page): Promise<string[]> {
+  await mockHostedConfig(page)
   await page.goto('/#upload')
   await page.locator('input[type=file]').first().setInputFiles(KO_ZIP)
   await page.getByTestId('music-exclude').click()
   await expect(page.getByRole('heading', { name: '불러오기 완료' })).toBeVisible({
     timeout: 30_000,
   })
-  await setClientId(page)
   await page.getByRole('button', { name: '다음' }).click()
   await startAll(page)
   const title = page.locator('[data-top] .title')

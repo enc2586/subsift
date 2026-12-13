@@ -42,7 +42,8 @@ class CloudSync {
   async run(fetchFn: FetchFn = fetch): Promise<boolean> {
     if (this.running) return false
     const imp = await loadImport()
-    if (!imp || imp.meta.origin === 'server') return false
+    // Data imported from the former local server (origin 'server') has its events stored too.
+    if (!imp) return false
     this.running = true
     this.status = ''
     this.progress = null

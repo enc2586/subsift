@@ -21,8 +21,8 @@ import type {
   CloudErrorCode,
   VideosResponse,
 } from '../src/lib/cloud-api.ts'
-import { pacificDay } from '../server/enrich.ts'
-import type { FetchFn } from '../server/youtube.ts'
+import { pacificDay } from './channel-cache.ts'
+import type { FetchFn } from './youtube.ts'
 import { adFrameCsp, adFrameHtml } from './ads.ts'
 import type { AppConfig } from './config.ts'
 import { createClientLimits } from './limits.ts'

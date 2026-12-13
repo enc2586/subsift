@@ -110,7 +110,7 @@ export interface Insights {
   /** Most re-watched videos (at least 2 watches). */
   topVideos: { videoId: string; title: string; channelTitle: string | null; watches: number }[]
 
-  /** Present when video durations are known (server analysis with an API key). */
+  /** Present when video durations are known (hosted lookups). */
   durations?: {
     /** 0..1, watches with a known length among all watches. */
     coverage: number

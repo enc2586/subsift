@@ -128,15 +128,6 @@ const en = {
   'import.badDecision': 'Decision #{n} has an invalid value.',
   'import.badTime': 'Decision #{n} has an invalid time.',
 
-  // ---- YouTube API key errors (youtube.ts) ----
-  'yt.unknown': 'Something went wrong',
-  'yt.keyInvalid': 'The API key isn’t valid',
-  'yt.quota': 'Today’s API quota is used up. It will try again tomorrow',
-  'yt.notEnabled': 'Enable YouTube Data API v3 in your GCP project',
-  'yt.forbidden': 'This key can’t make the call. Check its API and referrer restrictions',
-  'yt.network': 'Can’t connect to the network',
-  'yt.other': 'YouTube API error ({reason})',
-
   // ---- Google sign-in (auth.ts) ----
   'auth.noClientId': 'Unsubscribing on YouTube from here isn’t available right now.',
   'auth.loadFailed': 'Couldn’t load Google sign-in. Check your connection.',
@@ -203,12 +194,9 @@ const en = {
   'split.unknown': 'Unknown {n}',
   'split.ratio': 'Shorts share {pct}',
   'split.rule': 'Videos of {n} min or less count as Shorts.',
-  'split.noLengths':
-    'Video lengths are unknown, so Shorts and long-form can’t be told apart. A detailed analysis with an API key adds them.',
+  'split.noLengths': 'Video lengths are unknown, so Shorts and long-form can’t be told apart.',
 
   // ---- App.svelte ----
-  'app.noAnalysis': 'Didn’t get the analysis from the server',
-  'app.importingServer': 'Loading the analysis…',
   'app.loading': 'Loading…',
   'app.loadingWait': 'Just a moment, please!',
   'app.loadError': 'Couldn’t read the saved data: {error}',
@@ -247,16 +235,10 @@ const en = {
 
   // ---- Summary.svelte ----
   'summary.subtitle': 'Overview',
-  'summary.newAnalysis': 'A new analysis is ready',
-  'summary.load': 'Load',
-  'summary.enrichDone': 'Video lengths and channel activity analyzed',
-  'summary.enrichPending':
-    '{videos} video lengths and {channels} channels are still waiting on quota. They’ll load automatically.',
   'summary.cloudLoading': 'Loading thumbnails and video lengths',
   'summary.progress': '{done} / {total} done',
   'summary.continue': 'Continue',
   'summary.start': 'Start',
-  'summary.importFile': 'Import a file instead',
   'summary.importOther': 'Import another file',
   'summary.sift': 'Subscription cleanup',
   'summary.siftDesc': 'Swipe through cards to tidy up your subscriptions fast',
@@ -527,11 +509,6 @@ const en = {
   'settings.updateFailed': 'Couldn’t update',
   'settings.thresholdsSaved': 'Thresholds saved',
   'settings.reshuffled': 'Cards reshuffled',
-  'settings.keyOk': 'The key works',
-  'settings.integrationSaved': 'Integration settings applied',
-  'settings.thumbsCleared': 'Thumbnail cache cleared',
-  'settings.thumbsSaveFailed': 'Couldn’t save thumbnails',
-  'settings.clearFailed': 'Couldn’t clear it',
   'settings.wipeConfirm': 'Delete all Subsift data on this device? This can’t be undone.',
   'settings.thresholds': 'Suggestion thresholds',
   'settings.staleDays': 'More than {n} days since the last watch',
@@ -569,19 +546,7 @@ const en = {
   'settings.languageAuto': 'Automatic',
   'settings.vibrateOnSwipe': 'Vibrate when swiping',
   'settings.vibrationNote': 'Doesn’t work in silent mode.',
-  'settings.integration': 'YouTube integration (optional)',
-  'settings.apiKey': 'API key',
-  'settings.hide': 'Hide',
-  'settings.show': 'Show',
-  'settings.clientId': 'OAuth client ID',
-  'settings.integrationNote1':
-    'With an API key you’ll see channel thumbnails and subscriber counts. The key is stored only in this browser. To make one, see the',
-  'settings.integrationNote2':
-    '. The OAuth client ID is only for unsubscribing directly on YouTube.',
-  'settings.apply': 'Apply',
   'settings.checking': 'Checking…',
-  'settings.checkKey': 'Check key',
-  'settings.clearThumbs': 'Clear thumbnail cache',
   'settings.version': 'App version',
   'settings.currentVersion': 'Current version',
   'settings.updating': 'Updating…',
@@ -607,11 +572,6 @@ const en = {
   'upload.stageDone': 'Computing stats',
   'upload.saving': 'Saving',
   'upload.title': 'Choose your Takeout file',
-  'upload.analyzing': 'Analyzing…',
-  'upload.analyzeFailed': 'Analysis failed',
-  'upload.inbox1': 'Put a Takeout file (.zip/.tgz) in ',
-  'upload.inbox2': ' and it will be analyzed automatically',
-  'upload.waiting': 'Waiting for the analysis…',
   'upload.musicTitle': 'Include YouTube Music history?',
   'upload.musicNote': 'If included, songs you played also count as views of their channels.',
   'upload.musicInclude': 'Include',
@@ -622,7 +582,6 @@ const en = {
   'upload.hint1': 'It’s the .zip file from Google whose name starts with ',
   'upload.hint2': '.',
   'upload.types': '.zip or .tgz; unzipped .json, .html and .csv work too',
-  'upload.privacyServer': 'Your watch history never leaves your devices',
   'upload.privacy': 'The file is opened only on this device. It isn’t uploaded anywhere.',
   'upload.where': 'Can’t find the file?',
   'upload.whereAndroid': 'It’s in the Downloads folder of the “My Files” or “Files” app.',

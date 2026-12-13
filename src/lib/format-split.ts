@@ -6,7 +6,7 @@ import type { MessageKey } from './i18n/core'
 export type VideoFormat = 'short' | 'long' | 'unknown'
 
 /**
- * `durationSec` comes from the YouTube API (server analysis). Takeout records Shorts as ordinary
+ * `durationSec` comes from the YouTube API (hosted lookups). Takeout records Shorts as ordinary
  * `watch?v=` links, so without a length only a `/shorts/` URL tells anything. 0 is what the API
  * reports for live streams, which are long-form.
  */

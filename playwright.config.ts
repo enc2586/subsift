@@ -34,7 +34,7 @@ export default defineConfig({
     },
     {
       // Production build for e2e/pwa.spec.ts (CSP meta, service worker, offline). Its own folder:
-      // dist/ is what `npm run serve` hands to the phone, so a test run must not replace it.
+      // dist/ is what the personal cloud/ server hands to the tablet, so a test run must not replace it.
       command: `npx vite build --outDir dist-e2e --emptyOutDir && npx vite preview --outDir dist-e2e --host ${HOST} --port ${PREVIEW_PORT} --strictPort`,
       url: PREVIEW_ORIGIN,
       reuseExistingServer,

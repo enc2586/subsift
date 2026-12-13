@@ -2,17 +2,15 @@
   import { onMount } from 'svelte'
   import { BUILD, buildLabel, checkForUpdate, installUpdate } from '../lib/app-update'
   import type { UpdateStatus } from '../lib/app-update'
-  import { channelInfo } from '../lib/channel-info.svelte'
   import { DEFAULT_SETTINGS, clearAll, getSettings, putSettings } from '../lib/db'
   import { clearProgress } from '../lib/onboarding'
   import type { DeckState } from '../lib/deck.svelte'
-  import { validateApiKey } from '../lib/youtube'
   import { DEFAULT_THRESHOLDS, suggest } from '../lib/stats'
   import type { SortMode, Thresholds } from '../lib/stats'
   import { buzz, canVibrate } from '../lib/haptics'
   import { clearTheme, getTheme, setTheme } from '../lib/theme'
   import type { Theme } from '../lib/theme'
-  import { getLocalePref, LOCALE_NAMES, LOCALES, setLocalePref, t, tm } from '../lib/i18n.svelte'
+  import { getLocalePref, LOCALE_NAMES, LOCALES, setLocalePref, t } from '../lib/i18n.svelte'
   import type { LocalePref, PlainKey } from '../lib/i18n.svelte'
   import Header from './Header.svelte'
   import Toast from './Toast.svelte'
@@ -24,23 +22,16 @@
   import { SUGGESTION_KEY } from './Card.svelte'
   import type { Suggestion } from '../lib/types'
   import { Button } from '$ui/primitives/button'
-  import { Input } from '$ui/primitives/input'
   import { NativeSelect } from '$ui/primitives/native-select'
 
   let {
     deck,
-    serverMode = false,
     onback,
     oncleared,
-    onkeychange,
   }: {
     deck: DeckState
-    /** Running against the local server, whose private/config.json holds the keys. */
-    serverMode?: boolean
     onback: () => void
     oncleared: () => void
-    /** Called after the API key was saved or removed. */
-    onkeychange?: () => void
   } = $props()
 
   const SORTS: [SortMode, PlainKey][] = [
@@ -67,11 +58,6 @@
   /** The threshold whose dialog is open. */
   let editing = $state.raw<ThresholdField | null>(null)
   let toast = $state('')
-  let apiKey = $state('')
-  let oauthClientId = $state('')
-  let showKey = $state(false)
-  let keyBusy = $state(false)
-  let keyMsg = $state<{ ok: boolean; text: string } | null>(null)
   /** null until the first check has finished. */
   let update = $state<UpdateStatus | null>(null)
   let updateBusy = $state<'check' | 'install' | null>(null)
@@ -98,8 +84,6 @@
     void getSettings().then((s) => {
       sortMode = s.sortMode
       haptics = s.haptics
-      apiKey = s.apiKey
-      oauthClientId = s.oauthClientId
       thresholds = s.thresholds
       loaded = true
     })
@@ -150,40 +134,6 @@
       await putSettings({ ...s, haptics })
     } catch {
       toast = t('settings.saveFailed')
-    }
-  }
-
-  async function checkKey() {
-    const key = apiKey.trim()
-    if (!key) return
-    keyBusy = true
-    keyMsg = null
-    const r = await validateApiKey(key)
-    keyMsg = r.ok ? { ok: true, text: t('settings.keyOk') } : { ok: false, text: r.error }
-    keyBusy = false
-  }
-
-  async function saveIntegration() {
-    try {
-      const s = await getSettings()
-      const key = apiKey.trim()
-      await putSettings({ ...s, apiKey: key, oauthClientId: oauthClientId.trim() })
-      apiKey = key
-      oauthClientId = oauthClientId.trim()
-      toast = t('settings.integrationSaved')
-      onkeychange?.()
-    } catch {
-      toast = t('settings.saveFailed')
-    }
-  }
-
-  async function clearThumbs() {
-    try {
-      await channelInfo.clear()
-      toast = t('settings.thumbsCleared')
-      onkeychange?.()
-    } catch {
-      toast = t('settings.clearFailed')
     }
   }
 
@@ -340,88 +290,6 @@
     {/if}
   </section>
 
-  {#if !serverMode}
-    <form
-      class="section"
-      onsubmit={(e) => (e.preventDefault(), void saveIntegration())}
-      aria-labelledby="h-integration"
-    >
-      <h2 id="h-integration" class="section-title">{t('settings.integration')}</h2>
-      <ul class="list">
-        <li class="stack">
-          <label>
-            <span class="tile"><Icon name="key" size={18} /></span>
-            <span class="text">{t('settings.apiKey')}</span>
-            <span class="keyrow">
-              <Input
-                class="w-44"
-                type={showKey ? 'text' : 'password'}
-                bind:value={apiKey}
-                autocomplete="off"
-                spellcheck="false"
-                autocapitalize="off"
-                aria-label={t('settings.apiKey')}
-                disabled={!loaded}
-              />
-              <Button variant="secondary" onclick={() => (showKey = !showKey)}>
-                {showKey ? t('settings.hide') : t('settings.show')}
-              </Button>
-            </span>
-          </label>
-          {#if keyMsg}
-            <p class:ok={keyMsg.ok} class:text-unsub={!keyMsg.ok} class="small under" role="status">
-              {keyMsg.text}
-            </p>
-          {/if}
-          {#if channelInfo.status}
-            <p class="small under text-unsub" role="status">{tm(channelInfo.status)}</p>
-          {/if}
-        </li>
-        <li>
-          <label>
-            <span class="tile"><Icon name="id-card" size={18} /></span>
-            <span class="text">{t('settings.clientId')}</span>
-            <Input
-              class="max-w-88 min-w-0 flex-[1_1_14rem]"
-              type="text"
-              bind:value={oauthClientId}
-              autocomplete="off"
-              spellcheck="false"
-              placeholder="…apps.googleusercontent.com"
-              aria-label={t('settings.clientId')}
-              disabled={!loaded}
-            />
-          </label>
-        </li>
-      </ul>
-      <p class="note">
-        {t('settings.integrationNote1')}
-        <a
-          href="https://github.com/enc2586/subsift#youtube-api-키-만들기-선택"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          README
-        </a>{t('settings.integrationNote2')}
-      </p>
-      <div class="flex flex-wrap gap-2">
-        <Button type="submit" disabled={!loaded}>
-          {t('settings.apply')}
-        </Button>
-        <Button
-          variant="outline"
-          onclick={checkKey}
-          disabled={!loaded || keyBusy || !apiKey.trim()}
-        >
-          {keyBusy ? t('settings.checking') : t('settings.checkKey')}
-        </Button>
-        <Button variant="outline" onclick={clearThumbs}>
-          {t('settings.clearThumbs')}
-        </Button>
-      </div>
-    </form>
-  {/if}
-
   <section class="section">
     <h2 class="section-title">{t('settings.privacy')}</h2>
     <ul class="list">
@@ -553,21 +421,6 @@
     color: var(--unsub);
   }
 
-  .list > li.stack {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0;
-  }
-  .under {
-    padding: 0 0 var(--space-1) var(--space-12);
-  }
-  .keyrow {
-    display: flex;
-    gap: var(--space-2);
-  }
-  .ok {
-    color: var(--keep);
-  }
   .switch {
     appearance: none;
     flex: none;

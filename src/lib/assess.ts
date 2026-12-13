@@ -592,7 +592,7 @@ function highlightsOf(
 export const DORMANT_MONTHS = 3
 
 /**
- * Warning about the channel itself: YouTube no longer has it (`gone`), or (server analysis) no
+ * Warning about the channel itself: YouTube no longer has it (`gone`), or (hosted lookups) no
  * public videos at all, or no upload for DORMANT_MONTHS or more. Null when the channel is active or
  * its activity is unknown.
  */

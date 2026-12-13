@@ -16,7 +16,6 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 # Node runs the TypeScript directly; only the files the server imports are copied.
 COPY cloud ./cloud
-COPY server/enrich.ts server/youtube.ts ./server/
 COPY src/lib/analysis.ts src/lib/cloud-api.ts ./src/lib/
 COPY build/csp.ts ./build/
 COPY --from=build /app/dist ./dist

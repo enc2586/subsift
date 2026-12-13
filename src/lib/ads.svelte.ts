@@ -2,8 +2,8 @@ import { ADS_OFF } from './cloud-api'
 import type { AdPlacement, AdSlotConfig, AdsConfig } from './cloud-api'
 
 /**
- * Ad configuration from the hosted server (CloudConfig.ads). Off everywhere else (local server,
- * static hosting) and until the operator configures a provider. Ads only ever render inside a
+ * Ad configuration from the hosted server (CloudConfig.ads). Off everywhere else (static
+ * hosting, the dev server) and until the operator configures a provider. Ads only ever render inside a
  * sandboxed iframe from `frameOrigin`, a different origin from the app, so ad scripts cannot
  * read the watch history in IndexedDB or the page.
  */

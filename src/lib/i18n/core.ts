@@ -1,6 +1,6 @@
 /**
- * Translation core. Pure: no DOM, no Svelte, no storage, so Node tests, the parse worker and the
- * local server can use it.
+ * Translation core. Pure: no DOM, no Svelte, no storage, so Node tests and the parse worker can
+ * use it.
  *
  * Catalogs are flat objects (`'settings.theme': '테마'`). `ko.ts` is the source of truth; every
  * other locale has the same keys (`Catalog`), so a missing key is a type error. A message is a

@@ -1,7 +1,7 @@
 // A made-up YouTube Data API for local previews without a key (YT_FAKE=1). Answers depend only
 // on the ids, and pictures are data: URIs, so nothing is requested from anywhere.
 import { createHash } from 'node:crypto'
-import type { FetchFn } from '../server/youtube.ts'
+import type { FetchFn } from './youtube.ts'
 
 const DAY_MS = 86400_000
 

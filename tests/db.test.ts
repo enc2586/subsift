@@ -130,25 +130,33 @@ describe('db', () => {
 
   it('returns default settings and persists changes', async () => {
     expect(await getSettings()).toEqual(DEFAULT_SETTINGS)
-    const s = { ...DEFAULT_SETTINGS, apiKey: 'k', sortMode: 'name' as const, includeMusic: true }
+    const s = { ...DEFAULT_SETTINGS, sortMode: 'name' as const, includeMusic: true }
     await putSettings(s)
     expect(await getSettings()).toEqual(s)
   })
 
   it('fills fields added later into settings saved by an older version', async () => {
-    const old: Partial<typeof DEFAULT_SETTINGS> = { ...DEFAULT_SETTINGS, apiKey: 'k' }
+    const old: Partial<typeof DEFAULT_SETTINGS> = { ...DEFAULT_SETTINGS, oauthClientId: 'c' }
     delete old.haptics
     await (await getDb()).put('settings', old as typeof DEFAULT_SETTINGS, 'settings')
     const s = await getSettings()
     expect(s.haptics).toBe(DEFAULT_SETTINGS.haptics)
-    expect(s.apiKey).toBe('k')
+    expect(s.oauthClientId).toBe('c')
+  })
+
+  it('drops the API key that older versions stored', async () => {
+    const old = { ...DEFAULT_SETTINGS, apiKey: 'test-key', sortMode: 'name' as const }
+    await (await getDb()).put('settings', old as typeof DEFAULT_SETTINGS, 'settings')
+    const s = await getSettings()
+    expect(s).toEqual({ ...DEFAULT_SETTINGS, sortMode: 'name' })
+    expect('apiKey' in s).toBe(false)
   })
 
   it('clearAll empties everything', async () => {
     await saveImport([ch('a')], events(10), meta(1, 10))
     await putDecision({ channelId: 'a', decision: 'keep', at: 1 })
     await pushHistory({ channelId: 'a', prev: null, next: null })
-    await putSettings({ ...DEFAULT_SETTINGS, apiKey: 'k' })
+    await putSettings({ ...DEFAULT_SETTINGS, sortMode: 'name' })
     await clearAll()
     expect(await loadImport()).toBeNull()
     expect(await loadEvents()).toEqual([])

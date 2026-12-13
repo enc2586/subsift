@@ -1,80 +1,71 @@
 # 배포하기
 
-Subsift는 두 가지 방식으로 띄울 수 있습니다.
+Subsift는 `cloud/` 서버가 앱(`dist/`)과 YouTube 조회 API를 함께 내려주는 **하나의 방식**으로 동작한다. 서버는 채널·영상 ID만 받고 YouTube 공개 정보(썸네일, 영상 길이, 채널 활동)를 찾아 준다. Takeout은 브라우저에 끌어 놓아 브라우저 안에서 파싱하고, 업로드하지 않는다.
 
-| | 서버 모드 (권장, 아래 S절) | 정적 모드 (아래 0~3절) |
-| --- | --- | --- |
-| Takeout 넣는 법 | Mac의 `private/inbox/` 폴더에 넣기 | 브라우저에 끌어 놓기 |
-| 분석 | Mac의 로컬 서버가 자동으로 | 브라우저 안에서 |
-| 상세 분석 (영상 길이·추정 시청 시간·채널 활동) | API 키가 있으면 됨 | 없음 |
-| 키 넣는 곳 | `private/config.json` | 앱 설정 화면 |
-| 필요한 것 | Node 24 이상, Tailscale | 아무 정적 파일 서버 |
+| | 개인용 (A절) | 정적 호스팅 (B절) | 공개 서비스 |
+| --- | --- | --- | --- |
+| 서버 | Mac에서 `cloud/`를 로컬로 | 없음 (정적 파일만) | `cloud/`를 호스팅에 |
+| 상세 정보 (썸네일·영상 길이·채널 활동) | 내 API 키가 있으면 됨 | 없음 | 운영자 키 |
+| 필요한 것 | Node 24 이상, Tailscale | 아무 정적 파일 서버 | [HOSTING.md](HOSTING.md) |
 
-어느 쪽이든 시청 기록은 내 기기 밖으로 나가지 않습니다. 앱은 서버 API가 없으면 자동으로 정적 모드로 동작합니다.
+2026-12-13에 로컬 분석 서버(`server/`, `npm run serve`, `private/inbox/`)와 앱 설정의 API 키 입력을 없앴다. 옛 서버 모드를 쓰던 사람은 A-4를 본다.
 
-## S. 서버 모드: Mac에서 분석 서버 띄우기
+## A. 개인용: Mac에서 `cloud/`를 띄우고 태블릿으로 보기
 
-### S-1. 처음 한 번
+### A-1. 처음 한 번
 
 ```bash
 npm ci
-npm run build                                  # dist/ (앱)
-cp server/config.example.json private/config.json   # 키를 넣을 곳 (git 제외)
+npm run build                          # dist/ (앱)
+cp cloud/env.example cloud/.env        # 키를 넣을 곳 (git 제외)
 ```
 
-`private/config.json`:
+`cloud/.env`에서 바꿀 값만 적는다. 전체 목록은 [HOSTING.md](HOSTING.md#환경-변수)에 있다.
 
-| 키 | 기본값 | 설명 |
-| --- | --- | --- |
-| `apiKey` | `""` | YouTube Data API 키. 있으면 썸네일·구독자 수·영상 길이·채널 업로드를 받습니다. **브라우저로 보내지 않습니다.** |
-| `oauthClientId` | `""` | OAuth 클라이언트 ID(일괄 취소용). 앱 설정에 비어 있으면 자동으로 채워집니다. |
-| `port` / `host` | `4180` / `127.0.0.1` | 서버 주소. host는 바꾸지 마세요(밖에서 직접 접속 못 하게). |
-| `inbox` | `private/inbox` | Takeout을 넣는 폴더 |
-| `includeMusic` | `false` | YouTube Music 시청 포함 여부 |
-| `dailyQuota` | `9000` | 하루에 쓸 API 할당량 상한(Google 기본 10,000) |
-| `allowedHosts` | `[]` | localhost·`*.ts.net` 말고 허용할 접속 이름 |
+```
+PORT=4180
+HOST=127.0.0.1
+DATA_DIR=./private/cloud
+DIST_DIR=dist
+YT_API_KEY=발급받은_키
+OAUTH_CLIENT_ID=내-클라이언트-ID.apps.googleusercontent.com
+```
 
-API 키는 [README](../README.md#youtube-api-키-만들기-선택)대로 만들되, **HTTP 리퍼러 제한은 걸지 마세요**(서버가 호출하므로 리퍼러가 없습니다). 대신 API 제한을 *YouTube Data API v3*로 두세요.
+- `HOST`는 `127.0.0.1`로 둔다. 다른 기기는 아래 `tailscale serve`로만 접속한다.
+- `DATA_DIR`은 SQLite 캐시(`cloud.sqlite`)가 생기는 곳이다. `private/` 안에 두면 git에서 제외된다.
+- `YT_API_KEY`가 없으면 앱은 동작하지만 썸네일·영상 길이·채널 활동이 빠진다. 키 만드는 법은 [README](../README.md#youtube-api-키-만들기-선택)에 있다. **HTTP 리퍼러 제한은 걸지 마라**(서버가 호출하므로 리퍼러가 없다). API 제한을 *YouTube Data API v3*로 둔다.
+- `OAUTH_CLIENT_ID`는 일괄 구독 취소를 쓸 때만 넣는다. 앱이 서버에서 받아 쓴다. [OAUTH.md](OAUTH.md)
 
-### S-2. 실행
+### A-2. 실행
 
 ```bash
-npm run serve        # → http://127.0.0.1:4180
+node --env-file=cloud/.env cloud/main.ts        # → http://127.0.0.1:4180
 tailscale serve --bg --https=8443 http://127.0.0.1:4180   # 한 번만. tailnet 안에서만 열림
 ```
 
 - macOS 앱 버전 Tailscale이면 `tailscale` 대신 `/Applications/Tailscale.app/Contents/MacOS/Tailscale`.
-- 443 포트가 비어 있으면 `--https=8443`을 빼도 됩니다. 이미 다른 앱이 쓰고 있으면 지금처럼 다른 포트를 쓰세요(원본이 달라 저장소도 따로).
-- **Funnel(`tailscale funnel`)은 쓰지 마세요.** 분석 결과(시청 기록)가 인터넷에 열립니다.
+- 443 포트가 비어 있으면 `--https=8443`을 빼도 된다. 이미 다른 앱이 쓰고 있으면 다른 포트를 쓴다(원본이 달라 저장소도 따로).
+- **Funnel(`tailscale funnel`)은 쓰지 마라.** 앱이 인터넷에 열린다.
+- 서버는 `Host`와 `Origin`이 같은 요청만 받는다. `tailscale serve`는 `Host`를 그대로 넘기므로 `*.ts.net` 주소에서 추가 설정 없이 동작한다.
 
-이제 태블릿에서 `https://내기기.tailnet이름.ts.net:8443`을 열면 됩니다.
+태블릿에서 `https://내기기.tailnet이름.ts.net:8443`을 열고, 앱에 Takeout을 끌어 놓는다. 시청 기록은 태블릿 브라우저 안에서만 처리되고, 서버로는 채널·영상 ID만 간다.
 
-### S-3. Takeout 넣기
+### A-3. 항상 켜 두기 (launchd, 선택)
 
-`private/inbox/`에 받은 파일(.zip/.tgz, 분할된 `-001`, `-002`도 같이)을 그대로 넣습니다. 다운로드가 끝나 파일 크기가 멈추면 서버가 알아서 분석합니다. 수동으로 돌리려면 `npm run analyze`.
-
-1. 시청 기록 분석(수 초) → 바로 `private/out/analysis.json.gz` 저장. 앱에서 바로 볼 수 있습니다.
-2. API 키가 있으면 상세 분석을 받습니다. 받는 동안에도 앱은 쓸 수 있고, 끝나면 앱 요약 화면에 "새 분석 결과가 있습니다"가 뜹니다. 결정은 그대로 남습니다.
-3. 할당량이 모자라면 멈췄다가 1시간마다 다시 시도해서, 다음 날 이어서 받습니다. 받은 데이터는 `private/cache/youtube.json`에 남아 다시 요청하지 않습니다.
-
-새 Takeout을 받으면 같은 폴더에 넣으세요. 가장 최근 파일을 씁니다. 디스크를 아끼려면 이전 파일은 지워도 됩니다.
-
-### S-4. 항상 켜 두기 (launchd, 선택)
-
-`~/Library/LaunchAgents/local.subsift.serve.plist` (경로는 내 환경에 맞게):
+`~/Library/LaunchAgents/local.subsift.cloud.plist` (경로는 내 환경에 맞게):
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>Label</key><string>local.subsift.serve</string>
+  <key>Label</key><string>local.subsift.cloud</string>
   <key>WorkingDirectory</key><string>/Users/나/Developer/subsift</string>
   <key>ProgramArguments</key>
   <array>
     <string>/Users/나/.nvm/versions/node/v26.15.0/bin/node</string>
-    <string>--import</string><string>./server/register.ts</string>
-    <string>server/cli.ts</string><string>serve</string>
+    <string>--env-file=cloud/.env</string>
+    <string>cloud/main.ts</string>
   </array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
@@ -85,22 +76,31 @@ tailscale serve --bg --https=8443 http://127.0.0.1:4180   # 한 번만. tailnet 
 ```
 
 ```bash
-launchctl load ~/Library/LaunchAgents/local.subsift.serve.plist     # 켜기
-launchctl unload ~/Library/LaunchAgents/local.subsift.serve.plist   # 끄기
+launchctl load ~/Library/LaunchAgents/local.subsift.cloud.plist     # 켜기
+launchctl unload ~/Library/LaunchAgents/local.subsift.cloud.plist   # 끄기
 ```
 
-로그에는 개수·크기·할당량만 찍히고 제목이나 채널명은 남지 않습니다. 앱을 업데이트하면 `npm run build`만 다시 하면 됩니다(서버가 `dist/`를 그대로 내려줌).
+로그는 요청마다 한 줄(메서드, 경로, 상태, 걸린 시간, ID 개수)이고 ID나 제목은 남지 않는다. 앱을 업데이트하면 `npm run build`만 다시 하면 된다(서버가 `dist/`를 그대로 내려준다). 서버 코드나 `cloud/.env`를 바꿨을 때는 서버를 다시 시작한다.
 
-### S-5. 서버 모드의 보안
+### A-4. 옛 서버 모드에서 옮기기
 
-- 서버는 `127.0.0.1`에만 열립니다. 다른 기기는 `tailscale serve`를 거쳐서만 접속합니다.
-- 접속 이름(`Host`)이 localhost나 `*.ts.net`이 아니면 403으로 거부합니다(DNS 리바인딩 방어). 다른 사이트에서 보낸 POST도 거부합니다.
-- 모든 응답에 아래 CSP와 `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`가 붙습니다.
-- `api/config`는 OAuth 클라이언트 ID와 "API 키 있음/없음"만 알려 주고 키 자체는 보내지 않습니다.
+1. 옛 `npm run serve`(launchd면 `local.subsift.serve`)를 끈다.
+2. A-1대로 `cloud/.env`를 만들고, 옛 `private/config.json`의 `apiKey`와 `oauthClientId`를 `YT_API_KEY`와 `OAUTH_CLIENT_ID`로 옮긴다. 같은 포트(4180)로 `cloud/`를 띄운다.
+3. `tailscale serve` 설정은 그대로 둔다. 주소(원본)가 같으므로 태블릿에 저장된 결정(IndexedDB)이 그대로 보인다. 걱정되면 먼저 정리 결과 화면에서 **결정 JSON 내보내기**로 백업한다.
+4. Takeout은 더는 `private/inbox/`에서 자동 분석되지 않는다. 앱 화면에서 직접 끌어 놓는다. 옛 `private/out/`, `private/cache/`, `private/config.json`은 지워도 된다.
 
----
+### A-5. 개인용 보안
 
-정적 모드: `npm run build`로 만든 `dist/` 폴더를 아무 정적 파일 서버에 올리면 됩니다. 서버는 HTML·JS·CSS만 내려주고, 계산과 저장은 모두 브라우저 안(IndexedDB)에서 합니다.
+- 서버는 `127.0.0.1`에만 열린다. 다른 기기는 `tailscale serve`를 거쳐서만 접속한다.
+- 다른 사이트에서 온 POST(`Origin`이 `Host`와 다른 요청)는 거부한다.
+- 모든 응답에 아래 CSP와 `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`가 붙는다.
+- API 키는 서버 환경에만 있고 브라우저로 보내지 않는다.
+
+## B. 정적 호스팅 (서버 없이)
+
+`npm run build`로 만든 `dist/` 폴더를 아무 정적 파일 서버에 올려도 앱은 동작한다. 불러오기, 통계, 카드 덱, 내보내기는 모두 브라우저 안(IndexedDB)에서 한다. 다만 조회 API(`api/v1/*`)가 없으므로 썸네일, 영상 길이, 채널 활동은 없고 채널은 글자 아바타로 보인다. 아래 0~5절이 정적 호스팅에 해당한다.
+
+공개 서비스로 운영하려면(조회 API, 캐시, 할당량, 광고) [HOSTING.md](HOSTING.md)를 본다.
 
 ## 0. 먼저 알아둘 것
 
@@ -110,7 +110,7 @@ launchctl unload ~/Library/LaunchAgents/local.subsift.serve.plist   # 끄기
 | 홈 화면 추가·오프라인 (PWA)  | 됨                 | 됨          | **안 됨** (보안 컨텍스트 아님)     |
 | YouTube 일괄 취소 (OAuth)    | 됨                 | 됨          | **안 됨** (Google이 원본 거부)     |
 
-- 그래서 태블릿에서 쓰려면 **HTTPS**(S절이나 2절, Tailscale) 또는 **태블릿 자체의 localhost**(아래 3절, Termux)로 띄웁니다.
+- 그래서 태블릿에서 쓰려면 **HTTPS**(A절이나 2절, Tailscale) 또는 **태블릿 자체의 localhost**(아래 3절, Termux)로 띄웁니다.
 - 데이터(IndexedDB)는 **원본(origin) 단위**로 저장됩니다. `https://a.example`과 `http://localhost:4173`은 서로 다른 저장소이고, 포트가 바뀌어도 다른 저장소입니다. 주소를 바꾸기 전에 정리 결과 화면에서 **결정 JSON 내보내기**로 백업해 두세요.
 - 빌드는 상대 경로(`base: './'`)라서 `https://host/`에도, `https://host/subsift/` 같은 하위 폴더에도 그대로 올릴 수 있습니다. 화면 전환은 URL hash(`#/deck`)라서 서버에 SPA 리라이트 설정이 필요 없습니다.
 
@@ -130,7 +130,7 @@ npm run build        # → dist/
 - `manifest.webmanifest`, `icons/` — 홈 화면 추가용
 - `dev.html` — 개발용 통계 표 페이지입니다. 올리지 않아도 되고, service worker도 캐시하지 않습니다.
 
-API 키나 OAuth 클라이언트 ID는 빌드에 들어가지 않습니다. 앱을 연 뒤 **설정** 화면에 입력합니다.
+API 키나 OAuth 클라이언트 ID는 빌드에 들어가지 않습니다. 둘 다 `cloud/` 서버의 환경 변수에만 둡니다(정적 호스팅에는 넣을 곳이 없습니다).
 
 ## 2. 홈서버 + Tailscale HTTPS
 
@@ -271,15 +271,15 @@ Caddy를 쓴다면 `*.ts.net` 이름의 인증서를 tailscaled에서 자동으�
 
 **포트를 바꾸지 마세요.** `localhost:4173`과 `localhost:8080`은 서로 다른 원본이라 저장된 결정이 보이지 않고, OAuth에 등록한 원본과도 달라집니다.
 
-## 4. OAuth·API 키 원본 등록
+## 4. OAuth 원본 등록
 
-배포 주소가 정해지면 GCP 콘솔에 그 주소를 등록해야 합니다. 자세한 절차와 오류 대처는 [docs/OAUTH.md](OAUTH.md)에 있습니다. 요약:
+일괄 취소를 쓰려면 배포 주소를 GCP 콘솔에 등록해야 합니다. 자세한 절차와 오류 대처는 [docs/OAUTH.md](OAUTH.md)에 있습니다. 요약:
 
-| 배포 방식          | 승인된 JavaScript 원본 (OAuth)          | API 키 HTTP 리퍼러 제한 (선택)            |
-| ------------------ | --------------------------------------- | ----------------------------------------- |
-| 개발 서버          | `http://localhost:5173`                 | `http://localhost:5173/*`                 |
-| Tailscale HTTPS    | `https://내기기.tailnet이름.ts.net`     | `https://내기기.tailnet이름.ts.net/*`     |
-| Termux             | `http://localhost:4173`                 | `http://localhost:4173/*`                 |
+| 배포 방식       | 승인된 JavaScript 원본 (OAuth)      |
+| --------------- | ----------------------------------- |
+| 개발 서버       | `http://localhost:5173`             |
+| Tailscale HTTPS | `https://내기기.tailnet이름.ts.net` (`serve`가 443이 아니면 `:8443`처럼 포트까지) |
+| Termux          | `http://localhost:4173`             |
 
 - 원본에는 경로와 끝의 `/`를 넣지 않습니다. 443이 아닌 포트를 쓰면 포트까지 넣습니다.
 - 하위 폴더(`https://host/subsift/`)에 올려도 원본은 `https://host`입니다.
@@ -290,7 +290,7 @@ Caddy를 쓴다면 `*.ts.net` 이름의 인증서를 tailscaled에서 자동으�
 1. 주소를 열고 Chrome 개발자 도구(또는 데스크톱에서 원격 디버깅) **Console**에 `Content Security Policy` 오류가 없는지 봅니다.
 2. **Application → Manifest**에 아이콘과 이름이 보이고, **Service workers**에 `sw.js`가 activated 상태인지 봅니다.
 3. **Network**를 **Offline**으로 바꾸고 새로고침해도 불러오기 화면이 뜨는지 봅니다.
-4. Takeout을 넣고 덱을 넘기는 동안 **Network** 탭에 내 주소 외의 요청이 없는지 봅니다. (API 키를 넣었으면 `www.googleapis.com`과 썸네일 이미지 서버만 보여야 합니다.)
+4. Takeout을 넣고 덱을 넘기는 동안 **Network** 탭에 내 주소 외의 요청이 없는지 봅니다. (OAuth를 쓰면 `accounts.google.com`, `www.googleapis.com`과 썸네일 이미지 서버가 더 보일 수 있습니다.)
 
 ## 오프라인 캐시가 담는 것
 
