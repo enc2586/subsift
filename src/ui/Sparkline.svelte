@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { scaleBand } from 'd3-scale'
+  import { Bar, Chart, Layer, Rule } from 'layerchart/svg'
   import { t } from '../lib/i18n.svelte'
 
   interface Props {
@@ -10,8 +12,8 @@
 
   let { values, highlight = 3 }: Props = $props()
 
-  const H = 32
-  const GAP = 0.25
+  /** Shortest visible bar, in pixels, so a quiet month still shows up next to a busy one. */
+  const MIN_BAR = 2
 
   const max = $derived(Math.max(0, ...values))
   const total = $derived(values.reduce((a, b) => a + b, 0))
@@ -27,23 +29,37 @@
           current: values.at(-1) ?? 0,
         }),
   )
-  const bars = $derived(
-    values.map((v, i) => {
-      const h = max > 0 && v > 0 ? Math.max(2, (v / max) * H) : 0
-      return { x: i + GAP / 2, h, recent: i >= values.length - highlight }
-    }),
-  )
+  const rows = $derived(values.map((v, i) => ({ i, v, recent: i >= values.length - highlight })))
 </script>
 
 <figure class="spark">
-  <svg viewBox="0 0 {values.length} {H}" preserveAspectRatio="none" role="img" aria-label={label}>
-    <line class="base" x1="0" x2={values.length} y1={H - 0.5} y2={H - 0.5} />
-    {#each bars as b, i (i)}
-      {#if b.h > 0}
-        <rect class:recent={b.recent} x={b.x} y={H - b.h} width={1 - GAP} height={b.h} rx="0.12" />
-      {/if}
-    {/each}
-  </svg>
+  <div class="spark-plot">
+    <Chart
+      data={rows}
+      x="i"
+      y="v"
+      xScale={scaleBand().paddingInner(0.25).paddingOuter(0.125)}
+      xDomain={rows.map((r) => r.i)}
+      yDomain={[0, Math.max(1, max)]}
+      padding={0}
+    >
+      {#snippet children({ context })}
+        {@const floor = (max * MIN_BAR) / Math.max(1, context.height)}
+        <Layer role="img" aria-label={label}>
+          <Rule y="$bottom" class="spark-base" />
+          {#each rows as r (r.i)}
+            {#if r.v > 0}
+              <Bar
+                data={r}
+                y={(d: (typeof rows)[number]) => Math.max(d.v, floor)}
+                class={r.recent ? 'spark-bar spark-recent' : 'spark-bar'}
+              />
+            {/if}
+          {/each}
+        </Layer>
+      {/snippet}
+    </Chart>
+  </div>
   <figcaption aria-hidden="true">
     <span>{t('time.monthsAgo', { n: values.length })}</span>
     {#if max > 0}<span>{t('spark.max', { n: max })}</span>{/if}
@@ -56,23 +72,19 @@
     margin: 0;
     color: var(--accent, currentColor);
   }
-  svg {
-    display: block;
-    width: 100%;
+  .spark-plot {
     height: var(--spark-height, 2.5rem);
-    overflow: visible;
   }
-  rect {
+  .spark :global(.spark-bar) {
     fill: currentColor;
     opacity: 0.35;
   }
-  rect.recent {
+  .spark :global(.spark-recent) {
     opacity: 1;
   }
-  .base {
+  .spark :global(.spark-base) {
     stroke: var(--border, currentColor);
-    stroke-width: 1;
-    vector-effect: non-scaling-stroke;
+    stroke-width: 1px;
   }
   figcaption {
     display: flex;

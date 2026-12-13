@@ -1,4 +1,8 @@
 <script lang="ts">
+  import { scaleBand } from 'd3-scale'
+  import type { ScaleBand } from 'd3-scale'
+  import { Html } from 'layerchart/html'
+  import { Axis, Bar, Chart, Layer, Rule } from 'layerchart/svg'
   import { PASSION_MIN } from '../lib/assess'
   import type { Assessment } from '../lib/assess'
   import { l, t } from '../lib/i18n.svelte'
@@ -15,19 +19,12 @@
 
   let { history, peak, passion, caption = true }: Props = $props()
 
-  const H = 40
   const GAP = 0.2
+  /** Shortest visible bar, in pixels, so a quiet month still shows up next to a busy one. */
+  const MIN_BAR = 2
 
   const n = $derived(history.counts.length)
   const max = $derived(Math.max(0, ...history.counts))
-  const bars = $derived(
-    history.counts.map((v, i) => ({
-      x: i + GAP / 2,
-      h: max > 0 && v > 0 ? Math.max(2, (v / max) * H) : 0,
-      hot: v >= PASSION_MIN,
-      peak: peak !== null && history.start + i === peak.month,
-    })),
-  )
 
   /*
    * With video lengths (server analysis) the bars show watch time per month, stacked as
@@ -44,37 +41,54 @@
     const short = shortSec.reduce((a, b) => a + b, 0)
     const total = sec.reduce((a, b) => a + b, 0)
     return {
+      top,
       peak: { month: history.start + peakI, sec: sec[peakI] },
       short,
       long: total - short,
-      bars: sec.map((v, i) => {
-        const h = v > 0 ? Math.max(2, (v / top) * H) : 0
-        const s = Math.min(v, shortSec[i])
-        const hs = v > 0 ? (s / v) * h : 0
-        return { x: i + GAP / 2, h, hs, hl: h - hs }
-      }),
     }
   })
+
+  interface Row {
+    i: number
+    /** Bar height: watch time in seconds with `time`, else watches. */
+    v: number
+    /** Watch time only: the Shorts part of `v`, stacked on top. */
+    short: number
+    hot: boolean
+    peak: boolean
+  }
+  const rows = $derived<Row[]>(
+    history.counts.map((count, i) => {
+      if (time) {
+        const v = history.sec![i]
+        return { i, v, short: Math.min(v, history.shortSec![i]), hot: false, peak: false }
+      }
+      return {
+        i,
+        v: count,
+        short: 0,
+        hot: count >= PASSION_MIN,
+        peak: peak !== null && history.start + i === peak.month,
+      }
+    }),
+  )
+  const top = $derived(time ? time.top : max)
   /*
    * Vertical scale: the tallest bar's value, plus a one-hour guide when the bars are watch time
    * and the guide sits clear of both the top label and the baseline.
    */
   const scale = $derived.by(() => {
     if (time) {
-      const top = Math.max(...(history.sec ?? [0]))
-      const r = 3600 / top
+      const r = 3600 / time.top
       return {
-        top: l().duration(top),
-        guide:
-          r <= 0.78 && r >= 0.1
-            ? { y: H - r * H, frac: r, label: t('time.hours', { n: 1 }) }
-            : null,
+        top: l().duration(time.top),
+        guide: r <= 0.78 && r >= 0.1 ? { frac: r, label: t('time.hours', { n: 1 }) } : null,
       }
     }
     if (max > 0) return { top: t('unit.watches', { n: max }), guide: null }
     return null
   })
-  /** January boundaries, labelled with the year (every other year when the span is long). */
+  /** Januaries, labelled with the year (every other year when the span is long). */
   const years = $derived.by(() => {
     const out: { i: number; label: string }[] = []
     const step = n > 96 ? 2 : 1
@@ -116,56 +130,73 @@
 </script>
 
 <figure class="timeline">
-  <div class="plot">
-    <div class="frame">
-      <svg viewBox="0 0 {n} {H}" preserveAspectRatio="none" role="img" aria-label={label}>
-        {#each years as y (y.i)}
-          <line class="tick" x1={y.i} x2={y.i} y1="0" y2={H} />
-        {/each}
-        {#if scale?.guide}
-          <line class="guide" x1="0" x2={n} y1={scale.guide.y} y2={scale.guide.y} />
-        {/if}
-        <line class="base" x1="0" x2={n} y1={H - 0.25} y2={H - 0.25} />
-        {#if time}
-          {#each time.bars as b, i (i)}
-            {#if b.hl > 0}
-              <rect class="long" x={b.x} y={H - b.hl} width={1 - GAP} height={b.hl} />
-            {/if}
-            {#if b.hs > 0}
-              <rect class="short" x={b.x} y={H - b.h} width={1 - GAP} height={b.hs} />
-            {/if}
+  <div class="timeline-plot">
+    <Chart
+      data={rows}
+      x="i"
+      y="v"
+      xScale={scaleBand()
+        .paddingInner(GAP)
+        .paddingOuter(GAP / 2)}
+      xDomain={rows.map((r) => r.i)}
+      yDomain={[0, Math.max(1, top)]}
+      padding={{ bottom: 'auto' }}
+    >
+      {#snippet children({ context })}
+        {@const floor = (top * MIN_BAR) / Math.max(1, context.height)}
+        {@const lift = (v: number) => (v > 0 ? Math.max(v, floor) : 0)}
+        {@const step = (context.xScale as ScaleBand<number>).step()}
+        <Layer role="img" aria-label={label}>
+          {#each years as y (y.i)}
+            <!-- At the start of January: back off half the gap in front of the bar. -->
+            <Rule x={y.i} xOffset={(-step * GAP) / 2} class="tl-tick" />
           {/each}
-        {:else}
-          {#each bars as b, i (i)}
-            {#if b.h > 0}
-              <rect
-                class:hot={b.hot}
-                class:peak={b.peak}
-                x={b.x}
-                y={H - b.h}
-                width={1 - GAP}
-                height={b.h}
-              />
-            {/if}
-          {/each}
-        {/if}
-      </svg>
-      {#if scale}
-        <div class="axis" aria-hidden="true">
-          <span class="top">{scale.top}</span>
-          {#if scale.guide}
-            <span class="mark" style:top="{(1 - scale.guide.frac) * 100}%">
-              {scale.guide.label}
-            </span>
+          {#if scale?.guide}
+            <Rule y={3600} class="tl-guide" />
           {/if}
-        </div>
-      {/if}
-    </div>
-    <div class="years" aria-hidden="true">
-      {#each years as y (y.i)}
-        <span style:left="{(y.i / n) * 100}%">{y.label}</span>
-      {/each}
-    </div>
+          <Rule y="$bottom" class="tl-base" />
+          {#each rows as r (r.i)}
+            {#if r.v > 0}
+              {#if time}
+                {@const h = lift(r.v)}
+                {@const hs = (r.short / r.v) * h}
+                {#if h - hs > 0}
+                  <Bar data={r} y={() => h - hs} class="tl-long" />
+                {/if}
+                {#if hs > 0}
+                  <Bar data={r} y={[() => h - hs, () => h]} class="tl-short" />
+                {/if}
+              {:else}
+                <Bar
+                  data={r}
+                  y={() => lift(r.v)}
+                  class={r.peak ? 'tl-bar tl-peak' : r.hot ? 'tl-bar tl-hot' : 'tl-bar'}
+                />
+              {/if}
+            {/if}
+          {/each}
+          {#if years.length > 0}
+            <Axis
+              placement="bottom"
+              ticks={years.map((y) => y.i)}
+              format={(i: number) => years.find((y) => y.i === i)?.label ?? ''}
+              tickMarks={false}
+              tickLabelProps={{ class: 'tl-year' }}
+            />
+          {/if}
+        </Layer>
+        {#if scale}
+          <Html class="tl-scale" pointerEvents={false} aria-hidden="true">
+            <span class="top">{scale.top}</span>
+            {#if scale.guide}
+              <span class="mark" style:top="{(1 - scale.guide.frac) * 100}%">
+                {scale.guide.label}
+              </span>
+            {/if}
+          </Html>
+        {/if}
+      {/snippet}
+    </Chart>
   </div>
   {#if caption}
     <figcaption>
@@ -207,70 +238,55 @@
   .timeline {
     margin: 0;
   }
-  .plot {
-    position: relative;
-    padding-bottom: var(--space-4);
+  /* The plot keeps its height; the year labels get the room under it. */
+  .timeline-plot {
+    height: calc(var(--timeline-height, 3rem) + var(--space-4));
   }
-  svg {
-    display: block;
-    width: 100%;
-    height: var(--timeline-height, 3rem);
-    overflow: visible;
-  }
-  rect {
+  .timeline :global(.tl-bar) {
     fill: var(--muted, GrayText);
     opacity: 0.35;
   }
-  rect.hot {
+  .timeline :global(.tl-hot) {
     fill: var(--accent, currentColor);
     opacity: 0.55;
   }
-  rect.peak {
+  .timeline :global(.tl-peak) {
     fill: var(--accent, currentColor);
     opacity: 1;
   }
-  rect.short {
+  .timeline :global(.tl-short) {
     fill: var(--short, currentColor);
-    opacity: 1;
   }
-  rect.long {
+  .timeline :global(.tl-long) {
     fill: var(--long, currentColor);
-    opacity: 1;
   }
-  .tick {
+  .timeline :global(.tl-tick) {
     stroke: var(--border, rgb(128 128 128 / 0.3));
     stroke-width: 1px;
-    vector-effect: non-scaling-stroke;
     opacity: 0.6;
   }
-  .base {
+  .timeline :global(.tl-base) {
     stroke: var(--border, rgb(128 128 128 / 0.4));
     stroke-width: 1px;
-    vector-effect: non-scaling-stroke;
   }
-  .frame {
-    position: relative;
-    flex: 1 0 auto;
-    display: flex;
-    flex-direction: column;
-  }
-  .guide {
+  .timeline :global(.tl-guide) {
     stroke: var(--muted, GrayText);
     stroke-width: 1px;
     stroke-dasharray: 3 3;
-    vector-effect: non-scaling-stroke;
     opacity: 0.7;
   }
-  .axis {
-    position: absolute;
-    inset: 0;
+  .timeline :global(.tl-year) {
+    font-size: var(--text-2xs);
+    fill: var(--muted, GrayText);
+    font-variant-numeric: tabular-nums;
+  }
+  .timeline :global(.tl-scale) {
     font-size: var(--text-2xs);
     line-height: var(--leading-none);
     color: var(--muted, GrayText);
     font-variant-numeric: tabular-nums;
-    pointer-events: none;
   }
-  .axis span {
+  .timeline :global(.tl-scale span) {
     position: absolute;
     left: 0;
     white-space: nowrap;
@@ -278,25 +294,11 @@
     border-radius: var(--radius-2xs);
     background: color-mix(in srgb, var(--surface, Canvas) 80%, transparent);
   }
-  .axis .top {
+  .timeline :global(.tl-scale .top) {
     top: 0;
   }
-  .axis .mark {
+  .timeline :global(.tl-scale .mark) {
     transform: translateY(-100%);
-  }
-  .years {
-    position: absolute;
-    inset: auto 0 0 0;
-    height: 1rem;
-    font-size: var(--text-2xs);
-    color: var(--muted, GrayText);
-    font-variant-numeric: tabular-nums;
-  }
-  .years span {
-    position: absolute;
-    top: 0.1rem;
-    transform: translateX(-50%);
-    white-space: nowrap;
   }
   figcaption {
     display: flex;

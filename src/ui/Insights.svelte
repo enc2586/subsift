@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { scaleBand } from 'd3-scale'
+  import type { ScaleBand } from 'd3-scale'
+  import { Axis, Bar, Chart, Layer, Rect, Rule } from 'layerchart/svg'
   import AdSlot from './AdSlot.svelte'
   import FormatSplit from './FormatSplit.svelte'
   import Icon from './Icon.svelte'
@@ -65,6 +68,9 @@
   /** Text shown under a chart for the mark the user pointed at or tapped. */
   let heatTip = $state('')
   let monthTip = $state('')
+
+  const HOURS = Array.from({ length: 24 }, (_, h) => h)
+  const WEEKDAYS = Array.from({ length: 7 }, (_, wd) => wd)
 
   const heatMax = $derived(ins ? Math.max(1, ...ins.heatmap.flat()) : 1)
   const monthMax = $derived(ins ? Math.max(1, ...ins.monthly.map((m) => m.watches)) : 1)
@@ -213,25 +219,53 @@
             {t('insights.peak', { day: weekday(peakWeekday, 'long'), hour: hourLabel(peakHour) })}
           </p>
         {/if}
-        <div class="heat" role="img" aria-label={t('insights.heatLabel')}>
-          <span></span>
-          {#each Array.from({ length: 24 }, (_, h) => h) as h (h)}
-            <span class="hx">{h % 6 === 0 ? h : ''}</span>
-          {/each}
-          {#each ins.heatmap as row, wd (wd)}
-            <span class="wd">{weekday(wd)}</span>
-            {#each row as n, h (h)}
-              <button
-                type="button"
-                class="cell"
-                tabindex="-1"
-                style:--v={n / heatMax}
-                aria-label={cellTip(wd, h, n)}
-                onpointerenter={() => (heatTip = cellTip(wd, h, n))}
-                onclick={() => (heatTip = cellTip(wd, h, n))}
-              ></button>
-            {/each}
-          {/each}
+        <div class="heat">
+          <Chart
+            xScale={scaleBand().paddingInner(0.1).paddingOuter(0)}
+            yScale={scaleBand().paddingInner(0.1).paddingOuter(0)}
+            xDomain={HOURS}
+            yDomain={WEEKDAYS}
+            padding={{ top: 'auto', left: 'auto' }}
+          >
+            {#snippet children({ context })}
+              {@const xs = context.xScale as ScaleBand<number>}
+              {@const ys = context.yScale as ScaleBand<number>}
+              <Layer role="img" aria-label={t('insights.heatLabel')}>
+                <Axis
+                  placement="top"
+                  scale={xs}
+                  ticks={HOURS.filter((h) => h % 6 === 0)}
+                  tickMarks={false}
+                  rule={false}
+                  tickLabelProps={{ class: 'ins-tick' }}
+                />
+                <Axis
+                  placement="left"
+                  scale={ys}
+                  ticks={WEEKDAYS}
+                  format={(wd: number) => weekday(wd)}
+                  tickMarks={false}
+                  rule={false}
+                  tickLabelProps={{ class: 'ins-tick' }}
+                />
+                {#each ins!.heatmap as row, wd (wd)}
+                  {#each row as n, h (h)}
+                    <Rect
+                      x={xs(h)}
+                      y={ys(wd)}
+                      width={xs.bandwidth()}
+                      height={ys.bandwidth()}
+                      class="cell"
+                      style="--v: {n / heatMax}"
+                      aria-label={cellTip(wd, h, n)}
+                      onpointerenter={() => (heatTip = cellTip(wd, h, n))}
+                      onclick={() => (heatTip = cellTip(wd, h, n))}
+                    />
+                  {/each}
+                {/each}
+              </Layer>
+            {/snippet}
+          </Chart>
         </div>
         <div class="legend muted" aria-hidden="true">
           <span>{t('insights.less')}</span>
@@ -245,18 +279,34 @@
     <section class="section">
       <h2>{t('insights.monthly')}</h2>
       <Card class="block p-5">
-        <div class="bars" role="img" aria-label={t('insights.monthlyLabel')}>
-          {#each ins.monthly as m (m.month)}
-            <button
-              type="button"
-              class="bar"
-              tabindex="-1"
-              style:--h={m.watches / monthMax}
-              aria-label="{monthLabel(m.month)} {t('unit.watches', { n: m.watches })}"
-              onpointerenter={() => (monthTip = monthTipOf(m))}
-              onclick={() => (monthTip = monthTipOf(m))}
-            ></button>
-          {/each}
+        <div class="bars">
+          <Chart
+            data={ins.monthly}
+            x="month"
+            y="watches"
+            xScale={scaleBand().paddingInner(0.2).paddingOuter(0.1)}
+            xDomain={ins.monthly.map((m) => m.month)}
+            yDomain={[0, monthMax]}
+          >
+            <Layer role="img" aria-label={t('insights.monthlyLabel')}>
+              <Rule y="$bottom" class="ins-base" />
+              {#each ins!.monthly as m (m.month)}
+                <!-- radius 3 = --radius-2xs -->
+                <Bar data={m} y={() => m.watches} radius={3} rounded="top" class="ins-bar" />
+              {/each}
+              <!-- Full-height columns on top, so a thin bar is still easy to tap. -->
+              {#each ins!.monthly as m (m.month)}
+                <Bar
+                  data={m}
+                  y={() => monthMax}
+                  class="ins-hit"
+                  aria-label="{monthLabel(m.month)} {t('unit.watches', { n: m.watches })}"
+                  onpointerenter={() => (monthTip = monthTipOf(m))}
+                  onclick={() => (monthTip = monthTipOf(m))}
+                />
+              {/each}
+            </Layer>
+          </Chart>
         </div>
         <div class="axis muted">
           <span>{monthLabel(ins.monthly[0].month)}</span>
@@ -422,35 +472,23 @@
     }
   }
 
-  /* 7 x 24 heatmap: one hue, light to dark. */
+  /* 7 x 24 heatmap: one hue, light to dark. Cells are drawn by LayerChart. */
   .heat {
-    display: grid;
-    grid-template-columns: 1.25rem repeat(24, minmax(0, 1fr));
-    gap: var(--space-1);
+    aspect-ratio: 24 / 8;
+  }
+  .heat :global(.ins-tick) {
     font-size: var(--text-2xs);
-    color: var(--muted);
+    fill: var(--muted);
     font-variant-numeric: tabular-nums;
   }
-  .hx {
-    text-align: left;
-    line-height: var(--leading-relaxed);
-    overflow: visible;
-    white-space: nowrap;
+  .heat :global(.cell) {
+    fill: color-mix(in oklab, var(--accent) calc(var(--v) * 100%), var(--surface-2));
+    rx: var(--radius-2xs);
+    cursor: pointer;
   }
-  .wd {
-    display: grid;
-    place-items: center start;
-  }
-  .cell {
-    aspect-ratio: 1;
-    min-height: 0;
-    padding: 0;
-    border-radius: var(--radius-2xs);
-    background: color-mix(in oklab, var(--accent) calc(var(--v) * 100%), var(--surface-2));
-  }
-  .cell:hover {
-    outline: 2px solid var(--fg);
-    outline-offset: -1px;
+  .heat :global(.cell:hover) {
+    stroke: var(--fg);
+    stroke-width: 2px;
   }
   .legend {
     display: flex;
@@ -478,32 +516,19 @@
   }
 
   .bars {
-    display: flex;
-    align-items: flex-end;
-    gap: var(--space-half);
     height: 8rem;
-    border-bottom: 1px solid var(--border);
   }
-  .bar {
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
+  .bars :global(.ins-base) {
+    stroke: var(--border);
+    stroke-width: 1px;
   }
-  .bar::before {
-    content: '';
-    width: min(100%, 10px);
-    height: calc(var(--h) * 100%);
-    min-height: 1px;
-    border-radius: var(--radius-2xs) var(--radius-2xs) 0 0;
-    background: var(--accent);
+  .bars :global(.ins-bar) {
+    fill: var(--accent);
   }
-  @media (hover: hover) {
-    .bar:hover::before {
-      opacity: 0.7;
-    }
+  .bars :global(.ins-hit) {
+    fill: transparent;
+    pointer-events: all;
+    cursor: pointer;
   }
   .axis {
     display: flex;

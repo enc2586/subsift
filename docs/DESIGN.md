@@ -125,6 +125,17 @@ Tailwind v4와 shadcn-svelte를 쓴다. `src/app.css`의 `@theme`이 위 토큰�
 - `lib/spring-value.svelte.ts`: 선택에 따라 바뀌는 값(막대 비율, 카운터, 세그먼트 위치)을 스프링으로 잇는 반응형 숫자
 - `Header.svelte`: `title`, `subtitle`, `back`(있으면 왼쪽 위 뒤로 버튼), `backLabel`
 
+## 차트
+
+데이터를 보여 주는 차트는 [LayerChart](https://layerchart.com) 2로 그린다. 직접 `<svg>`를 쓰거나 `div`를 늘여 막대를 만들지 않는다. 축·스케일·크기 맞춤을 컴포넌트마다 다시 짜지 않고, 새 차트도 같은 방식으로 읽히게 하려는 것이다. `tests/charts.test.ts`가 아래 허용 목록 밖에서 `<svg>`를 쓰면 실패시킨다.
+
+- **가져오기**: 컴포넌트는 `layerchart/svg`(SVG 전용이라 번들이 작다), HTML 겹침 글자는 `layerchart/html`의 `Html`, 스케일은 `d3-scale`(`scaleBand` 등)에서 가져온다. `layerchart` 기본 진입점과 Canvas 레이어는 쓰지 않는다.
+- **구조**: 높이를 CSS로 정한 감싸개(`div`) 안에 `<Chart>`를 둔다(차트는 감싸개를 채운다). 표식은 `<Layer role="img" aria-label={…}>` 안에 두고, `aria-label`에는 차트가 말하는 내용을 문장으로 쓴다. 축 글자가 필요하면 `padding={{ bottom: 'auto' }}`처럼 `'auto'`로 자리를 맞춘다. 스케일·`context.width` 같은 값이 필요하면 `{#snippet children({ context })}`로 받는다.
+- **표식**: 막대는 `Bar`(쌓을 때는 `y={[시작, 끝]}`), 칸은 `Rect`, 기준선·눈금·안내선은 `Rule`, 눈금 글자는 `Axis`(`tickMarks={false}`). 표식마다 처리기가 필요하면 `{#each}`로 직접 돌린다. 아주 작은 값도 보이게 하려면 접근자에서 최소 높이(2px에 해당하는 값)로 올린다(`Sparkline.svelte`의 `MIN_BAR`).
+- **모양**: 표식에 `class`를 주고 컴포넌트 `<style>`에서 `.감싸개 :global(.class)`로 칠한다. 색은 토큰(`--accent`, `--short`·`--long`, `--muted`, `--border`, `--surface-2`)만 쓰고 `fill="#…"` 같은 색 값을 넘기지 않는다. 눈금 글자는 `tickLabelProps={{ class }}`로 `--text-2xs`·`--muted`에 맞춘다(LayerChart 기본 10px를 덮는다). 반경은 CSS `rx: var(--radius-2xs)`로 주고, `Bar`의 `radius` 숫자를 써야 할 때는 `3`(= `--radius-2xs`)만 쓴다. 클래스 이름은 Tailwind 유틸리티와 겹치지 않게 접두어를 붙인다(`tl-`, `ins-`, `spark-`).
+- **누르기**: 가는 막대는 누르기 어렵다. 위에 투명한 전체 높이 막대를 하나 더 두고 거기에 `onpointerenter`·`onclick`을 단다(`Insights.svelte` 월별 막대). 고른 값은 차트 아래 `aria-live` 글자로 보여 준다. 차트 위에 떠 있는 툴팁은 쓰지 않는다(터치에서 손가락에 가린다).
+- **예외**(LayerChart를 쓰지 않는 것): 한 값의 비율만 보여 주는 막대(순위의 `.meter`, `FormatSplit`의 숏폼·롱폼 비율, 정리 방식의 비율 막대, 진행 막대)는 CSS 너비로 둔다. 실제 데이터가 아닌 설명 그림(`onboarding/GuideArt`, `plan/CriteriaArt`, 홈 타일 그림)과 아이콘(`Icon.svelte`)은 차트가 아니다. 허용 목록을 늘릴 때는 이 목록과 테스트를 같이 고친다.
+
 ## 홈 bento
 
 파일을 불러온 사용자의 홈(`Summary.svelte`)만 크기가 다른 타일 격자(bento)로 만든다. 다른 화면에는 쓰지 않는다. 기능 배치는 [PATTERNS.md](PATTERNS.md).

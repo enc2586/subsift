@@ -30,6 +30,7 @@
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@tailwindcss/vite": "^4.3.5",
     "@tsconfig/svelte": "^5.0.9",
+    "@types/d3-scale": "^4.0.9",
     "@types/node": "^26.6.6",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.2.0",
@@ -50,9 +51,11 @@
   "dependencies": {
     "@hono/node-server": "^2.1.11",
     "clsx": "^2.1.1",
+    "d3-scale": "^4.0.3",
     "fflate": "^0.8.4",
     "hono": "^4.13.26",
     "idb": "^8.0.4",
+    "layerchart": "^2.16.0",
     "pretendard": "^1.3.9",
     "tailwind-merge": "^3.7.3",
     "tailwind-variants": "^3.3.1"
