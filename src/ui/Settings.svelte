@@ -57,7 +57,6 @@
   }
   let loaded = $state(false)
   let sortMode = $state<SortMode>('suggestion')
-  let includeMusic = $state(false)
   let haptics = $state(DEFAULT_SETTINGS.haptics)
   let staleDays = $state(DEFAULT_THRESHOLDS.staleDays)
   let rareMax = $state(DEFAULT_THRESHOLDS.rareMax)
@@ -101,7 +100,6 @@
   $effect(() => {
     void getSettings().then((s) => {
       sortMode = s.sortMode
-      includeMusic = s.includeMusic
       haptics = s.haptics
       apiKey = s.apiKey
       oauthClientId = s.oauthClientId
@@ -157,11 +155,6 @@
     } catch {
       toast = t('settings.saveFailed')
     }
-  }
-
-  async function changeMusic() {
-    const s = await getSettings()
-    await putSettings({ ...s, includeMusic })
   }
 
   async function checkKey() {
@@ -380,33 +373,6 @@
       </Button>
     </div>
   </form>
-
-  <section class="section">
-    <h2 class="section-title">{t('settings.importing')}</h2>
-    <ul class="list">
-      <li>
-        <label>
-          <span class="tile"><Icon name="music" size={18} /></span>
-          <span class="text">
-            <span id="l-music">{t('settings.includeMusic')}</span>
-            <span class="text-sm leading-snug text-muted-foreground" id="d-music">
-              {t('settings.nextImport')}
-            </span>
-          </span>
-          <input
-            class="switch"
-            type="checkbox"
-            role="switch"
-            bind:checked={includeMusic}
-            onchange={changeMusic}
-            disabled={!loaded}
-            aria-labelledby="l-music"
-            aria-describedby="d-music"
-          />
-        </label>
-      </li>
-    </ul>
-  </section>
 
   {#if !serverMode}
     <form

@@ -52,7 +52,10 @@
 
   type Phase = 'idle' | 'working' | 'done' | 'error'
   let phase = $state<Phase>('idle')
+  /** Last answer to the YouTube Music question; a retry reuses it. */
   let includeMusic = $state(false)
+  /** Files picked and waiting for that answer. */
+  let pending = $state.raw<File[] | null>(null)
   let dragging = $state(false)
   let progress = $state<Progress | null>(null)
   let elapsed = $state(0)
@@ -67,11 +70,6 @@
     if (hasData) includeMusic = (await getSettings()).includeMusic
   })
   onDestroy(() => clearInterval(timer))
-
-  async function toggleMusic() {
-    const s = await getSettings()
-    await putSettings({ ...s, includeMusic })
-  }
 
   const mb = (n: number) => (n / 1e6).toFixed(n >= 1e8 ? 0 : 1)
 
@@ -102,6 +100,7 @@
         eventCount: parsed.eventCount,
       }
       await saveImport(stats.channels, done.events, meta)
+      await putSettings({ ...(await getSettings()), includeMusic })
       // The guide's job is done; next time the app opens on the summary.
       clearProgress()
       result = parsed
@@ -114,16 +113,34 @@
     }
   }
 
+  function ask(files: File[]) {
+    if (files.length > 0 && phase !== 'working') pending = files
+  }
+
+  function answer(include: boolean) {
+    const files = pending
+    pending = null
+    includeMusic = include
+    if (files) void run(files)
+  }
+
+  function modal(node: HTMLDialogElement) {
+    if (!node.open) node.showModal()
+    return () => {
+      if (node.open) node.close()
+    }
+  }
+
   function onpick(ev: Event & { currentTarget: HTMLInputElement }) {
     const files = Array.from(ev.currentTarget.files ?? [])
     ev.currentTarget.value = ''
-    void run(files)
+    ask(files)
   }
 
   function ondrop(ev: DragEvent) {
     ev.preventDefault()
     dragging = false
-    void run(Array.from(ev.dataTransfer?.files ?? []))
+    ask(Array.from(ev.dataTransfer?.files ?? []))
   }
 
   function reset() {
@@ -217,12 +234,6 @@
 
     <ul class="list opts">
       <li>
-        <label class="check">
-          <input type="checkbox" bind:checked={includeMusic} onchange={toggleMusic} />
-          {t('settings.includeMusic')}
-        </label>
-      </li>
-      <li>
         <details class="where">
           <summary>
             {t('upload.where')}
@@ -295,6 +306,40 @@
     </div>
   {/if}
 </main>
+
+{#if pending}
+  <dialog
+    class="modal-surface modal-dialog"
+    aria-labelledby="music-title"
+    aria-describedby="music-note"
+    {@attach modal}
+    onclose={() => (pending = null)}
+    onclick={(e) => {
+      if (e.target === e.currentTarget) pending = null
+    }}
+  >
+    <div class="modal-inner">
+      <h2 id="music-title" class="text-xl leading-tight">{t('upload.musicTitle')}</h2>
+      <p id="music-note" class="mt-2 text-md text-muted-foreground">{t('upload.musicNote')}</p>
+      <div class="modal-actions">
+        <Button
+          variant={includeMusic ? 'default' : 'outline'}
+          data-testid="music-include"
+          onclick={() => answer(true)}
+        >
+          {t('upload.musicInclude')}
+        </Button>
+        <Button
+          variant={includeMusic ? 'outline' : 'default'}
+          data-testid="music-exclude"
+          onclick={() => answer(false)}
+        >
+          {t('upload.musicExclude')}
+        </Button>
+      </div>
+    </div>
+  </dialog>
+{/if}
 
 <style>
   .drop {
@@ -402,17 +447,6 @@
   .opts > li {
     display: block;
     padding: 0;
-  }
-  .check {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    min-height: 52px;
-    padding: var(--space-3) var(--space-4);
-    cursor: pointer;
-  }
-  .check input {
-    flex: none;
   }
   .opts .row-action {
     margin: 0;

@@ -28,6 +28,7 @@ test.describe('English browser', () => {
   test('a Korean Takeout still imports; the result reads in English', async ({ page }) => {
     await page.goto('/#upload')
     await page.locator('input[type=file]').first().setInputFiles(KO_ZIP)
+    await page.getByTestId('music-exclude').click()
     await expect(page.getByRole('heading', { name: 'Import complete' })).toBeVisible({
       timeout: 30_000,
     })
@@ -37,6 +38,7 @@ test.describe('English browser', () => {
 test('switching language in Settings changes the UI without a reload', async ({ page }) => {
   await page.goto('/#upload')
   await page.locator('input[type=file]').first().setInputFiles(KO_ZIP)
+  await page.getByTestId('music-exclude').click()
   await expect(page.getByRole('heading', { name: '불러오기 완료' })).toBeVisible({
     timeout: 30_000,
   })

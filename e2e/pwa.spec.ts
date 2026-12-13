@@ -52,6 +52,7 @@ test('CSP meta matches SPEC and the built app runs without violations', async ({
   expect(directives['default-src']).toBe("'self'")
 
   await page.locator('input[type=file]').first().setInputFiles(KO_ZIP)
+  await page.getByTestId('music-exclude').click()
   await expect(page.getByRole('heading', { name: '불러오기 완료' })).toBeVisible({
     timeout: 30_000,
   })
@@ -95,6 +96,7 @@ test('service worker: app shell works offline, only same-origin shell is cached'
     await expect(page.locator('input[type=file]').first()).toBeAttached()
     // The parse worker chunk comes from the cache too.
     await page.locator('input[type=file]').first().setInputFiles(KO_ZIP)
+    await page.getByTestId('music-exclude').click()
     await expect(page.getByRole('heading', { name: '불러오기 완료' })).toBeVisible({
       timeout: 30_000,
     })
@@ -165,6 +167,7 @@ test('version.json matches the running build, is not cached, and Settings report
   expect(cached.filter((u) => /version\.json/.test(u))).toEqual([])
 
   await page.locator('input[type=file]').first().setInputFiles(KO_ZIP)
+  await page.getByTestId('music-exclude').click()
   await expect(page.getByRole('heading', { name: '불러오기 완료' })).toBeVisible({
     timeout: 30_000,
   })

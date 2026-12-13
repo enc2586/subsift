@@ -218,6 +218,7 @@ for (const lang of ['ko', 'en'] as const) {
     // With data. Import through the real file input; the fixture is Korean data in either language.
     await page.goto('/#upload')
     await page.locator('input[type=file]').first().setInputFiles(KO_ZIP)
+    await page.getByTestId('music-exclude').click()
     await expect(page.locator('[data-slot=card]').first()).toBeVisible({ timeout: 30_000 })
     await page.waitForFunction(() => document.querySelector('button') !== null)
     await check(page, '#upload (done)', found, seen)

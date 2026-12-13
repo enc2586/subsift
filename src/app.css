@@ -433,6 +433,27 @@
   box-shadow: var(--shadow-lg);
   animation: surface-in var(--dur) var(--ease-out);
 }
+/* A centred dialog: narrow, scrolls inside, backdrop in the scrim tone. Pair with .modal-surface;
+   .modal-inner pads the content and .modal-actions right-aligns its buttons. */
+.modal-dialog {
+  width: min(26rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  color: var(--fg);
+}
+.modal-dialog::backdrop {
+  background: var(--scrim);
+}
+.modal-inner {
+  padding: var(--space-6);
+}
+.modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-6);
+}
 @keyframes scrim-in {
   from {
     opacity: 0;

@@ -67,6 +67,7 @@ test.describe('thumbnails (API key)', () => {
 
     await page.goto('/#upload')
     await page.locator('input[type=file]').first().setInputFiles(KO_ZIP)
+    await page.getByTestId('music-exclude').click()
     await expect(page.getByRole('heading', { name: '불러오기 완료' })).toBeVisible({
       timeout: 30_000,
     })
@@ -101,6 +102,7 @@ test.describe('thumbnails (API key)', () => {
     await mockGoogle(page, { status: 400 })
     await page.goto('/#upload')
     await page.locator('input[type=file]').first().setInputFiles(KO_ZIP)
+    await page.getByTestId('music-exclude').click()
     await expect(page.getByRole('heading', { name: '불러오기 완료' })).toBeVisible({
       timeout: 30_000,
     })

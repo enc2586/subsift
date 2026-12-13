@@ -74,6 +74,7 @@ test('hosted: lookups send only IDs, cards get thumbnails, key fields are hidden
   const bodies = await mockCloud(page)
   await page.goto('/#upload')
   await page.locator('input[type=file]').first().setInputFiles(KO_ZIP)
+  await page.getByTestId('music-exclude').click()
   await expect(page.getByRole('heading', { name: '불러오기 완료' })).toBeVisible({
     timeout: 30_000,
   })
@@ -107,6 +108,7 @@ test('hosted without OAuth: manual steps, a reversible checklist and the support
   await mockCloud(page, { supportUrl: 'https://example.com/tip' })
   await page.goto('/#upload')
   await page.locator('input[type=file]').first().setInputFiles(KO_ZIP)
+  await page.getByTestId('music-exclude').click()
   await expect(page.getByRole('heading', { name: '불러오기 완료' })).toBeVisible({
     timeout: 30_000,
   })

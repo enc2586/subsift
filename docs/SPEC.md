@@ -50,7 +50,7 @@ Takeout에서 "YouTube 및 YouTube Music"만 고른다. 기록(history) 형식�
 파싱 규칙:
 
 1. 채널 키는 채널 ID(`UC…`)다. 시청 기록에서는 `subtitles[0].url`의 `/channel/` 뒤를 잘라 쓴다.
-2. `header`가 `YouTube Music`인 항목은 기본으로 뺀다 (설정에서 포함 가능).
+2. `header`가 `YouTube Music`인 항목은 기본으로 뺀다 (파일을 고를 때 모달로 포함할지 묻는다).
 3. `details`에 `From Google Ads`가 있는 항목(광고)은 뺀다.
 4. `subtitles`가 없는 항목(삭제되거나 비공개된 영상)은 "채널 불명"으로 세고 통계에서는 뺀다.
 5. `title`은 계정 언어에 따라 앞뒤 문구가 붙는다 (예: 한국어는 "…을(를) 시청했습니다."). 영상 제목이 필요하면 `titleUrl`의 영상 ID를 기준으로 하고, 문구 제거는 영어·한국어 두 가지만 처리한다.

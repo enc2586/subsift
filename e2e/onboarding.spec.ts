@@ -152,6 +152,7 @@ test('welcome → guide (buttons and swipes) → upload → summary', async ({ p
   await expect(page).toHaveURL(/#upload$/)
   await expect(page.getByRole('heading', { name: '테이크아웃 파일 고르기' })).toBeVisible()
   await page.locator('input[type=file]').setInputFiles(KO_ZIP)
+  await page.getByTestId('music-exclude').click()
   await expect(page.getByRole('heading', { name: '불러오기 완료' })).toBeVisible({
     timeout: 30_000,
   })
