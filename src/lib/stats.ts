@@ -93,6 +93,12 @@ function monthKey(t: number, tzMs: number): number {
 /** Keeps `list` sorted newest first with at most RECENT items. */
 function pushRecent(list: RecentVideo[], e: WatchEvent, sec?: number | null): void {
   if (list.length === RECENT && e.watchedAt <= list[RECENT - 1].watchedAt) return
+  // A rewatched video is listed once, at its newest watch. Removed videos have no id to match.
+  const seen = e.videoId === null ? -1 : list.findIndex((v) => v.videoId === e.videoId)
+  if (seen >= 0) {
+    if (list[seen].watchedAt >= e.watchedAt) return
+    list.splice(seen, 1)
+  }
   let i = list.length
   while (i > 0 && list[i - 1].watchedAt < e.watchedAt) i--
   const short = formatOf(e, sec) === 'short'
