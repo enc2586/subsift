@@ -321,6 +321,7 @@ const ko = {
   'result.howTo': 'YouTube에서 구독 취소하는 법',
   'result.howTo1': '목록에서 "채널 열기"를 누르면 YouTube 앱이나 새 탭에서 채널이 열려요.',
   'result.howTo2': '"구독중"을 누르고 "구독 취소"를 고른 다음 이 화면으로 돌아오세요.',
+  'result.howTo3': '"취소했어요"를 눌러 표시해 두세요.',
   'result.markDone': '취소했어요',
   'result.manualProgress': '{total}개 중 {done}개 취소함',
   'result.support': '도움이 됐다면 후원하기',

@@ -348,6 +348,7 @@ const en = {
   'result.howTo': 'How to unsubscribe on YouTube',
   'result.howTo1': 'Tap “Open channel” in the list; it opens in the YouTube app or a new tab.',
   'result.howTo2': 'Tap “Subscribed”, choose “Unsubscribe”, then come back here.',
+  'result.howTo3': 'Tap “Unsubscribed” to check it off.',
   'result.markDone': 'Unsubscribed',
   'result.manualProgress': '{done} of {total} unsubscribed',
   'result.support': 'Support Subsift',

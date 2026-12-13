@@ -50,10 +50,12 @@
     supportUrl?: string
   } = $props()
 
-  /** Manual mode: channels the user marked as unsubscribed by hand (Settings.manualDone). */
+  /**
+   * Channels the user marked as unsubscribed by hand (Settings.manualDone): the only way without
+   * an OAuth client, and an alternative to the bulk run, which leaves them out.
+   */
   const manual = new SvelteSet<string>()
   onMount(() => {
-    if (bulkUnsubscribe) return
     void getSettings().then((s) => {
       for (const id of s.manualDone) manual.add(id)
     })
@@ -71,7 +73,10 @@
   const empty = $derived(list.length === 0)
   /** Put in by the sift plan rather than swiped (still undoable here, one by one). */
   const autoCount = $derived(list.filter((c) => deck.decisionOf(c.channelId)?.auto).length)
-  const manualCount = $derived(list.filter((ch) => manual.has(ch.channelId)).length)
+  /** Unsubscribed through the API or marked by hand. */
+  const doneCount = $derived(
+    list.filter((ch) => manual.has(ch.channelId) || deck.isUnsubscribed(ch.channelId)).length,
+  )
 
   let toast = $state('')
   let pending = $state.raw<DecisionRecord[] | null>(null)
@@ -189,6 +194,7 @@
       <ol class="steps muted">
         <li>{t('result.howTo1')}</li>
         <li>{t('result.howTo2')}</li>
+        <li>{t('result.howTo3')}</li>
       </ol>
     </section>
   {/if}
@@ -196,9 +202,9 @@
   <section class="section">
     <h2 class="section-title list-head">
       <span>{t('result.listTitle', { n: count(list.length) })}</span>
-      {#if !bulkUnsubscribe && manualCount > 0}
+      {#if manual.size > 0 && doneCount > 0}
         <span class="tnum">
-          {t('result.manualProgress', { done: manualCount, total: list.length })}
+          {t('result.manualProgress', { done: doneCount, total: list.length })}
         </span>
       {/if}
     </h2>
@@ -266,17 +272,15 @@
                     {t('detail.openChannel')}
                   </Button>
                 {/if}
-                {#if !bulkUnsubscribe}
-                  <Button
-                    variant="secondary"
-                    class="gap-2 px-3 text-md aria-pressed:border-keep/45 aria-pressed:text-keep"
-                    aria-pressed={manual.has(ch.channelId)}
-                    onclick={() => void toggleManual(ch.channelId)}
-                  >
-                    {#if manual.has(ch.channelId)}<Icon name="check" size={16} />{/if}
-                    {t('result.markDone')}
-                  </Button>
-                {/if}
+                <Button
+                  variant="secondary"
+                  class="gap-2 px-3 text-md aria-pressed:border-keep/45 aria-pressed:text-keep"
+                  aria-pressed={manual.has(ch.channelId)}
+                  onclick={() => void toggleManual(ch.channelId)}
+                >
+                  {#if manual.has(ch.channelId)}<Icon name="check" size={16} />{/if}
+                  {t('result.markDone')}
+                </Button>
                 {#if !manual.has(ch.channelId)}
                   <Button
                     variant="ghost"
@@ -308,7 +312,7 @@
   </section>
 
   {#if bulkUnsubscribe}
-    <UnsubscribePanel {deck} />
+    <UnsubscribePanel {deck} manualDone={manual} />
   {/if}
 
   <section class="section">

@@ -11,7 +11,6 @@
   import { count } from '../lib/format'
   import { errorText, t } from '../lib/i18n.svelte'
   import {
-    countQueue,
     getQueue,
     orderedIds,
     prepareQueue,
@@ -28,7 +27,16 @@
     YouTubeApiError,
   } from '../lib/youtube-oauth'
 
-  let { deck, onstatus }: { deck: DeckState; onstatus?: (msg: string) => void } = $props()
+  let {
+    deck,
+    onstatus,
+    manualDone = new Set<string>(),
+  }: {
+    deck: DeckState
+    onstatus?: (msg: string) => void
+    /** Channels the user unsubscribed by hand on YouTube: left out of every run. */
+    manualDone?: ReadonlySet<string>
+  } = $props()
 
   const PREVIEW = 10
 
@@ -55,8 +63,10 @@
   let token: AccessToken | null = null
 
   const byId = $derived(new Map(deck.channels.map((c) => [c.channelId, c])))
-  const unsubIds = $derived(deck.unsubscribed.map((c) => c.channelId))
-  const counts = $derived(countQueue(rows.values()))
+  const unsubIds = $derived(
+    deck.unsubscribed.map((c) => c.channelId).filter((id) => !manualDone.has(id)),
+  )
+  const unsubSet = $derived(new Set(unsubIds))
   /** Unsub decisions not yet done or failed: what the main button would run. */
   const targets = $derived(
     unsubIds.filter((id) => {
@@ -64,10 +74,13 @@
       return s !== 'done' && s !== 'failed'
     }),
   )
-  const failedIds = $derived(orderedIds(rows.values(), unsubIds, 'failed'))
+  const failedIds = $derived(
+    orderedIds(rows.values(), unsubIds, 'failed').filter((id) => unsubSet.has(id)),
+  )
+  const pendingIds = $derived(orderedIds(rows.values(), unsubIds).filter((id) => unsubSet.has(id)))
   const doneRows = $derived([...rows.values()].filter((r) => r.status === 'done'))
   const failedRows = $derived(failedIds.map((id) => rows.get(id)).filter((r) => r !== undefined))
-  const resuming = $derived(counts.pending > 0)
+  const resuming = $derived(pendingIds.length > 0)
   const busy = $derived(phase !== 'idle')
   const mainLabel = $derived(
     resuming ? t('unsubPanel.resume', { n: targets.length }) : t('unsubPanel.start'),
@@ -326,11 +339,11 @@
     </div>
   {/if}
 
-  {#if counts.pending > 0}
+  {#if pendingIds.length > 0}
     <details class="group flex flex-col gap-2">
-      <summary>{t('unsubPanel.pendingTitle', { n: count(counts.pending) })}</summary>
+      <summary>{t('unsubPanel.pendingTitle', { n: count(pendingIds.length) })}</summary>
       <ul class="list">
-        {#each orderedIds(rows.values(), unsubIds) as id (id)}
+        {#each pendingIds as id (id)}
           <li data-status="pending" class:working={working === id}>
             <span class="name">{titleOf(id)}</span>
             <span class="muted small">
@@ -395,7 +408,7 @@
       })}
     </p>
     <p class="small">{t('unsubPanel.irreversible')}</p>
-    <div class="flex flex-wrap gap-2 justify-end">
+    <div class="flex flex-wrap justify-end gap-2">
       <Button variant="outline" onclick={() => close(false)}>{t('common.cancel')}</Button>
       <Button variant="destructive" bind:ref={confirmBtn} onclick={() => close(true)}>
         {t('common.ok')}
