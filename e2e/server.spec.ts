@@ -195,7 +195,7 @@ test('server mode hides the YouTube settings and takes the client ID from the se
     config: { oauthClientId: 'test-client.apps.googleusercontent.com', hasApiKey: true },
   })
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: '구독 5개' })).toBeVisible()
+  await expect(page.getByText('5개 구독이 기다려요')).toBeVisible()
   await page.getByRole('button', { name: '설정' }).click()
   await expect(page.getByRole('heading', { name: '카드 정리' })).toBeVisible()
   await expect(page.getByText('YouTube 연동')).toHaveCount(0)
@@ -210,7 +210,7 @@ test('server analysis is imported automatically and enriches the cards', async (
     config: { oauthClientId: 'test-client.apps.googleusercontent.com', hasApiKey: true },
   })
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: '구독 5개' })).toBeVisible()
+  await expect(page.getByText('5개 구독이 기다려요')).toBeVisible()
   await expect(page.getByText('영상 길이·채널 활동 분석 완료')).toBeVisible()
   await expect(page.getByText('새 분석 결과가 있어요')).toHaveCount(0)
 
@@ -347,7 +347,7 @@ test('analysis in progress: inbox hint, progress, then automatic import', async 
 
   mock.analysis = a
   mock.status = readyStatus(a)
-  await expect(page.getByRole('heading', { name: '구독 5개' })).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByText('5개 구독이 기다려요')).toBeVisible({ timeout: 10_000 })
 })
 
 test('stored data + new analysis id: banner, load keeps decisions', async ({ page }) => {
@@ -368,7 +368,7 @@ test('stored data + new analysis id: banner, load keeps decisions', async ({ pag
   }
   await mockServer(page, mock)
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: '구독 5개' })).toBeVisible()
+  await expect(page.getByText('5개 구독이 기다려요')).toBeVisible()
   await expect(
     page.getByText(
       '영상 길이 7개·채널 2개는 할당량 때문에 아직 못 받았어요. 자동으로 이어서 받아요.',

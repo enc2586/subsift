@@ -157,9 +157,7 @@ test.describe('import and summary', () => {
     await expect(done).toContainText(`구독 ${expected.subscriptions}개`)
 
     await page.getByRole('button', { name: '다음' }).click()
-    await expect(
-      page.getByRole('heading', { name: `구독 ${expected.subscriptions}개` }),
-    ).toBeVisible()
+    await expect(page.getByText(`${expected.subscriptions}개 구독이 기다려요`)).toBeVisible()
     // The plan screen lists the groups with their counts (empty groups are left out).
     await page.getByRole('button', { name: '시작하기' }).click()
     await expect(page).toHaveURL(/#plan$/)
@@ -203,9 +201,7 @@ test.describe('sift plan', () => {
   }) => {
     await importFile(page, KO_ZIP)
     await page.getByRole('button', { name: '다음' }).click()
-    await expect(
-      page.getByRole('heading', { name: `구독 ${expected.subscriptions}개` }),
-    ).toBeVisible()
+    await expect(page.getByText(`${expected.subscriptions}개 구독이 기다려요`)).toBeVisible()
     await page.getByRole('button', { name: '시작하기' }).click()
     await expect(page).toHaveURL(/#plan$/)
     await expect(page.locator('li.group').first()).toBeVisible()

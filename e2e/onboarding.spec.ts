@@ -178,9 +178,7 @@ test('welcome → guide (buttons and swipes) → upload → summary', async ({ p
   })
   await page.getByRole('button', { name: '다음' }).click()
   await expect(page).toHaveURL(/#summary$/)
-  await expect(
-    page.getByRole('heading', { name: `구독 ${expected.subscriptions}개` }),
-  ).toBeVisible()
+  await expect(page.getByText(`${expected.subscriptions}개 구독이 기다려요`)).toBeVisible()
 
   // The guide is done: its progress is gone and a reload opens the summary.
   expect(await page.evaluate(() => localStorage.getItem('subsift-onboarding'))).toBeNull()

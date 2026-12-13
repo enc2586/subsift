@@ -248,8 +248,6 @@ const en = {
   'summary.subtitle': 'Overview',
   'summary.newAnalysis': 'A new analysis is ready',
   'summary.load': 'Load',
-  'summary.subscriptions': { one: '{n} subscription', other: '{n} subscriptions' },
-  'summary.events': { one: '{n} watch', other: '{n} watches' },
   'summary.enrichDone': 'Video lengths and channel activity analyzed',
   'summary.enrichPending':
     '{videos} video lengths and {channels} channels are still waiting on quota. They’ll load automatically.',
@@ -260,6 +258,8 @@ const en = {
   'summary.importFile': 'Import a file instead',
   'summary.importOther': 'Import another file',
   'summary.sift': 'Subscription cleanup',
+  'summary.siftDesc': 'Swipe through cards to tidy up your subscriptions fast',
+  'summary.siftReady': { one: '{n} subscription to go', other: '{n} subscriptions to go' },
   'summary.insightsDesc': 'When you watch and which channels you watch most',
   'summary.compare': 'Compare with others',
   'summary.compareDesc': 'Opt in to see how your pattern compares with the average',

@@ -224,8 +224,6 @@ const ko = {
   'summary.subtitle': '요약',
   'summary.newAnalysis': '새 분석 결과가 있어요',
   'summary.load': '불러오기',
-  'summary.subscriptions': '구독 {n}개',
-  'summary.events': '시청 {n}건',
   'summary.enrichDone': '영상 길이·채널 활동 분석 완료',
   'summary.enrichPending':
     '영상 길이 {videos}개·채널 {channels}개는 할당량 때문에 아직 못 받았어요. 자동으로 이어서 받아요.',
@@ -236,6 +234,8 @@ const ko = {
   'summary.importFile': '파일 직접 불러오기',
   'summary.importOther': '다른 파일 불러오기',
   'summary.sift': '구독 정리',
+  'summary.siftDesc': '카드를 넘기면서 빠르게 구독 목록을 정리해요',
+  'summary.siftReady': '{n}개 구독이 기다려요',
   'summary.insightsDesc': '언제, 어떤 채널을 많이 보는지 봐요',
   'summary.compare': '다른 사람과 비교',
   'summary.compareDesc': '공유에 동의하면 내 패턴을 평균과 비교해요',

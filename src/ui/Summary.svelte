@@ -4,7 +4,7 @@
   import type { DeckState } from '../lib/deck.svelte'
   import type { ServerStatus } from '../lib/analysis'
   import Icon from './Icon.svelte'
-  import { t, tm } from '../lib/i18n.svelte'
+  import { l, t, tm } from '../lib/i18n.svelte'
   import Header from './Header.svelte'
   import { Button } from '$ui/primitives/button'
   import { Badge } from '$ui/primitives/badge'
@@ -48,6 +48,21 @@
 
   const progress = $derived(counts.total ? counts.decided / counts.total : 0)
 
+  /**
+   * The footer's status, split so its number can be set large (like a widget's figure) while the
+   * catalog keeps whole sentences. The number is the first one in the text.
+   */
+  const status = $derived.by(() => {
+    const value = started ? counts.decided : counts.total
+    const text = started
+      ? t('summary.progress', { done: counts.decided, total: counts.total })
+      : t('summary.siftReady', { n: counts.total })
+    const figure = l().num(value)
+    const i = text.indexOf(figure)
+    if (i < 0) return { before: text, figure: '', after: '' }
+    return { before: text.slice(0, i), figure, after: text.slice(i + figure.length) }
+  })
+
   /*
    * The tiles' illustrations are made up, not the user's data: the home screen shouldn't have to
    * load every watch event. All of them are aria-hidden.
@@ -81,8 +96,6 @@
     { me: 0.7, me2: 0.85, avg: 0.45 },
     { me: 0.6, me2: 0.45, avg: 0.7 },
   ]
-
-  const day = (ms: number | null) => (ms == null ? '' : new Date(ms).toISOString().slice(0, 10))
 </script>
 
 <main class="screen">
@@ -99,15 +112,8 @@
 
   <div class="bento" {@attach pauseWhenHidden}>
     <section class="bento-tile tappable tile-sift area-sift" aria-labelledby="tile-sift">
-      <p class="kicker small" id="tile-sift">{t('summary.sift')}</p>
-      <h2>{t('summary.subscriptions', { n: meta.subscriptionCount })}</h2>
-      <p class="muted small period tnum">
-        {t('summary.events', { n: meta.eventCount })}
-        {#if meta.firstAt != null}
-          · <span class="nowrap-range">{day(meta.firstAt)} ~</span>
-          <span class="nowrap-range">{day(meta.now)}</span>
-        {/if}
-      </p>
+      <h2 class="tile-title lead" id="tile-sift">{t('summary.sift')}</h2>
+      <p class="tile-desc muted small">{t('summary.siftDesc')}</p>
       <div class="sift-art" aria-hidden="true">
         <div class="stack">
           {#each SIFT_ART as dir, i (i)}
@@ -129,21 +135,25 @@
           {/each}
         </div>
       </div>
-      {#if started}
-        <div class="sift-progress">
-          <span class="tnum">
-            {t('summary.progress', { done: counts.decided, total: counts.total })}
+      <div class="sift-foot">
+        <div class="flex items-baseline justify-between gap-3">
+          <!-- No whitespace between the parts: the text must read "40개", not "40 개". -->
+          <span class="sift-status tnum">
+            <span class="muted">{status.before}</span><span class="sift-figure">
+              {status.figure}
+            </span><span class="muted">{status.after}</span>
           </span>
-          <span class="meter" aria-hidden="true">
-            <span style:transform="scaleX({progress})"></span>
-          </span>
+          <!-- The whole tile is this button: its hit area stretches over the tile (::after). -->
+          <button class="tile-action" onclick={onstart} disabled={counts.total === 0}>
+            {started ? t('summary.continue') : t('summary.start')}
+            <Icon name="chevron-right" size={16} />
+          </button>
         </div>
-      {/if}
-      <!-- The whole tile is this button: its hit area stretches over the tile (::after). -->
-      <button class="tile-action" onclick={onstart} disabled={counts.total === 0}>
-        {started ? t('summary.continue') : t('summary.start')}
-        <Icon name="chevron-right" size={16} />
-      </button>
+        <!-- Shown before the first decision too, empty: the same footer in both states. -->
+        <span class="meter" aria-hidden="true">
+          <span style:--p={progress}></span>
+        </span>
+      </div>
     </section>
 
     <button
@@ -157,7 +167,7 @@
         <span class="tile-title" id="tile-insights">{t('nav.insights')}</span>
         <Icon name="chevron-right" size={16} class="chevron" />
       </span>
-      <span class="muted small" id="tile-insights-desc">{t('summary.insightsDesc')}</span>
+      <span class="tile-desc muted small" id="tile-insights-desc">{t('summary.insightsDesc')}</span>
       <span class="heat-art" aria-hidden="true">
         {#each HEAT_ART as h, i (i)}
           <i style:--v={h.v} style:--r={h.r} style:--c={h.c}></i>
@@ -171,7 +181,7 @@
         <span class="tile-title">{t('summary.compare')}</span>
         <Badge variant="outline">{t('summary.soon')}</Badge>
       </span>
-      <span class="muted small">{t('summary.compareDesc')}</span>
+      <span class="tile-desc muted small">{t('summary.compareDesc')}</span>
       <span class="compare-art" aria-hidden="true">
         {#each COMPARE_ART as g, i (i)}
           <span class="pair" style:--i={i}>
@@ -281,8 +291,9 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 0;
     min-height: 10rem;
+    /* One padding for every tile so their titles line up (16px on phones, 20px wider). */
     padding: var(--space-4);
     border: 1px solid color-mix(in srgb, var(--tile-ink) 16%, var(--border));
     border-radius: var(--radius-lg);
@@ -294,11 +305,14 @@
     /* Thrown mini cards leave through the tile's edge, not across the page. */
     overflow: clip;
   }
+  @media (min-width: 40rem) {
+    .bento-tile {
+      padding: var(--space-5);
+    }
+  }
   .tile-sift {
     --tile-bg: var(--tile-sift);
     --tile-ink: var(--tile-sift-ink);
-    gap: 0;
-    padding: var(--space-5);
   }
   .tile-insights {
     --tile-bg: var(--tile-insights);
@@ -335,13 +349,14 @@
     outline-offset: 2px;
   }
   .tile-action {
+    flex: none;
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: var(--space-1);
     min-height: 48px;
-    margin: 0 calc(var(--space-1) * -1) calc(var(--space-2) * -1);
-    padding: 0 var(--space-1);
-    font-size: var(--text-lg);
+    margin: calc(var(--space-3) * -1) calc(var(--space-2) * -1);
+    padding: 0 var(--space-2);
+    font-size: var(--text-base);
     font-weight: 600;
     color: inherit;
     background: none;
@@ -363,22 +378,37 @@
     gap: var(--space-2);
   }
   .tile-head :global(.chevron) {
-    margin-top: var(--space-1);
+    flex: none;
+    margin-top: var(--space-half);
   }
   /* The badge goes under a long title instead of squeezing it. */
   .tile-head.wrap {
     flex-wrap: wrap;
     align-items: center;
   }
-  .tile-title {
-    font-size: var(--text-lg);
-    font-weight: 600;
-    line-height: var(--leading-snug);
+  /* One type set for every tile: title, then a muted one- or two-line description. Only the main
+     tile's title is a step larger; its size already says it matters most. */
+  .tile-title,
+  .tile-desc {
+    /* Korean wraps between words, not inside them. */
+    word-break: keep-all;
+    overflow-wrap: anywhere;
   }
-  .kicker {
-    margin: 0 0 var(--space-1);
-    color: var(--tile-ink);
-    font-weight: 600;
+  .tile-title {
+    margin: 0;
+    font-size: var(--text-lg);
+    font-weight: 650;
+    line-height: var(--leading-snug);
+    letter-spacing: var(--tracking-snug);
+  }
+  .tile-title.lead {
+    font-size: var(--text-xl);
+    line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-tight);
+  }
+  .tile-desc {
+    margin: var(--space-1) 0 0;
+    line-height: var(--leading-snug);
   }
 
   /* ---- 구독 정리: a mini deck, swiped in turn ---- */
@@ -386,13 +416,15 @@
     position: relative;
     flex: 1;
     min-height: 11rem;
-    margin: var(--space-4) 0 var(--space-2);
+    margin: var(--space-4) 0;
   }
   .stack {
     /* One phase: hold, lift, throw. Four phases make the loop. */
     --phase: 2.4s;
     position: absolute;
-    inset: 0.25rem 0 1.25rem;
+    /* The cards behind hang below the stack (up to 14% of its height, 21% when still): the
+       bottom inset grows with the tile so they stay clear of the footer. */
+    inset: 0.25rem 0 18%;
     width: min(100%, 15rem);
     margin-inline: auto;
   }
@@ -455,9 +487,12 @@
   }
   .mini-mark {
     position: absolute;
-    top: 0.75rem;
-    right: 0.75rem;
+    top: var(--space-3);
+    right: var(--space-3);
     display: flex;
+    padding: var(--space-1);
+    border-radius: 50%;
+    background: color-mix(in srgb, currentColor 14%, var(--surface));
     opacity: 0;
     animation: sift-mark calc(var(--phase) * 4) linear infinite;
     animation-delay: inherit;
@@ -468,24 +503,32 @@
   .mini-mark.unsub {
     color: var(--unsub);
   }
+  /* One card's loop. Hold, then lean and lift toward where it is going (the hint), then fly off
+     at the speed it was let go (linear: a thrown card does not slow down while leaving), fading
+     in its last stretch. Meanwhile the card below rises into place. */
   @keyframes sift-deal {
     0% {
       transform: none;
       opacity: 1;
       z-index: 4;
     }
-    16% {
+    14% {
       transform: none;
       opacity: 1;
       animation-timing-function: var(--ease-in-out);
     }
-    20% {
-      transform: translateX(calc(var(--dir) * 8%)) rotate(calc(var(--dir) * 3deg));
+    19% {
+      transform: translateX(calc(var(--dir) * 6%)) rotate(calc(var(--dir) * 3deg)) scale(1.03);
       opacity: 1;
-      animation-timing-function: var(--ease-out);
+      animation-timing-function: linear;
+    }
+    22.5% {
+      transform: translateX(calc(var(--dir) * 85%)) rotate(calc(var(--dir) * 12deg)) scale(1.03);
+      opacity: 1;
+      animation-timing-function: linear;
     }
     24.9% {
-      transform: translateX(calc(var(--dir) * 150%)) rotate(calc(var(--dir) * 16deg));
+      transform: translateX(calc(var(--dir) * 140%)) rotate(calc(var(--dir) * 18deg)) scale(1.03);
       opacity: 0;
       z-index: 4;
     }
@@ -516,40 +559,68 @@
       z-index: 4;
     }
   }
+  /* The keep / unsubscribe mark pops in as the card leans, so the direction reads first. */
   @keyframes sift-mark {
     0%,
-    16% {
+    14% {
       opacity: 0;
+      transform: scale(0.5);
+      animation-timing-function: var(--ease-out);
     }
-    20%,
+    18%,
     24.9% {
       opacity: 1;
+      transform: none;
     }
     25%,
     100% {
       opacity: 0;
+      transform: scale(0.5);
     }
   }
-  .sift-progress {
+  .sift-foot {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
-    margin-bottom: var(--space-2);
-    font-size: var(--text-base);
-    font-weight: 600;
+    gap: var(--space-3);
+  }
+  /* A widget-style figure: the number large and tight, the words beside it small and muted. */
+  .sift-status {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--space-1);
+    min-width: 0;
+    font-size: var(--text-md);
+    font-weight: 500;
+  }
+  .sift-figure {
+    /* Proportional digits: a lone large number looks loose in tabular widths ("1 3"). */
+    font-variant-numeric: proportional-nums;
+    font-size: var(--text-3xl);
+    font-weight: 700;
+    line-height: var(--leading-none);
+    letter-spacing: var(--tracking-tight);
   }
   .meter {
     width: 100%;
-    height: 4px;
-    border-radius: var(--radius-2xs);
-    background: color-mix(in srgb, var(--tile-ink) 22%, transparent);
+    height: 6px;
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--tile-ink) 18%, transparent);
     overflow: hidden;
   }
   .meter span {
     display: block;
     height: 100%;
     background: var(--tile-ink);
-    transform-origin: 0 50%;
+    /* Clipped rather than scaled, so the rounded end keeps its shape at any length. */
+    clip-path: inset(0 calc((1 - var(--p)) * 100%) 0 0 round var(--radius-full));
+    /* Fills from empty when the home opens: progress you can see (once, not looping). */
+    animation: meter-fill 900ms var(--ease-out) 150ms backwards;
+  }
+  @keyframes meter-fill {
+    from {
+      clip-path: inset(0 100% 0 0 round var(--radius-full));
+    }
   }
 
   /* ---- 내 시청 통계: a heatmap with a light sweeping across ---- */
@@ -634,19 +705,14 @@
     .mini,
     .mini-mark,
     .heat-art i,
-    .pair .me {
+    .pair .me,
+    .meter span {
       animation: none;
     }
     .mini {
       transform: translateY(calc((3 - var(--lag)) * 7%)) scale(calc(1 - (3 - var(--lag)) * 0.07));
       z-index: calc(var(--lag) + 1);
     }
-  }
-  .nowrap-range {
-    white-space: nowrap;
-  }
-  .period {
-    margin: var(--space-1) 0 0;
   }
   .banner {
     display: flex;
