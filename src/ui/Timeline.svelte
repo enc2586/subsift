@@ -3,6 +3,8 @@
   import type { ScaleBand } from 'd3-scale'
   import { Html } from 'layerchart/html'
   import { Axis, Bar, Chart, Layer, Rule } from 'layerchart/svg'
+  import { Badge } from '$ui/primitives/badge'
+  import Icon from './Icon.svelte'
   import { PASSION_MIN } from '../lib/assess'
   import type { Assessment } from '../lib/assess'
   import { l, t } from '../lib/i18n.svelte'
@@ -15,13 +17,27 @@
     passion: Assessment['passion']
     /** Show the caption with the peak and the last passionate month. */
     caption?: boolean
+    /**
+     * Detail view: the busiest month gets a gold chip with its value above the bar and the month
+     * written inside the bar; the caption keeps only the colour key.
+     */
+    callout?: boolean
   }
 
-  let { history, peak, passion, caption = true }: Props = $props()
+  let { history, peak, passion, caption = true, callout = false }: Props = $props()
 
   const GAP = 0.2
   /** Shortest visible bar, in pixels, so a quiet month still shows up next to a busy one. */
   const MIN_BAR = 2
+  /** Rounded bar tops: --radius-2xs, as docs/DESIGN.md "차트" asks. */
+  const RADIUS = 3
+  /*
+   * Room under the plot for the year labels (--space-4). A fixed number, not 'auto': measuring
+   * the labels inside the detail dialog never settles and the chart is never drawn.
+   */
+  const AXIS_ROOM = 16
+  /** Room above the plot for the busiest month's chip (--space-8). */
+  const CHIP_ROOM = 32
 
   const n = $derived(history.counts.length)
   const max = $derived(Math.max(0, ...history.counts))
@@ -88,6 +104,34 @@
     if (max > 0) return { top: t('unit.watches', { n: max }), guide: null }
     return null
   })
+  /** The busiest month, for the chip and the month inside its bar. */
+  const mark = $derived.by(() => {
+    if (!callout) return null
+    const m = time ? time.peak.month : peak?.month
+    if (m === undefined) return null
+    const i = m - history.start
+    if (!rows[i] || rows[i].v <= 0) return null
+    return {
+      i,
+      value: time ? l().shortDuration(time.peak.sec) : t('unit.watches', { n: peak?.count ?? 0 }),
+      month: l().monthName(m),
+    }
+  })
+  /*
+   * The chip is centred on the bar and only slides sideways when it would stick out further
+   * than the padding around the plot (1rem), which only happens at the very ends.
+   */
+  const SLACK = 16
+  let chipW = $state(0)
+  function chipLeft(centre: number, width: number): number {
+    return Math.min(Math.max(centre - chipW / 2, -SLACK), width - chipW + SLACK)
+  }
+  /*
+   * The month inside the bar runs across when it fits the bar's width and up the bar when it
+   * does not. It turns with a transform, so the measured size stays the horizontal one.
+   */
+  let monthW = $state(0)
+  let monthH = $state(0)
   /** Januaries, labelled with the year (every other year when the span is long). */
   const years = $derived.by(() => {
     const out: { i: number; label: string }[] = []
@@ -125,12 +169,12 @@
           month: month(passion.to),
         })
       : t('timeline.noPassionLabel', { min: PASSION_MIN })
-    return `${head} ${tail}`
+    return callout ? head : `${head} ${tail}`
   })
 </script>
 
 <figure class="timeline">
-  <div class="timeline-plot">
+  <div class="timeline-plot" class:callout={!!mark}>
     <Chart
       data={rows}
       x="i"
@@ -140,7 +184,7 @@
         .paddingOuter(GAP / 2)}
       xDomain={rows.map((r) => r.i)}
       yDomain={[0, Math.max(1, top)]}
-      padding={{ bottom: 'auto' }}
+      padding={{ bottom: years.length > 0 ? AXIS_ROOM : 0, top: mark ? CHIP_ROOM : 0 }}
       position="absolute"
     >
       {#snippet children({ context })}
@@ -162,15 +206,31 @@
                 {@const h = lift(r.v)}
                 {@const hs = (r.short / r.v) * h}
                 {#if h - hs > 0}
-                  <Bar data={r} y={() => h - hs} class="tl-long" />
+                  <Bar
+                    data={r}
+                    y={() => h - hs}
+                    radius={RADIUS}
+                    rounded={hs > 0 ? 'none' : 'top'}
+                    class="tl-long"
+                  />
                 {/if}
                 {#if hs > 0}
-                  <Bar data={r} y={[() => h - hs, () => h]} class="tl-short" />
+                  <!-- The top segment carries the rounding, no deeper than it is tall. -->
+                  {@const px = (hs / top) * context.height}
+                  <Bar
+                    data={r}
+                    y={[() => h - hs, () => h]}
+                    radius={Math.min(RADIUS, px)}
+                    rounded="top"
+                    class="tl-short"
+                  />
                 {/if}
               {:else}
                 <Bar
                   data={r}
                   y={() => lift(r.v)}
+                  radius={RADIUS}
+                  rounded="top"
                   class={r.peak ? 'tl-bar tl-peak' : r.hot ? 'tl-bar tl-hot' : 'tl-bar'}
                 />
               {/if}
@@ -186,9 +246,40 @@
             />
           {/if}
         </Layer>
+        {#if mark}
+          {@const bw = (context.xScale as ScaleBand<number>).bandwidth()}
+          {@const centre = ((context.xScale as ScaleBand<number>)(mark.i) ?? 0) + bw / 2}
+          {@const barTop = context.yScale(lift(rows[mark.i].v)) as number}
+          {@const upright = monthW > bw - 4}
+          {@const fits = context.height - barTop >= (upright ? monthW : monthH) + 8}
+          <Html class="tl-mark" pointerEvents={false} aria-hidden="true">
+            <span
+              class="tl-chip"
+              bind:clientWidth={chipW}
+              style:left="{chipLeft(centre, context.width)}px"
+              style:top="{barTop - 4}px"
+            >
+              <Badge variant="gold"><Icon name="crown" size={12} />{mark.value}</Badge>
+            </span>
+            <span
+              class="tl-month"
+              class:hidden={!fits}
+              bind:clientWidth={monthW}
+              bind:clientHeight={monthH}
+              style:left="{centre}px"
+              style:top="{barTop + 4}px"
+              style:transform={upright
+                ? `translateX(-50%) translateY(${(monthW - monthH) / 2}px) rotate(-90deg)`
+                : null}
+            >
+              {mark.month}
+            </span>
+          </Html>
+        {/if}
         {#if scale}
           <Html class="tl-scale" pointerEvents={false} aria-hidden="true">
-            <span class="top">{scale.top}</span>
+            <!-- With the chip the top value would say the same number twice. -->
+            {#if !mark}<span class="top">{scale.top}</span>{/if}
             {#if scale.guide}
               <span class="mark" style:top="{(1 - scale.guide.frac) * 100}%">
                 {scale.guide.label}
@@ -199,18 +290,20 @@
       {/snippet}
     </Chart>
   </div>
-  {#if caption}
+  {#if caption && (time || !callout)}
     <figcaption>
       {#if time}
         <!-- The passion line counts watches, so it stays out of the watch-time chart. -->
         <span><i class="key short"></i>{t('common.shorts')}</span>
         <span><i class="key long"></i>{t('common.longForm')}</span>
-        <span>
-          {t('timeline.best', {
-            month: l().month(time.peak.month),
-            value: l().shortDuration(time.peak.sec),
-          })}
-        </span>
+        {#if !callout}
+          <span>
+            {t('timeline.best', {
+              month: l().month(time.peak.month),
+              value: l().shortDuration(time.peak.sec),
+            })}
+          </span>
+        {/if}
       {:else}
         {#if peak}
           <span>
@@ -243,6 +336,28 @@
   .timeline-plot {
     position: relative;
     height: calc(var(--timeline-height, 3rem) + var(--space-4));
+  }
+  .timeline-plot.callout {
+    height: calc(var(--timeline-height, 3rem) + var(--space-4) + var(--space-8));
+  }
+  .timeline :global(.tl-chip) {
+    position: absolute;
+    display: flex;
+    transform: translateY(-100%);
+    font-variant-numeric: tabular-nums;
+  }
+  /* Hangs from the top of the busiest bar, inside it. */
+  .timeline :global(.tl-month) {
+    position: absolute;
+    transform: translateX(-50%);
+    font-size: var(--text-2xs);
+    line-height: var(--leading-none);
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--accent-fg);
+  }
+  .timeline :global(.tl-month.hidden) {
+    visibility: hidden;
   }
   .timeline :global(.tl-bar) {
     fill: var(--muted, GrayText);
