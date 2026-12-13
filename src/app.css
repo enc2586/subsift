@@ -183,7 +183,7 @@
     /* Decisions */
     --keep: light-dark(#16a34a, #22c55e);
     --unsub: light-dark(#dc2626, #f05252);
-    --skip: light-dark(#d97706, #f59e0b);
+    --skip: light-dark(#f59e0b, #fbbf24);
     /* Icons and text on a filled decision colour */
     --keep-fg: light-dark(#ffffff, #09090b);
     --unsub-fg: light-dark(#ffffff, #09090b);
