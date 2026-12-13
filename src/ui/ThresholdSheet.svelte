@@ -78,7 +78,9 @@
     onsubmit={(e) => (e.preventDefault(), onsave(draft), onclose())}
   >
     <h2 id="th-title" class="text-xl leading-tight">{t('settings.sheetTitle', { group })}</h2>
-    <p id="th-measure" class="mt-1 text-md text-muted-foreground">{t(field.measure)}</p>
+    <p id="th-measure" class="mt-6 mb-2 text-center text-md text-muted-foreground">
+      {t(field.measure)}
+    </p>
 
     <label class="entry">
       <Input
@@ -154,7 +156,7 @@
     align-items: baseline;
     justify-content: center;
     gap: var(--space-2);
-    margin: var(--space-6) 0 var(--space-4);
+    margin: 0 0 var(--space-4);
   }
 
   /* Which way does what: an arrow for the direction, then its effect */

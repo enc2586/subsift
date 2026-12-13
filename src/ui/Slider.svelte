@@ -51,6 +51,7 @@
   /** Rubber-band stretch in px: > 0 past the maximum, < 0 past the minimum. */
   let stretch = $state(0)
   let width = $state(1)
+  let labelWidth = $state(0)
   let drag: { id: number; x0: number; y0: number; p0: number; live: boolean } | null = null
   let lastPulse = 0
   let raf = 0
@@ -149,9 +150,15 @@
   $effect(() => () => cancelAnimationFrame(raf))
 </script>
 
-<div class="slider-box" style:--p={pos(value)} style:--m={pos(mark)}>
+<div
+  class="slider-box"
+  style:--p={pos(value)}
+  style:--m={pos(mark)}
+  style:--label-half="{labelWidth / 2}px"
+>
   <div class="mark-row">
     <button
+      bind:offsetWidth={labelWidth}
       type="button"
       class="mark-label tabular-nums"
       class:at-mark={value === mark}
@@ -189,8 +196,8 @@
     position: relative;
   }
 
-  /* The label sits above the mark but slides so it never leaves the bar's width; the pointer
-     under it is exactly over the value. */
+  /* The label is centred over the pointer, which is exactly over the value; only near an end does
+     it stop at the bar's edge instead. */
   .mark-row {
     position: relative;
     height: 2.25rem;
@@ -198,8 +205,8 @@
   .mark-label {
     position: absolute;
     top: 0;
-    left: calc(var(--m) * 100%);
-    translate: calc(var(--m) * -100%) 0;
+    left: clamp(var(--label-half), var(--m) * 100%, 100% - var(--label-half));
+    translate: -50% 0;
     padding-inline: var(--space-1);
     font-size: var(--text-sm);
     line-height: var(--leading-snug);
