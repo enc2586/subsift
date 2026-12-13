@@ -1,6 +1,7 @@
 <script lang="ts">
   /* eslint-disable svelte/prefer-svelte-reactivity -- Maps are replaced wholesale ($state.raw) */
   import { onDestroy, onMount, tick } from 'svelte'
+  import { Button } from '$ui/primitives/button'
   import { AuthError, loadGis, requestAccessToken, revoke } from '../lib/auth'
   import type { AccessToken } from '../lib/auth'
   import { getSettings } from '../lib/db'
@@ -29,7 +30,6 @@
 
   let { deck, onstatus }: { deck: DeckState; onstatus?: (msg: string) => void } = $props()
 
-  const GUIDE_URL = 'https://github.com/enc2586/subsift/blob/main/docs/OAUTH.md'
   const PREVIEW = 10
 
   type Phase = 'idle' | 'auth' | 'listing' | 'confirm' | 'running'
@@ -48,7 +48,7 @@
   let cancelling = $state(false)
 
   let dialog: HTMLDialogElement | undefined = $state()
-  let confirmBtn: HTMLButtonElement | undefined = $state()
+  let confirmBtn: HTMLElement | null = $state(null)
   let answer: ((ok: boolean) => void) | null = null
   let controller: AbortController | null = null
   /** In memory only; revoked after every run. */
@@ -250,27 +250,19 @@
   <h2 id="unsub-panel-title" class="section-title">{t('unsubPanel.title')}</h2>
   <p class="muted small">{t('unsubPanel.intro')}</p>
 
-  {#if loaded && !clientId}
-    <p class="muted small">
-      {t('unsubPanel.needClientId')}
-      <a href={GUIDE_URL} target="_blank" rel="noopener noreferrer">docs/OAUTH.md</a>
-    </p>
-  {/if}
-
-  <div class="row">
-    <button
-      class="btn btn-primary"
+  <div class="flex flex-wrap gap-2">
+    <Button
       onpointerdown={preload}
       onclick={() => void start(false)}
       disabled={!loaded || !clientId || busy || targets.length === 0}
       aria-busy={phase === 'auth' || phase === 'listing'}
     >
       {mainLabel}
-    </button>
+    </Button>
     {#if phase === 'running'}
-      <button class="btn btn-danger" onclick={cancelRun} disabled={cancelling}>
+      <Button variant="danger" onclick={cancelRun} disabled={cancelling}>
         {t('unsubPanel.stop')}
-      </button>
+      </Button>
     {/if}
   </div>
   {#if resuming && phase === 'idle'}
@@ -311,31 +303,31 @@
   {/if}
 
   {#if failedRows.length > 0}
-    <div class="group">
+    <div class="flex flex-col gap-2">
       <h3 class="section-title">{t('unsubPanel.failedTitle', { n: count(failedRows.length) })}</h3>
       <ul class="list">
         {#each failedRows as r (r.channelId)}
           <li data-status="failed">
             <span class="name">{titleOf(r.channelId)}</span>
-            <span class="err small">{r.error ?? t('unsubPanel.failed')}</span>
+            <span class="small text-unsub">{r.error ?? t('unsubPanel.failed')}</span>
           </li>
         {/each}
       </ul>
-      <div class="row">
-        <button
-          class="btn"
+      <div class="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
           onpointerdown={preload}
           onclick={() => void start(true)}
           disabled={busy || !clientId}
         >
           {t('unsubPanel.retry', { n: failedRows.length })}
-        </button>
+        </Button>
       </div>
     </div>
   {/if}
 
   {#if counts.pending > 0}
-    <details class="group">
+    <details class="group flex flex-col gap-2">
       <summary>{t('unsubPanel.pendingTitle', { n: count(counts.pending) })}</summary>
       <ul class="list">
         {#each orderedIds(rows.values(), unsubIds) as id (id)}
@@ -351,21 +343,22 @@
   {/if}
 
   {#if doneRows.length > 0}
-    <div class="group">
+    <div class="flex flex-col gap-2">
       <h3 class="section-title">{t('unsubPanel.doneTitle', { n: count(doneRows.length) })}</h3>
       <ul class="list">
         {#each doneRows as r (r.channelId)}
           <li data-status="done">
             <span class="name">{titleOf(r.channelId)}</span>
             {#if r.error}<span class="muted small">{r.error}</span>{/if}
-            <a
-              class="btn btn-secondary link"
+            <Button
+              variant="secondary"
+              class="ml-auto px-3 text-md"
               href={channelUrl(r.channelId)}
               target="_blank"
               rel="noopener noreferrer"
             >
               {t('result.openToResubscribe')}
-            </a>
+            </Button>
           </li>
         {/each}
       </ul>
@@ -402,44 +395,25 @@
       })}
     </p>
     <p class="small">{t('unsubPanel.irreversible')}</p>
-    <div class="row end">
-      <button class="btn" onclick={() => close(false)}>{t('common.cancel')}</button>
-      <button class="btn btn-destructive" bind:this={confirmBtn} onclick={() => close(true)}>
+    <div class="flex flex-wrap gap-2 justify-end">
+      <Button variant="outline" onclick={() => close(false)}>{t('common.cancel')}</Button>
+      <Button variant="destructive" bind:ref={confirmBtn} onclick={() => close(true)}>
         {t('common.ok')}
-      </button>
+      </Button>
     </div>
   {/if}
 </dialog>
 
 <style>
   .unsub-panel {
-    gap: 0.75rem;
+    gap: var(--space-3);
   }
   .unsub-panel p,
   dialog p {
     margin: 0;
   }
-  .row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-  .row.end {
-    justify-content: flex-end;
-  }
-  .btn {
-    text-decoration: none;
-  }
-  .btn.link {
-    padding: 0 0.875rem;
-    font-size: 0.875rem;
-    margin-left: auto;
-  }
   .small {
-    font-size: 0.8125rem;
-  }
-  .err {
-    color: var(--unsub);
+    font-size: var(--text-sm);
   }
   .status:empty {
     display: none;
@@ -452,22 +426,17 @@
   .summary {
     font-weight: 600;
   }
-  .group {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-  }
   details.group summary {
     min-height: 48px;
     display: flex;
     align-items: center;
     cursor: pointer;
     font-weight: 600;
-    padding: 0 0.25rem;
+    padding: 0 var(--space-1);
   }
   .list > li {
     flex-wrap: wrap;
-    gap: 0.25rem 0.75rem;
+    gap: var(--space-1) var(--space-3);
   }
   .list > li.working {
     font-weight: 650;
@@ -480,28 +449,29 @@
     width: min(32rem, calc(100vw - 2rem));
     max-height: calc(100dvh - 2rem);
     margin: auto;
-    padding: 1.25rem;
+    padding: var(--space-5);
     color: var(--fg);
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-xl);
     box-shadow: var(--shadow-lg);
   }
   dialog[open] {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: var(--space-3);
     animation: surface-in var(--dur) var(--ease-out);
   }
   dialog::backdrop {
     background: var(--scrim);
   }
   dialog h2 {
-    font-size: 1.125rem;
+    font-size: var(--text-lg);
   }
   .preview {
     margin: 0;
-    padding-left: 1.25rem;
+    list-style: disc;
+    padding-left: var(--space-5);
     overflow-wrap: anywhere;
     overflow-y: auto;
   }

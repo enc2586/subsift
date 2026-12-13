@@ -52,12 +52,12 @@
 
 <style>
   .split {
-    margin: 0 0 1.5rem;
-    font-size: 0.875rem;
+    margin: 0 0 var(--space-6);
+    font-size: var(--text-md);
     font-variant-numeric: tabular-nums;
   }
   .headline {
-    margin: 0 0 0.75rem;
+    margin: 0 0 var(--space-3);
     font-weight: 600;
   }
   ul {
@@ -65,26 +65,26 @@
     margin: 0;
     padding: 0;
     display: grid;
-    gap: 0.75rem;
+    gap: var(--space-3);
   }
   li {
     display: grid;
-    gap: 0.375rem;
+    gap: var(--space-2);
   }
   .label {
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     color: var(--muted);
   }
   .nums {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem 1rem;
+    gap: var(--space-1) var(--space-4);
   }
   i {
     display: inline-block;
     width: 0.5rem;
     height: 0.5rem;
-    margin-right: 0.375rem;
+    margin-right: var(--space-2);
     border-radius: 50%;
   }
   .muted,
@@ -93,10 +93,10 @@
   }
   .bar {
     display: flex;
-    gap: 2px;
+    gap: var(--space-half);
     height: 0.375rem;
     overflow: hidden;
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     background: var(--surface-2);
   }
   .s {
@@ -106,7 +106,7 @@
     background: var(--long);
   }
   .note {
-    margin: 0.5rem 0 0;
-    font-size: 0.75rem;
+    margin: var(--space-2) 0 0;
+    font-size: var(--text-xs);
   }
 </style>

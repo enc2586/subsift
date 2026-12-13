@@ -509,10 +509,8 @@ describe('dormancyAlert', () => {
   })
 
   it('flags a channel YouTube no longer has, before anything else', () => {
-    expect(dormancyAlert(undefined, undefined, true)).toBe('YouTube에서 찾을 수 없는 채널')
-    expect(dormancyAlert(act(asOf - 10 * DAY), undefined, true)).toBe(
-      'YouTube에서 찾을 수 없는 채널',
-    )
+    expect(dormancyAlert(undefined, undefined, true)).toBe('삭제됐거나 정지된 채널')
+    expect(dormancyAlert(act(asOf - 10 * DAY), undefined, true)).toBe('삭제됐거나 정지된 채널')
   })
 
   it('flags a channel with no videos left', () => {

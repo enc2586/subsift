@@ -135,12 +135,12 @@ describe('db', () => {
     expect(await getSettings()).toEqual(s)
   })
 
-  it('fills fields added later (breakEvery) into settings saved by an older version', async () => {
+  it('fills fields added later into settings saved by an older version', async () => {
     const old: Partial<typeof DEFAULT_SETTINGS> = { ...DEFAULT_SETTINGS, apiKey: 'k' }
-    delete old.breakEvery
+    delete old.haptics
     await (await getDb()).put('settings', old as typeof DEFAULT_SETTINGS, 'settings')
     const s = await getSettings()
-    expect(s.breakEvery).toBe(50)
+    expect(s.haptics).toBe(DEFAULT_SETTINGS.haptics)
     expect(s.apiKey).toBe('k')
   })
 

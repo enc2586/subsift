@@ -20,6 +20,10 @@
   import { errorText, l, t } from '../lib/i18n.svelte'
   import { SUGGESTION_KEY } from './Card.svelte'
   import Header from './Header.svelte'
+  import { Badge } from '$ui/primitives/badge'
+  import { Button, buttonVariants } from '$ui/primitives/button'
+  import { Card } from '$ui/primitives/card'
+  import { cn } from '$lib/utils'
   import Toast from './Toast.svelte'
   import UnsubscribePanel from './UnsubscribePanel.svelte'
 
@@ -65,6 +69,8 @@
   const c = $derived(deck.counts)
   const list = $derived(deck.unsubscribed)
   const empty = $derived(list.length === 0)
+  /** Put in by the sift plan rather than swiped (still undoable here, one by one). */
+  const autoCount = $derived(list.filter((c) => deck.decisionOf(c.channelId)?.auto).length)
   const manualCount = $derived(list.filter((ch) => manual.has(ch.channelId)).length)
 
   let toast = $state('')
@@ -171,9 +177,9 @@
       </div>
     </dl>
     {#if c.remaining > 0}
-      <button class="btn btn-primary btn-block" onclick={oncontinue}>
+      <Button block onclick={oncontinue}>
         {t('result.continue')}
-      </button>
+      </Button>
     {/if}
   </section>
 
@@ -199,6 +205,9 @@
     {#if empty}
       <p class="muted pad">{t('result.empty')}</p>
     {:else}
+      {#if autoCount > 0}
+        <p class="muted small pad">{t('result.autoNote', { n: autoCount })}</p>
+      {/if}
       <ul class="list rows">
         {#each list as ch (ch.channelId)}
           {@const url = safeUrl(ch.url)}
@@ -220,7 +229,7 @@
             <div class="info">
               <p class="title">{ch.title}</p>
               <p class="meta small">
-                <span class="badge">{t(SUGGESTION_KEY[ch.suggestion])}</span>
+                <Badge>{t(SUGGESTION_KEY[ch.suggestion])}</Badge>
                 <!-- "본 적 없음" already says it; only a real date adds anything. -->
                 {#if ch.stats.lastWatchedAt !== null}
                   <span class="muted">
@@ -231,37 +240,51 @@
                 {/if}
               </p>
             </div>
-            <div class="actions">
+            <div class="flex flex-wrap gap-2">
               {#if deck.isUnsubscribed(ch.channelId)}
                 <span class="done-note small">{t('result.unsubscribedOnYt')}</span>
                 {#if url}
-                  <a class="btn btn-secondary" href={url} target="_blank" rel="noopener noreferrer">
+                  <Button
+                    variant="secondary"
+                    class="px-3 text-md"
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
                     {t('result.openToResubscribe')}
-                  </a>
+                  </Button>
                 {/if}
               {:else}
                 {#if url}
-                  <a class="btn btn-secondary" href={url} target="_blank" rel="noopener noreferrer">
+                  <Button
+                    variant="secondary"
+                    class="px-3 text-md"
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
                     {t('detail.openChannel')}
-                  </a>
+                  </Button>
                 {/if}
                 {#if !bulkUnsubscribe}
-                  <button
-                    class="btn btn-secondary manual"
+                  <Button
+                    variant="secondary"
+                    class="gap-2 px-3 text-md aria-pressed:border-keep/45 aria-pressed:text-keep"
                     aria-pressed={manual.has(ch.channelId)}
                     onclick={() => void toggleManual(ch.channelId)}
                   >
                     {#if manual.has(ch.channelId)}<Icon name="check" size={16} />{/if}
                     {t('result.markDone')}
-                  </button>
+                  </Button>
                 {/if}
                 {#if !manual.has(ch.channelId)}
-                  <button
-                    class="btn btn-ghost undo"
+                  <Button
+                    variant="ghost"
+                    class="px-3 text-md text-muted-foreground"
                     onclick={() => void deck.setDecision(ch.channelId, null)}
                   >
                     {t('result.undoDecision')}
-                  </button>
+                  </Button>
                 {/if}
               {/if}
             </div>
@@ -273,14 +296,14 @@
 
   <section class="section">
     <h2 class="section-title">{t('result.exportLinks')}</h2>
-    <div class="row">
-      <button class="btn" onclick={copy} disabled={empty}>{t('result.copyText')}</button>
-      <button class="btn" onclick={() => save('links')} disabled={empty}>
+    <div class="flex flex-wrap gap-2">
+      <Button variant="outline" onclick={copy} disabled={empty}>{t('result.copyText')}</Button>
+      <Button variant="outline" onclick={() => save('links')} disabled={empty}>
         {t('result.downloadText')}
-      </button>
-      <button class="btn" onclick={() => save('csv')} disabled={empty}>
+      </Button>
+      <Button variant="outline" onclick={() => save('csv')} disabled={empty}>
         {t('result.downloadCsv')}
-      </button>
+      </Button>
     </div>
   </section>
 
@@ -290,33 +313,33 @@
 
   <section class="section">
     <h2 class="section-title">{t('result.backup')}</h2>
-    <div class="row">
-      <button
-        class="btn"
+    <div class="flex flex-wrap gap-2">
+      <Button
+        variant="outline"
         onclick={() => save('decisions')}
         disabled={c.keep + c.unsub + c.skip === 0}
       >
         {t('result.exportJson')}
-      </button>
-      <label class="btn file">
+      </Button>
+      <label class={cn(buttonVariants({ variant: 'outline' }), 'file')}>
         {t('result.importJson')}
         <input type="file" accept=".json,application/json" onchange={pick} />
       </label>
     </div>
-    {#if importError}<p class="err" role="alert">{importError}</p>{/if}
+    {#if importError}<p class="text-unsub" role="alert">{importError}</p>{/if}
     {#if pending}
-      <div class="confirm panel" role="group" aria-label={t('result.importMode')}>
+      <Card class="px-5" role="group" aria-label={t('result.importMode')}>
         <p>{t('result.importPrompt', { n: pending.length })}</p>
-        <div class="row">
-          <button class="btn btn-primary" onclick={() => void applyImport('merge')}>
+        <div class="flex flex-wrap gap-2">
+          <Button onclick={() => void applyImport('merge')}>
             {t('result.merge')}
-          </button>
-          <button class="btn btn-danger" onclick={() => void applyImport('replace')}>
+          </Button>
+          <Button variant="danger" onclick={() => void applyImport('replace')}>
             {t('result.replace')}
-          </button>
-          <button class="btn" onclick={() => (pending = null)}>{t('common.cancel')}</button>
+          </Button>
+          <Button variant="outline" onclick={() => (pending = null)}>{t('common.cancel')}</Button>
         </div>
-      </div>
+      </Card>
     {/if}
   </section>
 
@@ -333,7 +356,7 @@
       {#if c.unsub > 0}
         <li>
           <button class="row-action" type="button" onclick={() => void share()}>
-            <span class="grow">{t('result.share')}</span>
+            <span class="expand">{t('result.share')}</span>
             <Icon name="share" size={18} class="chevron" />
           </button>
         </li>
@@ -341,7 +364,7 @@
       {#if support}
         <li>
           <a class="row-action" href={support} target="_blank" rel="noopener noreferrer">
-            <span class="grow">{t('result.support')}</span>
+            <span class="expand">{t('result.support')}</span>
             <Icon name="external" size={16} class="chevron" />
           </a>
         </li>
@@ -356,30 +379,30 @@
 <style>
   .steps {
     margin: 0;
-    padding: 0 0.25rem 0 1.5rem;
-    font-size: 0.9375rem;
-    line-height: 1.6;
+    list-style: decimal;
+    padding: 0 var(--space-1) 0 var(--space-6);
+    font-size: var(--text-base);
+    line-height: var(--leading-relaxed);
   }
-  .section p,
-  .confirm p {
+  .section p {
     margin: 0;
   }
   .pad {
-    padding: 0 0.25rem;
+    padding: 0 var(--space-1);
   }
   .stats {
     display: flex;
     margin: 0;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: var(--radius);
+    border-radius: var(--radius-lg);
   }
   .stats div {
     flex: 1;
-    padding: 0.875rem 1rem;
+    padding: var(--space-4) var(--space-4);
     display: flex;
     flex-direction: column;
-    gap: 0.125rem;
+    gap: var(--space-half);
   }
   .stats div + div {
     border-left: 1px solid var(--border);
@@ -387,16 +410,16 @@
   dt {
     display: flex;
     align-items: center;
-    gap: 0.375rem;
+    gap: var(--space-2);
     color: var(--muted);
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
   }
   dd {
     margin: 0;
-    font-size: 1.75rem;
+    font-size: var(--text-3xl);
     font-weight: 650;
-    line-height: 1.15;
-    letter-spacing: -0.025em;
+    line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-tight);
   }
   .dot {
     width: 0.5rem;
@@ -415,8 +438,8 @@
   }
   .rows > li {
     flex-wrap: wrap;
-    gap: 0.5rem 0.75rem;
-    padding-block: 0.75rem;
+    gap: var(--space-2) var(--space-3);
+    padding-block: var(--space-3);
     content-visibility: auto;
     contain-intrinsic-size: auto 5rem;
   }
@@ -429,9 +452,9 @@
     place-items: center;
     background: hsl(var(--hue) 12% 46%);
     color: #fff;
-    font-size: 1.125rem;
+    font-size: var(--text-lg);
     font-weight: 600;
-    line-height: 1;
+    line-height: var(--leading-none);
     overflow: hidden;
   }
   .avatar img {
@@ -450,23 +473,8 @@
   .meta {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem 0.5rem;
+    gap: var(--space-1) var(--space-2);
     align-items: center;
-  }
-  .actions,
-  .row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-  .actions .btn {
-    min-height: 48px;
-    padding: 0 0.875rem;
-    font-size: 0.875rem;
-  }
-  a.btn {
-    text-decoration: none;
-    color: inherit;
   }
   .file {
     position: relative;
@@ -483,30 +491,12 @@
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
-  .confirm {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-  }
-  .err {
-    color: var(--unsub);
-  }
   .list-head {
     display: flex;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: var(--space-3);
   }
-  .manual[aria-pressed='true'] {
-    color: var(--keep);
-    border-color: color-mix(in srgb, var(--keep) 45%, transparent);
-  }
-  .manual {
-    gap: 0.375rem;
-  }
-  .undo {
-    color: var(--muted);
-  }
-  .grow {
+  .expand {
     flex: 1;
   }
   .done-note {
@@ -514,6 +504,6 @@
     color: var(--muted);
   }
   .list > li:has(.row-action) {
-    padding-block: 0.625rem;
+    padding-block: var(--space-3);
   }
 </style>

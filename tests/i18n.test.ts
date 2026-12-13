@@ -201,7 +201,7 @@ describe('formatters', () => {
   it('months', () => {
     const dec2026 = 2026 * 12 + 11
     expect(KO.month(dec2026)).toBe('2026년 12월')
-    expect(KO.monthShort(dec2026)).toBe('26.12')
+    expect(KO.monthShort(dec2026)).toBe('26.12.')
     expect(EN.month(dec2026)).toBe('Dec 2026')
     expect(EN.monthShort(dec2026)).toBe('Dec 26')
   })

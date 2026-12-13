@@ -18,6 +18,23 @@ export const TAKEOUT_URL = 'https://takeout.google.com/settings/takeout/custom/y
 /** Guide steps, in order. The last one is "wait for the email". */
 export const GUIDE_STEPS = ['open', 'choose', 'format', 'create', 'email'] as const
 export type GuideStep = (typeof GUIDE_STEPS)[number]
+
+/**
+ * The steps shown for a browser whose preferred languages are `languages`. The HTML history (the
+ * Takeout default) has localized dates we only read in Korean and English, so the "switch history
+ * to JSON" step is shown only to everyone else. No language reported counts as Korean, like
+ * `detectLocale`.
+ */
+export function guideSteps(languages: readonly string[] | undefined): readonly GuideStep[] {
+  const first = languages?.find((l) => typeof l === 'string' && l.length > 0)
+  const readsHtml = !first || /^(ko|en)\b/i.test(first)
+  return readsHtml ? GUIDE_STEPS.filter((s) => s !== 'format') : GUIDE_STEPS
+}
+
+/** `guideSteps` for the running browser. */
+export function deviceGuideSteps(): readonly GuideStep[] {
+  return guideSteps(typeof navigator === 'undefined' ? undefined : navigator.languages)
+}
 export const LAST_STEP = GUIDE_STEPS.length - 1
 /** Reaching this step means the user has (most likely) pressed "내보내기 생성". */
 export const WAIT_STEP = GUIDE_STEPS.indexOf('email')
@@ -34,9 +51,9 @@ export interface OnboardingProgress {
 
 export const EMPTY_PROGRESS: OnboardingProgress = { step: 0, exportRequestedAt: null }
 
-export function clampStep(step: number): number {
+export function clampStep(step: number, last = LAST_STEP): number {
   if (!Number.isFinite(step)) return 0
-  return Math.min(LAST_STEP, Math.max(0, Math.round(step)))
+  return Math.min(last, Math.max(0, Math.round(step)))
 }
 
 /** Reads stored progress, tolerating anything (missing, corrupt, from an older shape). */
@@ -60,10 +77,19 @@ export function serializeProgress(p: OnboardingProgress): string {
   return JSON.stringify({ step: clampStep(p.step), exportRequestedAt: p.exportRequestedAt })
 }
 
-/** Progress after the user lands on `step`. Reaching the wait step remembers when (once). */
-export function visitStep(p: OnboardingProgress, step: number, now: number): OnboardingProgress {
-  const s = clampStep(step)
-  const exportRequestedAt = s >= WAIT_STEP ? (p.exportRequestedAt ?? now) : p.exportRequestedAt
+/**
+ * Progress after the user lands on index `step` of `steps`. Reaching the wait step remembers when
+ * (once).
+ */
+export function visitStep(
+  p: OnboardingProgress,
+  step: number,
+  now: number,
+  steps: readonly GuideStep[] = GUIDE_STEPS,
+): OnboardingProgress {
+  const s = clampStep(step, steps.length - 1)
+  const wait = steps.indexOf('email')
+  const exportRequestedAt = s >= wait ? (p.exportRequestedAt ?? now) : p.exportRequestedAt
   return { step: s, exportRequestedAt }
 }
 

@@ -17,6 +17,9 @@
   import Header from './Header.svelte'
   import { errorText, t, tm } from '../lib/i18n.svelte'
   import type { PlainKey } from '../lib/i18n.svelte'
+  import { Button } from '$ui/primitives/button'
+  import { Card } from '$ui/primitives/card'
+  import { cn } from '$lib/utils'
 
   let {
     hasData = false,
@@ -146,37 +149,41 @@
   {/if}
 
   {#if server && (server.state === 'analyzing' || server.state === 'enriching' || server.state === 'error' || !server.analysis)}
-    <div class="panel server" class:err={server.state === 'error'} aria-live="polite">
-      {#if server.state === 'analyzing' || server.state === 'enriching'}
-        <strong>{server.message ?? t('upload.analyzing')}</strong>
-        <div class="bar" class:indet={server.percent == null}>
-          <div
-            style:width={server.percent != null ? `${Math.min(100, server.percent)}%` : undefined}
-          ></div>
-        </div>
-        {#if server.percent != null}<p class="muted small tnum">
-            {Math.round(server.percent)}%
-          </p>{/if}
-      {:else if server.state === 'error'}
-        <strong>{t('upload.analyzeFailed')}</strong>
-        <p>{server.message ?? ''}</p>
-      {:else if !server.inboxHasTakeout}
-        <p>
-          {t('upload.inbox1')}<code>{server.inbox}</code>{t('upload.inbox2')}
-        </p>
-      {:else}
-        <strong>{t('upload.waiting')}</strong>
-      {/if}
-    </div>
+    <Card class={cn('block p-5', server.state === 'error' && 'border-unsub')} aria-live="polite">
+      <div class="body server" class:err={server.state === 'error'}>
+        {#if server.state === 'analyzing' || server.state === 'enriching'}
+          <strong>{server.message ?? t('upload.analyzing')}</strong>
+          <div class="bar" class:indet={server.percent == null}>
+            <div
+              style:width={server.percent != null ? `${Math.min(100, server.percent)}%` : undefined}
+            ></div>
+          </div>
+          {#if server.percent != null}<p class="muted small tnum">
+              {Math.round(server.percent)}%
+            </p>{/if}
+        {:else if server.state === 'error'}
+          <strong>{t('upload.analyzeFailed')}</strong>
+          <p>{server.message ?? ''}</p>
+        {:else if !server.inboxHasTakeout}
+          <p>
+            {t('upload.inbox1')}<code>{server.inbox}</code>{t('upload.inbox2')}
+          </p>
+        {:else}
+          <strong>{t('upload.waiting')}</strong>
+        {/if}
+      </div>
+    </Card>
   {/if}
 
   {#if phase === 'idle' || phase === 'error'}
     {#if phase === 'error'}
-      <div class="panel err" role="alert">
-        <strong>{t('upload.failed')}</strong>
-        <p>{error}</p>
-        <button class="btn" onclick={() => run(lastFiles)}>{t('common.retry')}</button>
-      </div>
+      <Card class="block border-unsub p-5" role="alert">
+        <div class="body err">
+          <strong>{t('upload.failed')}</strong>
+          <p>{error}</p>
+          <Button variant="outline" onclick={() => run(lastFiles)}>{t('common.retry')}</Button>
+        </div>
+      </Card>
     {/if}
 
     <label
@@ -190,11 +197,11 @@
       {ondrop}
     >
       <input type="file" multiple accept={ACCEPT} onchange={onpick} />
-      <span class="drop-icon"><Icon name="upload" size={26} /></span>
-      <span class="big">
-        <span class="touch">{t('upload.pick')}</span>
-        <span class="fine">{t('upload.pickFine')}</span>
+      <span class="pick">
+        <Icon name="upload" size={20} />
+        {t('upload.pick')}
       </span>
+      <span class="fine">{t('upload.pickFine')}</span>
       <span class="muted hint">
         {t('upload.hint1')}<b>takeout-</b>{t('upload.hint2')}
       </span>
@@ -240,47 +247,51 @@
       {/if}
     </ul>
   {:else if phase === 'working'}
-    <div class="panel" aria-live="polite">
-      <strong>{t(STAGES[progress?.stage ?? 'read'])}…</strong>
-      <div class="bar" class:indet={pct == null}>
-        <div style:width={pct != null ? `${Math.min(100, pct)}%` : undefined}></div>
+    <Card class="block p-5" aria-live="polite">
+      <div class="body">
+        <strong>{t(STAGES[progress?.stage ?? 'read'])}…</strong>
+        <div class="bar" class:indet={pct == null}>
+          <div style:width={pct != null ? `${Math.min(100, pct)}%` : undefined}></div>
+        </div>
+        <div class="row muted small tnum">
+          <span>
+            {#if pct != null}{pct.toFixed(0)}%{/if}
+            {#if progress?.bytesRead != null && progress.totalBytes != null}
+              · {mb(progress.bytesRead)} / {mb(progress.totalBytes)} MB
+            {/if}
+          </span>
+          <span>{t('upload.elapsed', { n: elapsed })}</span>
+        </div>
+        {#if progress?.detail}<p class="muted small detail">{progress.detail}</p>{/if}
+        <p class="muted small">{t('upload.slow')}</p>
       </div>
-      <div class="row muted small tnum">
-        <span>
-          {#if pct != null}{pct.toFixed(0)}%{/if}
-          {#if progress?.bytesRead != null && progress.totalBytes != null}
-            · {mb(progress.bytesRead)} / {mb(progress.totalBytes)} MB
-          {/if}
-        </span>
-        <span>{t('upload.elapsed', { n: elapsed })}</span>
-      </div>
-      {#if progress?.detail}<p class="muted small detail">{progress.detail}</p>{/if}
-      <p class="muted small">{t('upload.slow')}</p>
-    </div>
+    </Card>
   {:else if result}
-    <div class="panel done" aria-live="polite">
-      <div class="done-head">
-        <span class="done-icon"><Icon name="check" size={20} /></span>
-        <h2>{t('upload.done')}</h2>
+    <Card class="block p-5" aria-live="polite">
+      <div class="body done">
+        <div class="done-head">
+          <span class="done-icon"><Icon name="check" size={20} /></span>
+          <h2>{t('upload.done')}</h2>
+        </div>
+        <p class="tnum">
+          {t('upload.doneCounts', { events: result.eventCount, subs: result.subscriptionCount })}
+        </p>
+        <p class="muted small tnum">
+          {t('upload.excluded', {
+            music: result.counts.music,
+            ads: result.counts.ads,
+            nonWatch: result.counts.nonWatch,
+            unknown: result.counts.unknownChannel,
+          })}
+        </p>
+        {#each result.notes as note, i (i)}
+          <p class="muted small">{tm(note)}</p>
+        {/each}
       </div>
-      <p class="tnum">
-        {t('upload.doneCounts', { events: result.eventCount, subs: result.subscriptionCount })}
-      </p>
-      <p class="muted small tnum">
-        {t('upload.excluded', {
-          music: result.counts.music,
-          ads: result.counts.ads,
-          nonWatch: result.counts.nonWatch,
-          unknown: result.counts.unknownChannel,
-        })}
-      </p>
-      {#each result.notes as note, i (i)}
-        <p class="muted small">{tm(note)}</p>
-      {/each}
-    </div>
-    <div class="actions">
-      <button class="btn btn-primary btn-block" onclick={onimported}>{t('common.next')}</button>
-      <button class="btn btn-ghost btn-block" onclick={reset}>{t('upload.pickAnother')}</button>
+    </Card>
+    <div class="flex flex-col gap-2">
+      <Button block onclick={onimported}>{t('common.next')}</Button>
+      <Button variant="ghost" block onclick={reset}>{t('upload.pickAnother')}</Button>
     </div>
   {/if}
 </main>
@@ -292,12 +303,12 @@
     flex-direction: column;
     align-items: flex-start;
     justify-content: center;
-    gap: 0.375rem;
+    gap: var(--space-2);
     min-height: 13rem;
-    padding: 1.5rem 1.25rem;
-    border: 1px dashed var(--border-strong);
-    border-radius: var(--radius-lg);
-    background: var(--surface);
+    padding: var(--space-6) var(--space-5);
+    border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, var(--border-strong));
+    border-radius: var(--radius-xl);
+    background: color-mix(in srgb, var(--accent) 7%, var(--surface));
     cursor: pointer;
     transition:
       border-color var(--dur-fast) ease-out,
@@ -307,33 +318,41 @@
   /* The whole area is the button: it answers the press at once. */
   .drop:active {
     transform: scale(0.985);
-    background: var(--surface-2);
+    background: color-mix(in srgb, var(--accent) 13%, var(--surface));
     transition: none;
   }
-  .drop-icon {
-    display: grid;
-    place-items: center;
-    width: 3rem;
-    height: 3rem;
-    margin-bottom: 0.5rem;
-    border-radius: var(--radius);
-    background: var(--surface-2);
-    color: var(--fg);
+  /* Looks like a button so it reads as something to press; the whole area still takes the tap. */
+  .pick {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 3rem;
+    margin-bottom: var(--space-2);
+    padding: 0 var(--space-5);
+    border-radius: var(--radius-full);
+    background: var(--accent);
+    color: var(--accent-fg);
+    font-size: var(--text-lg);
+    font-weight: 650;
+    letter-spacing: var(--tracking-snug);
+    box-shadow: var(--shadow);
+    transition: background-color var(--dur-fast) ease-out;
+  }
+  .drop:active .pick {
+    background: color-mix(in srgb, var(--accent) 85%, var(--bg));
   }
   .drop.dragging,
   .drop:focus-within {
     border-color: var(--accent);
   }
-  .drop.dragging .drop-icon,
-  .drop:focus-within .drop-icon {
-    color: var(--accent);
+  .drop.dragging,
+  .drop:focus-within {
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
   }
   @media (hover: hover) and (pointer: fine) {
     .drop:hover {
       border-color: var(--accent);
-    }
-    .drop:hover .drop-icon {
-      color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 10%, var(--surface));
     }
   }
   .drop input {
@@ -344,28 +363,19 @@
     width: 100%;
     height: 100%;
   }
-  .big {
-    font-size: 1.25rem;
-    font-weight: 650;
-    letter-spacing: -0.02em;
-    line-height: 1.3;
-    word-break: keep-all;
-  }
-  /* Touch screens can't drag files in: just "pick". */
+  /* Touch screens can't drag files in: only mention dropping where a mouse can. */
   .fine {
     display: none;
+    font-weight: 550;
   }
   @media (hover: hover) and (pointer: fine) {
-    .touch {
-      display: none;
-    }
     .fine {
       display: inline;
     }
   }
   .hint {
-    font-size: 0.9375rem;
-    line-height: 1.5;
+    font-size: var(--text-base);
+    line-height: var(--leading-normal);
     word-break: keep-all;
   }
   .hint b {
@@ -379,14 +389,14 @@
   .privacy {
     display: flex;
     align-items: flex-start;
-    gap: 0.375rem;
-    margin: -0.75rem 0 0;
-    padding: 0 0.25rem;
-    line-height: 1.45;
+    gap: var(--space-2);
+    margin: calc(var(--space-3) * -1) 0 0;
+    padding: 0 var(--space-1);
+    line-height: var(--leading-normal);
   }
   .privacy :global(svg) {
     flex: none;
-    margin-top: 0.125rem;
+    margin-top: var(--space-half);
   }
 
   .opts > li {
@@ -396,9 +406,9 @@
   .check {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: var(--space-3);
     min-height: 52px;
-    padding: 0.625rem 1rem;
+    padding: var(--space-3) var(--space-4);
     cursor: pointer;
   }
   .check input {
@@ -410,7 +420,7 @@
   }
   .row-hint {
     margin-left: auto;
-    font-size: 0.9375rem;
+    font-size: var(--text-base);
   }
   .row-hint + :global(.chevron) {
     margin-left: 0;
@@ -418,9 +428,9 @@
   .where summary {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: var(--space-3);
     min-height: 52px;
-    padding: 0.625rem 1rem;
+    padding: var(--space-3) var(--space-4);
     cursor: pointer;
     list-style: none;
   }
@@ -439,10 +449,10 @@
   .where dl {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    gap: 0.375rem 0.75rem;
+    gap: var(--space-2) var(--space-3);
     margin: 0;
-    padding: 0 1rem 0.875rem;
-    line-height: 1.5;
+    padding: 0 var(--space-4) var(--space-4);
+    line-height: var(--leading-normal);
   }
   .where dt {
     font-weight: 600;
@@ -459,16 +469,13 @@
   .server code {
     overflow-wrap: anywhere;
   }
-  .err {
-    border-color: var(--unsub);
-  }
   .err p {
-    margin: 0.5rem 0 1rem;
+    margin: var(--space-2) 0 var(--space-4);
   }
   .bar {
     height: 4px;
-    margin: 0.75rem 0;
-    border-radius: 2px;
+    margin: var(--space-3) 0;
+    border-radius: var(--radius-2xs);
     background: var(--surface-2);
     overflow: hidden;
   }
@@ -492,20 +499,20 @@
   .row {
     display: flex;
     justify-content: space-between;
-    gap: 1rem;
+    gap: var(--space-4);
   }
   .detail {
-    margin-top: 0.5rem;
+    margin-top: var(--space-2);
     overflow-wrap: anywhere;
   }
-  .panel p {
-    margin-top: 0.5rem;
+  .body p {
+    margin-top: var(--space-2);
   }
 
   .done-head {
     display: flex;
     align-items: center;
-    gap: 0.625rem;
+    gap: var(--space-3);
   }
   .done-icon {
     display: grid;
@@ -522,11 +529,6 @@
       opacity: 0;
       transform: scale(0.9);
     }
-  }
-  .actions {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
   }
 
   @media (prefers-reduced-motion: reduce) {

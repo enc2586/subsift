@@ -3,6 +3,8 @@ import type { DBSchema, IDBPDatabase } from 'idb'
 import type { ChannelEnrichment, EnrichmentStatus, UploadedVideo } from './analysis'
 import { DEFAULT_THRESHOLDS } from './stats'
 import type { SortMode, Thresholds } from './stats'
+import { RECOMMENDED_PLAN, sanitizePlan } from './sift-plan'
+import type { SiftPlan } from './sift-plan'
 import type { ChannelReport, ParseCounts, WatchEvent } from './types'
 
 export type Decision = 'keep' | 'unsub' | 'skip'
@@ -10,6 +12,8 @@ export interface DecisionRecord {
   channelId: string
   decision: Decision
   at: number
+  /** Made up front by the sift plan (not swiped). Kept only on this device, not in exports. */
+  auto?: true
 }
 
 export interface ImportMeta {
@@ -48,8 +52,6 @@ export interface Settings {
   sortMode: SortMode
   /** Order of the 'random' sort; a new value reshuffles. */
   shuffleSeed: number
-  /** Deck break nudge every n decisions in a session (also after a long stretch); 0 = off. */
-  breakEvery: number
   /** A short vibration when a card is decided (devices that support it). */
   haptics: boolean
   /** The deck's first-run swipe guide was dismissed (or a first decision was made). */
@@ -59,6 +61,8 @@ export interface Settings {
    * unsubscribing on YouTube by hand (a reversible checklist, unlike real API unsubscribes).
    */
   manualDone: string[]
+  /** What the deck does with each suggestion group when it starts (the last plan chosen). */
+  siftPlan: SiftPlan
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -68,10 +72,10 @@ export const DEFAULT_SETTINGS: Settings = {
   thresholds: { ...DEFAULT_THRESHOLDS },
   sortMode: 'suggestion',
   shuffleSeed: 0,
-  breakEvery: 50,
   haptics: true,
   onboarded: false,
   manualDone: [],
+  siftPlan: { ...RECOMMENDED_PLAN },
 }
 
 export interface HistoryEntry {
@@ -285,6 +289,7 @@ export async function getSettings(): Promise<Settings> {
     ...DEFAULT_SETTINGS,
     ...s,
     thresholds: { ...DEFAULT_SETTINGS.thresholds, ...s?.thresholds },
+    siftPlan: sanitizePlan(s?.siftPlan),
   }
 }
 

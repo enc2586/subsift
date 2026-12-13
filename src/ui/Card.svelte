@@ -14,6 +14,7 @@
 
 <script lang="ts">
   import Icon from './Icon.svelte'
+  import { Badge, type BadgeVariant } from '$ui/primitives/badge'
   import { SvelteSet } from 'svelte/reactivity'
   import type { UploadedVideo } from '../lib/analysis'
   import { dormancyAlert, VERDICT_KEY } from '../lib/assess'
@@ -39,6 +40,11 @@
     handle?: string
     /** Newest uploads, newest first (server analysis). */
     uploads?: UploadedVideo[]
+    /**
+     * Thumbnails of the videos I watched come from i.ytimg.com. Only once the person has turned on
+     * channel lookups (channel info exists), so a plain file import makes no outside request.
+     */
+    remoteImages?: boolean
     /** The channel lookup found no such channel (before the report itself knows it). */
     missing?: boolean
   }
@@ -51,6 +57,7 @@
     subscriberCount,
     handle,
     uploads,
+    remoteImages = false,
     missing = false,
   }: Props = $props()
 
@@ -64,6 +71,11 @@
           ago: l().relative(v.publishedAt, today),
         })
   const failedThumbs = new SvelteSet<string>()
+  /** The newest watches that still have a video: a thumbnail each. */
+  const watched = $derived(
+    remoteImages ? report.stats.recentVideos.filter((v) => v.videoId).slice(0, 4) : [],
+  )
+  const ytThumb = (id: string) => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/mqdefault.jpg`
   // "0분" under "0회" says nothing; a length only shows once something was watched.
   const time = (sec: number | undefined) => (sec ? l().shortDuration(sec) : null)
 
@@ -149,13 +161,13 @@
     unsub: 'card.recommendUnsub',
     hold: VERDICT_KEY.hold,
   } as const
-  const TONE: Record<string, string> = {
-    keep: 'badge-keep',
-    unsub: 'badge-unsub',
-    never: 'badge-unsub',
-    stale: 'badge-unsub',
-    inactive: 'badge-unsub',
-    frequent: 'badge-keep',
+  const TONE: Record<string, BadgeVariant> = {
+    keep: 'keep',
+    unsub: 'unsub',
+    never: 'unsub',
+    stale: 'unsub',
+    inactive: 'unsub',
+    frequent: 'keep',
   }
 </script>
 
@@ -185,14 +197,14 @@
       <h2 class="title" title={report.title}>{report.title}</h2>
       <p class="byline">
         {#if assessment}
-          <span class="badge verdict {TONE[assessment.verdict] ?? ''}">
+          <Badge variant={TONE[assessment.verdict]} class="verdict relative ml-4 flex-none">
             {t(VERDICT_CHIP[assessment.verdict])}
-          </span>
+          </Badge>
           <span class="part">{t(SUGGESTION_KEY[report.suggestion])}</span>
         {:else}
-          <span class="badge suggestion {TONE[report.suggestion] ?? ''}">
+          <Badge variant={TONE[report.suggestion]} class="suggestion relative ml-4 flex-none">
             {t(SUGGESTION_KEY[report.suggestion])}
-          </span>
+          </Badge>
         {/if}
         {#if handle}<span class="part handle" title={handle}><span>{handle}</span></span>{/if}
         {#if subscriberCount !== undefined}
@@ -207,13 +219,14 @@
   </header>
 
   {#if dormant}
-    <p class="alert alert-destructive dormant">
-      <Icon name="alert" size={16} />
+    <!-- A band across the whole card, edge to edge, rather than a box inside it. -->
+    <p class="dormant" role="note">
+      <Icon name="alert" size={14} />
       <span>{dormant}</span>
     </p>
   {/if}
 
-  <dl class="tiles" aria-label={t('card.statsLabel')}>
+  <dl class="tiles" class:six={tiles.length === 6} aria-label={t('card.statsLabel')}>
     {#each tiles as h (h.key)}
       <div class={h.tone} data-key={h.key}>
         <dt>
@@ -233,9 +246,9 @@
 
   {#if split}
     <p class="formats">
-      <b class="badge {split.lean === 'even' ? '' : `badge-${split.lean}`}">
+      <Badge variant={split.lean === 'even' ? 'default' : split.lean}>
         {t(LEAN_SHORT[split.lean])}
-      </b>
+      </Badge>
       <span>
         {t(split.year ? 'card.formatsYear' : 'card.formatsAll', {
           short: split.short,
@@ -256,8 +269,36 @@
     {/if}
   </div>
 
+  {#if watched.length > 0}
+    <section class="videos watched">
+      <h3>{t('card.watched')}</h3>
+      <ul>
+        {#each watched as v, i (i)}
+          <li>
+            <div class="thumb">
+              {#if !failedThumbs.has(`w:${v.videoId}`)}
+                <img
+                  src={ytThumb(v.videoId!)}
+                  alt=""
+                  loading="lazy"
+                  referrerpolicy="no-referrer"
+                  draggable="false"
+                  onerror={() => failedThumbs.add(`w:${v.videoId}`)}
+                />
+              {/if}
+              {#if v.short}<span class="len">{t('common.shorts')}</span>{/if}
+            </div>
+            <p class="vtitle one" title={v.title}>{v.title || t('common.untitled')}</p>
+            <p class="vmeta">{l().relative(v.watchedAt, now)}</p>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
+
   {#if uploads && uploads.length > 0}
-    <section class="uploads" aria-label={t('card.uploads')}>
+    <section class="videos uploads">
+      <h3>{t('card.uploads')}</h3>
       <ul>
         {#each uploads as v (v.id)}
           <li>
@@ -294,12 +335,14 @@
     height: 100%;
     display: flex;
     flex-direction: column;
-    gap: clamp(1rem, 3.5cqh, 1.5rem);
-    padding: clamp(1.25rem, 5cqw, 1.75rem);
+    --pad: clamp(1.25rem, 5cqw, 1.75rem);
+    --gap: clamp(1rem, 3.5cqh, 1.5rem);
+    gap: var(--gap);
+    padding: var(--pad);
     background: var(--surface);
     color: var(--fg);
     border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-xl);
     box-shadow: var(--shadow-lg);
     overflow: hidden;
     container: card / size;
@@ -322,7 +365,7 @@
 
   header {
     display: flex;
-    gap: 1rem;
+    gap: var(--space-4);
     align-items: center;
   }
   /* Letter avatar: muted, low-saturation hue per channel. */
@@ -338,7 +381,7 @@
     color: light-dark(#fff, hsl(var(--hue) 20% 92%));
     font-size: clamp(1.25rem, 5.5cqw, 1.75rem);
     font-weight: 600;
-    line-height: 1;
+    line-height: var(--leading-none);
   }
   .avatar img {
     width: 100%;
@@ -349,12 +392,12 @@
   .head {
     min-width: 0;
     display: grid;
-    gap: 0.375rem;
+    gap: var(--space-2);
   }
   .title {
     font-size: clamp(1.25rem, 5.25cqw, 1.625rem);
-    line-height: 1.2;
-    letter-spacing: -0.022em;
+    line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-tight);
     font-weight: 700;
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -371,16 +414,16 @@
     min-width: 0;
     white-space: nowrap;
     /* Every item is indented by the separator's room; the first one is pulled back out. */
-    margin-left: -0.875rem;
+    margin-left: calc(var(--space-4) * -1);
     clip-path: inset(0 0 0 0.875rem);
-    font-size: 0.8125rem;
-    letter-spacing: 0.005em;
+    font-size: var(--text-sm);
+    letter-spacing: var(--tracking-wide);
     color: var(--muted);
   }
   .byline > * {
     position: relative;
     flex: none;
-    margin-left: 0.875rem;
+    margin-left: var(--space-4);
   }
   /* Plain text parts separated by a middle dot (none before the first one after the badge). */
   .part + .part::before {
@@ -401,35 +444,79 @@
     text-overflow: ellipsis;
   }
 
+  /* The channel stopped uploading: a thin band through the card, past its padding to both edges,
+     sitting closer to the header than the usual gap. */
+  .dormant {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: calc(var(--gap) * -0.5) calc(var(--pad) * -1);
+    padding: var(--space-2) var(--pad);
+    border-block: 1px solid color-mix(in srgb, var(--unsub) 28%, transparent);
+    background: color-mix(in srgb, var(--unsub) 9%, var(--surface));
+    color: color-mix(in srgb, var(--unsub) 88%, var(--fg));
+    font-size: var(--text-sm);
+    font-weight: 600;
+    line-height: var(--leading-snug);
+    letter-spacing: var(--tracking-wide);
+  }
+  .dormant :global(svg) {
+    flex: none;
+  }
+  .dormant span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   /* Numbers: a grid separated by hairlines, no boxes. The value's colour is the decision it
      speaks for (green keep, red unsubscribe); the sign beside the label says the same without
      colour. */
   .tiles {
     margin: 0;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     border-block: 1px solid var(--border);
     font-variant-numeric: tabular-nums;
   }
   .tiles div {
     min-width: 0;
-    padding: 0.625rem 0.75rem 0.625rem 0.875rem;
+    padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
     border-top: 1px solid var(--border);
     border-left: 1px solid var(--border);
   }
-  .tiles div:nth-child(3n + 1) {
+  .tiles div:nth-child(odd) {
     padding-left: 0;
     border-left: 0;
   }
-  .tiles div:nth-child(-n + 3) {
+  .tiles div:nth-child(-n + 2) {
     border-top: 0;
+  }
+  /* Wide cards with six tiles: three columns. Rows are always full (4 tiles stay 2 x 2). */
+  @container card (min-width: 381px) {
+    .tiles.six {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .tiles.six div {
+      padding-left: var(--space-4);
+      border-left: 1px solid var(--border);
+      border-top: 1px solid var(--border);
+    }
+    .tiles.six div:nth-child(3n + 1) {
+      padding-left: 0;
+      border-left: 0;
+    }
+    .tiles.six div:nth-child(-n + 3) {
+      border-top: 0;
+    }
   }
   .tiles dt {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
-    font-size: 0.75rem;
-    letter-spacing: 0.01em;
+    gap: var(--space-1);
+    font-size: var(--text-xs);
+    letter-spacing: var(--tracking-wide);
     color: var(--muted);
   }
   .tiles .label {
@@ -455,19 +542,19 @@
     color: color-mix(in srgb, var(--unsub) 82%, var(--fg));
   }
   .tiles dd {
-    margin: 0.125rem 0 0;
+    margin: var(--space-half) 0 0;
     font-size: clamp(1rem, 4cqw, 1.1875rem);
     font-weight: 650;
-    letter-spacing: -0.01em;
+    letter-spacing: var(--tracking-snug);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .tiles dd.sub {
     margin: 0;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     font-weight: 400;
-    letter-spacing: 0.005em;
+    letter-spacing: var(--tracking-wide);
     color: var(--muted);
   }
 
@@ -476,8 +563,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.25rem 0.625rem;
-    font-size: 0.875rem;
+    gap: var(--space-1) var(--space-3);
+    font-size: var(--text-md);
     font-variant-numeric: tabular-nums;
   }
   .formats span {
@@ -493,8 +580,8 @@
   }
   .empty {
     margin: 0;
-    font-size: 0.9375rem;
-    line-height: 1.5;
+    font-size: var(--text-base);
+    line-height: var(--leading-normal);
   }
   .chart :global(figure),
   .chart :global(.plot) {
@@ -506,7 +593,14 @@
     flex: 1 0 2.5rem;
     height: 0;
   }
-  .uploads ul {
+  .videos h3 {
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-xs);
+    font-weight: 500;
+    letter-spacing: var(--tracking-wide);
+    color: var(--muted);
+  }
+  .videos ul {
     list-style: none;
     margin: 0;
     padding: 0;
@@ -515,10 +609,15 @@
     grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
     grid-template-rows: auto;
     grid-auto-rows: 0;
-    column-gap: 0.75rem;
+    column-gap: var(--space-3);
     overflow: hidden;
   }
-  .uploads li {
+  /* What I watched is a glance, not a list to read: smaller tiles, one line of title. */
+  .watched ul {
+    grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+    column-gap: var(--space-2);
+  }
+  .videos li {
     min-width: 0;
   }
   .thumb {
@@ -539,20 +638,20 @@
     position: absolute;
     right: 0.25rem;
     bottom: 0.25rem;
-    padding: 0 0.3rem;
-    border-radius: 4px;
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-2xs);
     background: rgb(0 0 0 / 0.78);
     color: #fff;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     font-weight: 600;
-    line-height: 1.4;
+    line-height: var(--leading-snug);
     font-variant-numeric: tabular-nums;
   }
   .vtitle {
-    margin: 0.375rem 0 0;
-    font-size: 0.8125rem;
+    margin: var(--space-2) 0 0;
+    font-size: var(--text-sm);
     font-weight: 600;
-    line-height: 1.3;
+    line-height: var(--leading-snug);
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -560,47 +659,41 @@
     overflow: hidden;
     overflow-wrap: anywhere;
   }
+  .vtitle.one {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
   .vmeta {
-    margin: 0.125rem 0 0;
-    font-size: 0.75rem;
+    margin: var(--space-half) 0 0;
+    font-size: var(--text-xs);
     color: var(--muted);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  /* Narrow cards: two columns. */
-  @container card (max-width: 380px) {
-    .tiles {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .tiles div:nth-child(3n + 1) {
-      padding-left: 0.875rem;
-      border-left: 1px solid var(--border);
-    }
-    .tiles div:nth-child(odd) {
-      padding-left: 0;
-      border-left: 0;
-    }
-    .tiles div:nth-child(-n + 3) {
-      border-top: 1px solid var(--border);
-    }
-    .tiles div:nth-child(-n + 2) {
-      border-top: 0;
+  /* Short cards (phone landscape): drop the least important parts so nothing clips. */
+  @container card (max-height: 760px) {
+    .watched + .uploads {
+      display: none;
     }
   }
-
-  /* Short cards (phone landscape): drop the least important parts so nothing clips. */
   @container card (max-height: 600px) {
-    .uploads {
+    .videos {
       display: none;
     }
   }
   @container card (max-height: 480px) {
-    .tiles div:nth-child(n + 5) {
+    .tiles:not(.six) div:nth-child(n + 5) {
       display: none;
     }
     .chart :global(figcaption) {
+      display: none;
+    }
+  }
+  /* Two columns, short: keep two full rows. (Three columns are two rows already.) */
+  @container card (max-height: 480px) and (max-width: 380px) {
+    .tiles.six div:nth-child(n + 5) {
       display: none;
     }
   }

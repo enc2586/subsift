@@ -204,7 +204,7 @@ describe('computeStats', () => {
     ])
   })
 
-  it('channel B: truncates recentVideos to 5 newest, unique ids, shorts', () => {
+  it('channel B: keeps recentVideos newest first, unique ids, shorts', () => {
     const b = byId(res.channels, 'b')
     const m = zeros()
     m[23] = 6
@@ -219,7 +219,7 @@ describe('computeStats', () => {
     expect(b.stats.monthly).toEqual(m)
     expect(b.stats.shortsRatio).toBe(0.5)
     expect(b.stats.recentVideos.map((v) => v.watchedAt)).toEqual(
-      [1, 2, 3, 4, 5].map((k) => NOW - k * DAY),
+      [1, 2, 3, 4, 5, 6].map((k) => NOW - k * DAY),
     )
     expect(b.stats.recentVideos.map((v) => v.videoId)).toEqual([
       'vidB0000001',
@@ -227,6 +227,7 @@ describe('computeStats', () => {
       'vidB0000001',
       'vidB0000000',
       'vidB0000001',
+      'vidB0000000',
     ])
     expect(b.suggestion).toBe('frequent') // 90d 6 >= 5
   })

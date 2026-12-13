@@ -40,18 +40,19 @@
     top: 0;
     z-index: 10;
     /* Full-bleed: the material spans the viewport while the button stays on the content edge */
-    margin: calc(-1 * max(1rem, env(safe-area-inset-top))) calc(50% - 50vw) -0.75rem;
-    padding: max(0.25rem, env(safe-area-inset-top)) calc(50vw - 50% + 0.5rem) 0.25rem;
+    margin: calc(-1 * max(1rem, env(safe-area-inset-top))) calc(50% - 50vw)
+      calc(var(--space-3) * -1);
+    padding: max(0.25rem, env(safe-area-inset-top)) calc(50vw - 50% + 0.5rem) var(--space-1);
   }
   .back {
     display: inline-flex;
     align-items: center;
-    gap: 0.125rem;
+    gap: var(--space-half);
     min-height: 48px;
-    padding: 0 0.75rem 0 0.25rem;
-    border-radius: 10px;
+    padding: 0 var(--space-3) 0 var(--space-1);
+    border-radius: var(--radius-md);
     color: var(--accent);
-    font-size: 1rem;
+    font-size: var(--text-base);
     font-weight: 500;
   }
   .back:active {
@@ -60,18 +61,18 @@
   header {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.5rem 0.25rem 0;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-1) 0;
   }
   header.child {
     padding-top: 0;
   }
   img {
-    border-radius: 7px;
+    border-radius: var(--radius-xs);
     flex: none;
   }
   p {
-    margin-top: 0.125rem;
-    font-size: 0.9375rem;
+    margin-top: var(--space-half);
+    font-size: var(--text-base);
   }
 </style>

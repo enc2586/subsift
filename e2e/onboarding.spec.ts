@@ -104,7 +104,7 @@ test('welcome → guide (buttons and swipes) → upload → summary', async ({ p
   await expect(page.getByRole('heading', { level: 1 })).toContainText('넘기면서 정리해요')
   await expect(page.getByText('시청 기록 파일은 이 기기에서만 열어요')).toBeVisible()
   // One primary action on the screen.
-  await expect(page.locator('.btn-primary')).toHaveCount(1)
+  await expect(page.locator('[data-slot=button][data-variant=default]')).toHaveCount(1)
 
   await page.getByRole('button', { name: '시작하기' }).click()
   await expect(page).toHaveURL(/#guide$/)
@@ -116,23 +116,23 @@ test('welcome → guide (buttons and swipes) → upload → summary', async ({ p
 
   // Buttons
   await page.getByRole('button', { name: '다음' }).click()
-  await expectStep(page, 2, '구독정보와 기록만 고르기')
+  await expectStep(page, 2, '구독정보와 시청 기록만 고르기')
   await page.getByRole('button', { name: '이전 단계' }).click()
   await expectStep(page, 1, 'Google 테이크아웃 열기')
   await expect(page.getByRole('button', { name: '이전 단계' })).toBeDisabled()
 
   // A slow drag past halfway turns the page; a short one springs back; a flick turns it.
   await swipe(page, -0.6)
-  await expectStep(page, 2, '구독정보와 기록만 고르기')
+  await expectStep(page, 2, '구독정보와 시청 기록만 고르기')
   await expectSettled(page)
   await swipe(page, -0.2)
   await expectSettled(page)
-  await expectStep(page, 2, '구독정보와 기록만 고르기')
+  await expectStep(page, 2, '구독정보와 시청 기록만 고르기')
   await flick(page, -0.3)
-  await expectStep(page, 3, '기록 형식 고르기')
+  await expectStep(page, 3, '내보내기 만들기')
   await expectSettled(page)
   await swipe(page, 0.6)
-  await expectStep(page, 2, '구독정보와 기록만 고르기')
+  await expectStep(page, 2, '구독정보와 시청 기록만 고르기')
   await expectSettled(page)
   // Past the first page: rubber band, then back.
   await page.getByRole('button', { name: '이전 단계' }).click()
@@ -140,12 +140,13 @@ test('welcome → guide (buttons and swipes) → upload → summary', async ({ p
   await expectSettled(page)
   await expectStep(page, 1, 'Google 테이크아웃 열기')
 
-  for (const title of ['구독정보와 기록만 고르기', '기록 형식 고르기', '내보내기 만들기']) {
+  // A Korean browser reads the default HTML history: no JSON step.
+  for (const title of ['구독정보와 시청 기록만 고르기', '내보내기 만들기']) {
     await page.getByRole('button', { name: '다음' }).click()
     await expect(currentTitle(page)).toHaveText(title)
   }
   await page.getByRole('button', { name: '다음' }).click()
-  await expectStep(page, 5, '메일이 오면 파일 받기')
+  await expectStep(page, 4, '메일이 오면 파일 받기')
   await page.getByRole('button', { name: '파일 받았어요' }).click()
 
   await expect(page).toHaveURL(/#upload$/)
@@ -171,8 +172,8 @@ test('welcome → guide (buttons and swipes) → upload → summary', async ({ p
 
 test('returning while waiting for the email: 메일이 왔나요?', async ({ page }) => {
   await page.goto('/#guide')
-  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: '다음' }).click()
-  await expectStep(page, 5, '메일이 오면 파일 받기')
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: '다음' }).click()
+  await expectStep(page, 4, '메일이 오면 파일 받기')
 
   // Leave and come back later.
   await page.goto('/')
@@ -185,7 +186,7 @@ test('returning while waiting for the email: 메일이 왔나요?', async ({ pag
 
   // The guide reopens where it was left.
   await page.getByRole('button', { name: '가이드 다시 보기' }).click()
-  await expectStep(page, 5, '메일이 오면 파일 받기')
+  await expectStep(page, 4, '메일이 오면 파일 받기')
   await page.getByRole('button', { name: '처음으로' }).click()
   await expect(page.getByRole('heading', { name: '메일이 왔나요?' })).toBeVisible()
 
@@ -234,10 +235,10 @@ test('arrow keys move through the guide', async ({ page }) => {
   await page.goto('/#guide')
   await expectStep(page, 1, 'Google 테이크아웃 열기')
   await page.keyboard.press('ArrowRight')
-  await expectStep(page, 2, '구독정보와 기록만 고르기')
+  await expectStep(page, 2, '구독정보와 시청 기록만 고르기')
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowLeft')
-  await expectStep(page, 2, '구독정보와 기록만 고르기')
+  await expectStep(page, 2, '구독정보와 시청 기록만 고르기')
   await page.keyboard.press('ArrowLeft')
   await page.keyboard.press('ArrowLeft')
   await expectStep(page, 1, 'Google 테이크아웃 열기')
@@ -254,13 +255,13 @@ test('no horizontal overflow at 360px, with default and large text', async ({ pa
       await page.waitForTimeout(1800)
     }
     await page.getByRole('button', { name: '시작하기' }).click()
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 4; i++) {
       await expectSettled(page)
       expect(await overflowX(page), `guide ${i + 1} ${size}`).toBeLessThanOrEqual(0)
       const text = page.locator('.page:not([inert]) .text')
       const box = await text.boundingBox()
       expect(box && box.x + box.width, `guide ${i + 1} text inside`).toBeLessThanOrEqual(360)
-      if (i < 4) await page.getByRole('button', { name: '다음' }).click()
+      if (i < 3) await page.getByRole('button', { name: '다음' }).click()
     }
     await page.getByRole('button', { name: '파일 받았어요' }).click()
     await expect(page.locator('.drop')).toBeVisible()
@@ -293,5 +294,19 @@ test('reduced motion: still illustrations, pages change without sliding', async 
     return new DOMMatrix(getComputedStyle(tr).transform).m41 / vp.clientWidth
   })
   expect(x).toBeCloseTo(-1, 2)
-  await expectStep(page, 2, '구독정보와 기록만 고르기')
+  await expectStep(page, 2, '구독정보와 시청 기록만 고르기')
+})
+
+test.describe('browser language without readable HTML dates', () => {
+  test.use({ locale: 'ja-JP' })
+
+  test('the guide adds the switch-to-JSON step', async ({ page }) => {
+    await page.goto('/#guide')
+    // Japanese falls back to the English UI.
+    await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuemax', '5')
+    for (let i = 0; i < 2; i++)
+      await page.getByRole('button', { name: 'Next', exact: true }).click()
+    await expect(currentTitle(page)).toHaveText('Choose the history format')
+    await expect(page.locator('.page:not([inert]) .frame')).toHaveAttribute('data-step', 'format')
+  })
 })

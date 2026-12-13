@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { startAll } from './plan'
 
 const KO_ZIP = new URL('../tests/fixtures/takeout-ko.zip', import.meta.url).pathname
 const PNG = Buffer.from(
@@ -87,7 +88,7 @@ test('hosted: lookups send only IDs, cards get thumbnails, key fields are hidden
   await expect(page.getByLabel('API 키')).toHaveCount(0)
   await page.getByRole('button', { name: '돌아가기' }).click()
 
-  await page.getByRole('button', { name: '시작하기' }).click()
+  await startAll(page)
   await expect(page.locator('[data-top] img')).toBeVisible()
 })
 
@@ -110,7 +111,7 @@ test('hosted without OAuth: manual steps, a reversible checklist and the support
     timeout: 30_000,
   })
   await page.getByRole('button', { name: '다음' }).click()
-  await page.getByRole('button', { name: '시작하기' }).click()
+  await startAll(page)
   const guide = page.getByRole('button', { name: '알겠어요' })
   if (await guide.isVisible()) await guide.click()
   for (let i = 0; i < 2; i++) {

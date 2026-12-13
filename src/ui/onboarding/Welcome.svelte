@@ -5,6 +5,8 @@
    * export and left to wait for the email sees "메일이 왔나요?" instead.
    */
   import Icon from '../Icon.svelte'
+  import { Button } from '$ui/primitives/button'
+  import { NativeSelect } from '$ui/primitives/native-select'
   import {
     clearProgress,
     deviceHomeScreenTip,
@@ -48,11 +50,17 @@
     <label class="lang">
       <Icon name="globe" size={16} />
       <span class="sr-only">Language / 언어</span>
-      <select value={locale()} onchange={pickLocale} data-testid="welcome-language">
+      <NativeSelect
+        class="min-h-0 cursor-pointer appearance-none rounded-sm border-0 bg-transparent px-0 py-3 text-inherit focus-visible:outline-offset-2 focus-visible:outline-ring"
+        chevron={false}
+        value={locale()}
+        onchange={pickLocale}
+        data-testid="welcome-language"
+      >
         {#each LOCALES as loc (loc)}<option value={loc} lang={loc}>
             {LOCALE_NAMES[loc]}
           </option>{/each}
-      </select>
+      </NativeSelect>
     </label>
   </header>
 
@@ -68,10 +76,10 @@
     <div class="art">
       <GuideArt step="email" playing={!reducedMotion.current} />
     </div>
-    <div class="actions">
-      <button class="btn btn-primary btn-block" type="button" onclick={onupload}>
+    <div class="actions flex flex-col gap-2">
+      <Button block class="text-center whitespace-normal" type="button" onclick={onupload}>
         {t('welcome.pickReceived')}
-      </button>
+      </Button>
     </div>
     <ul class="list more">
       <li>
@@ -93,9 +101,11 @@
         </details>
       </li>
     </ul>
-    <button class="btn btn-ghost restart" type="button" onclick={restart}>
-      {t('welcome.restart')}
-    </button>
+    <div class="restart">
+      <Button variant="ghost" class="px-1 text-muted-foreground" type="button" onclick={restart}>
+        {t('welcome.restart')}
+      </Button>
+    </div>
   {:else}
     <div class="intro">
       <h1>
@@ -106,7 +116,7 @@
     <div class="art">
       <DemoDeck />
     </div>
-    <div class="actions">
+    <div class="actions flex flex-col gap-2">
       {#if onprivacy}
         <button class="privacy muted small" type="button" onclick={onprivacy}>
           <Icon name="lock" size={14} />
@@ -119,12 +129,18 @@
           <span>{t('welcome.privacy')}</span>
         </p>
       {/if}
-      <button class="btn btn-primary btn-block" type="button" onclick={onguide}>
+      <Button block class="text-center whitespace-normal" type="button" onclick={onguide}>
         {t('summary.start')}
-      </button>
-      <button class="btn btn-ghost btn-block" type="button" onclick={onupload}>
+      </Button>
+      <Button
+        variant="ghost"
+        block
+        class="text-center whitespace-normal"
+        type="button"
+        onclick={onupload}
+      >
         {t('welcome.haveFile')}
-      </button>
+      </Button>
     </div>
   {/if}
 </main>
@@ -136,22 +152,22 @@
     margin: 0 auto;
     display: flex;
     flex-direction: column;
-    gap: 1.5rem;
+    gap: var(--space-6);
     padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
       max(1.25rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
   }
   .brand {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--space-2);
     min-height: 2.5rem;
-    padding: 0 0.25rem;
+    padding: 0 var(--space-1);
     font-weight: 650;
-    font-size: 1.0625rem;
-    letter-spacing: -0.015em;
+    font-size: var(--text-lg);
+    letter-spacing: var(--tracking-snug);
   }
   .brand img {
-    border-radius: 7px;
+    border-radius: var(--radius-xs);
   }
   /* Small and quiet: the native picker does the work; the whole chip is the touch target. */
   .lang {
@@ -159,27 +175,13 @@
     margin-left: auto;
     display: inline-flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: var(--space-1);
     min-height: 48px;
-    padding: 0 0.25rem;
+    padding: 0 var(--space-1);
     color: var(--muted);
-    font-size: 0.875rem;
+    font-size: var(--text-md);
     font-weight: 500;
-    letter-spacing: 0;
-  }
-  .lang select {
-    appearance: none;
-    border: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
-    padding: 0.75rem 0;
-    cursor: pointer;
-  }
-  .lang select:focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
-    border-radius: var(--radius-sm);
+    letter-spacing: var(--tracking-normal);
   }
   .lang:active {
     color: var(--fg);
@@ -187,19 +189,19 @@
   .intro {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
-    padding: 0 0.25rem;
+    gap: var(--space-3);
+    padding: 0 var(--space-1);
   }
   h1 {
-    font-size: 2rem;
-    line-height: 1.15;
-    letter-spacing: -0.03em;
+    font-size: var(--text-4xl);
+    line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-tight);
     word-break: keep-all;
   }
   .intro p {
     color: var(--muted);
-    font-size: 1rem;
-    line-height: 1.6;
+    font-size: var(--text-base);
+    line-height: var(--leading-relaxed);
     word-break: keep-all;
     overflow-wrap: break-word;
   }
@@ -210,30 +212,25 @@
     flex-direction: column;
     justify-content: center;
   }
-  .actions {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-  }
   .privacy {
     display: flex;
     align-items: flex-start;
-    gap: 0.375rem;
-    margin-bottom: 0.5rem;
-    padding: 0 0.25rem;
-    line-height: 1.45;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+    padding: 0 var(--space-1);
+    line-height: var(--leading-normal);
   }
   .privacy :global(svg) {
     flex: none;
-    margin-top: 0.125rem;
+    margin-top: var(--space-half);
   }
   button.privacy {
     min-height: 48px;
-    margin: 0 0 0.25rem;
+    margin: 0 0 var(--space-1);
     border: 0;
     background: none;
     font: inherit;
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     text-align: left;
     cursor: pointer;
     align-items: center;
@@ -244,17 +241,13 @@
   button.privacy:active {
     color: var(--fg);
   }
-  .btn-block {
-    white-space: normal;
-    text-align: center;
-  }
 
   /* Returning */
   .waiting .art {
     flex: none;
   }
   .more {
-    margin-top: -0.5rem;
+    margin-top: calc(var(--space-2) * -1);
   }
   .more li {
     display: block;
@@ -278,23 +271,21 @@
     transform: rotate(180deg);
   }
   .wait p {
-    padding: 0 1rem 0.875rem;
-    line-height: 1.5;
+    padding: 0 var(--space-4) var(--space-4);
+    line-height: var(--leading-normal);
   }
   .restart {
     align-self: flex-start;
     margin-top: auto;
-    padding-inline: 0.25rem;
-    color: var(--muted);
   }
 
   /* Short screens: a smaller title, so the buttons stay in view. */
   @media (max-height: 700px) {
     .welcome {
-      gap: 1.125rem;
+      gap: var(--space-5);
     }
     h1 {
-      font-size: 1.75rem;
+      font-size: var(--text-3xl);
     }
   }
   /* Phones held sideways: text and buttons beside the demo. */
@@ -304,8 +295,8 @@
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       grid-template-rows: auto auto 1fr auto;
-      column-gap: 2rem;
-      row-gap: 1rem;
+      column-gap: var(--space-8);
+      row-gap: var(--space-4);
     }
     .brand,
     .intro,

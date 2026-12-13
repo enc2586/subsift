@@ -58,18 +58,18 @@
 <style>
   .prose h2 {
     margin: 0;
-    padding: 0 0.25rem;
-    font-size: 1.0625rem;
+    padding: 0 var(--space-1);
+    font-size: var(--text-lg);
     font-weight: 650;
-    letter-spacing: -0.01em;
-    line-height: 1.3;
+    letter-spacing: var(--tracking-snug);
+    line-height: var(--leading-snug);
   }
   .prose p {
     margin: 0;
-    padding: 0 0.25rem;
+    padding: 0 var(--space-1);
     color: var(--muted);
-    font-size: 0.9375rem;
-    line-height: 1.6;
+    font-size: var(--text-base);
+    line-height: var(--leading-relaxed);
   }
   .row-action span {
     flex: 1;

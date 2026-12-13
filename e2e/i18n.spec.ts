@@ -50,8 +50,8 @@ test('switching language in Settings changes the UI without a reload', async ({ 
 
   await select.selectOption('en')
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
-  await expect(page.getByText('Theme', { exact: true })).toBeVisible()
-  await expect(page.getByText('테마', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('Display', { exact: true })).toBeVisible()
+  await expect(page.getByText('화면', { exact: true })).toHaveCount(0)
   expect(await page.evaluate(() => (window as unknown as { marker?: number }).marker)).toBe(1)
 
   // Back on the summary, other screens follow too.
@@ -64,5 +64,5 @@ test('switching language in Settings changes the UI without a reload', async ({ 
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByTestId('language').selectOption('auto')
   await expect(page.locator('html')).toHaveAttribute('lang', 'ko')
-  await expect(page.getByText('테마', { exact: true })).toBeVisible()
+  await expect(page.getByText('화면', { exact: true })).toBeVisible()
 })

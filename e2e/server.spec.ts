@@ -1,6 +1,7 @@
 import { expect, test as base } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import type { Analysis, ServerConfig, ServerStatus } from '../src/lib/analysis'
+import { startAll } from './plan'
 
 const ORIGIN = 'http://localhost:4173'
 const ALLOWED = new Set([ORIGIN, 'https://yt3.ggpht.com', 'https://i.ytimg.com'])
@@ -178,8 +179,9 @@ async function mockServer(page: Page, mock: Mock) {
   )
 }
 
-const row = (page: Page, label: string) =>
-  page.locator('li', { has: page.locator('.label', { hasText: label }) })
+/** A group row on the plan screen (#plan), by its exact name. */
+const planGroup = (page: Page, name: string) =>
+  page.locator('li.group', { has: page.locator('.name', { hasText: new RegExp(`^${name}$`) }) })
 
 test('server mode hides the YouTube settings and takes the client ID from the server', async ({
   page,
@@ -193,7 +195,7 @@ test('server mode hides the YouTube settings and takes the client ID from the se
   await page.goto('/')
   await expect(page.getByRole('heading', { name: '구독 5개' })).toBeVisible()
   await page.getByRole('button', { name: '설정' }).click()
-  await expect(page.getByRole('heading', { name: '정렬' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '카드 정리' })).toBeVisible()
   await expect(page.getByText('YouTube 연동')).toHaveCount(0)
   await expect(page.getByLabel('API 키')).toHaveCount(0)
 })
@@ -207,13 +209,14 @@ test('server analysis is imported automatically and enriches the cards', async (
   })
   await page.goto('/')
   await expect(page.getByRole('heading', { name: '구독 5개' })).toBeVisible()
-  await expect(row(page, '채널 활동 중단').locator('.num')).toHaveText('1')
-  await expect(row(page, '본 적 없음').locator('.num')).toHaveText('1')
-  await expect(page.getByText('Mac에서 분석: takeout-fake.zip')).toBeVisible()
   await expect(page.getByText('영상 길이·채널 활동 분석 완료')).toBeVisible()
   await expect(page.getByText('새 분석 결과가 있어요')).toHaveCount(0)
 
   await page.getByRole('button', { name: '시작하기' }).click()
+  await expect(planGroup(page, '채널 활동 중단').locator('.count')).toHaveText('1개')
+  await expect(planGroup(page, '본 적 없음').locator('.count')).toHaveText('1개')
+  await page.goBack()
+  await startAll(page)
   // Order: never (C), stale (D), inactive (B).
   const top = page.locator('[data-top]')
   await expect(top.locator('.title')).toHaveText('채널 C')
@@ -222,7 +225,7 @@ test('server analysis is imported automatically and enriches the cards', async (
   await page.keyboard.press('ArrowRight')
   await expect(top.locator('.title')).toHaveText('채널 B')
   await expect(top).toContainText('채널 활동 중단')
-  await expect(top.locator('.alert')).toHaveText('마지막 업로드가 2년 전인 채널')
+  await expect(top.locator('.dormant')).toHaveText('마지막 업로드가 2년 전인 채널')
   // Recommendation with numeric reasons.
   await expect(top.locator('.verdict')).toHaveText('구독 취소 추천')
   await expect(top.locator('.tiles [data-key="inactive"]')).toHaveClass(/bad/)
@@ -243,7 +246,7 @@ test('server analysis is imported automatically and enriches the cards', async (
 
   await page.keyboard.press('ArrowRight')
   await expect(top.locator('.title')).toHaveText('채널 E')
-  await expect(top.locator('.alert')).toHaveCount(0)
+  await expect(top.locator('.dormant')).toHaveCount(0)
   await page.keyboard.press('ArrowRight')
   await expect(top.locator('.title')).toHaveText('채널 A')
   await expect(top.locator('.avatar img')).toBeVisible()
@@ -268,13 +271,21 @@ test('server analysis is imported automatically and enriches the cards', async (
   await top.click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText('둘째 줄')
+  // Collapsed to one line with a "더보기" toggle; tapping expands, tapping again folds.
+  const more = dialog.locator('button.desc')
+  await expect(more).toHaveAttribute('aria-expanded', 'false')
+  await expect(more).toContainText('더보기')
+  const folded = (await more.locator('.desc-text').boundingBox())?.height ?? 0
+  await more.click()
+  await expect(more).toHaveAttribute('aria-expanded', 'true')
+  expect((await more.locator('.desc-text').boundingBox())?.height ?? 0).toBeGreaterThan(folded)
+  await more.click()
+  await expect(more).toHaveAttribute('aria-expanded', 'false')
   await expect(dialog.locator('.avatar img')).toHaveAttribute('src', 'https://yt3.ggpht.com/a')
   // Description is plain text, never HTML.
   await expect(dialog.locator('.desc b')).toHaveCount(0)
   await expect(dialog.locator('.verdict')).toContainText('유지')
   await expect(dialog.locator('.verdict')).toContainText(/점수 \+\d/)
-  await expect(dialog.locator('.periods')).toContainText('최근 30일')
-  await expect(dialog.locator('.periods')).toContainText('약 1시간 20분')
   await expect(dialog.locator('.yearly li')).not.toHaveCount(0)
   await expect(dialog.getByRole('link', { name: /최근 영상 하나/ })).toHaveAttribute(
     'href',
@@ -302,7 +313,7 @@ test('analysis in progress: inbox hint, progress, then automatic import', async 
     page.getByText('폴더에 Takeout 파일(.zip/.tgz)을 넣으면 자동으로 분석해요'),
   ).toBeVisible()
   await expect(page.locator('code')).toHaveText('private/inbox')
-  await expect(page.getByText('분석은 내 Mac 안에서만 해요')).toBeVisible()
+  await expect(page.getByText('시청 기록은 외부로 보내지 않아요')).toBeVisible()
   await expect(page.locator('input[type=file]').first()).toBeAttached()
 
   mock.status = {
@@ -345,7 +356,7 @@ test('stored data + new analysis id: banner, load keeps decisions', async ({ pag
     ),
   ).toBeVisible()
 
-  await page.getByRole('button', { name: '시작하기' }).click()
+  await startAll(page)
   await expect(page.locator('[data-top]')).toBeVisible()
   await page.keyboard.press('ArrowLeft')
   await expect(page.locator('.fraction')).toContainText('1 / 5')

@@ -1,15 +1,15 @@
-// Renders the PWA icons in public/icons/ from the favicon design: node scripts/make-icons.ts
+// Renders the PWA icons in public/icons/ (and the favicon): node scripts/make-icons.ts
 // Uses Playwright's Chromium (already a dev dependency), so no image tooling is needed.
+import { writeFileSync } from 'node:fs'
 import { chromium } from '@playwright/test'
-
-const GLYPH =
-  '<path d="M14 18h36L37 34v12l-10 4V34z" fill="#fff"/>' +
-  '<circle cx="22" cy="50" r="2.5" fill="#fff" opacity=".7"/>' +
-  '<circle cx="31" cy="55" r="2" fill="#fff" opacity=".5"/>'
+import { GLYPH, RED } from './icon-glyph.ts'
 
 // "any": rounded square like the favicon. "maskable": full bleed, glyph inside the 80% safe zone.
-const ANY = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#3b6cf6"/>${GLYPH}</svg>`
-const MASKABLE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#3b6cf6"/><g transform="translate(32 34) scale(.68) translate(-32 -36)">${GLYPH}</g></svg>`
+const ANY = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="${RED}"/>${GLYPH}</svg>`
+const MASKABLE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="${RED}"/><g transform="translate(32 32) scale(.74) translate(-32 -32)">${GLYPH}</g></svg>`
+
+writeFileSync('public/favicon.svg', `${ANY}\n`)
+console.log('public/favicon.svg')
 
 const outputs: [string, string, number][] = [
   ['icon-192.png', ANY, 192],

@@ -49,13 +49,13 @@
   .ad {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: var(--space-1);
     width: min(100%, var(--w));
-    margin: 1.5rem auto 0;
+    margin: var(--space-6) auto 0;
   }
   .label {
-    font-size: 0.6875rem;
-    letter-spacing: 0.02em;
+    font-size: var(--text-2xs);
+    letter-spacing: var(--tracking-wider);
   }
   iframe {
     display: block;

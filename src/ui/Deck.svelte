@@ -1,12 +1,17 @@
 <script lang="ts">
-  import AdSlot from './AdSlot.svelte'
-  import { ads, breakAdDue } from '../lib/ads.svelte'
   import Icon from './Icon.svelte'
+  import { Button } from '$ui/primitives/button'
+  import { cn } from '$lib/utils'
   import { onMount, tick, untrack } from 'svelte'
   import { fade } from 'svelte/transition'
   import { cubicOut } from 'svelte/easing'
   import { getSettings, putSettings } from '../lib/db'
-  import { breakSession as session, saveBreakSession as saveSession } from '../lib/break-session'
+  import {
+    enterFullscreen,
+    exitFullscreen,
+    fullscreen,
+    suggestFullscreen,
+  } from '../lib/fullscreen.svelte'
   import { buzz } from '../lib/haptics'
   import type { DeckState } from '../lib/deck.svelte'
   import type { ChannelReport } from '../lib/types'
@@ -50,11 +55,9 @@
     extra?: (channelId: string) => ChannelExtra | undefined
     onfinish: () => void
     onsettings?: () => void
-    /** "쉬었다 올게요" in the break nudge (App: back to the summary). */
-    onpause?: () => void
   }
 
-  let { deck, now, extra, onfinish, onsettings, onpause }: Props = $props()
+  let { deck, now, extra, onfinish, onsettings }: Props = $props()
 
   /**
    * Decision names that need the whole button on a phone ("Unsubscribe"): the low button row
@@ -73,13 +76,16 @@
   let detail = $state<ChannelReport | null>(null)
   let announce = $state('')
   let help = $state(false)
-  /** Open break nudge: decisions made this session when it opened. */
-  let nudge = $state<number | null>(null)
-  let breakEvery = $state(0)
   /** Off until the setting is read. */
   let haptics = false
   /** First-run swipe guide over the card (non-blocking: the card stays usable underneath). */
   let coach = $state(false)
+  /** Points at the fullscreen button on each visit, after the swipe guide, until a decision. */
+  let fsNudge = $state(false)
+  let settingsRead = $state(false)
+  $effect(() => {
+    if (settingsRead && !coach && untrack(() => suggestFullscreen())) fsNudge = true
+  })
   let saveState = $state<'idle' | 'saved' | 'failed'>('idle')
   /** Last shown text, kept while the status fades out. */
   let saveLabel = $state('')
@@ -148,46 +154,18 @@
     if (sideEl) sideEl.scrollTop = 0
   })
 
-  // ---- break nudge --------------------------------------------------------------------------
-
-  const BREAK_AFTER_MS = 20 * 60_000
-  /** Minimum decisions between two nudges (and for the time-based one). */
-  const BREAK_MIN = 10
-  /** Being away from the deck this long counts as a break: the time window restarts. */
-  const AWAY_MS = 5 * 60_000
-
   onMount(() => {
-    const t = Date.now()
-    if (!session.windowStart || (session.leftAt && t - session.leftAt >= AWAY_MS)) {
-      session.windowStart = t
-      session.sinceNudge = 0
-    }
-    session.leftAt = 0
-    saveSession()
-    // A reload or closed tab does not unmount: note the time so being away still counts.
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') session.leftAt = Date.now()
-      else if (session.leftAt) {
-        if (Date.now() - session.leftAt >= AWAY_MS && nudge === null) restartWindow()
-        session.leftAt = 0
-      }
-      saveSession()
-    }
-    document.addEventListener('visibilitychange', onVisibility)
     let alive = true
     getSettings()
       .then((s) => {
         if (!alive) return
-        breakEvery = s.breakEvery
         haptics = s.haptics
         if (!s.onboarded) coach = true
+        settingsRead = true
       })
       .catch(() => undefined)
     return () => {
       alive = false
-      document.removeEventListener('visibilitychange', onVisibility)
-      session.leftAt = Date.now()
-      saveSession()
       clearTimeout(saveTimer)
       cancelAnimationFrame(raf)
       for (const t of fadeTimers) clearTimeout(t)
@@ -196,51 +174,10 @@
     }
   })
 
-  function countDecision() {
-    session.decided++
-    session.sinceNudge++
-    saveSession()
-    if (breakEvery <= 0 || deck.done || detail || help || nudge !== null) return
-    // Counted since the last nudge or break, so a missed exact multiple (a break in between,
-    // undo, a reload) cannot push the next nudge a whole round later.
-    const byCount = session.sinceNudge >= breakEvery
-    const byTime =
-      session.sinceNudge >= Math.min(BREAK_MIN, breakEvery) &&
-      Date.now() - session.windowStart >= BREAK_AFTER_MS
-    if (!byCount && !byTime) return
-    nudge = session.decided
-  }
-
-  function uncountDecision() {
-    session.decided = Math.max(0, session.decided - 1)
-    session.sinceNudge = Math.max(0, session.sinceNudge - 1)
-    saveSession()
-  }
-
-  function restartWindow() {
-    session.windowStart = Date.now()
-    session.sinceNudge = 0
-    saveSession()
-  }
-
   function closeHelp() {
     if (!help) return
     help = false
     refocus()
-  }
-
-  function keepGoing() {
-    if (nudge === null) return
-    nudge = null
-    restartWindow()
-    refocus()
-  }
-
-  function takeBreak() {
-    nudge = null
-    restartWindow()
-    if (onpause) onpause()
-    else refocus()
   }
 
   /** After a modal closes: back to the top card unless focus already went somewhere useful. */
@@ -321,8 +258,13 @@
 
   /** Release speed (px/s) above which the motion counts as momentum-driven (a flick). */
   const FLICK = 300
-  /** Speed (px/s) a card thrown by a button or key starts with. */
-  const THROW = 1400
+  /**
+   * A button or key throw has no finger to carry, so it must not start at full speed (a jump in
+   * velocity reads as a jerk). It gets a gentle nudge and a softer spring that eases it up to
+   * speed, so the card visibly lifts off and accelerates away.
+   */
+  const NUDGE = 250
+  const THROWN: SpringParams = { dampingRatio: 1, response: 0.62 }
 
   let sx: SpringState = { position: 0, velocity: 0, target: 0 }
   let sy: SpringState = { position: 0, velocity: 0, target: 0 }
@@ -427,50 +369,25 @@
       .catch(() => undefined)
   }
 
-  /** Where the top card is, so the guide can sit around it (viewport px). */
-  let coachBox = $state<{ l: number; r: number; t: number; b: number; vw: number } | null>(null)
-  /** Height of the instructions panel, to tell whether it fits above the card. */
-  let coachPanelH = $state(0)
-  /** While the guide shows on a narrow screen, the card stack shrinks to make room around it. */
-  let coachScale = $state(1)
+  /**
+   * Narrow landscape with free space left of the card: the instructions sit there. Otherwise,
+   * on narrow screens, they come up as a bottom sheet over the card's lower part. The card is
+   * never scaled down for the guide.
+   */
+  let coachBeside = $state(false)
 
   function measureCoach() {
     const el = topEl()
-    if (!el || !stageEl) return
-    // Layout sizes ignore the stage's scale transform; its top stays put (origin: top).
-    const w0 = el.offsetWidth
-    const h0 = el.offsetHeight
-    const top0 = el.getBoundingClientRect().top
-    let k = 1
-    if (!wide && w0 > 0 && h0 > 0) {
-      const left0 = (innerWidth - w0) / 2
-      // The panel will sit below the card: keep the card clear of it.
-      if (left0 < 340 && top0 < coachPanelH + 76 && coachPanelH > 0) {
-        k = Math.min(k, (innerHeight - coachPanelH - 28 - top0) / h0)
-      }
-    }
-    const next = Math.max(0.5, Math.min(1, k))
-    const changed = Math.abs(next - coachScale) > 0.001
-    coachScale = next
-    const read = () => {
-      const r = el.getBoundingClientRect()
-      coachBox = { l: r.left, r: r.right, t: r.top, b: r.bottom, vw: innerWidth }
-    }
-    requestAnimationFrame(read)
-    // The stage animates its scale (250 ms): read the final box once it has settled.
-    if (changed) setTimeout(read, 300)
+    if (!el) return
+    // Layout width, not the bounding box: the demo sway moves the card sideways.
+    coachBeside = (innerWidth - el.offsetWidth) / 2 >= 340
   }
-  $effect(() => {
-    // The panel's height decides whether it sits below the card (and how small the card gets).
-    if (coach && coachPanelH > 0) untrack(measureCoach)
-  })
   $effect(() => {
     if (!coach) return
     let raf = requestAnimationFrame(measureCoach)
-    // Re-measure after layout settles (resize, rotation, the side panel appearing).
     const later = () => {
       cancelAnimationFrame(raf)
-      raf = requestAnimationFrame(() => (raf = requestAnimationFrame(measureCoach)))
+      raf = requestAnimationFrame(measureCoach)
     }
     const ro = new ResizeObserver(later)
     if (stageEl) ro.observe(stageEl)
@@ -481,8 +398,8 @@
       removeEventListener('resize', later)
     }
   })
-  /** Side labels need this much room beside the card. */
-  const HINT_ROOM = 150
+  /** While the guide shows, the resting top card acts out each swipe (not with reduced motion). */
+  const demo = $derived(coach && !reducedMotion && !dragging && !springing && x === 0 && y === 0)
 
   function showCoach() {
     help = false
@@ -494,8 +411,9 @@
    * was thrown, carrying `v` (px/s); the next card is usable at once.
    */
   function commit(dir: SwipeDir, v: { vx: number; vy: number } | null = null) {
-    if (detail || undoing || help || nudge !== null) return
+    if (detail || undoing || help) return
     endCoach()
+    fsNudge = false
     const card = deck.current
     if (!card) return
     // A drag already ticked when it crossed the line; a button, key or flick has not ticked yet.
@@ -508,9 +426,9 @@
     let vx = v ? v.vx : springing ? sx.velocity : 0
     let vy = v ? v.vy : springing ? sy.velocity : 0
     if (!v) {
-      if (dir === 'right') vx = Math.max(vx, THROW)
-      else if (dir === 'left') vx = Math.min(vx, -THROW)
-      else vy = Math.min(vy, -THROW)
+      if (dir === 'right') vx = Math.max(vx, NUDGE)
+      else if (dir === 'left') vx = Math.min(vx, -NUDGE)
+      else vy = Math.min(vy, -NUDGE)
     }
     const flick = !!v && Math.hypot(v.vx, v.vy) > FLICK
     // Keep the throw's sideways momentum, within reason.
@@ -521,7 +439,11 @@
       { width: innerWidth, height: innerHeight },
       {
         dx: x + lim(project(vx, 0.99), size.width * 0.5),
-        dy: y + lim(project(vy, 0.99), size.height * 0.3),
+        // A sideways throw without a finger rises a little, so it arcs instead of sliding flat.
+        dy:
+          y +
+          lim(project(vy, 0.99), size.height * 0.3) -
+          (!v && dir !== 'up' ? size.height * 0.08 : 0),
       },
     )
     const key = ++ghostSeq
@@ -537,7 +459,7 @@
       ghostSprings[key] = {
         sx: { position: x, velocity: vx, target: o.x },
         sy: { position: y, velocity: vy, target: o.y },
-        p: flick ? MOMENTUM : MOVE,
+        p: v ? (flick ? MOMENTUM : MOVE) : THROWN,
         t0: performance.now(),
       }
       run()
@@ -553,12 +475,11 @@
       saveFailed()
       announce = t('deck.announceSaveFailed', { title: card.title })
     })
-    countDecision()
-    if (hadFocus && nudge === null) void tick().then(() => topEl()?.focus({ preventScroll: true }))
+    if (hadFocus) void tick().then(() => topEl()?.focus({ preventScroll: true }))
   }
 
   async function undo() {
-    if (!deck.canUndo || undoing || detail || help || nudge !== null) return
+    if (!deck.canUndo || undoing || detail || help) return
     resetTop()
     undoing = true
     const dir = dirStack.pop() ?? null
@@ -574,7 +495,6 @@
     if (failed) saveFailed()
     else if (back) {
       saved()
-      uncountDecision()
     }
     if (!back) {
       if (dir) dirStack.push(dir)
@@ -744,7 +664,7 @@
   }
 
   function openDetail() {
-    if (deck.current && !undoing && !help && nudge === null) detail = deck.current
+    if (deck.current && !undoing && !help) detail = deck.current
   }
 
   // ---- keyboard -----------------------------------------------------------------------------
@@ -765,7 +685,7 @@
       }
       return
     }
-    if (detail || nudge !== null) return
+    if (detail) return
     if (isTyping(e.target)) return
     if (helpKey) {
       e.preventDefault()
@@ -821,13 +741,14 @@
     subscriberCount={info?.subscriberCount}
     handle={info?.handle}
     uploads={info?.recentUploads}
+    remoteImages={!!info}
     missing={info?.found === false}
   />
 {/snippet}
 
 <section class="deck" class:wide aria-label={t('deck.label')}>
-  <!-- Wide: above the cards like the panel, except under the guide's scrim. -->
-  <header class="bar material" class:raised={wide && !coach}>
+  <!-- Above the cards (a card dragged up slides under it), except under the guide's scrim. -->
+  <header class="bar material" class:raised={!coach}>
     <div class="bar-inner">
       <div class="meta">
         <p class="fraction">
@@ -836,6 +757,7 @@
         <!-- Visual only: failures are also announced through the live region below. -->
         <span
           class="save"
+          data-overflow-ok
           class:on={saveState !== 'idle'}
           class:failed={saveState === 'failed'}
           aria-hidden="true"
@@ -864,16 +786,38 @@
           <span class="n">{count(counts.skip)}</span>
         </li>
       </ul>
-      {#if onsettings}
-        <button
-          class="btn btn-ghost btn-icon settings"
-          type="button"
-          aria-label={t('nav.settings')}
-          onclick={() => onsettings?.()}
-        >
-          <Icon name="settings" size={22} />
-        </button>
-      {/if}
+      <!-- One group, so the two icon buttons sit side by side instead of a bar gap apart. -->
+      <div class="tools">
+        {#if fullscreen.supported}
+          <!-- While nudging, a ring pulses outward from the button. -->
+          <Button
+            variant="ghost"
+            size="icon"
+            class={cn('text-muted-foreground', fsNudge && 'fs-ring')}
+            type="button"
+            aria-label={fullscreen.active ? t('deck.exitFullscreen') : t('deck.fullscreen')}
+            onclick={() => {
+              fsNudge = false
+              if (fullscreen.active) exitFullscreen()
+              else enterFullscreen()
+            }}
+          >
+            <Icon name={fullscreen.active ? 'minimize' : 'maximize'} size={22} />
+          </Button>
+        {/if}
+        {#if onsettings}
+          <Button
+            variant="ghost"
+            size="icon"
+            class="text-muted-foreground"
+            type="button"
+            aria-label={t('nav.settings')}
+            onclick={() => onsettings?.()}
+          >
+            <Icon name="settings" size={22} />
+          </Button>
+        {/if}
+      </div>
     </div>
     <div
       class="track"
@@ -888,7 +832,13 @@
     </div>
     <!-- "Decide later" hint, narrow screens: the bar fills with the skip colour. -->
     {#if holdToast && !wide}
-      <div class="later-bar later-hint" aria-hidden="true" in:fade={LATER_IN} out:fade={LATER_OUT}>
+      <div
+        class="later-bar later-hint"
+        aria-hidden="true"
+        onclick={() => (holdToast = '')}
+        in:fade={LATER_IN}
+        out:fade={LATER_OUT}
+      >
         <Icon name={ICON_OF.skip} size={18} />
         <span>{holdToast}</span>
         <span class="cue"><Icon name="arrow-up" size={18} /></span>
@@ -897,24 +847,23 @@
   </header>
 
   <div class="body">
-    <div class="main" class:long-labels={longLabels}>
-      <div
-        class="stage"
-        bind:this={stageEl}
-        style:transform={coach && coachScale < 1 ? `scale(${coachScale})` : undefined}
-        style:z-index={coach ? 8 : undefined}
-      >
-        <!-- "Decide later" hint, wide screens: a glow at the card's top corners, text beside it. -->
+    <div
+      class="main"
+      class:long-labels={longLabels}
+      class:coach-sheet={coach && !wide && !coachBeside}
+    >
+      <div class="stage" bind:this={stageEl} style:z-index={coach ? 8 : undefined}>
+        <!-- "Decide later" hint, wide screens: a pill just above the card. -->
         {#if holdToast && wide}
-          <div class="later-wide" aria-hidden="true" in:fade={LATER_IN} out:fade={LATER_OUT}>
-            <span class="later-glow l"></span>
-            <span class="later-glow r"></span>
-            <span class="later-arrow cue"><Icon name="arrow-up" size={22} /></span>
-            <p class="later-side later-hint">
-              <span class="later-arrow cue"><Icon name="arrow-up" size={22} /></span>
-              {holdToast}
-            </p>
-          </div>
+          <p
+            class="later-top later-hint"
+            aria-hidden="true"
+            in:fade={LATER_IN}
+            out:fade={LATER_OUT}
+          >
+            <span class="cue"><Icon name="arrow-up" size={18} /></span>
+            {holdToast}
+          </p>
         {/if}
         {#each stack as c, i (c.channelId)}
           {@const top = i === 0}
@@ -922,6 +871,7 @@
           <div
             class="slot"
             class:top
+            class:demo={top && demo && appearId !== c.channelId}
             class:appear={top && appearId === c.channelId}
             data-top={top ? '' : undefined}
             role="button"
@@ -1049,51 +999,14 @@
   </p>
 
   {#if coach && deck.current}
-    {@const box = coachBox}
-    {@const roomL = box ? box.l >= HINT_ROOM : false}
-    {@const roomR = box ? box.vw - box.r >= HINT_ROOM : false}
     <!-- Below the card: dims the rest. The card stays on top and fully usable. -->
     <div class="coach-scrim" class:faded={dragging} aria-hidden="true"></div>
-    <!-- Above the card: where each swipe goes, and the instructions in free space. -->
+    <!-- Above the card: the instructions in free space. The card itself shows each swipe. -->
     <div class="coach-top" class:wide class:faded={dragging}>
-      {#if box}
-        {@const ty = box.t + (box.b - box.t) * 0.28}
-        <span
-          class="hint left"
-          class:edge={!roomL}
-          aria-hidden="true"
-          style:left={roomL ? undefined : `${box.l}px`}
-          style:right={roomL ? `${box.vw - box.l + 16}px` : undefined}
-          style:top="{ty}px"
-        >
-          <Icon name="arrow-left" size={18} class="arrow" />
-          {t('verdict.unsub')}
-        </span>
-        <span
-          class="hint right"
-          class:edge={!roomR}
-          aria-hidden="true"
-          style:left={roomR ? `${box.r + 16}px` : `${box.r}px`}
-          style:top="{ty}px"
-        >
-          {t('verdict.keep')}
-          <Icon name="arrow-right" size={18} class="arrow" />
-        </span>
-        <span
-          class="hint up"
-          aria-hidden="true"
-          style:left="{(box.l + box.r) / 2}px"
-          style:top="{box.t}px"
-        >
-          <Icon name="arrow-up" size={18} class="arrow" />
-          {t('decision.skip')}
-        </span>
-      {/if}
       <div
         class="coach-panel modal-surface"
-        class:beside={!wide && box !== null && box.l >= 340}
-        class:below={!wide && box !== null && box.l < 340 && box.t < coachPanelH + 76}
-        bind:offsetHeight={coachPanelH}
+        class:beside={!wide && coachBeside}
+        class:sheet={!wide && !coachBeside}
         role="note"
         aria-label={t('deck.howTo')}
       >
@@ -1124,9 +1037,9 @@
         </ul>
         <p class="coach-important">{t('deck.coachImportant')}</p>
         <p class="coach-keys">{t('deck.coachKeys')}</p>
-        <button class="btn btn-primary coach-ok" type="button" onclick={endCoach}>
+        <Button class="coach-ok mt-5 w-full" type="button" onclick={endCoach}>
           {t('common.gotIt')}
-        </button>
+        </Button>
       </div>
     </div>
   {/if}
@@ -1145,6 +1058,7 @@
     handle={info?.handle}
     description={info?.description}
     uploads={info?.recentUploads}
+    remoteImages={!!info}
     onclose={() => (detail = null)}
   />
 {/if}
@@ -1168,42 +1082,10 @@
         {/each}
       </dl>
       <div class="modal-actions">
-        <button class="btn" type="button" onclick={showCoach}>{t('deck.replayCoach')}</button>
-        <button class="btn btn-primary" type="button" data-autofocus onclick={closeHelp}>
+        <Button variant="outline" type="button" onclick={showCoach}>{t('deck.replayCoach')}</Button>
+        <Button type="button" data-autofocus onclick={closeHelp}>
           {t('common.close')}
-        </button>
-      </div>
-    </div>
-  </dialog>
-{/if}
-
-{#if nudge !== null}
-  <dialog
-    class="modal modal-surface"
-    aria-labelledby="break-title"
-    aria-describedby="break-body"
-    {@attach modal}
-    onclose={keepGoing}
-    onclick={onBackdrop(keepGoing)}
-  >
-    <div class="modal-inner">
-      <h2 id="break-title">{t('deck.breakTitle')}</h2>
-      <div id="break-body">
-        <p>
-          {t('deck.breakBody', {
-            n: nudge,
-            total: counts.total,
-            decided: counts.decided,
-            remaining: counts.remaining,
-          })}
-        </p>
-      </div>
-      {#if breakAdDue(nudge, ads.config.breakEvery)}<AdSlot placement="deck-break" />{/if}
-      <div class="modal-actions">
-        <button class="btn" type="button" onclick={keepGoing}>{t('deck.keepGoing')}</button>
-        <button class="btn btn-primary" type="button" data-autofocus onclick={takeBreak}>
-          {t('deck.takeBreak')}
-        </button>
+        </Button>
       </div>
     </div>
   </dialog>
@@ -1235,7 +1117,7 @@
   .bar-inner {
     display: flex;
     align-items: center;
-    gap: 1.25rem;
+    gap: var(--space-5);
     width: min(100%, 1440px);
     min-height: 56px;
     margin: 0 auto;
@@ -1245,19 +1127,19 @@
     min-width: 0;
     display: flex;
     align-items: baseline;
-    gap: 0.75rem;
+    gap: var(--space-3);
   }
   .fraction {
-    font-size: 0.9375rem;
+    font-size: var(--text-base);
     font-variant-numeric: tabular-nums;
     color: var(--muted);
     white-space: nowrap;
   }
   .fraction b {
     color: var(--fg);
-    font-size: 1.0625rem;
+    font-size: var(--text-lg);
     font-weight: 650;
-    letter-spacing: -0.01em;
+    letter-spacing: var(--tracking-snug);
   }
   .track {
     position: absolute;
@@ -1280,81 +1162,45 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
-    padding: env(safe-area-inset-top) 1rem 0;
+    gap: var(--space-2);
+    padding: env(safe-area-inset-top) var(--space-4) 0;
     background: var(--skip);
     color: var(--skip-fg);
-    font-size: 0.9375rem;
+    font-size: var(--text-base);
     font-weight: 600;
-    line-height: 1.25;
+    line-height: var(--leading-snug);
     text-align: center;
     text-wrap: balance;
-    pointer-events: none;
+    cursor: pointer;
   }
   .later-bar :global(svg) {
     flex: none;
   }
-  .later-wide {
+  /* Centred over the card's top edge, in the gap between the bar and the card. */
+  .later-top {
     position: absolute;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-  }
-  /* A soft round glow centred on each top corner of the card. */
-  .later-glow {
-    position: absolute;
-    z-index: 0;
-    top: -6rem;
-    width: 12rem;
-    height: 12rem;
-    border-radius: 50%;
-    background: radial-gradient(
-      closest-side,
-      color-mix(in srgb, var(--skip) 50%, transparent),
-      transparent
-    );
-    pointer-events: none;
-    animation: later-breathe 1.8s 500ms ease-in-out infinite alternate;
-  }
-  .later-glow.l {
-    left: -6rem;
-  }
-  .later-glow.r {
-    right: -6rem;
-  }
-  @keyframes later-breathe {
-    to {
-      opacity: 0.6;
-    }
-  }
-  .later-arrow {
-    color: var(--skip);
-  }
-  .later-wide > .later-arrow {
-    position: absolute;
-    z-index: 0;
-    top: 0.25rem;
-    right: calc(100% + 0.75rem);
-  }
-  .later-side {
-    position: absolute;
-    z-index: 0;
-    top: 0.25rem;
-    left: calc(100% + 0.75rem);
-    /* The free column beside the card, short of the panel. */
-    width: max(7rem, (100cqw - var(--card-w)) / 2 - 2rem);
-    max-width: 16rem;
+    z-index: 11;
+    left: 50%;
+    bottom: calc(100% + 0.625rem);
+    transform: translateX(-50%);
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.5rem;
+    align-items: center;
+    gap: var(--space-2);
+    width: max-content;
+    max-width: calc(100cqw - 2rem);
     margin: 0;
-    font-size: 0.9375rem;
+    padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
+    border-radius: var(--radius-full);
+    background: var(--skip);
+    color: var(--skip-fg);
+    font-size: var(--text-base);
     font-weight: 600;
-    line-height: 1.35;
+    line-height: var(--leading-snug);
     word-break: keep-all;
-    color: var(--fg);
     pointer-events: none;
+  }
+  .later-top :global(svg) {
+    flex: none;
   }
   .cue {
     display: inline-flex;
@@ -1372,7 +1218,6 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .later-glow,
     .cue {
       animation: none;
     }
@@ -1386,9 +1231,9 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    column-gap: 0.25rem;
+    column-gap: var(--space-1);
     line-height: 1.25rem;
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     color: var(--muted);
     white-space: nowrap;
     opacity: 0;
@@ -1397,7 +1242,7 @@
   /* As tall as the line (14px + 2 × 3px), so a wrapped label starts below the clip. */
   .save :global(svg) {
     flex: none;
-    margin-block: 3px;
+    margin-block: var(--space-1);
   }
   .save-label {
     white-space: nowrap;
@@ -1412,18 +1257,18 @@
   }
   .tally {
     display: flex;
-    gap: 1rem;
+    gap: var(--space-4);
     margin: 0;
     padding: 0;
     list-style: none;
-    font-size: 0.875rem;
+    font-size: var(--text-md);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
   .tally li {
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
+    gap: var(--space-1);
   }
   .tally .keep :global(svg) {
     color: var(--keep);
@@ -1434,9 +1279,27 @@
   .tally .skip :global(svg) {
     color: var(--skip);
   }
-  .settings {
-    margin-right: -0.5rem;
-    color: var(--muted);
+  .tools {
+    display: flex;
+    align-items: center;
+    /* The last button's box reaches past the content edge so its icon lines up with the card. */
+    margin-right: calc(var(--space-2) * -1);
+  }
+  .tools :global(.fs-ring) {
+    animation: fs-ring 1.8s ease-out 3;
+  }
+  @keyframes fs-ring {
+    from {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 45%, transparent);
+    }
+    to {
+      box-shadow: 0 0 0 0.75rem transparent;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tools :global(.fs-ring) {
+      animation: none;
+    }
   }
 
   /* ---- body: main area, plus the analysis panel on wide screens ---- */
@@ -1461,7 +1324,7 @@
   .wide .body {
     grid-area: 2 / 1;
     padding-left: max(1rem, env(safe-area-inset-left), (100vw - 1440px) / 2);
-    padding-right: 1.5rem;
+    padding-right: var(--space-6);
   }
   .wide .keys {
     grid-area: 3 / 1;
@@ -1483,7 +1346,7 @@
     max-width: var(--side-w);
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 1.25rem max(1.5rem, env(safe-area-inset-right))
+    padding: var(--space-5) max(1.5rem, env(safe-area-inset-right))
       max(1.5rem, env(safe-area-inset-bottom)) 1.5rem;
   }
   /* The first-run guide's scrim sits below the panel, so the panel dims itself. */
@@ -1511,11 +1374,11 @@
       'stage stage stage stage'
       'unsub undo skip keep';
     align-content: stretch;
-    padding: 1.25rem 0 1.75rem;
+    padding: var(--space-5) 0 var(--space-8);
     justify-content: center;
     align-items: start;
     column-gap: clamp(1.25rem, 6vw, 3rem);
-    row-gap: 1rem;
+    row-gap: var(--space-4);
     --card-w: min(680px, 100cqw);
   }
   .stage {
@@ -1542,13 +1405,14 @@
       align-items: center;
       padding: 0;
       column-gap: clamp(1.5rem, 4vw, 3rem);
-      row-gap: 1.5rem;
+      row-gap: var(--space-6);
       --card-w: min(460px, 100cqw - 2 * (5rem + clamp(1.5rem, 4vw, 3rem)));
     }
     .stage {
       grid-row: 1 / 3;
       align-self: center;
-      height: min(100cqh - 1.5rem, var(--card-w) * 1.6, 960px);
+      /* Room above for the "나중에" pill (about 2.75rem), mirrored below so the card stays centred. */
+      height: min(100cqh - 6rem, var(--card-w) * 1.6, 960px);
     }
     .act.unsub,
     .act.keep {
@@ -1574,7 +1438,7 @@
     right: 0;
     top: 0;
     bottom: var(--peek);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-xl);
     transform-origin: 50% 100%;
     /* Cards behind settle into place; the top card is driven by springs (transition: none). */
     transition: transform var(--dur) var(--ease-out);
@@ -1625,7 +1489,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.75rem;
+    gap: var(--space-3);
     border-radius: inherit;
     color: #fff;
     pointer-events: none;
@@ -1654,8 +1518,8 @@
   .wash-label {
     font-size: clamp(2rem, 8vw, 3rem);
     font-weight: 700;
-    line-height: 1.1;
-    letter-spacing: -0.025em;
+    line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-tight);
   }
 
   /* ---- action buttons: one family, decision colour on the icon, instant press ---- */
@@ -1666,12 +1530,12 @@
     grid-template-rows: var(--act-box) auto;
     justify-items: center;
     align-items: center;
-    gap: 0.375rem;
+    gap: var(--space-2);
     min-width: 4.5rem;
     color: var(--muted);
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     font-weight: 500;
-    letter-spacing: 0.005em;
+    letter-spacing: var(--tracking-wide);
     user-select: none;
     -webkit-user-select: none;
   }
@@ -1785,9 +1649,9 @@
     .main {
       grid-template-columns: 1.7fr 1fr 1fr 1.7fr;
       justify-content: stretch;
-      padding: 1rem 0 0.75rem;
-      column-gap: 0.5rem;
-      row-gap: 0.75rem;
+      padding: var(--space-4) 0 var(--space-3);
+      column-gap: var(--space-2);
+      row-gap: var(--space-3);
     }
     .act,
     .act.primary {
@@ -1796,15 +1660,15 @@
       grid-template-rows: none;
       grid-auto-flow: column;
       justify-content: center;
-      gap: 0.5rem;
+      gap: var(--space-2);
       min-width: 0;
       height: 48px;
-      border-radius: var(--radius);
+      border-radius: var(--radius-lg);
       border: 1px solid var(--border);
       background: var(--surface);
       box-shadow: var(--shadow);
       color: var(--fg);
-      font-size: 0.9375rem;
+      font-size: var(--text-base);
       font-weight: 600;
     }
     .act.primary {
@@ -1894,53 +1758,88 @@
     opacity: 0.15;
   }
 
-  /* Labels outside the card's edges, pointing where each swipe goes. */
-  .hint {
-    position: absolute;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    height: 2.25rem;
-    padding: 0 0.875rem;
-    border-radius: var(--radius);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    box-shadow: var(--shadow-lg);
-    color: var(--fg);
-    font-size: 0.9375rem;
-    font-weight: 600;
-    white-space: nowrap;
-    translate: 0 -50%;
+  /*
+   * The resting top card acts out the three swipes: a lean left (구독 취소), right (유지), then
+   * up (나중에), each with its colour wash. Independent translate/rotate compose with the inline
+   * transform, which is the identity while the card rests. Any touch ends it (the class drops).
+   */
+  .slot.demo {
+    animation: demo-move 7.2s 0.8s var(--ease-out) infinite both;
   }
-  .hint.edge,
-  .hint.up {
-    translate: -50% -50%;
+  .slot.demo .wash.unsub {
+    animation: demo-wash-unsub 7.2s 0.8s var(--ease-out) infinite both;
   }
-  .hint.left :global(.arrow) {
-    color: var(--unsub);
-    animation: nudge-left 1.6s var(--ease-out) infinite;
+  .slot.demo .wash.keep {
+    animation: demo-wash-keep 7.2s 0.8s var(--ease-out) infinite both;
   }
-  .hint.right :global(.arrow) {
-    color: var(--keep);
-    animation: nudge-right 1.6s var(--ease-out) infinite;
+  .slot.demo .wash.skip {
+    animation: demo-wash-skip 7.2s 0.8s var(--ease-out) infinite both;
   }
-  .hint.up :global(.arrow) {
-    color: var(--skip);
-    animation: nudge-up 1.6s var(--ease-out) infinite;
+  /* With the bottom sheet over the card's lower part, the demo's mark sits in the part in view. */
+  .coach-sheet .slot.demo .wash {
+    justify-content: flex-start;
+    padding-top: 5rem;
   }
-  @keyframes nudge-left {
-    40% {
-      transform: translateX(-4px);
+  @keyframes demo-move {
+    0%,
+    6%,
+    32%,
+    40%,
+    66%,
+    74%,
+    100% {
+      translate: 0 0;
+      rotate: 0deg;
+    }
+    16%,
+    22% {
+      translate: -9% 0;
+      rotate: -4deg;
+    }
+    50%,
+    56% {
+      translate: 9% 0;
+      rotate: 4deg;
+    }
+    84%,
+    90% {
+      translate: 0 -5%;
+      rotate: 0deg;
     }
   }
-  @keyframes nudge-right {
-    40% {
-      transform: translateX(4px);
+  @keyframes demo-wash-unsub {
+    0%,
+    6%,
+    32%,
+    100% {
+      opacity: 0;
+    }
+    16%,
+    22% {
+      opacity: 0.92;
     }
   }
-  @keyframes nudge-up {
-    40% {
-      transform: translateY(-4px);
+  @keyframes demo-wash-keep {
+    0%,
+    40%,
+    66%,
+    100% {
+      opacity: 0;
+    }
+    50%,
+    56% {
+      opacity: 0.92;
+    }
+  }
+  @keyframes demo-wash-skip {
+    0%,
+    74%,
+    100% {
+      opacity: 0;
+    }
+    84%,
+    90% {
+      opacity: 0.92;
     }
   }
 
@@ -1952,24 +1851,27 @@
     translate: -50% 0;
     box-sizing: border-box;
     width: min(24rem, calc(100vw - 2rem));
-    padding: 1.25rem;
+    max-height: calc(100dvh - 5.5rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-5);
     pointer-events: auto;
   }
   .coach-panel h2 {
-    margin: 0 0 1rem;
+    margin: 0 0 var(--space-4);
   }
   .legend {
-    margin: 0 0 1rem;
+    margin: 0 0 var(--space-4);
     padding: 0;
     list-style: none;
     display: grid;
-    gap: 0.625rem;
-    font-size: 0.9375rem;
+    gap: var(--space-3);
+    font-size: var(--text-base);
   }
   .legend li {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: var(--space-3);
   }
   .legend b {
     font-weight: 600;
@@ -1985,29 +1887,28 @@
   }
   .dir.unsub {
     color: var(--unsub);
+    background: color-mix(in srgb, var(--unsub) 12%, var(--surface));
   }
   .dir.keep {
     color: var(--keep);
+    background: color-mix(in srgb, var(--keep) 12%, var(--surface));
   }
   .dir.skip {
     color: var(--skip);
+    background: color-mix(in srgb, var(--skip) 14%, var(--surface));
   }
   .dir.tap {
     color: var(--muted);
   }
   .coach-important {
-    font-size: 0.875rem;
-    line-height: 1.5;
+    font-size: var(--text-md);
+    line-height: var(--leading-normal);
   }
   .coach-keys {
     display: none;
-    margin-top: 0.5rem;
-    font-size: 0.8125rem;
+    margin-top: var(--space-2);
+    font-size: var(--text-sm);
     color: var(--muted);
-  }
-  .coach-ok {
-    width: 100%;
-    margin-top: 1.25rem;
   }
   /* Wide: over the side panel column. Narrow landscape with room: left of the card. */
   .coach-top.wide .coach-panel {
@@ -2016,10 +1917,35 @@
     right: 1.5rem;
     translate: none;
   }
-  /* No free space above or beside the card: below it (the card shrinks to make room). */
-  .coach-panel.below {
+  /*
+   * Narrow screens without room beside the card: a bottom sheet over the card's lower part
+   * (the card keeps its size; its header and numbers stay visible above the sheet).
+   */
+  .coach-panel.sheet {
     top: auto;
     bottom: max(1rem, env(safe-area-inset-bottom));
+    width: min(28rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 4rem);
+    animation: sheet-in 420ms var(--ease-out);
+  }
+  @media (max-width: 599px) {
+    .coach-panel.sheet {
+      bottom: 0;
+      width: 100%;
+      padding: var(--space-6) var(--space-5) max(1.25rem, env(safe-area-inset-bottom));
+      border-width: 1px 0 0;
+      border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    }
+  }
+  @keyframes sheet-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .coach-panel.sheet {
+      animation: fade-in var(--dur) ease-out;
+    }
   }
   .coach-panel.beside {
     top: 4.5rem;
@@ -2044,16 +1970,16 @@
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
-      gap: 0.25rem 1.25rem;
-      padding: 0.25rem 1rem 0.75rem;
-      font-size: 0.75rem;
+      gap: var(--space-1) var(--space-5);
+      padding: var(--space-1) var(--space-4) var(--space-3);
+      font-size: var(--text-xs);
       color: var(--muted);
     }
     .keys kbd {
       background: none;
       padding: 0;
       min-width: 0;
-      margin-right: 0.125rem;
+      margin-right: var(--space-half);
       color: var(--fg);
       opacity: 0.7;
     }
@@ -2061,17 +1987,17 @@
   kbd {
     display: inline-block;
     min-width: 1.5em;
-    padding: 0.0625rem 0.375rem;
-    border-radius: 6px;
+    padding: var(--space-half) var(--space-2);
+    border-radius: var(--radius-xs);
     background: var(--surface-2);
     font: inherit;
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     font-weight: 600;
     text-align: center;
     color: var(--fg);
   }
 
-  /* ---- modals: shortcut help, break nudge ---- */
+  /* ---- modal: shortcut help ---- */
   .modal {
     width: min(26rem, calc(100vw - 2rem));
     max-height: calc(100dvh - 2rem);
@@ -2082,20 +2008,17 @@
     background: var(--scrim);
   }
   .modal-inner {
-    padding: 1.5rem;
+    padding: var(--space-6);
   }
   .modal h2 {
-    margin: 0 0 1rem;
-  }
-  .modal p {
-    line-height: 1.5;
+    margin: 0 0 var(--space-4);
   }
   .modal-actions {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
-    gap: 0.5rem;
-    margin-top: 1.5rem;
+    gap: var(--space-2);
+    margin-top: var(--space-6);
   }
   .keymap {
     display: grid;
@@ -2105,7 +2028,7 @@
     display: grid;
     grid-template-columns: 10rem 1fr;
     align-items: center;
-    gap: 0.75rem;
+    gap: var(--space-3);
     min-height: 2.5rem;
   }
   .keymap div + div {
@@ -2113,7 +2036,7 @@
   }
   .keymap dd {
     margin: 0;
-    font-size: 0.9375rem;
+    font-size: var(--text-base);
   }
 
   @media (prefers-reduced-motion: reduce) {

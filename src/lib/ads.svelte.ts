@@ -23,8 +23,3 @@ class Ads {
 }
 
 export const ads = new Ads()
-
-/** Whether a deck-break ad belongs in the break nudge that opened after `decided` decisions. */
-export function breakAdDue(decided: number, every: number): boolean {
-  return every > 0 && decided >= every
-}

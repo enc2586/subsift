@@ -11,6 +11,8 @@
   import { errorText, l, locale, t } from '../lib/i18n.svelte'
   import type { ChannelReport } from '../lib/types'
   import Header from './Header.svelte'
+  import { Badge } from '$ui/primitives/badge'
+  import { Card } from '$ui/primitives/card'
 
   interface Props {
     /** Subscribed channels (for names and the subscribed flag). */
@@ -92,7 +94,7 @@
   {#if loading}
     <p class="muted">{t('insights.computing')}</p>
   {:else if error}
-    <p class="err">{t('insights.error', { error })}</p>
+    <p class="text-unsub">{t('insights.error', { error })}</p>
   {:else if !ins}
     <p class="muted">{t('insights.empty')}</p>
   {:else}
@@ -102,7 +104,11 @@
       )}
     </p>
 
-    <section class="tiles panel" aria-label={t('summary.subtitle')}>
+    <Card
+      role="region"
+      class="tiles grid grid-cols-2 gap-0 gap-x-8 px-5 py-0 max-[34rem]:grid-cols-1"
+      aria-label={t('summary.subtitle')}
+    >
       <div class="tile">
         <span class="label">{t('detail.totalWatches')}</span>
         <b class="num tnum">{t('unit.watches', { n: ins.watches })}</b>
@@ -181,11 +187,11 @@
           <span class="sub">{t('insights.coverage', { pct: pct(ins.durations.coverage) })}</span>
         </div>
       {/if}
-    </section>
+    </Card>
 
     <section class="section">
       <h2>{t('insight.formats')}</h2>
-      <div class="panel">
+      <Card class="block p-5">
         <FormatSplit
           rows={[
             {
@@ -196,12 +202,12 @@
             { label: t('hl.total'), ...ins.formats.all, total: ins.watches },
           ]}
         />
-      </div>
+      </Card>
     </section>
 
     <section class="section">
       <h2>{t('insights.when')}</h2>
-      <div class="panel">
+      <Card class="block p-5">
         {#if peak}
           <p class="muted lead">
             {t('insights.peak', { day: weekday(peakWeekday, 'long'), hour: hourLabel(peakHour) })}
@@ -233,12 +239,12 @@
           <span>{t('insights.more', { n: heatMax })}</span>
         </div>
         <p class="tip muted" aria-live="polite">{heatTip || t('insights.heatHint')}</p>
-      </div>
+      </Card>
     </section>
 
     <section class="section">
       <h2>{t('insights.monthly')}</h2>
-      <div class="panel">
+      <Card class="block p-5">
         <div class="bars" role="img" aria-label={t('insights.monthlyLabel')}>
           {#each ins.monthly as m (m.month)}
             <button
@@ -295,7 +301,7 @@
             </table>
           </div>
         </details>
-      </div>
+      </Card>
     </section>
 
     <section class="section">
@@ -303,11 +309,11 @@
 
       <ol class="list rank">
         {#each ins.topChannels365d as c (c.channelId)}
-          <li>
+          <li class:has-badge={!c.subscribed}>
             <a href={channelUrl(c.channelId)} target="_blank" rel="noopener noreferrer">
               {name(c)}
             </a>
-            {#if !c.subscribed}<span class="badge">{t('insights.notSubscribed')}</span>{/if}
+            {#if !c.subscribed}<Badge>{t('insights.notSubscribed')}</Badge>{/if}
             <span class="n tnum">{t('unit.watches', { n: c.watches })}</span>
             <span class="meter" style:--w={c.watches / topMax}></span>
           </li>
@@ -363,52 +369,43 @@
 
 <style>
   .period {
-    margin: -0.5rem 0 0;
-    font-size: 0.8125rem;
-  }
-  .err {
-    color: var(--unsub);
+    margin: calc(var(--space-2) * -1) 0 0;
+    font-size: var(--text-sm);
   }
   .lead {
-    margin: 0 0 1rem;
-    font-size: 0.875rem;
+    margin: 0 0 var(--space-4);
+    font-size: var(--text-md);
   }
 
   /* Headline numbers: one surface, label/value rows split by hairlines. */
-  .tiles {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 2rem;
-    padding: 0 1.25rem;
-  }
   .tile {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: baseline;
-    column-gap: 1rem;
-    padding: 0.875rem 0;
+    column-gap: var(--space-4);
+    padding: var(--space-4) 0;
     border-bottom: 1px solid var(--border);
   }
   .tile .label {
     grid-column: 1;
     grid-row: 1;
-    font-size: 0.875rem;
+    font-size: var(--text-md);
     color: var(--muted);
   }
   .tile .num {
     grid-column: 2;
     grid-row: 1;
-    font-size: 1.0625rem;
+    font-size: var(--text-lg);
     font-weight: 650;
-    letter-spacing: -0.01em;
+    letter-spacing: var(--tracking-snug);
     text-align: right;
     white-space: nowrap;
   }
   .tile .sub {
     grid-column: 1 / -1;
     grid-row: 2;
-    margin-top: 0.125rem;
-    font-size: 0.75rem;
+    margin-top: var(--space-half);
+    font-size: var(--text-xs);
     color: var(--muted);
   }
   .tile .sub:empty {
@@ -420,9 +417,6 @@
     border-bottom: 0;
   }
   @media (max-width: 34rem) {
-    .tiles {
-      grid-template-columns: minmax(0, 1fr);
-    }
     .tile:nth-last-child(2):nth-child(odd) {
       border-bottom: 1px solid var(--border);
     }
@@ -432,14 +426,14 @@
   .heat {
     display: grid;
     grid-template-columns: 1.25rem repeat(24, minmax(0, 1fr));
-    gap: 3px;
-    font-size: 0.6875rem;
+    gap: var(--space-1);
+    font-size: var(--text-2xs);
     color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
   .hx {
     text-align: left;
-    line-height: 1.6;
+    line-height: var(--leading-relaxed);
     overflow: visible;
     white-space: nowrap;
   }
@@ -451,7 +445,7 @@
     aspect-ratio: 1;
     min-height: 0;
     padding: 0;
-    border-radius: 4px;
+    border-radius: var(--radius-2xs);
     background: color-mix(in oklab, var(--accent) calc(var(--v) * 100%), var(--surface-2));
   }
   .cell:hover {
@@ -461,12 +455,12 @@
   .legend {
     display: flex;
     align-items: center;
-    gap: 3px;
-    margin-top: 0.75rem;
-    font-size: 0.6875rem;
+    gap: var(--space-1);
+    margin-top: var(--space-3);
+    font-size: var(--text-2xs);
   }
   .legend span {
-    margin: 0 0.25rem;
+    margin: 0 var(--space-1);
   }
   .legend span:first-child {
     margin-left: 0;
@@ -474,19 +468,19 @@
   .legend i {
     width: 0.75rem;
     height: 0.75rem;
-    border-radius: 3px;
+    border-radius: var(--radius-2xs);
     background: color-mix(in oklab, var(--accent) calc(var(--v) * 100%), var(--surface-2));
   }
   .tip {
-    margin: 0.75rem 0 0;
-    font-size: 0.8125rem;
+    margin: var(--space-3) 0 0;
+    font-size: var(--text-sm);
     min-height: 1.3em;
   }
 
   .bars {
     display: flex;
     align-items: flex-end;
-    gap: 2px;
+    gap: var(--space-half);
     height: 8rem;
     border-bottom: 1px solid var(--border);
   }
@@ -503,7 +497,7 @@
     width: min(100%, 10px);
     height: calc(var(--h) * 100%);
     min-height: 1px;
-    border-radius: 3px 3px 0 0;
+    border-radius: var(--radius-2xs) var(--radius-2xs) 0 0;
     background: var(--accent);
   }
   @media (hover: hover) {
@@ -514,12 +508,12 @@
   .axis {
     display: flex;
     justify-content: space-between;
-    font-size: 0.6875rem;
-    margin-top: 0.375rem;
+    font-size: var(--text-2xs);
+    margin-top: var(--space-2);
     font-variant-numeric: tabular-nums;
   }
   details {
-    margin-top: 0.5rem;
+    margin-top: var(--space-2);
     border-top: 1px solid var(--border);
   }
   summary {
@@ -527,8 +521,8 @@
     min-height: 48px;
     display: flex;
     align-items: center;
-    gap: 0.25rem;
-    font-size: 0.875rem;
+    gap: var(--space-1);
+    font-size: var(--text-md);
     font-weight: 550;
     list-style: none;
   }
@@ -548,18 +542,18 @@
   table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     font-variant-numeric: tabular-nums;
   }
   th,
   td {
     text-align: right;
-    padding: 0.5rem 0.375rem;
+    padding: var(--space-2) var(--space-2);
     border-bottom: 1px solid var(--border);
     white-space: nowrap;
   }
   th {
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     font-weight: 500;
     color: var(--muted);
   }
@@ -580,9 +574,9 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
-    column-gap: 0.75rem;
-    row-gap: 0.375rem;
-    padding: 0.75rem 1rem;
+    column-gap: var(--space-3);
+    row-gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
   }
   .rank a,
   .videos a {
@@ -590,23 +584,23 @@
     overflow-wrap: anywhere;
     color: var(--fg);
     text-decoration: none;
-    font-size: 0.9375rem;
+    font-size: var(--text-base);
   }
   .rank a:hover,
   .videos a:hover {
     text-decoration: underline;
   }
-  .rank li:not(:has(.badge)) .n {
+  .rank li:not(.has-badge) .n {
     grid-column: 3;
   }
   .n {
-    font-size: 0.875rem;
+    font-size: var(--text-md);
     color: var(--muted);
   }
   .meter {
     grid-column: 1 / -1;
     height: 3px;
-    border-radius: 3px;
+    border-radius: var(--radius-2xs);
     background: color-mix(in srgb, var(--accent) 65%, transparent);
     width: calc(var(--w) * 100%);
     min-width: 2px;
@@ -615,14 +609,14 @@
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 0.125rem;
-    padding: 0.75rem 1rem;
+    gap: var(--space-half);
+    padding: var(--space-3) var(--space-4);
   }
   .videos .muted {
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
   }
   .note {
-    font-size: 0.8125rem;
-    padding: 0 0.25rem;
+    font-size: var(--text-sm);
+    padding: 0 var(--space-1);
   }
 </style>

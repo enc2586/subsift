@@ -1,6 +1,6 @@
 # 디자인 원칙
 
-Subsift 화면을 만들거나 고칠 때 따르는 기준이다. 시각 언어는 shadcn/ui(중립 zinc 팔레트, 얇은 테두리, 절제된 그림자, 버튼 변형), 움직임과 글자는 Apple HIG(_Designing Fluid Interfaces_, _The Details of UI Typography_)를 따른다. 토큰과 공통 요소는 `src/app.css`에 있고, 컴포넌트는 그 밖의 색·반경·그림자를 새로 만들지 않는다.
+Subsift 화면을 만들거나 고칠 때 따르는 기준이다. 시각 언어는 shadcn/ui(중립 zinc 팔레트, 얇은 테두리, 절제된 그림자, 버튼 변형), 움직임과 글자는 Apple HIG(_Designing Fluid Interfaces_, _The Details of UI Typography_)를 따른다. 토큰과 공통 요소는 `src/app.css`에 있고, 같은 토큰을 Tailwind 테마로도 내보낸다. 컴포넌트는 그 밖의 색·반경·그림자를 새로 만들지 않는다.
 
 ## 토큰
 
@@ -15,36 +15,91 @@ Subsift 화면을 만들거나 고칠 때 따르는 기준이다. 시각 언어�
 | `--keep` `--unsub` `--skip`                              | 결정 색. 결정과 직접 관련된 곳(스와이프, 결정 버튼)에만 쓴다 |
 | `--keep-fg` `--unsub-fg` | 결정 색으로 채운 면 위의 아이콘·글자. 덱의 `유지`·`구독 취소` 버튼은 채운 원이다 |
 | `--material` `--scrim`                                   | 떠 있는 반투명 막(`.material`), 모달 뒤 어둡게               |
-| `--radius-sm`(8) `--radius`(12) `--radius-lg`(16)        | 입력, 카드·리스트, 모달·스와이프 카드                        |
-| `--shadow` `--shadow-lg`                                 | 카드(거의 없음), 떠 있는 것(모달, 스와이프 카드)             |
+| `--radius-xs`(6) `--radius-sm`(8) `--radius-md`(10) `--radius-lg`(12) `--radius-xl`(16) | 배지, 입력, 버튼, 카드·리스트, 모달·스와이프 카드. `--radius`는 `--radius-lg`와 같다 |
+| `--shadow-xs`(= `--shadow`) `--shadow-lg`                | 카드(거의 없음), 떠 있는 것(모달, 스와이프 카드)             |
 | `--shadow-side` | 넓은 화면의 분석 패널. 카드보다 위에 있어 넘긴 카드가 그 아래로 들어간다 |
 | `--ease-out` `--dur-fast` `--dur`                        | 제스처가 아닌 짧은 전환                                      |
+| `--ease-in-out` | 화면 안에서 움직이는 반복 그림(홈 bento). 진입·퇴장에는 `--ease-out` |
+| `--tile-sift` `--tile-insights` `--tile-compare` (+ `-ink`) | 홈 bento 타일의 옅은 바탕색과 그림 색. 홈 타일에만 쓴다 |
 
 색 토큰은 `light-dark(라이트, 다크)`로 정의한다. 기본은 기기 설정(`prefers-color-scheme`)을 따르고, 설정의 "테마"에서 라이트·다크를 고르면 `src/lib/theme.ts`가 `<html data-theme>`로 `color-scheme`을 고정한다(localStorage에 저장, 첫 렌더 전에 적용). 컴포넌트에서 `@media (prefers-color-scheme)`를 쓰지 말고 `light-dark()`를 쓴다.
 
 간격은 4px 단위(0.25rem)만 쓴다. 터치 대상은 48px 이상이다.
 
-## 공통 요소 (`src/app.css`)
+보이는 크기와 터치 대상은 따로 정한다. Material 3의 버튼은 40dp 높이에 48dp 터치 영역을 두고, Apple HIG는 보이는 크기와 상관없이 44pt 이상의 터치 영역을 요구한다. Fitts의 법칙에서 누르기 쉬움을 정하는 것은 손가락이 닿는 영역이지 그려진 상자가 아니다. 그래서 컨트롤은 8px 격자의 32·40·48px로 그리고, 터치 영역은 투명한 `::after`로 48px까지 넓힌다(`Button`). 기본은 40px다. 가로 여백은 높이의 약 0.4배, 같은 줄에 놓이는 버튼과 입력은 높이를 맞춘다. 영역끼리 겹치지 않도록 버튼 사이는 8px 이상 띄운다.
+
+## Tailwind와 프리미티브
+
+Tailwind v4와 shadcn-svelte를 쓴다. `src/app.css`의 `@theme`이 위 토큰을 유틸리티 이름에 연결하고, Tailwind 기본 팔레트·반경·그림자는 지웠다. 그래서 유틸리티로도 토큰만 쓸 수 있다(`bg-red-500`, `rounded-2xl`, `shadow-2xl`은 없다).
+
+| 유틸리티 | 토큰 |
+| --- | --- |
+| `bg-background` `text-foreground` | `--bg` `--fg` |
+| `bg-card` `bg-popover` `bg-surface` | `--surface` |
+| `bg-secondary` `bg-muted` `bg-accent` `bg-surface-2` | `--surface-2`. shadcn의 accent는 눌림·hover 면이다(색이 아니다) |
+| `text-muted-foreground` | `--muted` |
+| `border-border` `border-input` `border-border-strong` | `--border` `--border-strong` |
+| `bg-primary` `text-primary-foreground` | `--primary` `--primary-fg` |
+| `text-highlight` `ring-ring` | `--accent`(파랑: 링크, 포커스, 차트) |
+| `bg-destructive` `text-destructive-foreground` | `--unsub`, 흰 글자 |
+| `keep` `unsub` `skip` `short` `long` (+ `-foreground`) | 결정·형식 색 |
+| `bg-scrim` `bg-material` | `--scrim` `--material` |
+| `rounded-xs`…`rounded-xl`, `shadow-xs` `shadow-sm` `shadow-lg` `shadow-side`, `ease-out` | 반경, 그림자, 곡선 |
+
+- 화면은 `src/ui/primitives/`(shadcn-svelte: `Button`, `Badge`, `Card`, `Alert`, `Input`, `NativeSelect`)와 유틸리티로 만든다. 위젯 고유의 복잡한 모양이나 스프링으로 움직이는 것은 지금처럼 `<style>`에 토큰(`var(--surface)`)으로 써도 된다.
+- 클래스를 합칠 때는 `$lib/utils`의 `cn()`, 변형을 만들 때는 같은 곳의 `tv()`를 쓴다(우리 테마를 아는 tailwind-merge 설정).
+- 임의 값으로 새 색·반경·그림자를 만들지 않는다(`bg-[#…]`, `rounded-[20px]`). 토큰이 `light-dark()`라서 `dark:`는 거의 필요 없다. 필요하면 `dark:`는 설정의 테마(`data-theme`)를 따른다.
+- 프리미티브를 더할 때: `npx shadcn-svelte@1.8.2 add <이름>`으로 받은 뒤 이 문서에 맞춘다. `dark:`와 없는 색을 지우고, 터치 대상은 48px, `@lucide/svelte` 아이콘은 `Icon.svelte`로, `$lib/utils.js`의 `.js`는 뗀다. 클래스 순서는 Prettier(`prettier-plugin-tailwindcss`)가 정한다.
+- `<style>` 안의 클래스 이름은 Tailwind 유틸리티 이름과 겹치지 않게 짓는다(`ring`, `grow`, `hidden`, `container`, `truncate` 등). 겹치면 Tailwind 규칙까지 같이 붙는다.
+- 층(layer): 토큰과 요소 기본값은 `@layer base`라서 유틸리티가 이긴다. Tailwind preflight를 쓰고, 기존 화면에 필요한 브라우저 기본값(링크 밑줄, 체크박스 여백, placeholder 색 등)만 base에서 되살렸다. 그래서 `ul`·`ol`·`dl`의 여백과 글머리표는 없는 것이 기본이다. 아래 레이아웃 클래스는 층 밖에 있다.
+
+## 공통 요소
+
+프리미티브 (`src/ui/primitives/`, `import { Button } from '$ui/primitives/button'`):
+
+- `Button`: `variant` default(주 동작, 화면에 하나)·outline(기본 보조)·secondary·ghost·danger(빨간 글자)·destructive(빨간 면)·link, `size` default(40px)·sm(32px, 도구 막대나 표 같은 좁은 곳)·lg(48px)·icon(40×40). 모든 크기의 터치 영역은 48×48 이상이다, `block`(가로 꽉 채움), `href`면 `<a>`. 루트에 `data-variant`·`data-size`가 붙는다. 버튼처럼 보이기만 하는 요소(파일 입력을 여는 `<label>`, 그림 속 가짜 버튼)는 요소를 바꾸지 말고 `buttonVariants({ variant })`를 class에 쓴다.
+- `Badge`: `variant` default·keep·unsub·skip·short·long·outline. 한 곳에 하나만. `badgeVariants()`도 있다.
+- `Card` (+ `CardHeader` `CardTitle` `CardDescription` `CardContent` `CardFooter`): 얇은 테두리 카드. **카드 안에 카드를 넣지 않는다.** 안쪽 구획은 구분선이나 여백으로 나눈다.
+- `Alert` `variant` default·destructive: 경고 한 줄(아이콘 + 문장). 경고에만 쓴다. 예: 영상이 없거나 3개월 넘게 업로드가 없는 채널(상세 시트). 덱 카드에서는 같은 경고를 카드 양쪽 모서리까지 이어지는 얇은 밴드(`.dormant`, 프리미티브 아님)로 보여 준다.
+- `Input`(기본 `w-full`, 너비는 class로), `NativeSelect`(기기 기본 선택기). 둘 다 높이는 버튼과 같은 40px다. `<input>`에는 `::after`를 붙일 수 없지만 가로로 넓어서 누르기 쉽다. 체크박스·파일 입력은 기본 요소를 쓴다.
+
+`<style>`의 범위 지정(scoped) 규칙은 자식 컴포넌트의 요소에 닿지 않는다. 프리미티브의 모양을 바꿀 때는 `class`에 유틸리티를 주거나, 감싸는 요소를 둔다.
+
+레이아웃 클래스 (`src/app.css`, shadcn에 대응하는 것이 없는 것):
 
 - `.screen` 페이지 틀, `.section` + `.section-title` 묶음과 작은 제목
-- `.panel` 카드. **카드 안에 카드를 넣지 않는다.** 안쪽 구획은 구분선이나 여백으로 나눈다.
 - `.list` 인셋 그룹 리스트(iOS 설정). 행은 `li`, 행 전체가 버튼·링크면 `.row-action`, 끝의 꺾쇠는 `.chevron`.
-- `.btn` 기본(outline), `.btn-primary`, `.btn-secondary`, `.btn-ghost`, `.btn-danger`(빨간 글자), `.btn-destructive`(빨간 면), `.btn-block`, `.btn-icon`
-- `.badge` + `.badge-keep` / `.badge-unsub` / `.badge-skip` / `.badge-short` / `.badge-long`
-- `.alert` + `.alert-destructive` 경고 한 줄(아이콘 + 문장). 경고에만 쓴다. 예: 영상이 없거나 3개월 넘게 업로드가 없는 채널(카드, 상세 시트)
+  설정 화면의 행은 앞에 중립색 아이콘 타일(32px, `--surface-2` 면, `--fg` 아이콘)을 두고, 부연은 행 안의 둘째 줄(작은 `--muted` 글자)로 쓴다. 타일이 있는 행끼리는 구분선이 타일 뒤에서 시작한다. 타일에 색을 칠하지 않는다.
 - `.modal-scrim` + `.modal-surface` 모달
 - `.material` 반투명 막
-- `.muted` `.small` `.tnum`(고정폭 숫자) `.sr-only`
+- `.muted` `.small` `.tnum`(고정폭 숫자), `sr-only`(Tailwind 유틸리티)
+- `ThemePicker.svelte`: 테마 선택(자동·라이트·다크). 미리보기마다 `color-scheme`을 고정해 같은 토큰으로 그 모드의 작은 화면을 그린다.
+- `ThresholdField.svelte`: 설정의 기준값 행(제목·조건·값·슬라이더). 값은 40px 테두리 상자이고, 누르면 숫자 입력으로 바뀐다.
+- `plan/Segmented.svelte`: 세그먼트 컨트롤(radiogroup). 선택 표시가 스프링으로 미끄러진다. 결정 선택이면 `tone`으로 선택된 글자만 결정 색
+- `lib/spring-value.svelte.ts`: 선택에 따라 바뀌는 값(막대 비율, 카운터, 세그먼트 위치)을 스프링으로 잇는 반응형 숫자
 - `Header.svelte`: `title`, `subtitle`, `back`(있으면 왼쪽 위 뒤로 버튼), `backLabel`
+
+## 홈 bento
+
+파일을 불러온 사용자의 홈(`Summary.svelte`)만 크기가 다른 타일 격자(bento)로 만든다. 다른 화면에는 쓰지 않는다. 기능 배치는 [PATTERNS.md](PATTERNS.md).
+
+- 타일 하나가 기능 하나로 들어가는 입구이고, 타일 전체가 버튼이다. 타일 안에 따로 `Button`을 두지 않는다(카드처럼 보이게 된다). "구독 정리"는 제목(`h2`)을 지키려고 `<section>`으로 두고, 맨 아래 "시작하기 ›" 줄을 버튼으로 만든 뒤 `::after`로 누르는 영역을 타일 전체로 넓힌다(`.tile-action`). 다른 타일은 `<button>` 그 자체다.
+- 크기로 중요도를 나타낸다. 주 기능은 크게(휴대폰 가로 전체, 넓은 화면 2×2), 나머지는 1칸이나 가로 2칸. 같은 크기 타일을 줄지어 놓지 않는다.
+- 기능마다 바탕색이 있다: 구독 정리는 붉은 기, 내 시청 통계는 파란 기, 다른 사람과 비교는 보라 기(`--tile-*`). 아주 옅은 단색만 쓰고 그라데이션은 쓰지 않는다. 테두리는 그림 색(`--tile-*-ink`)을 조금 섞은 hairline, 그림자는 `--shadow-xs`. 누를 수 있는 타일(`.tappable`)은 바탕을 더 진하게 하고, 준비 중인 타일은 옅게 둔다. 누르는 순간 그림 색을 14% 섞은 바탕과 `scale(0.98)`로 바로 바뀌고, 놓으면 160ms `--ease-out`으로 돌아온다. 마우스가 올라가면(hover 가능한 기기만) 7% 섞는다. 새 기능 타일은 `app.css`에 `--tile-<이름>`과 `--tile-<이름>-ink`를 라이트·다크로 더한다.
+- 타일 안: 제목(굵게) + 짧은 설명 한 줄 + 그 기능이 하는 일을 보여 주는 작은 그림 하나. 그림은 장식이라 `aria-hidden`이고 실제 데이터가 아니다(홈에서 시청 기록 전체를 읽지 않으려고). 숫자 타일(라벨·값·부연)은 만들지 않는다(하지 않는 것 3).
+- 그림은 천천히 반복해서 움직인다(설명 목적). CSS keyframes로 `transform`·`opacity`만 움직이고, 한 주기 대부분은 멈춰 있다. 구독 정리는 작은 카드 네 장이 번갈아 오른쪽(유지)·왼쪽(구독 취소)으로 넘어가고(9.6초 주기), 내 시청 통계는 히트맵에 빛이 왼쪽에서 오른쪽으로 지나가고(5초), 비교는 내 막대만 높이가 바뀌고 평균 막대는 그대로다(6초). 화면 밖이거나 탭이 숨으면 멈추고(`pauseWhenHidden`), 움직임 줄이기면 정지 그림이다.
+- 구독 정리 타일은 분류별 개수를 보여 주지 않는다(분류는 정리 방식 화면 `#plan`에서 본다). 그 자리에 카드 그림을 크게 둔다. 시작했으면 그림 아래에 "n / 전체 완료"와 진행 막대를 두고, 버튼 줄은 "이어하기 ›"가 된다. "결과 보기"는 타일 아래 리스트의 행이다(시작한 뒤에만).
+- 아직 없는 기능은 `준비 중` 배지를 단 누를 수 없는 타일로 둔다.
+- 홈에서 부수적인 이동(불러오기, 설정, 개인정보)은 타일 아래 `.list`에 둔다.
 
 ## 하지 않는 것 (AI가 만든 티가 나는 요소)
 
-1. 왼쪽 변에만 색을 칠한 박스, 경고가 아닌 내용을 색 배경 박스에 담기
+1. 왼쪽 변에만 색을 칠한 박스, 경고가 아닌 내용을 색 배경 박스에 담기(홈 bento 타일의 옅은 바탕은 예외)
 2. 이모지를 아이콘으로 쓰기(🔒 등). 아이콘은 선 굵기가 같은 인라인 SVG(1.75~2px, `currentColor`)로 통일한다. ✓ ✕ 같은 글자 기호도 아이콘 자리에는 쓰지 않는다.
-3. 모든 것을 그림자 진 둥근 카드에 담기, 카드 안의 카드, 라벨·값·부연 세 줄짜리 타일을 격자로 늘어놓기
-4. 알약 모양(999px) 버튼, 같은 무게의 버튼을 세로로 여러 개 쌓기. 주 동작은 하나만 `.btn-primary`, 나머지는 리스트 행이나 보조 버튼으로.
+3. 모든 것을 그림자 진 둥근 카드에 담기, 카드 안의 카드, 라벨·값·부연 세 줄짜리 타일을 격자로 늘어놓기(홈 bento는 기능 입구라 예외, 위 "홈 bento")
+4. 알약 모양(999px) 버튼, 같은 무게의 버튼을 세로로 여러 개 쌓기. 주 동작은 하나만 `Button`(default), 나머지는 리스트 행이나 보조 버튼으로.
 5. 배지·칩을 두세 개씩 붙이기. 한 곳에 하나.
-6. 그라데이션, 빛나는 효과, 색 그림자. 예외는 하나: 고정 높이 카드에서 내용이 넘칠 때 아래 모서리를 면 색으로 흐리는 것(`Card.svelte`)
+6. 그라데이션, 빛나는 효과, 색 그림자. 예외는 하나: 고정 높이 카드에서 내용이 넘칠 때 아래 모서리를 면 색으로 흐리는 것(`Card.svelte`), 흐르는 아바타 띠의 양 끝을 마스크로 흐리는 것(`AvatarRail.svelte`)
 7. 굳이 없어도 되는 설명 문장, "자세히 보기 · " 같은 머리말, 같은 안내 반복
 8. 채도 높은 무지개 아바타. 글자 아바타는 채도를 낮춘다.
 9. 숫자마다 의미 색 칠하기. 색은 행동과 직접 이어질 때만. 예외: 덱 카드의 통계 칸은 유지 근거면 초록, 구독 취소 근거면 빨강으로 값을 칠하고 라벨 옆에 +/− 기호를 함께 둔다(색에만 기대지 않기). 중립인 칸은 칠하지 않는다.

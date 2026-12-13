@@ -1,6 +1,7 @@
 /** Haptics while dragging a card: a tick at the commit line, and another when it is crossed back. */
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { startAll } from './plan'
 
 const KO_ZIP = new URL('../tests/fixtures/takeout-ko.zip', import.meta.url).pathname
 
@@ -16,7 +17,7 @@ async function startDeck(page: Page) {
     timeout: 30_000,
   })
   await page.getByRole('button', { name: '다음' }).click()
-  await page.getByRole('button', { name: '시작하기' }).click()
+  await startAll(page)
   await expect(page.locator('[data-top]')).toBeVisible()
 }
 

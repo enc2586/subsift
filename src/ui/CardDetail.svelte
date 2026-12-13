@@ -1,6 +1,10 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
+  import { Alert } from '$ui/primitives/alert'
+  import { Badge } from '$ui/primitives/badge'
+  import { Button } from '$ui/primitives/button'
   import { onMount } from 'svelte'
+  import { SvelteSet } from 'svelte/reactivity'
   import type { UploadedVideo } from '../lib/analysis'
   import { dormancyAlert } from '../lib/assess'
   import type { Assessment } from '../lib/assess'
@@ -22,11 +26,26 @@
     /** Untrusted: rendered as text only. */
     description?: string
     uploads?: UploadedVideo[]
+    /** Thumbnails of watched videos come from i.ytimg.com: only once channel lookups are on. */
+    remoteImages?: boolean
     onclose: () => void
   }
 
-  let { report, now, assessment, thumbnailUrl, handle, description, uploads, onclose }: Props =
-    $props()
+  let {
+    report,
+    now,
+    assessment,
+    thumbnailUrl,
+    handle,
+    description,
+    uploads,
+    remoteImages = false,
+    onclose,
+  }: Props = $props()
+  const PAGE = 3
+  let watchedShown = $state(PAGE)
+  const failedThumbs = new SvelteSet<string>()
+  const ytThumb = (id: string) => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/mqdefault.jpg`
   const today = Date.now()
   const uploadMeta = (v: UploadedVideo) =>
     v.viewCount === undefined
@@ -43,6 +62,23 @@
   const dormant = $derived(dormancyAlert(a, l(), !!report.gone))
   const hue = $derived(hueOf(report.channelId))
   let imgFailed = $state(false)
+  let descOpen = $state(false)
+  let descEl: HTMLSpanElement | undefined = $state()
+  /** Whether the one-line preview cuts something off (long line or extra lines). */
+  let descCut = $state(false)
+  $effect(() => {
+    void description
+    const el = descEl
+    if (!el) return
+    const measure = () => {
+      if (!descOpen) descCut = el.scrollHeight > el.clientHeight + 1
+    }
+    measure()
+    if (typeof ResizeObserver !== 'function') return
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  })
   const showImg = $derived(!!thumbnailUrl && !imgFailed)
   const titleId = `detail-title-${Math.random().toString(36).slice(2, 8)}`
 
@@ -278,32 +314,47 @@
       <h2 id={titleId} bind:this={titleEl} tabindex="-1">{report.title}</h2>
       <p class="label">{handle ? `${handle} · ` : ''}{t(SUGGESTION_KEY[report.suggestion])}</p>
     </div>
-    <button
-      class="btn btn-ghost btn-icon close"
+    <Button
+      variant="ghost"
+      size="icon"
+      class="close rounded-full text-muted-foreground"
       type="button"
       aria-label={t('common.close')}
       onclick={close}
     >
       <Icon name="x" />
-    </button>
+    </Button>
   </header>
 
   <div class="inner">
     {#if dormant}
-      <p class="alert alert-destructive dormant">
+      <Alert variant="destructive" role={undefined} class="mb-5">
         <Icon name="alert" size={16} />
         <span>{dormant}</span>
-      </p>
+      </Alert>
     {/if}
 
     {#if description}
-      <p class="desc">{description}</p>
+      {#if descCut || descOpen}
+        <button
+          type="button"
+          class="desc"
+          class:open={descOpen}
+          aria-expanded={descOpen}
+          onclick={() => (descOpen = !descOpen)}
+        >
+          <span class="desc-text" bind:this={descEl}>{description}</span>
+          <span class="desc-more">{descOpen ? t('card.descLess') : t('card.descMore')}</span>
+        </button>
+      {:else}
+        <p class="desc"><span class="desc-text" bind:this={descEl}>{description}</span></p>
+      {/if}
     {/if}
 
     {#if uploads && uploads.length > 0}
       <h3>{t('card.uploads')}</h3>
       <ul class="uploads">
-        {#each uploads.slice(0, 6) as v (v.id)}
+        {#each uploads.slice(0, 3) as v (v.id)}
           <li>
             <a
               href="https://www.youtube.com/watch?v={encodeURIComponent(v.id)}"
@@ -334,30 +385,58 @@
     {#if s.recentVideos.length === 0}
       <p class="empty">{t('detail.noneWatched')}</p>
     {:else}
-      <ol class="videos">
-        {#each s.recentVideos.slice(0, 5) as v, i (i)}
+      <ul class="uploads">
+        {#each s.recentVideos.slice(0, watchedShown) as v, i (i)}
+          {@const thumb = remoteImages && v.videoId && !failedThumbs.has(v.videoId)}
           <li>
-            {#if v.videoId}
-              <a
-                href="https://www.youtube.com/watch?v={encodeURIComponent(v.videoId)}"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {v.title || t('common.untitled')}
-              </a>
-            {:else}
-              <span>{v.title || t('common.untitled')}</span>
-            {/if}
-            {#if v.short}
-              <span class="badge short">{t('common.shorts')}</span>
-            {/if}
-            <time datetime={new Date(v.watchedAt).toISOString()}>{ymd(v.watchedAt)}</time>
+            <svelte:element
+              this={v.videoId ? 'a' : 'div'}
+              class="row"
+              href={v.videoId
+                ? `https://www.youtube.com/watch?v=${encodeURIComponent(v.videoId)}`
+                : undefined}
+              target={v.videoId ? '_blank' : undefined}
+              rel={v.videoId ? 'noopener noreferrer' : undefined}
+            >
+              {#if thumb && v.videoId}
+                {@const id = v.videoId}
+                <span class="thumb">
+                  <img
+                    src={ytThumb(id)}
+                    alt=""
+                    loading="lazy"
+                    referrerpolicy="no-referrer"
+                    onerror={() => failedThumbs.add(id)}
+                  />
+                </span>
+              {/if}
+              <span class="vtext">
+                <span class="vtitle">{v.title || t('common.untitled')}</span>
+                <span class="vmeta">
+                  {#if v.short}<Badge>{t('common.shorts')}</Badge>{/if}
+                  <time datetime={new Date(v.watchedAt).toISOString()}>{ymd(v.watchedAt)}</time>
+                </span>
+              </span>
+            </svelte:element>
           </li>
         {/each}
-      </ol>
+      </ul>
+      {#if watchedShown < s.recentVideos.length}
+        <Button
+          variant="outline"
+          block
+          class="mt-3"
+          type="button"
+          onclick={() => (watchedShown += PAGE)}
+        >
+          {t('card.descMore')}
+        </Button>
+      {/if}
     {/if}
 
-    <ChannelInsight {report} {now} {assessment} />
+    <div class="insight-wrap">
+      <ChannelInsight {report} {now} {assessment} />
+    </div>
 
     <h3>{t('detail.facts')}</h3>
     <dl class="facts">
@@ -405,11 +484,18 @@
       {/if}
     </dl>
 
-    <a class="btn btn-block open" href={report.url} target="_blank" rel="noopener noreferrer">
+    <Button
+      variant="outline"
+      block
+      class="open mt-8 text-foreground"
+      href={report.url}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
       {t('detail.openChannel')}
       <Icon name="external" size={16} />
       <span class="sr-only">{t('common.newTab')}</span>
-    </a>
+    </Button>
   </div>
 </dialog>
 
@@ -441,7 +527,7 @@
     background: var(--surface);
     border: 1px solid var(--border);
     border-bottom: 0;
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
     box-shadow: var(--shadow-lg);
     will-change: transform;
   }
@@ -463,11 +549,11 @@
     position: relative;
     display: flex;
     align-items: flex-start;
-    gap: 0.75rem;
-    padding: 1.25rem 0.75rem 0.5rem 1.5rem;
+    gap: var(--space-3);
+    padding: var(--space-5) var(--space-3) var(--space-2) var(--space-6);
   }
   .sheet .head {
-    padding-top: 1.5rem;
+    padding-top: var(--space-6);
   }
   .head.grab {
     touch-action: none;
@@ -483,7 +569,7 @@
     translate: -50% 0;
     width: 2.25rem;
     height: 0.3125rem;
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     background: var(--border-strong);
   }
   .avatar {
@@ -496,9 +582,9 @@
     overflow: hidden;
     background: light-dark(hsl(var(--hue) 22% 56%), hsl(var(--hue) 16% 34%));
     color: light-dark(#fff, hsl(var(--hue) 20% 92%));
-    font-size: 1.25rem;
+    font-size: var(--text-xl);
     font-weight: 600;
-    line-height: 1;
+    line-height: var(--leading-none);
   }
   .avatar img {
     width: 100%;
@@ -512,19 +598,14 @@
     align-self: center;
   }
   h2 {
-    font-size: 1.375rem;
-    line-height: 1.2;
-    letter-spacing: -0.02em;
+    font-size: var(--text-xl);
+    line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-tight);
     font-weight: 700;
     overflow-wrap: anywhere;
   }
   h2:focus {
     outline: none;
-  }
-  .close {
-    flex: none;
-    color: var(--muted);
-    border-radius: 50%;
   }
 
   .inner {
@@ -532,55 +613,97 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
-    padding: 1rem 1.5rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
-  }
-  .dormant {
-    margin: 0 0 1.25rem;
+    padding: var(--space-4) var(--space-6) calc(1.5rem + env(safe-area-inset-bottom, 0px));
   }
   .label {
-    margin: 0.125rem 0 0;
+    margin: var(--space-half) 0 0;
     color: var(--muted);
-    font-size: 0.875rem;
+    font-size: var(--text-md);
   }
 
   .desc {
-    margin: 0 0 1.25rem;
-    font-size: 0.875rem;
-    line-height: 1.5;
+    position: relative;
+    display: block;
+    width: 100%;
+    margin: 0 0 var(--space-5);
+    text-align: start;
+    font: inherit;
+    font-size: var(--text-md);
+    line-height: var(--leading-normal);
     color: var(--muted);
+  }
+  button.desc {
+    min-height: 3rem;
+    margin-bottom: var(--space-2);
+    padding: var(--space-3) 0;
+  }
+  .desc-text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+    overflow: hidden;
     white-space: pre-line;
     overflow-wrap: anywhere;
-    max-height: 9em;
-    overflow-y: auto;
+  }
+  .open .desc-text {
+    display: block;
+    -webkit-line-clamp: unset;
+    line-clamp: unset;
+    overflow: visible;
+  }
+  /* Collapsed: "…더보기" sits at the end of the line, fading over the clipped text. */
+  .desc-more {
+    position: absolute;
+    right: 0;
+    bottom: 0.75rem;
+    padding-left: var(--space-12);
+    background: linear-gradient(to right, transparent, var(--surface) 2rem);
+    color: var(--fg);
+    font-weight: 600;
+  }
+  .desc-more::before {
+    content: '… ';
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .open .desc-more {
+    position: static;
+    display: block;
+    padding: var(--space-1) 0 0;
+    background: none;
+  }
+  .open .desc-more::before {
+    content: none;
   }
 
   h3 {
-    margin: 1.75rem 0 0.5rem;
+    margin: var(--space-8) 0 var(--space-2);
   }
 
   /* Facts: hairline rows, label left, value right (two columns when there is room). */
   .facts {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-    column-gap: 2rem;
+    column-gap: var(--space-8);
     margin: 0;
   }
   .facts > div {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    gap: 1rem;
+    gap: var(--space-4);
     min-height: 2.75rem;
-    padding: 0.625rem 0;
+    padding: var(--space-3) 0;
     border-bottom: 1px solid var(--border);
   }
   dt {
-    font-size: 0.875rem;
+    font-size: var(--text-md);
     color: var(--muted);
   }
   dd {
     margin: 0;
-    font-size: 0.9375rem;
+    font-size: var(--text-base);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     text-align: right;
@@ -591,11 +714,12 @@
     padding: 0;
     list-style: none;
     display: grid;
-    gap: 0.75rem;
+    gap: var(--space-3);
   }
-  .uploads a {
+  .uploads a,
+  .uploads .row {
     display: flex;
-    gap: 0.75rem;
+    gap: var(--space-3);
     min-height: 48px;
     color: inherit;
     text-decoration: none;
@@ -620,24 +744,24 @@
     position: absolute;
     right: 0.25rem;
     bottom: 0.25rem;
-    padding: 0 0.3rem;
-    border-radius: 4px;
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-2xs);
     background: rgb(0 0 0 / 0.78);
     color: #fff;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     font-weight: 600;
-    line-height: 1.4;
+    line-height: var(--leading-snug);
   }
   .vtext {
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: var(--space-1);
   }
   .vtitle {
     font-weight: 600;
-    font-size: 0.9375rem;
-    line-height: 1.3;
+    font-size: var(--text-base);
+    line-height: var(--leading-snug);
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -646,56 +770,18 @@
     overflow-wrap: anywhere;
   }
   .vmeta {
-    font-size: 0.8125rem;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
     color: var(--muted);
   }
 
   .empty {
     color: var(--muted);
-    font-size: 0.9375rem;
+    font-size: var(--text-base);
   }
-  .videos {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .videos li {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 0.75rem;
-    padding: 0.625rem 0;
-    border-bottom: 1px solid var(--border);
-    font-size: 0.9375rem;
-  }
-  .videos a,
-  .videos span {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  .videos a {
-    color: var(--fg);
-    text-decoration: none;
-  }
-  @media (hover: hover) {
-    .videos a:hover {
-      text-decoration: underline;
-    }
-  }
-  .videos .short {
-    flex: none;
-    margin-right: auto;
-  }
-  .videos time {
-    flex: none;
-    font-size: 0.8125rem;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .open {
-    margin-top: 1.75rem;
-    text-decoration: none;
-    color: var(--fg);
+  .insight-wrap {
+    margin-top: var(--space-8);
   }
 </style>

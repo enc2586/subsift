@@ -55,7 +55,7 @@ export interface StatsOptions {
 }
 
 const MONTHS = 24
-const RECENT = 5
+const RECENT = 9
 /** Longest whole-history series kept per channel (10 years). */
 export const HISTORY_MONTHS_MAX = 120
 

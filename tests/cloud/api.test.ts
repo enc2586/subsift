@@ -32,7 +32,6 @@ describe('config and health', () => {
         client: '',
         frameOrigin: '',
         slots: {},
-        breakEvery: 0,
       },
     })
     expect(res.headers.get('cache-control')).toBe('no-store')

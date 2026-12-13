@@ -68,7 +68,7 @@ export interface VideosResponse {
 }
 
 /** Where an ad may appear. Never next to the decision buttons or inside the swipe area. */
-export type AdPlacement = 'summary' | 'result' | 'insights' | 'deck-break'
+export type AdPlacement = 'summary' | 'result' | 'insights'
 
 export interface AdSlotConfig {
   /** Provider unit ID (AdSense data-ad-slot, AdFit data-ad-unit). */
@@ -88,8 +88,6 @@ export interface AdsConfig {
    */
   frameOrigin: string
   slots: Partial<Record<AdPlacement, AdSlotConfig>>
-  /** Show the deck-break ad every n decisions (0 = never). */
-  breakEvery: number
 }
 
 export const ADS_OFF: AdsConfig = {
@@ -98,7 +96,6 @@ export const ADS_OFF: AdsConfig = {
   client: '',
   frameOrigin: '',
   slots: {},
-  breakEvery: 0,
 }
 
 /** GET api/v1/config */

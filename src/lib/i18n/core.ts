@@ -213,7 +213,7 @@ export function createI18n(locale: Locale, catalog: Catalog): I18n {
       }).format(monthDate(key))
     },
     monthShort(key) {
-      if (locale === 'ko') return `${String(Math.floor(key / 12)).slice(2)}.${(key % 12) + 1}`
+      if (locale === 'ko') return `${String(Math.floor(key / 12)).slice(2)}.${(key % 12) + 1}.`
       return dateFmt({ year: '2-digit', month: 'short', timeZone: 'UTC' }).format(monthDate(key))
     },
     date(ms, opts = { year: 'numeric', month: 'short', day: 'numeric' }) {

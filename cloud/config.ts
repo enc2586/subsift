@@ -51,7 +51,7 @@ export interface ServerEnvConfig {
 
 type Env = Record<string, string | undefined>
 
-const PLACEMENTS: AdPlacement[] = ['summary', 'result', 'insights', 'deck-break']
+const PLACEMENTS: AdPlacement[] = ['summary', 'result', 'insights']
 /** Same shape build/csp.ts accepts for frame-src. */
 const HTTPS_ORIGIN_RE = /^https:\/\/[a-z0-9.-]+(:\d+)?$/i
 const ADSENSE_CLIENT_RE = /^ca-pub-\d{10,20}$/
@@ -133,14 +133,12 @@ function parseAds(env: Env, publicOrigin: string, warnings: string[]): AdsConfig
   }
   const slots = parseSlots(env.ADS_SLOTS, provider)
   if (typeof slots === 'string') return off(slots)
-  const every = integer(env, 'ADS_BREAK_EVERY', 50, warnings)
   return {
     enabled: true,
     provider,
     client,
     frameOrigin,
     slots,
-    breakEvery: slots['deck-break'] ? every : 0,
   }
 }
 

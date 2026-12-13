@@ -20,18 +20,18 @@
     bottom: max(1rem, env(safe-area-inset-bottom));
     display: flex;
     justify-content: center;
-    padding: 0 1rem;
+    padding: 0 var(--space-4);
     pointer-events: none;
     z-index: 50;
   }
   .toast {
     margin: 0;
     max-width: 32rem;
-    padding: 0.75rem 1rem;
-    border-radius: var(--radius);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-lg);
     background: var(--primary);
     color: var(--primary-fg);
-    font-size: 0.9375rem;
+    font-size: var(--text-base);
     font-weight: 550;
     box-shadow: var(--shadow-lg);
     animation: toast-in var(--dur) var(--ease-out);

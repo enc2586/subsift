@@ -9,9 +9,8 @@
   import type { Sample, SpringState } from '../../lib/spring'
   import { isDrag } from '../../lib/swipe'
   import {
-    GUIDE_STEPS,
-    LAST_STEP,
     TAKEOUT_URL,
+    deviceGuideSteps,
     deviceHomeScreenTip,
     loadProgress,
     saveProgress,
@@ -20,6 +19,7 @@
   } from '../../lib/onboarding'
   import type { GuideStep } from '../../lib/onboarding'
   import Icon from '../Icon.svelte'
+  import { Button } from '$ui/primitives/button'
   import GuideArt from './GuideArt.svelte'
   import { reducedMotion } from './motion.svelte'
   import { boldParts, l, t } from '../../lib/i18n.svelte'
@@ -35,8 +35,12 @@
     email: 'guide.emailTitle',
   }
 
+  /** Without the JSON step when the browser's language is one whose HTML dates we read. */
+  const steps = deviceGuideSteps()
+  const lastStep = steps.length - 1
+
   let progress = loadProgress()
-  let index = $state(progress.step)
+  let index = $state(Math.min(progress.step, lastStep))
   let width = $state(0)
   /** Track offset in px; at rest it is -index * width. */
   let pos = $state(0)
@@ -49,7 +53,7 @@
   let lastT = 0
 
   function remember(i: number) {
-    progress = visitStep(progress, i, Date.now())
+    progress = visitStep(progress, i, Date.now(), steps)
     saveProgress(progress)
   }
 
@@ -69,7 +73,7 @@
 
   /** Settles on page `i`, starting from where the track is now with the given velocity (px/s). */
   function goTo(i: number, velocity = 0) {
-    const next = Math.max(0, Math.min(LAST_STEP, i))
+    const next = Math.max(0, Math.min(lastStep, i))
     const changed = next !== index
     index = next
     remember(next)
@@ -128,7 +132,7 @@
     if (!horizontal) return
     samples.push({ x: e.clientX, y: e.clientY, t: e.timeStamp })
     if (samples.length > 12) samples.shift()
-    const min = -LAST_STEP * width
+    const min = -lastStep * width
     let p = startPos + dx
     if (p > 0) p = rubberband(p, width)
     else if (p < min) p = min - rubberband(min - p, width)
@@ -162,7 +166,7 @@
   }
 
   const settle = (from: number, dx: number, vx: number) =>
-    settlePage(from, dx, vx, width, GUIDE_STEPS.length)
+    settlePage(from, dx, vx, width, steps.length)
 
   /** A drag that ends over a link or button must not also press it. */
   function onclickcapture(e: MouseEvent) {
@@ -204,7 +208,23 @@
     }
   })
 
-  const last = $derived(index === LAST_STEP)
+  const last = $derived(index === lastStep)
+
+  type RichPart = { text: string; bold: boolean; chip?: 'list' | 'file' }
+  /**
+   * Body text → parts to render as elements, never as HTML: `**bold**`, and `[[list:label]]` /
+   * `[[file:label]]` for a label shown as the chip Takeout draws it in.
+   */
+  function richParts(text: string): RichPart[] {
+    const bits = text.split(/\[\[(list|file):(.+?)\]\]/)
+    const parts: RichPart[] = []
+    for (let i = 0; i < bits.length; i += 3) {
+      parts.push(...boldParts(bits[i]))
+      const label = bits[i + 2]
+      if (label) parts.push({ text: label, bold: false, chip: bits[i + 1] as 'list' | 'file' })
+    }
+    return parts
+  }
 </script>
 
 <main class="guide">
@@ -221,11 +241,11 @@
     role="progressbar"
     aria-label={t('guide.progress')}
     aria-valuemin={1}
-    aria-valuemax={GUIDE_STEPS.length}
+    aria-valuemax={steps.length}
     aria-valuenow={index + 1}
-    aria-valuetext={t('guide.progressText', { total: GUIDE_STEPS.length, n: index + 1 })}
+    aria-valuetext={t('guide.progressText', { total: steps.length, n: index + 1 })}
   >
-    {#each GUIDE_STEPS as s, i (s)}
+    {#each steps as s, i (s)}
       <span class:done={i <= index}></span>
     {/each}
   </div>
@@ -245,7 +265,7 @@
     {onclickcapture}
   >
     <div class="track" style:transform="translate3d({pos}px, 0, 0)">
-      {#each GUIDE_STEPS as s, i (s)}
+      {#each steps as s, i (s)}
         {@const current = i === index}
         <section
           class="page"
@@ -259,20 +279,20 @@
               <div class="text">
                 <p class="eyebrow">
                   <span>{t('guide.step', { n: i + 1 })}</span>
-                  {#if s === 'format'}<span class="muted optional">{t('guide.optional')}</span>{/if}
                 </p>
                 <h1>{t(TITLES[s])}</h1>
                 {#if s === 'open'}
                   <p>{t('guide.openBody')}</p>
-                  <a
-                    class="btn btn-primary btn-block"
+                  <Button
+                    block
+                    class="mt-1"
                     href={TAKEOUT_URL}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
                     {t('guide.openButton')}
                     <Icon name="external" size={18} />
-                  </a>
+                  </Button>
                   <p class="muted small">{t('guide.openNote')}</p>
                 {:else if s === 'choose'}
                   <p>{@render rich('guide.chooseBody')}</p>
@@ -297,35 +317,38 @@
   </div>
 
   <nav class="nav material" aria-label={t('guide.nav')}>
-    <button
-      class="btn btn-icon"
+    <Button
+      variant="outline"
+      size="icon"
       type="button"
       aria-label={t('guide.prev')}
       disabled={index === 0}
       onclick={() => goTo(index - 1)}
     >
       <Icon name="arrow-left" />
-    </button>
+    </Button>
     {#if last}
-      <button class="btn btn-primary grow" type="button" onclick={onupload}>
+      <Button class="flex-1" type="button" onclick={onupload}>
         {t('guide.gotFile')}
-      </button>
+      </Button>
     {:else}
-      <button
-        class="btn grow"
-        class:btn-primary={index > 0}
+      <Button
+        variant={index > 0 ? 'default' : 'outline'}
+        class="flex-1"
         type="button"
         onclick={() => goTo(index + 1)}
       >
         {t('common.next')}
         <Icon name="arrow-right" size={18} />
-      </button>
+      </Button>
     {/if}
   </nav>
 </main>
 
 {#snippet rich(key: PlainKey)}
-  {#each boldParts(t(key)) as part, i (i)}{#if part.bold}<b>
+  {#each richParts(t(key)) as part, i (i)}{#if part.chip}<span class="chip">
+        <Icon name={part.chip === 'list' ? 'list-bullet' : 'file'} size={14} />{part.text}
+      </span>{:else if part.bold}<b>
         {part.text}
       </b>{:else}{part.text}{/if}{/each}
 {/snippet}
@@ -343,8 +366,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.25rem max(0.5rem, env(safe-area-inset-right)) 0
+    gap: var(--space-2);
+    padding: var(--space-1) max(0.5rem, env(safe-area-inset-right)) 0
       max(0.5rem, env(safe-area-inset-left));
   }
   .back,
@@ -352,18 +375,18 @@
     display: inline-flex;
     align-items: center;
     min-height: 48px;
-    border-radius: 10px;
+    border-radius: var(--radius-md);
     color: var(--accent);
     font-weight: 500;
   }
   .back {
-    gap: 0.125rem;
-    padding: 0 0.75rem 0 0.25rem;
-    font-size: 1rem;
+    gap: var(--space-half);
+    padding: 0 var(--space-3) 0 var(--space-1);
+    font-size: var(--text-base);
   }
   .skip {
-    padding: 0 0.75rem;
-    font-size: 0.9375rem;
+    padding: 0 var(--space-3);
+    font-size: var(--text-base);
   }
   .back:active,
   .skip:active {
@@ -373,13 +396,14 @@
   .steps {
     display: grid;
     grid-template-columns: repeat(5, 1fr);
-    gap: 0.25rem;
-    padding: 0.25rem max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left));
+    gap: var(--space-1);
+    padding: var(--space-1) max(1rem, env(safe-area-inset-right)) 0
+      max(1rem, env(safe-area-inset-left));
   }
   .steps span {
     position: relative;
     height: 3px;
-    border-radius: 2px;
+    border-radius: var(--radius-2xs);
     background: var(--border);
     overflow: hidden;
   }
@@ -414,67 +438,71 @@
   .page {
     flex: 0 0 100%;
     min-width: 0;
-    padding: 1rem max(1rem, env(safe-area-inset-right)) 1.5rem max(1rem, env(safe-area-inset-left));
+    padding: var(--space-4) max(1rem, env(safe-area-inset-right)) var(--space-6)
+      max(1rem, env(safe-area-inset-left));
   }
   .page-body {
     display: grid;
-    gap: 1.25rem;
+    gap: var(--space-5);
     align-items: start;
   }
   .text {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: var(--space-3);
     min-width: 0;
   }
   .text p {
-    font-size: 1rem;
-    line-height: 1.6;
+    font-size: var(--text-base);
+    line-height: var(--leading-relaxed);
     overflow-wrap: break-word;
     word-break: keep-all;
   }
   .text p.small {
-    font-size: 0.875rem;
-    line-height: 1.5;
+    font-size: var(--text-md);
+    line-height: var(--leading-normal);
   }
   .text b {
     font-weight: 650;
   }
-  .text .eyebrow {
-    font-size: 0.8125rem;
-    font-weight: 600;
-    letter-spacing: 0.01em;
+  /* A Takeout label as the outlined chip it appears in there */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 0 var(--space-2) 0 var(--space-2);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-full);
     color: var(--accent);
-    line-height: 1.3;
-    margin-bottom: -0.375rem;
+    font-size: var(--text-md);
+    font-weight: 550;
+    line-height: 1.5rem;
+    white-space: nowrap;
   }
-  .optional {
-    font-weight: 500;
-  }
-  .optional::before {
-    content: '·';
-    margin-inline: 0.125rem 0.375rem;
+  .text .eyebrow {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    letter-spacing: var(--tracking-wide);
+    color: var(--accent);
+    line-height: var(--leading-snug);
+    margin-bottom: calc(var(--space-2) * -1);
   }
   h1 {
-    font-size: 1.5rem;
+    font-size: var(--text-2xl);
     word-break: keep-all;
-  }
-  .text .btn {
-    margin-top: 0.25rem;
-    text-decoration: none;
   }
 
   /* Two columns where the screen is wide, or short (phones held sideways). */
   @media (min-width: 40rem), (orientation: landscape) and (max-height: 520px) {
     .page-body {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      gap: 1.5rem;
+      gap: var(--space-6);
       align-items: center;
     }
   }
   @media (orientation: landscape) and (max-height: 520px) {
     .page {
-      padding-top: 0.5rem;
+      padding-top: var(--space-2);
     }
     .page-body {
       grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
@@ -491,15 +519,11 @@
     bottom: 0;
     z-index: 5;
     display: flex;
-    gap: 0.75rem;
-    padding: 0.75rem max(1rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom))
-      max(1rem, env(safe-area-inset-left));
+    gap: var(--space-3);
+    padding: var(--space-3) max(1rem, env(safe-area-inset-right))
+      max(0.75rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
     border-top: 1px solid var(--border);
   }
-  .grow {
-    flex: 1;
-  }
-
   .fade-in {
     animation: fade-in var(--dur) ease-out;
   }

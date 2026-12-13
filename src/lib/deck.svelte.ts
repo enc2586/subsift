@@ -23,6 +23,8 @@ import type { Assessment } from './assess'
 import { DEFAULT_THRESHOLDS, sortChannels, suggest } from './stats'
 import type { SortMode, Thresholds } from './stats'
 import type { ChannelReport } from './types'
+import { planDecisions } from './sift-plan'
+import type { SiftPlan } from './sift-plan'
 
 export class DeckState {
   #channels = $state.raw<ChannelReport[]>([])
@@ -84,6 +86,10 @@ export class DeckState {
 
   get now(): number {
     return this.#now
+  }
+
+  get thresholds(): Thresholds {
+    return this.#thresholds
   }
 
   /** Keep / unsubscribe recommendation with reasons, under the current thresholds. */
@@ -254,6 +260,30 @@ export class DeckState {
       await putDecisions(writes, mode === 'replace')
       await clearHistory()
       return result
+    })
+  }
+
+  /**
+   * Decides the groups the plan does not send through the deck (see planDecisions). Not part of
+   * the undo history: the deck's undo only takes back swipes. Each one can still be changed on
+   * the result screen. Resolves to the number of channels decided.
+   */
+  applyPlan(plan: SiftPlan): Promise<number> {
+    const records = planDecisions(
+      this.#channels,
+      this.#decisions,
+      plan,
+      Date.now(),
+      this.#unsubscribed,
+    )
+    if (records.length === 0) return Promise.resolve(0)
+    const decisions = new Map(this.#decisions)
+    for (const r of records) decisions.set(r.channelId, r)
+    this.#decisions = decisions
+    this.#queue = buildQueue(this.#channels, decisions)
+    return this.#enqueue(async () => {
+      await putDecisions(records, false)
+      return records.length
     })
   }
 

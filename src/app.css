@@ -1,63 +1,98 @@
 /*
  * Design foundation. Neutral (zinc) palette and component anatomy after shadcn/ui, motion and
- * type after Apple's HIG. Components use these tokens and primitives; they do not invent colors,
- * radii or shadows of their own. See docs/DESIGN.md.
+ * type after Apple's HIG. See docs/DESIGN.md.
+ *
+ * One token set serves both ways of styling:
+ * - Tailwind utilities (`bg-card`, `rounded-lg`, `shadow-lg`) come from the @theme blocks below,
+ *   which point at the tokens. The default palette, radii and shadows are removed, so a utility
+ *   can only use a token (`bg-red-500` does not exist).
+ * - Svelte <style> blocks use the same tokens as CSS variables (`var(--surface)`).
+ * Components do not invent colors, radii or shadows of their own.
+ *
+ * Layers: tokens and element defaults are in `base`, so utilities override them. Controls are
+ * the primitives in src/ui/primitives (shadcn-svelte); the few shared layout classes at the
+ * bottom (.screen, .list, .modal-surface …) are unlayered.
  */
-:root {
-  color-scheme: light dark;
-  font-family:
-    'Pretendard Variable',
-    Pretendard,
-    system-ui,
-    -apple-system,
-    'Noto Sans KR',
-    'Apple SD Gothic Neo',
-    sans-serif;
-  font-size: 100%;
-  line-height: 1.5;
-  font-feature-settings: 'ss06';
+@import 'tailwindcss';
 
-  /* Surfaces. light-dark() follows color-scheme: the system, or the theme set in 설정 (theme.ts). */
-  --bg: light-dark(#fafafa, #09090b);
-  --surface: light-dark(#ffffff, #141416);
-  --surface-2: light-dark(#f4f4f5, #1f1f23);
-  --fg: light-dark(#09090b, #fafafa);
-  --muted: light-dark(#71717a, #a1a1aa);
-  --border: light-dark(#e4e4e7, #27272a);
-  --border-strong: light-dark(#d4d4d8, #3f3f46);
+/* `dark:` follows the theme chosen in 설정 (data-theme on <html>), else the system. Tokens use
+   light-dark() and rarely need it. */
+@custom-variant dark {
+  &:where([data-theme='dark'], [data-theme='dark'] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme='light']), :root:not([data-theme='light']) *) {
+      @slot;
+    }
+  }
+}
 
-  /* Primary action (shadcn default: near-black). Accent is for links, focus and charts. */
-  --primary: light-dark(#18181b, #fafafa);
-  --primary-fg: light-dark(#fafafa, #18181b);
-  --accent: light-dark(#2563eb, #5b8def);
-  --accent-fg: light-dark(#ffffff, #0b0f19);
-  --ring: color-mix(in srgb, var(--accent) 55%, transparent);
+/* Scales with literal values. `static`: Svelte <style> blocks use them too, which Tailwind
+   cannot see, so every one is emitted. */
+@theme static {
+  --color-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --text-*: initial;
+  --leading-*: initial;
+  --tracking-*: initial;
 
-  /* Video formats: chips and charts */
-  --short: light-dark(#c2410c, #fb923c);
-  --long: var(--accent);
+  --font-sans:
+    'Pretendard Variable', Pretendard, system-ui, -apple-system, 'Noto Sans KR',
+    'Apple SD Gothic Neo', sans-serif;
 
-  /* Decisions */
-  --keep: light-dark(#16a34a, #22c55e);
-  --unsub: light-dark(#dc2626, #f05252);
-  --skip: light-dark(#d97706, #f59e0b);
-  /* Icons and text on a filled decision colour */
-  --keep-fg: light-dark(#ffffff, #09090b);
-  --unsub-fg: light-dark(#ffffff, #09090b);
-  /* White is too faint on amber. */
-  --skip-fg: #231a05;
+  /* Type scale. Every font-size is one of these; see docs/DESIGN.md "스케일". */
+  --text-2xs: 0.6875rem; /* 11 chart ticks, axis labels */
+  --text-xs: 0.75rem; /* 12 captions, badges */
+  --text-sm: 0.8125rem; /* 13 secondary text, meta lines */
+  --text-md: 0.875rem; /* 14 dense body, form labels */
+  --text-base: 0.9375rem; /* 15 body */
+  --text-lg: 1.0625rem; /* 17 list titles, card names, h2 */
+  --text-xl: 1.25rem; /* 20 section and sheet titles */
+  --text-2xl: 1.5rem; /* 24 */
+  --text-3xl: 1.75rem; /* 28 h1, big numbers */
+  --text-4xl: 2rem; /* 32 hero */
+  --leading-none: 1; /* icons, single glyphs, big numbers */
+  --leading-tight: 1.15; /* headings and large text */
+  --leading-snug: 1.3; /* titles, short wrapped text */
+  --leading-normal: 1.5; /* body */
+  --leading-relaxed: 1.6; /* long explanations */
+  --tracking-tight: -0.025em; /* large headings */
+  --tracking-snug: -0.01em; /* titles and buttons */
+  --tracking-normal: 0;
+  --tracking-wide: 0.01em; /* small text */
+  --tracking-wider: 0.02em; /* small caps-like labels */
 
-  /* Material for floating chrome (backdrop-filter layers) */
-  --material: light-dark(rgb(250 250 250 / 0.8), rgb(9 9 11 / 0.75));
-  --scrim: light-dark(rgb(9 9 11 / 0.4), rgb(0 0 0 / 0.6));
+  /* Spacing: a 4px grid (--space-N = N × 0.25rem) for padding, margin and gap. --space-half
+     (2px) is only for optical nudges. Tailwind's p-N / gap-N use the same steps. */
+  --space-half: 0.125rem;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
 
-  --radius: 12px;
+  /* 2xs bars, ticks, chart ends · xs badge · sm input · md button · lg card/panel ·
+     xl dialog/sheet · full pill. Circles use 50%. */
+  --radius-2xs: 3px;
+  --radius-xs: 6px;
   --radius-sm: 8px;
-  --radius-lg: 16px;
-  --shadow: 0 1px 2px light-dark(rgb(0 0 0 / 0.04), rgb(0 0 0 / 0.3));
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+
+  --shadow-xs: 0 1px 2px light-dark(rgb(0 0 0 / 0.04), rgb(0 0 0 / 0.3));
+  --shadow-sm: var(--shadow-xs);
   --shadow-lg:
     0 1px 2px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.4)),
     0 12px 32px -8px light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.6));
+  --shadow-md: var(--shadow-lg);
   /* A raised side panel: cast to its left, onto what slides underneath */
   --shadow-side:
     -2px 0 6px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.4)),
@@ -65,104 +100,246 @@
 
   /* Non-gesture transitions. Gesture-driven motion uses springs (src/lib/spring.ts). */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-fast: 120ms;
-  --dur: 220ms;
+  /* On-screen movement in looping illustrations (home bento) */
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --default-transition-duration: 220ms;
+  --default-transition-timing-function: var(--ease-out);
 }
-/* A theme chosen in 설정 overrides the system one (src/lib/theme.ts sets data-theme). */
-:root[data-theme='light'] {
-  color-scheme: light;
+
+/* Colors. `inline`: utilities read the tokens directly, so the contrast and transparency
+   overrides on :root reach them too. Names follow shadcn/ui; the rest are Subsift's own. */
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--fg);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--fg);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--fg);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-fg);
+  --color-secondary: var(--surface-2);
+  --color-secondary-foreground: var(--fg);
+  --color-muted: var(--surface-2);
+  --color-muted-foreground: var(--muted);
+  /* shadcn's accent is the hover/selected surface, not a hue. Subsift's blue is `highlight`. */
+  --color-accent: var(--surface-2);
+  --color-accent-foreground: var(--fg);
+  --color-destructive: var(--unsub);
+  --color-destructive-foreground: var(--destructive-fg);
+  --color-border: var(--border);
+  --color-input: var(--border-strong);
+  --color-ring: var(--accent);
+
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border-strong: var(--border-strong);
+  --color-highlight: var(--accent);
+  --color-highlight-foreground: var(--accent-fg);
+  --color-keep: var(--keep);
+  --color-keep-foreground: var(--keep-fg);
+  --color-unsub: var(--unsub);
+  --color-unsub-foreground: var(--unsub-fg);
+  --color-skip: var(--skip);
+  --color-skip-foreground: var(--skip-fg);
+  --color-short: var(--short);
+  --color-long: var(--long);
+  --color-scrim: var(--scrim);
+  --color-material: var(--material);
 }
-:root[data-theme='dark'] {
-  color-scheme: dark;
-}
-@media (prefers-reduced-transparency: reduce) {
+
+@layer base {
   :root {
-    --material: var(--surface);
+    color-scheme: light dark;
+    font-family: var(--font-sans);
+    font-size: 100%;
+    line-height: var(--leading-normal);
+    font-feature-settings: 'ss06';
+
+    /* Surfaces. light-dark() follows color-scheme: the system, or the theme set in 설정 (theme.ts). */
+    --bg: light-dark(#fafafa, #09090b);
+    --surface: light-dark(#ffffff, #141416);
+    --surface-2: light-dark(#f4f4f5, #1f1f23);
+    --fg: light-dark(#09090b, #fafafa);
+    --muted: light-dark(#71717a, #a1a1aa);
+    --border: light-dark(#e4e4e7, #27272a);
+    --border-strong: light-dark(#d4d4d8, #3f3f46);
+
+    /* Primary action (shadcn default: near-black). Accent is for links, focus and charts. */
+    --primary: light-dark(#18181b, #fafafa);
+    --primary-fg: light-dark(#fafafa, #18181b);
+    --accent: light-dark(#2563eb, #5b8def);
+    --accent-fg: light-dark(#ffffff, #0b0f19);
+    --ring: color-mix(in srgb, var(--accent) 55%, transparent);
+
+    /* Video formats: chips and charts */
+    --short: light-dark(#c2410c, #fb923c);
+    --long: var(--accent);
+
+    /* Decisions */
+    --keep: light-dark(#16a34a, #22c55e);
+    --unsub: light-dark(#dc2626, #f05252);
+    --skip: light-dark(#d97706, #f59e0b);
+    /* Icons and text on a filled decision colour */
+    --keep-fg: light-dark(#ffffff, #09090b);
+    --unsub-fg: light-dark(#ffffff, #09090b);
+    /* White is too faint on amber. */
+    --skip-fg: #231a05;
+    /* Text on a filled destructive button */
+    --destructive-fg: #fff;
+
+    /* Home bento tiles (Summary.svelte): a tint per feature and an ink for its illustration. Tiles
+       you can press carry a stronger tint than the one that is coming soon. Only the home tiles
+       use these. */
+    --tile-sift: light-dark(#ffdcd6, #3a1714);
+    --tile-sift-ink: light-dark(#e5484d, #ff6b61);
+    --tile-insights: light-dark(#d9e6ff, #13213f);
+    --tile-insights-ink: var(--accent);
+    --tile-compare: light-dark(#f3efff, #19142b);
+    --tile-compare-ink: light-dark(#7c5cf0, #a48cff);
+
+    /* Material for floating chrome (backdrop-filter layers) */
+    --material: light-dark(rgb(250 250 250 / 0.8), rgb(9 9 11 / 0.75));
+    --scrim: light-dark(rgb(9 9 11 / 0.4), rgb(0 0 0 / 0.6));
+
+    /* Short name for the theme shadow, used in <style> blocks */
+    --shadow: var(--shadow-xs);
+
+    /* Non-gesture transitions */
+    --dur-fast: 120ms;
+    --dur: 220ms;
   }
-}
-@media (prefers-contrast: more) {
-  :root {
-    --muted: color-mix(in srgb, var(--fg) 75%, var(--bg));
-    --border: color-mix(in srgb, var(--fg) 45%, var(--bg));
-    --border-strong: var(--border);
+  /* A theme chosen in 설정 overrides the system one (src/lib/theme.ts sets data-theme). */
+  :root[data-theme='light'] {
+    color-scheme: light;
+  }
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    :root {
+      --material: var(--surface);
+    }
+  }
+  @media (prefers-contrast: more) {
+    :root {
+      --muted: color-mix(in srgb, var(--fg) 75%, var(--bg));
+      --border: color-mix(in srgb, var(--fg) 45%, var(--bg));
+      --border-strong: var(--border);
+    }
+  }
+
+  /* Hairlines default to the border token (shadcn), so `border-b` alone is enough. */
+  *,
+  *::before,
+  *::after {
+    border-color: var(--border);
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    background: var(--bg);
+    color: var(--fg);
+    -webkit-tap-highlight-color: transparent;
+    -webkit-font-smoothing: antialiased;
+  }
+  #app {
+    min-height: 100dvh;
+  }
+  a {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  button,
+  select,
+  input,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+  button {
+    background: none;
+    border-width: 0;
+    padding: 0;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* ---- Type: tracking and leading are size-specific ---- */
+  h1,
+  h2,
+  h3 {
+    margin: 0;
+    font-weight: 650;
+  }
+  h1 {
+    font-size: var(--text-3xl);
+    line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-tight);
+    font-weight: 700;
+  }
+  h2 {
+    font-size: var(--text-lg);
+    line-height: var(--leading-snug);
+    letter-spacing: var(--tracking-snug);
+  }
+  h3 {
+    font-size: var(--text-base);
+    line-height: var(--leading-snug);
+    letter-spacing: var(--tracking-snug);
+  }
+  p {
+    margin: 0;
+  }
+
+  /* Preflight resets these browser defaults; the existing screens were laid out with them.
+     `revert` restores the user-agent value, and component styles still override it. */
+  input[type='checkbox'],
+  input[type='radio'],
+  dialog {
+    margin: revert;
+  }
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: monospace;
+    font-size: revert;
+    font-feature-settings: revert;
+    font-variation-settings: revert;
+  }
+  ::placeholder {
+    color: revert;
+  }
+  input[type='checkbox'] {
+    accent-color: var(--primary);
+    width: 1.25rem;
+    height: 1.25rem;
   }
 }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-html {
-  -webkit-text-size-adjust: 100%;
-}
-body {
-  margin: 0;
-  min-height: 100dvh;
-  overflow-x: hidden;
-  background: var(--bg);
-  color: var(--fg);
-  -webkit-tap-highlight-color: transparent;
-  -webkit-font-smoothing: antialiased;
-}
-#app {
-  min-height: 100dvh;
-}
-a {
-  color: var(--accent);
-  text-underline-offset: 0.2em;
-}
-button,
-select,
-input,
-textarea {
-  font: inherit;
-  color: inherit;
-}
-button {
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-/* ---- Type: tracking and leading are size-specific ---- */
-h1,
-h2,
-h3 {
-  margin: 0;
-  font-weight: 650;
-}
-h1 {
-  font-size: 1.75rem;
-  line-height: 1.15;
-  letter-spacing: -0.025em;
-  font-weight: 700;
-}
-h2 {
-  font-size: 1.125rem;
-  line-height: 1.3;
-  letter-spacing: -0.015em;
-}
-h3 {
-  font-size: 0.9375rem;
-  line-height: 1.35;
-  letter-spacing: -0.01em;
-}
-p {
-  margin: 0;
-}
+/* ---- Shared classes (unlayered). Buttons, badges, cards, alerts and inputs are primitives
+   (src/ui/primitives); these are the layout pieces shadcn has no counterpart for. ---- */
 .muted {
   color: var(--muted);
 }
 .small {
-  font-size: 0.8125rem;
-  letter-spacing: 0.005em;
+  font-size: var(--text-sm);
+  letter-spacing: var(--tracking-wide);
 }
 .tnum {
   font-variant-numeric: tabular-nums;
@@ -176,51 +353,19 @@ p {
     max(2rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: var(--space-6);
 }
 .section {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 .section-title {
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   color: var(--muted);
-  letter-spacing: 0.01em;
-  padding: 0 0.25rem;
-}
-
-/* Card (shadcn): hairline border, no heavy shadow. Do not nest a .panel inside a .panel. */
-.panel {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 1.25rem;
-}
-
-/* Alert (shadcn): icon + one line of text. Only for warnings; .alert-destructive is the red one. */
-.alert {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  font-size: 0.875rem;
-  font-weight: 550;
-  line-height: 1.4;
-}
-.alert > svg {
-  flex: none;
-  margin-top: 0.125rem;
-}
-.alert-destructive {
-  color: var(--unsub);
-  border-color: color-mix(in srgb, var(--unsub) 45%, transparent);
-  background: color-mix(in srgb, var(--unsub) 8%, transparent);
+  letter-spacing: var(--tracking-wide);
+  padding: 0 var(--space-1);
 }
 
 /* Inset grouped list (iOS Settings). Rows are separated by hairlines, not boxes. */
@@ -230,16 +375,16 @@ p {
   padding: 0;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   overflow: hidden;
 }
 .list > li,
 .list > .row-item {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
   min-height: 52px;
-  padding: 0.625rem 1rem;
+  padding: var(--space-3) var(--space-4);
 }
 .list > li + li,
 .list > .row-item + .row-item {
@@ -249,11 +394,11 @@ p {
 .list .row-action {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
   width: 100%;
   min-height: 52px;
-  margin: -0.625rem -1rem;
-  padding: 0.625rem 1rem;
+  margin: calc(var(--space-3) * -1) calc(var(--space-4) * -1);
+  padding: var(--space-3) var(--space-4);
   box-sizing: content-box;
   text-align: left;
   color: inherit;
@@ -274,138 +419,6 @@ p {
   flex: none;
 }
 
-/* ---- Button (shadcn variants). Feedback on press, instantly. ---- */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  min-height: 48px;
-  padding: 0 1.125rem;
-  border-radius: 10px;
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  font-weight: 550;
-  font-size: 0.9375rem;
-  letter-spacing: -0.005em;
-  white-space: nowrap;
-  user-select: none;
-  transition:
-    background-color var(--dur-fast) ease-out,
-    transform var(--dur) var(--ease-out),
-    opacity var(--dur-fast) ease-out;
-}
-.btn:active:not(:disabled) {
-  transform: scale(0.97);
-  background: var(--surface-2);
-  transition: none;
-}
-.btn:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-@media (hover: hover) {
-  .btn:hover:not(:disabled) {
-    background: var(--surface-2);
-  }
-  .btn-primary:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--primary) 88%, var(--bg));
-  }
-}
-.btn-primary {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: var(--primary-fg);
-}
-.btn-primary:active:not(:disabled) {
-  background: color-mix(in srgb, var(--primary) 85%, var(--bg));
-}
-.btn-secondary {
-  background: var(--surface-2);
-  border-color: transparent;
-}
-.btn-ghost {
-  background: transparent;
-  border-color: transparent;
-}
-.btn-danger {
-  color: var(--unsub);
-}
-.btn-destructive {
-  background: var(--unsub);
-  border-color: var(--unsub);
-  color: #fff;
-}
-.btn-block {
-  width: 100%;
-}
-.btn-icon {
-  width: 48px;
-  padding: 0;
-}
-
-/* ---- Badge: small, quiet. One per context; don't stack several. ---- */
-.badge {
-  display: inline-flex;
-  align-items: center;
-  height: 1.375rem;
-  padding: 0 0.5rem;
-  border-radius: 6px;
-  font-size: 0.75rem;
-  font-weight: 550;
-  white-space: nowrap;
-  background: var(--surface-2);
-  color: var(--muted);
-}
-.badge-keep {
-  color: var(--keep);
-  background: color-mix(in srgb, var(--keep) 12%, transparent);
-}
-.badge-unsub {
-  color: var(--unsub);
-  background: color-mix(in srgb, var(--unsub) 12%, transparent);
-}
-.badge-skip {
-  color: var(--skip);
-  background: color-mix(in srgb, var(--skip) 14%, transparent);
-}
-.badge-short {
-  color: var(--short);
-  background: color-mix(in srgb, var(--short) 12%, transparent);
-}
-.badge-long {
-  color: var(--long);
-  background: color-mix(in srgb, var(--long) 12%, transparent);
-}
-
-/* ---- Form controls ---- */
-input[type='text'],
-input[type='number'],
-input[type='password'],
-input[type='search'],
-select {
-  min-height: 44px;
-  padding: 0 0.75rem;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  transition: border-color var(--dur-fast) ease-out;
-}
-input[type='text']:focus-visible,
-input[type='number']:focus-visible,
-input[type='password']:focus-visible,
-input[type='search']:focus-visible,
-select:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 0;
-  border-color: var(--accent);
-}
-input[type='checkbox'] {
-  accent-color: var(--primary);
-  width: 1.25rem;
-  height: 1.25rem;
-}
-
 /* ---- Dialog (modal): dim to focus ---- */
 .modal-scrim {
   position: fixed;
@@ -416,7 +429,7 @@ input[type='checkbox'] {
 .modal-surface {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   box-shadow: var(--shadow-lg);
   animation: surface-in var(--dur) var(--ease-out);
 }
@@ -439,23 +452,7 @@ input[type='checkbox'] {
   backdrop-filter: blur(20px) saturate(180%);
 }
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .btn,
-  .btn:active:not(:disabled) {
-    transform: none;
-  }
   .modal-surface {
     animation-name: scrim-in;
   }

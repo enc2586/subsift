@@ -1,4 +1,6 @@
+import { fileURLToPath } from 'node:url'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
+import tailwindcss from '@tailwindcss/vite'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 import { cspMeta } from './build/csp.ts'
@@ -41,7 +43,7 @@ function seo(): Plugin {
     `<meta name="description" content="${esc(DESC)}" />`,
     `<meta property="og:type" content="website" />`,
     `<meta property="og:site_name" content="${TITLE}" />`,
-    `<meta property="og:title" content="${esc('Subsift — 안 보는 구독, 넘기면서 정리해요')}" />`,
+    `<meta property="og:title" content="${esc('Subsift — 낡은 유튜브 구독, 넘기면서 정리해요')}" />`,
     `<meta property="og:description" content="${esc(DESC)}" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
     ...(valid
@@ -69,7 +71,19 @@ function seo(): Plugin {
 export default defineConfig({
   // Relative URLs so the build works from any folder (e.g. https://host/subsift/).
   base: './',
-  plugins: [svelte(), csp(), seo(), version(), serviceWorker()],
+  plugins: [tailwindcss(), svelte(), csp(), seo(), version(), serviceWorker()],
+  resolve: {
+    // shadcn-svelte primitives (src/ui/primitives) import through these; see components.json.
+    alias: {
+      $lib: fileURLToPath(new URL('./src/lib', import.meta.url)),
+      $ui: fileURLToPath(new URL('./src/ui', import.meta.url)),
+    },
+  },
+  // The primitives' deps sit behind lazily loaded screens, so the dev server would find them late
+  // and reload the page mid-import (cold cache, as in CI). Pre-bundle them up front.
+  optimizeDeps: {
+    include: ['clsx', 'tailwind-merge', 'tailwind-variants'],
+  },
   build: {
     rollupOptions: {
       input: { main: 'index.html', dev: 'dev.html' },

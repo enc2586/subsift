@@ -55,6 +55,25 @@
       }),
     }
   })
+  /*
+   * Vertical scale: the tallest bar's value, plus a one-hour guide when the bars are watch time
+   * and the guide sits clear of both the top label and the baseline.
+   */
+  const scale = $derived.by(() => {
+    if (time) {
+      const top = Math.max(...(history.sec ?? [0]))
+      const r = 3600 / top
+      return {
+        top: l().duration(top),
+        guide:
+          r <= 0.78 && r >= 0.1
+            ? { y: H - r * H, frac: r, label: t('time.hours', { n: 1 }) }
+            : null,
+      }
+    }
+    if (max > 0) return { top: t('unit.watches', { n: max }), guide: null }
+    return null
+  })
   /** January boundaries, labelled with the year (every other year when the span is long). */
   const years = $derived.by(() => {
     const out: { i: number; label: string }[] = []
@@ -98,35 +117,50 @@
 
 <figure class="timeline">
   <div class="plot">
-    <svg viewBox="0 0 {n} {H}" preserveAspectRatio="none" role="img" aria-label={label}>
-      {#each years as y (y.i)}
-        <line class="tick" x1={y.i} x2={y.i} y1="0" y2={H} />
-      {/each}
-      <line class="base" x1="0" x2={n} y1={H - 0.25} y2={H - 0.25} />
-      {#if time}
-        {#each time.bars as b, i (i)}
-          {#if b.hl > 0}
-            <rect class="long" x={b.x} y={H - b.hl} width={1 - GAP} height={b.hl} />
-          {/if}
-          {#if b.hs > 0}
-            <rect class="short" x={b.x} y={H - b.h} width={1 - GAP} height={b.hs} />
-          {/if}
+    <div class="frame">
+      <svg viewBox="0 0 {n} {H}" preserveAspectRatio="none" role="img" aria-label={label}>
+        {#each years as y (y.i)}
+          <line class="tick" x1={y.i} x2={y.i} y1="0" y2={H} />
         {/each}
-      {:else}
-        {#each bars as b, i (i)}
-          {#if b.h > 0}
-            <rect
-              class:hot={b.hot}
-              class:peak={b.peak}
-              x={b.x}
-              y={H - b.h}
-              width={1 - GAP}
-              height={b.h}
-            />
+        {#if scale?.guide}
+          <line class="guide" x1="0" x2={n} y1={scale.guide.y} y2={scale.guide.y} />
+        {/if}
+        <line class="base" x1="0" x2={n} y1={H - 0.25} y2={H - 0.25} />
+        {#if time}
+          {#each time.bars as b, i (i)}
+            {#if b.hl > 0}
+              <rect class="long" x={b.x} y={H - b.hl} width={1 - GAP} height={b.hl} />
+            {/if}
+            {#if b.hs > 0}
+              <rect class="short" x={b.x} y={H - b.h} width={1 - GAP} height={b.hs} />
+            {/if}
+          {/each}
+        {:else}
+          {#each bars as b, i (i)}
+            {#if b.h > 0}
+              <rect
+                class:hot={b.hot}
+                class:peak={b.peak}
+                x={b.x}
+                y={H - b.h}
+                width={1 - GAP}
+                height={b.h}
+              />
+            {/if}
+          {/each}
+        {/if}
+      </svg>
+      {#if scale}
+        <div class="axis" aria-hidden="true">
+          <span class="top">{scale.top}</span>
+          {#if scale.guide}
+            <span class="mark" style:top="{(1 - scale.guide.frac) * 100}%">
+              {scale.guide.label}
+            </span>
           {/if}
-        {/each}
+        </div>
       {/if}
-    </svg>
+    </div>
     <div class="years" aria-hidden="true">
       {#each years as y (y.i)}
         <span style:left="{(y.i / n) * 100}%">{y.label}</span>
@@ -175,7 +209,7 @@
   }
   .plot {
     position: relative;
-    padding-bottom: 1rem;
+    padding-bottom: var(--space-4);
   }
   svg {
     display: block;
@@ -214,11 +248,47 @@
     stroke-width: 1px;
     vector-effect: non-scaling-stroke;
   }
+  .frame {
+    position: relative;
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .guide {
+    stroke: var(--muted, GrayText);
+    stroke-width: 1px;
+    stroke-dasharray: 3 3;
+    vector-effect: non-scaling-stroke;
+    opacity: 0.7;
+  }
+  .axis {
+    position: absolute;
+    inset: 0;
+    font-size: var(--text-2xs);
+    line-height: var(--leading-none);
+    color: var(--muted, GrayText);
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  .axis span {
+    position: absolute;
+    left: 0;
+    white-space: nowrap;
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-2xs);
+    background: color-mix(in srgb, var(--surface, Canvas) 80%, transparent);
+  }
+  .axis .top {
+    top: 0;
+  }
+  .axis .mark {
+    transform: translateY(-100%);
+  }
   .years {
     position: absolute;
     inset: auto 0 0 0;
     height: 1rem;
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     color: var(--muted, GrayText);
     font-variant-numeric: tabular-nums;
   }
@@ -231,21 +301,21 @@
   figcaption {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.1rem 0.9rem;
-    margin-top: 0.15rem;
-    font-size: 0.75rem;
+    gap: var(--space-half) var(--space-4);
+    margin-top: var(--space-half);
+    font-size: var(--text-xs);
     color: var(--muted, GrayText);
   }
   figcaption span {
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
+    gap: var(--space-1);
   }
   .key {
     display: inline-block;
     width: 0.6rem;
     height: 0.6rem;
-    border-radius: 2px;
+    border-radius: var(--radius-2xs);
     background: var(--accent, currentColor);
   }
   .key.hot {

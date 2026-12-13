@@ -6,6 +6,7 @@ import {
   WAIT_STEP,
   WAIT_TTL_MS,
   clampStep,
+  guideSteps,
   clearProgress,
   isWaiting,
   loadProgress,
@@ -160,5 +161,30 @@ describe('homeScreenTip', () => {
   it('says nothing on desktop or once installed', () => {
     expect(homeScreenTip(IPAD, 0, false)).toBe('')
     expect(homeScreenTip(ANDROID, 5, true)).toBe('')
+  })
+})
+
+describe('guideSteps', () => {
+  it('skips the JSON step for Korean and English browsers (and when unknown)', () => {
+    const short = ['open', 'choose', 'create', 'email']
+    expect(guideSteps(['ko-KR', 'ja'])).toEqual(short)
+    expect(guideSteps(['en-GB'])).toEqual(short)
+    expect(guideSteps(['EN'])).toEqual(short)
+    expect(guideSteps([])).toEqual(short)
+    expect(guideSteps(undefined)).toEqual(short)
+  })
+
+  it('keeps it when the first language is anything else', () => {
+    expect(guideSteps(['ja-JP', 'en-US'])).toContain('format')
+    expect(guideSteps(['de'])).toHaveLength(5)
+    expect(guideSteps(['kok'])).toContain('format')
+  })
+
+  it('remembers the export at the wait step of the shown steps', () => {
+    const steps = guideSteps(['ko'])
+    const now = 1_000_000
+    expect(visitStep(EMPTY_PROGRESS, 2, now, steps).exportRequestedAt).toBeNull()
+    expect(visitStep(EMPTY_PROGRESS, 3, now, steps)).toEqual({ step: 3, exportRequestedAt: now })
+    expect(visitStep(EMPTY_PROGRESS, 9, now, steps).step).toBe(3)
   })
 })

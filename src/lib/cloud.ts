@@ -36,22 +36,19 @@ function parseAds(v: unknown): AdsConfig {
   const slots: AdsConfig['slots'] = {}
   if (isObj(v.slots)) {
     for (const [k, s] of Object.entries(v.slots)) {
-      if (!['summary', 'result', 'insights', 'deck-break'].includes(k) || !isObj(s)) continue
+      if (!['summary', 'result', 'insights'].includes(k) || !isObj(s)) continue
       const { unit, width, height } = s
       if (typeof unit !== 'string' || typeof width !== 'number' || typeof height !== 'number')
         continue
       slots[k as keyof AdsConfig['slots']] = { unit, width, height }
     }
   }
-  const breakEvery =
-    typeof v.breakEvery === 'number' && v.breakEvery >= 0 ? Math.floor(v.breakEvery) : 0
   return {
     enabled: true,
     provider,
     client: typeof v.client === 'string' ? v.client : '',
     frameOrigin,
     slots,
-    breakEvery,
   }
 }
 

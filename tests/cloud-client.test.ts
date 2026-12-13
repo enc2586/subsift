@@ -40,7 +40,6 @@ describe('getCloudConfig', () => {
           client: '',
           frameOrigin: 'https://ads.example.com',
           slots: { summary: { unit: 'u1', width: 320, height: 100 }, bogus: { unit: 'x' } },
-          breakEvery: 50,
         },
       })) as typeof fetch)
     expect(c?.enrichment).toBe(true)

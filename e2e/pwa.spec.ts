@@ -3,6 +3,7 @@
  */
 import { expect, test } from '@playwright/test'
 import type { BrowserContext, Page } from '@playwright/test'
+import { startAll } from './plan'
 
 const ORIGIN = 'http://localhost:4174'
 const KO_ZIP = new URL('../tests/fixtures/takeout-ko.zip', import.meta.url).pathname
@@ -55,7 +56,7 @@ test('CSP meta matches SPEC and the built app runs without violations', async ({
     timeout: 30_000,
   })
   await page.getByRole('button', { name: '다음' }).click()
-  await page.getByRole('button', { name: '시작하기' }).click()
+  await startAll(page)
   await expect(page.locator('[data-top]')).toBeVisible()
 
   expect(violations, 'CSP violations').toEqual([])

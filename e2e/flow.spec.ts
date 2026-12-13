@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test as base } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
+import { startAll } from './plan'
 
 const FIXTURES = new URL('../tests/fixtures/', import.meta.url).pathname
 const expected = JSON.parse(readFileSync(`${FIXTURES}expected.json`, 'utf8')) as {
@@ -74,6 +75,10 @@ async function fraction(page: Page): Promise<string> {
   return (await page.locator('.fraction').innerText()).replace(/\s+/g, ' ').trim()
 }
 
+/** A group row on the plan screen (#plan), by its exact name. */
+const planGroup = (page: Page, name: string) =>
+  page.locator('li.group', { has: page.locator('.name', { hasText: new RegExp(`^${name}$`) }) })
+
 async function importFile(page: Page, file: string) {
   await page.goto('/#upload')
   await page.locator('input[type=file]').first().setInputFiles(file)
@@ -85,7 +90,7 @@ async function importFile(page: Page, file: string) {
 async function startDeck(page: Page) {
   await importFile(page, KO_ZIP)
   await page.getByRole('button', { name: '다음' }).click()
-  await page.getByRole('button', { name: '시작하기' }).click()
+  await startAll(page)
   await expect(topCard(page)).toBeVisible()
 }
 
@@ -145,7 +150,7 @@ test.describe('import and summary', () => {
     page,
   }) => {
     await importFile(page, KO_ZIP)
-    const done = page.locator('.panel', {
+    const done = page.locator('[data-slot=card]', {
       has: page.getByRole('heading', { name: '불러오기 완료' }),
     })
     await expect(done).toContainText(`시청 ${expected.kept}건`)
@@ -155,15 +160,19 @@ test.describe('import and summary', () => {
     await expect(
       page.getByRole('heading', { name: `구독 ${expected.subscriptions}개` }),
     ).toBeVisible()
+    // The plan screen lists the groups with their counts (empty groups are left out).
+    await page.getByRole('button', { name: '시작하기' }).click()
+    await expect(page).toHaveURL(/#plan$/)
+    await expect(page.locator('li.group').first()).toBeVisible()
     let sum = 0
     for (const label of ['본 적 없음', '오래 안 봄', '뜸함', '보통', '자주 봄']) {
-      const row = page.locator('li', { has: page.locator('.label', { hasText: label }) })
-      await expect(row).toHaveCount(1)
-      sum += Number(await row.locator('.num').innerText())
+      const row = planGroup(page, label)
+      if (await row.count()) sum += parseInt(await row.locator('.count').innerText())
     }
     expect(sum).toBe(expected.subscriptions)
+    await page.goBack()
 
-    await page.getByRole('button', { name: '시작하기' }).click()
+    await startAll(page)
     await expect(topCard(page)).toBeVisible()
     await expect(page.locator('.fraction')).toContainText(`0 / ${expected.subscriptions}`)
   })
@@ -175,7 +184,7 @@ test.describe('import and summary', () => {
     try {
       const page = await ctx.newPage()
       await importFile(page, KO_HTML_ZIP)
-      const done = page.locator('.panel', {
+      const done = page.locator('[data-slot=card]', {
         has: page.getByRole('heading', { name: '불러오기 완료' }),
       })
       await expect(done).toContainText(`시청 ${expected.kept}건`)
@@ -185,6 +194,68 @@ test.describe('import and summary', () => {
     } finally {
       await ctx.close()
     }
+  })
+})
+
+test.describe('sift plan', () => {
+  test('the suggested plan swipes only 뜸함 and 보통; custom and the criteria sheet', async ({
+    page,
+  }) => {
+    await importFile(page, KO_ZIP)
+    await page.getByRole('button', { name: '다음' }).click()
+    await expect(
+      page.getByRole('heading', { name: `구독 ${expected.subscriptions}개` }),
+    ).toBeVisible()
+    await page.getByRole('button', { name: '시작하기' }).click()
+    await expect(page).toHaveURL(/#plan$/)
+    await expect(page.locator('li.group').first()).toBeVisible()
+    const n = async (label: string) => {
+      const row = planGroup(page, label)
+      return (await row.count()) ? parseInt(await row.locator('.count').innerText()) : 0
+    }
+    const sift = (await n('뜸함')) + (await n('보통'))
+    const often = await n('자주 봄')
+    await expect(page.getByRole('heading', { name: '어떻게 정리할까요?' })).toBeVisible()
+    await expect(page.getByRole('radio', { name: '추천' })).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByRole('button', { name: `카드 ${sift}장 넘기기` })).toBeVisible()
+
+    await page.getByRole('button', { name: "'뜸함' 기준 보기" }).click()
+    const sheet = page.getByRole('dialog')
+    await expect(sheet).toContainText('지난 365일 동안 1~2번 봤어요.')
+    await sheet.getByRole('button', { name: '닫기' }).click()
+    await expect(sheet).toHaveCount(0)
+
+    // Custom: send 자주 봄 through the deck as well.
+    await page.getByRole('radio', { name: '직접 설정' }).click()
+    await page
+      .getByRole('radiogroup', { name: "'자주 봄' 채널을 어떻게 할까요?" })
+      .getByRole('radio', { name: '직접' })
+      .click()
+    // Card order: name order is remembered and used by the deck.
+    const order = page.getByRole('combobox', { name: '정렬' })
+    await expect(order).toHaveValue('suggestion')
+    await order.selectOption('name')
+    await page.getByRole('button', { name: `카드 ${sift + often}장 넘기기` }).click()
+    await expect(page).toHaveURL(/#deck$/)
+    await expect(topCard(page)).toBeVisible()
+    const pre = expected.subscriptions - sift - often
+    await expect(page.locator('.fraction')).toContainText(`${pre} / ${expected.subscriptions}`)
+    expect(
+      await page.evaluate(async () => {
+        const req = indexedDB.open('subsift')
+        const db = await new Promise<IDBDatabase>((r) => (req.onsuccess = () => r(req.result)))
+        const tx = db.transaction('settings').objectStore('settings').getAll()
+        const all = await new Promise<{ sortMode: string }[]>(
+          (r) => (tx.onsuccess = () => r(tx.result)),
+        )
+        return all[0]?.sortMode
+      }),
+    ).toBe('name')
+
+    // Back leads to the summary, not to the plan that was already applied.
+    await page.goBack()
+    await expect(page).toHaveURL(/#summary$/)
+    await expect(page.getByRole('button', { name: '이어하기' })).toBeVisible()
   })
 })
 
@@ -255,7 +326,7 @@ test.describe('deck gestures', () => {
     expect(await titleOrNull(page)).not.toBe(t2)
   })
 
-  test('5s after a card was first picked up, the header or card edges suggest "나중에"', async ({
+  test('5s after a card was first picked up, the header or the space above the card suggests "나중에"', async ({
     page,
   }) => {
     await startDeck(page)
@@ -267,11 +338,18 @@ test.describe('deck gestures', () => {
     await expect(hint).toHaveCount(0)
     await expect(hint).toBeVisible({ timeout: 3000 })
     expect(await titleOrNull(page)).toBe(t0)
-    // Over the header on narrow screens, beside the card's top on wide ones: never on the card.
+    // Over the header on narrow screens, just above the card on wide ones: never on the card.
+    // The stage is the card's resting box (the card itself may still be tilting back).
     const hb = await hint.boundingBox()
-    const cb = await topCard(page).boundingBox()
-    if (!hb || !cb) throw new Error('no box')
-    expect(hb.y + hb.height <= cb.y || hb.x >= cb.x + cb.width).toBe(true)
+    const sb = await page.locator('.stage').boundingBox()
+    if (!hb || !sb) throw new Error('no box')
+    expect(hb.y + hb.height).toBeLessThanOrEqual(sb.y)
+    // On wide screens it also stays clear of the top bar.
+    if ((await page.locator('.deck.wide').count()) > 0) {
+      const bar = await page.locator('.deck > header').boundingBox()
+      if (!bar) throw new Error('no bar')
+      expect(hb.y).toBeGreaterThanOrEqual(bar.y + bar.height)
+    }
     await expect(hint.locator('.cue')).toBeVisible()
     // It stays until the card is moved.
     await page.waitForTimeout(5500)
@@ -281,6 +359,18 @@ test.describe('deck gestures', () => {
     await waitCardChange(page, t0)
     await expect(hint).toHaveCount(0)
     await expect.poll(() => tally(page)).toEqual({ keep: 0, unsub: 0, skip: 1 })
+  })
+
+  test('tapping the "나중에" hint in the header dismisses it', async ({ page }) => {
+    await startDeck(page)
+    test.skip((await page.locator('.deck.wide').count()) > 0, 'header hint is narrow only')
+    const t0 = await titleOrNull(page)
+    await drag(page, 0.1, 0)
+    const hint = page.locator('.later-bar')
+    await expect(hint).toBeVisible({ timeout: 7000 })
+    await hint.click()
+    await expect(hint).toHaveCount(0)
+    expect(await titleOrNull(page)).toBe(t0)
   })
 
   test('no "나중에" hint for a card that was never picked up', async ({ page }) => {
@@ -393,6 +483,10 @@ test.describe('deck gestures', () => {
 
     await page.getByRole('button', { name: '설정' }).click()
     const toggle = page.getByRole('switch', { name: '카드 넘길 때 진동' })
+    if (!(await page.evaluate(() => matchMedia('(pointer: coarse)').matches))) {
+      await expect(toggle).toHaveCount(0)
+      return
+    }
     await expect(toggle).toBeChecked()
     await toggle.uncheck()
     await page.getByRole('button', { name: '돌아가기' }).click()
@@ -549,21 +643,21 @@ test.describe('result, export, settings', () => {
     expect(await bg()).toBe(LIGHT)
 
     await page.getByRole('button', { name: '설정' }).click()
-    const select = page.getByLabel('테마')
-    await expect(select).toHaveValue('system')
-    await select.selectOption('dark')
+    const theme = (name: string) => page.getByRole('radio', { name, exact: true })
+    await expect(theme('자동')).toBeChecked()
+    await theme('다크').click()
     await expect.poll(bg).toBe(DARK)
 
     await page.reload()
     await expect.poll(bg).toBe(DARK)
     await page.getByRole('button', { name: '설정' }).click()
-    await expect(page.getByLabel('테마')).toHaveValue('dark')
+    await expect(theme('다크')).toBeChecked()
 
     // A pinned light theme wins over a dark system; 'system' follows it again.
     await page.emulateMedia({ colorScheme: 'dark' })
-    await page.getByLabel('테마').selectOption('light')
+    await theme('라이트').click()
     await expect.poll(bg).toBe(LIGHT)
-    await page.getByLabel('테마').selectOption('system')
+    await theme('자동').click()
     await expect.poll(bg).toBe(DARK)
   })
 
@@ -573,9 +667,11 @@ test.describe('result, export, settings', () => {
     await expect.poll(async () => decided(await tally(page))).toBe(1)
 
     await page.getByRole('button', { name: '설정' }).click()
-    const stale = page.locator('input[type=number]').first()
+    const STALE = '마지막 시청 후 n일 넘게 안 봄'
     await expect(page.getByRole('button', { name: '저장' })).toBeEnabled() // settings loaded
-    await stale.fill('400')
+    // The value is a button until tapped; then it becomes a number field.
+    await page.getByRole('button', { name: STALE }).click()
+    await page.getByRole('spinbutton', { name: STALE }).fill('400')
     await page.getByRole('button', { name: '저장' }).click()
     await expect(page.getByText('기준값을 저장했어요')).toBeVisible()
     await page.getByRole('button', { name: '돌아가기' }).click()
@@ -585,8 +681,8 @@ test.describe('result, export, settings', () => {
     // The saved threshold persists across a reload.
     await page.reload()
     await page.getByRole('button', { name: '설정' }).click()
-    await expect(page.locator('input[type=number]').first()).toHaveValue('400')
-    await page.getByLabel('테마').selectOption('dark') // stored in localStorage; wiped below
+    await expect(page.getByRole('slider', { name: STALE })).toHaveValue('400')
+    await page.getByRole('radio', { name: '다크' }).click() // stored in localStorage; wiped below
 
     page.once('dialog', (d) => void d.accept())
     await page.getByRole('button', { name: /데이터 모두 삭제/ }).click()
@@ -633,48 +729,6 @@ test.describe('keyboard, breaks, wide layout', () => {
     await expect.poll(() => titleOrNull(page)).not.toBe(first)
   })
 
-  test('break nudge after N cards: continue keeps going, a break goes to the summary', async ({
-    page,
-  }) => {
-    await startDeck(page)
-    await page.getByRole('button', { name: '설정' }).click()
-    await expect(page.getByRole('button', { name: '저장' })).toBeEnabled()
-    await page.getByLabel('카드 정리 중 알림').selectOption('25')
-    await page.getByRole('button', { name: '돌아가기' }).click()
-    await expect(topCard(page)).toBeVisible()
-
-    const nudge = page.getByRole('dialog', { name: '잠깐 쉬어 갈까요?' })
-    const swipeUp = async (from: number, to: number) => {
-      for (let i = from; i < to; i++) {
-        await page.keyboard.press('ArrowUp')
-        await expect.poll(async () => decided(await tally(page))).toBe(i + 1)
-      }
-    }
-    await swipeUp(0, 20)
-    // A reload (or Chrome discarding the tab) keeps the count: 5 more cards, not 25.
-    await page.reload()
-    await expect(topCard(page)).toBeVisible()
-    await swipeUp(20, 24)
-    await expect(nudge).toHaveCount(0)
-    await page.keyboard.press('ArrowUp')
-    await expect(nudge).toBeVisible()
-    await expect(nudge).toContainText('카드 25장을 정리했어요')
-    await expect(nudge).toContainText('자동 저장')
-    // Card keys are inert while it is open.
-    await page.keyboard.press('ArrowRight')
-    expect(decided(await tally(page))).toBe(25)
-    await nudge.getByRole('button', { name: '계속하기' }).click()
-    await expect(nudge).toHaveCount(0)
-    await page.keyboard.press('ArrowRight')
-    await expect.poll(async () => decided(await tally(page))).toBe(26)
-    await expect(page.getByText('자동 저장됨')).toBeVisible()
-
-    // Progress survives a reload.
-    await page.reload()
-    await expect(topCard(page)).toBeVisible()
-    expect(decided(await tally(page))).toBe(26)
-  })
-
   test('wide screens show the analysis panel next to the card', async ({ page }) => {
     await startDeck(page)
     const side = page.getByRole('complementary', { name: '채널 분석' })
@@ -685,7 +739,6 @@ test.describe('keyboard, breaks, wide layout', () => {
       await expect(side.locator('.verdict')).toHaveCount(0)
       await expect(side.locator('.timeline')).toHaveCount(0)
       await expect(side.locator('.score')).toContainText('점수')
-      await expect(side.locator('.periods')).toBeVisible()
       await expect(side).toContainText('최근 본 영상')
       await expect(side).toContainText('그 밖의 수치')
       // The card shows the numbers toned by side; the reasons with their points live in the panel.

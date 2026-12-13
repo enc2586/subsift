@@ -9,14 +9,19 @@
   import { validateApiKey } from '../lib/youtube'
   import { DEFAULT_THRESHOLDS } from '../lib/stats'
   import type { SortMode, Thresholds } from '../lib/stats'
-  import { buzz } from '../lib/haptics'
+  import { buzz, canVibrate } from '../lib/haptics'
   import { clearTheme, getTheme, setTheme } from '../lib/theme'
-  import { clearBreakSession } from '../lib/break-session'
   import type { Theme } from '../lib/theme'
   import { getLocalePref, LOCALE_NAMES, LOCALES, setLocalePref, t, tm } from '../lib/i18n.svelte'
   import type { LocalePref, PlainKey } from '../lib/i18n.svelte'
   import Header from './Header.svelte'
   import Toast from './Toast.svelte'
+  import Icon from './Icon.svelte'
+  import ThemePicker from './ThemePicker.svelte'
+  import ThresholdField from './ThresholdField.svelte'
+  import { Button } from '$ui/primitives/button'
+  import { Input } from '$ui/primitives/input'
+  import { NativeSelect } from '$ui/primitives/native-select'
 
   let {
     deck,
@@ -41,14 +46,6 @@
     ['random', 'settings.sortRandom'],
   ]
 
-  const BREAKS = [0, 25, 50, 100]
-
-  const THEMES: [Theme, PlainKey][] = [
-    ['system', 'settings.themeSystem'],
-    ['light', 'settings.themeLight'],
-    ['dark', 'settings.themeDark'],
-  ]
-
   let theme = $state<Theme>(getTheme())
   let localePref = $state<LocalePref>(getLocalePref())
   async function changeLocale() {
@@ -62,7 +59,6 @@
   let sortMode = $state<SortMode>('suggestion')
   let includeMusic = $state(false)
   let haptics = $state(DEFAULT_SETTINGS.haptics)
-  let breakEvery = $state(DEFAULT_SETTINGS.breakEvery)
   let staleDays = $state(DEFAULT_THRESHOLDS.staleDays)
   let rareMax = $state(DEFAULT_THRESHOLDS.rareMax)
   let frequent90d = $state(DEFAULT_THRESHOLDS.frequent90d)
@@ -106,7 +102,6 @@
     void getSettings().then((s) => {
       sortMode = s.sortMode
       includeMusic = s.includeMusic
-      breakEvery = s.breakEvery
       haptics = s.haptics
       apiKey = s.apiKey
       oauthClientId = s.oauthClientId
@@ -151,16 +146,6 @@
     await putSettings({ ...s, sortMode: 'random', shuffleSeed })
     deck.resort('random', shuffleSeed)
     toast = t('settings.reshuffled')
-  }
-
-  async function changeBreak() {
-    try {
-      const s = await getSettings()
-      await putSettings({ ...s, breakEvery })
-      toast = breakEvery > 0 ? t('settings.breakOn', { n: breakEvery }) : t('settings.breakOff')
-    } catch {
-      toast = t('settings.saveFailed')
-    }
   }
 
   async function changeHaptics() {
@@ -218,7 +203,6 @@
     await clearAll()
     clearTheme()
     await setLocalePref('auto').catch(() => undefined)
-    clearBreakSession()
     clearProgress()
     oncleared()
   }
@@ -226,6 +210,122 @@
 
 <main class="screen">
   <Header title={t('nav.settings')} back={onback} backLabel={t('settings.back')} />
+
+  <section class="section" aria-labelledby="h-version">
+    <h2 id="h-version" class="sr-only">{t('settings.version')}</h2>
+    <ul class="list">
+      <li class="about">
+        <img class="app-icon" src="/icons/icon-192.png" alt="" width="56" height="56" />
+        <span class="text">
+          <span class="app-name">Subsift</span>
+          <span class="tnum text-sm leading-snug text-muted-foreground">
+            {t('settings.currentVersion')}
+            <span data-testid="build">{buildLabel(BUILD)}</span>
+          </span>
+        </span>
+        <Button
+          class="ml-auto"
+          variant={update?.kind === 'available' ? 'default' : 'outline'}
+          onclick={update?.kind === 'available' ? runUpdate : checkUpdate}
+          disabled={updateBusy !== null}
+        >
+          {#if updateBusy === 'check'}
+            {t('settings.checking')}
+          {:else if updateBusy === 'install'}
+            {t('settings.updating')}
+          {:else if update?.kind === 'available'}
+            {t('settings.updateNow')}
+          {:else}
+            {t('settings.checkUpdate')}
+          {/if}
+        </Button>
+      </li>
+    </ul>
+    <p class="note" role="status">
+      {#if update?.kind === 'available'}
+        {t('settings.updateAvailable', { version: buildLabel(update.latest) })}
+      {:else if update?.kind === 'current'}
+        {t('settings.upToDate')}
+      {:else if update?.kind === 'unknown'}
+        {t('settings.updateUnknown')}
+      {/if}
+    </p>
+  </section>
+
+  <section class="section">
+    <h2 class="section-title">{t('settings.display')}</h2>
+    <ul class="list">
+      <li class="themes">
+        <ThemePicker value={theme} onchange={(v) => ((theme = v), setTheme(v))} />
+      </li>
+      <li>
+        <label>
+          <span class="tile"><Icon name="globe" size={18} /></span>
+          <span class="text">{t('settings.language')}</span>
+          <NativeSelect
+            class="max-w-48"
+            bind:value={localePref}
+            onchange={changeLocale}
+            data-testid="language"
+          >
+            <option value="auto">{t('settings.languageAuto')}</option>
+            {#each LOCALES as loc (loc)}<option value={loc} lang={loc}>
+                {LOCALE_NAMES[loc]}
+              </option>{/each}
+          </NativeSelect>
+        </label>
+      </li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h2 class="section-title">{t('settings.deck')}</h2>
+    <ul class="list">
+      <li>
+        <label>
+          <span class="tile"><Icon name="cards" size={18} /></span>
+          <span class="text">{t('settings.cardOrder')}</span>
+          <NativeSelect
+            class="max-w-48"
+            bind:value={sortMode}
+            onchange={changeSort}
+            disabled={!loaded}
+          >
+            {#each SORTS as [v, k] (v)}<option value={v}>{t(k)}</option>{/each}
+          </NativeSelect>
+        </label>
+      </li>
+      {#if sortMode === 'random'}
+        <li>
+          <button class="row-action" type="button" onclick={reshuffle}>
+            <span class="tile"><Icon name="shuffle" size={18} /></span>
+            <span class="text link">{t('settings.reshuffle')}</span>
+          </button>
+        </li>
+      {/if}
+      {#if canVibrate()}
+        <li>
+          <label>
+            <span class="tile"><Icon name="vibrate" size={18} /></span>
+            <span class="text">
+              <span id="l-haptics">{t('settings.vibrateOnSwipe')}</span>
+              <span class="text-sm leading-snug text-muted-foreground" id="d-haptics">{t('settings.vibrationNote')}</span>
+            </span>
+            <input
+              class="switch"
+              type="checkbox"
+              role="switch"
+              bind:checked={haptics}
+              onchange={changeHaptics}
+              disabled={!loaded}
+              aria-labelledby="l-haptics"
+              aria-describedby="d-haptics"
+            />
+          </label>
+        </li>
+      {/if}
+    </ul>
+  </section>
 
   <form
     class="section"
@@ -235,155 +335,70 @@
     <h2 id="h-thresholds" class="section-title">{t('settings.thresholds')}</h2>
     <ul class="list">
       <li>
-        <label>
-          <span>{t('settings.staleDays')}</span>
-          <input
-            type="number"
-            inputmode="numeric"
-            min="30"
-            max="3650"
-            bind:value={staleDays}
-            disabled={!loaded}
-          />
-        </label>
+        <ThresholdField
+          title={t('suggest.stale')}
+          sub={t('settings.staleDays')}
+          bind:value={staleDays}
+          min={30}
+          max={3650}
+          step={10}
+          disabled={!loaded}
+        />
       </li>
       <li>
-        <label>
-          <span>{t('settings.rareMax')}</span>
-          <input
-            type="number"
-            inputmode="numeric"
-            min="1"
-            max="50"
-            bind:value={rareMax}
-            disabled={!loaded}
-          />
-        </label>
+        <ThresholdField
+          title={t('suggest.rare')}
+          sub={t('settings.rareMax')}
+          bind:value={rareMax}
+          min={1}
+          max={50}
+          step={1}
+          disabled={!loaded}
+        />
       </li>
       <li>
-        <label>
-          <span>{t('settings.frequent90d')}</span>
-          <input
-            type="number"
-            inputmode="numeric"
-            min="1"
-            max="200"
-            bind:value={frequent90d}
-            disabled={!loaded}
-          />
-        </label>
+        <ThresholdField
+          title={t('suggest.frequent')}
+          sub={t('settings.frequent90d')}
+          bind:value={frequent90d}
+          min={1}
+          max={200}
+          step={1}
+          disabled={!loaded}
+        />
       </li>
       <li>
-        <label>
-          <span>{t('settings.topPercent')}</span>
-          <input
-            type="number"
-            inputmode="numeric"
-            min="1"
-            max="100"
-            bind:value={topPercent}
-            disabled={!loaded}
-          />
-        </label>
+        <ThresholdField
+          title={t('suggest.frequent')}
+          sub={t('settings.topPercent')}
+          bind:value={topPercent}
+          min={1}
+          max={100}
+          step={1}
+          disabled={!loaded}
+        />
       </li>
     </ul>
-    <div class="row">
-      <button class="btn btn-primary" type="submit" disabled={!loaded}>{t('settings.save')}</button>
-      <button class="btn" type="button" onclick={() => fill(DEFAULT_THRESHOLDS)}>
+    <div class="flex flex-wrap gap-2">
+      <Button type="submit" disabled={!loaded}>
+        {t('settings.save')}
+      </Button>
+      <Button variant="outline" onclick={() => fill(DEFAULT_THRESHOLDS)}>
         {t('settings.defaults')}
-      </button>
+      </Button>
     </div>
   </form>
-
-  <section class="section">
-    <h2 class="section-title">{t('settings.sorting')}</h2>
-    <ul class="list">
-      <li>
-        <label>
-          <span>{t('settings.cardOrder')}</span>
-          <select bind:value={sortMode} onchange={changeSort} disabled={!loaded}>
-            {#each SORTS as [v, k] (v)}<option value={v}>{t(k)}</option>{/each}
-          </select>
-        </label>
-      </li>
-      {#if sortMode === 'random'}
-        <li>
-          <button class="row-action" type="button" onclick={reshuffle}>
-            {t('settings.reshuffle')}
-          </button>
-        </li>
-      {/if}
-    </ul>
-  </section>
-
-  <section class="section">
-    <h2 class="section-title">{t('settings.display')}</h2>
-    <ul class="list">
-      <li>
-        <label>
-          <span>{t('settings.theme')}</span>
-          <select bind:value={theme} onchange={() => setTheme(theme)}>
-            {#each THEMES as [v, k] (v)}<option value={v}>{t(k)}</option>{/each}
-          </select>
-        </label>
-      </li>
-      <li>
-        <label>
-          <span>{t('settings.language')}</span>
-          <select bind:value={localePref} onchange={changeLocale} data-testid="language">
-            <option value="auto">{t('settings.languageAuto')}</option>
-            {#each LOCALES as loc (loc)}<option value={loc} lang={loc}>
-                {LOCALE_NAMES[loc]}
-              </option>{/each}
-          </select>
-        </label>
-      </li>
-    </ul>
-  </section>
-
-  <section class="section">
-    <h2 class="section-title">{t('settings.breaks')}</h2>
-    <ul class="list">
-      <li>
-        <label>
-          <span>{t('settings.breakWhile')}</span>
-          <select bind:value={breakEvery} onchange={changeBreak} disabled={!loaded}>
-            {#each BREAKS as v (v)}<option value={v}>
-                {v === 0 ? t('settings.breakNever') : t('settings.breakEvery', { n: v })}
-              </option>{/each}
-          </select>
-        </label>
-      </li>
-    </ul>
-    <p class="note">{t('settings.breakNote')}</p>
-  </section>
-
-  <section class="section">
-    <h2 class="section-title">{t('settings.vibration')}</h2>
-    <ul class="list">
-      <li>
-        <label>
-          <span>{t('settings.vibrateOnSwipe')}</span>
-          <input
-            class="switch"
-            type="checkbox"
-            role="switch"
-            bind:checked={haptics}
-            onchange={changeHaptics}
-            disabled={!loaded}
-          />
-        </label>
-      </li>
-    </ul>
-    <p class="note">{t('settings.vibrationNote')}</p>
-  </section>
 
   <section class="section">
     <h2 class="section-title">{t('settings.importing')}</h2>
     <ul class="list">
       <li>
         <label>
-          <span>{t('settings.includeMusic')}</span>
+          <span class="tile"><Icon name="music" size={18} /></span>
+          <span class="text">
+            <span id="l-music">{t('settings.includeMusic')}</span>
+            <span class="text-sm leading-snug text-muted-foreground" id="d-music">{t('settings.nextImport')}</span>
+          </span>
           <input
             class="switch"
             type="checkbox"
@@ -391,11 +406,12 @@
             bind:checked={includeMusic}
             onchange={changeMusic}
             disabled={!loaded}
+            aria-labelledby="l-music"
+            aria-describedby="d-music"
           />
         </label>
       </li>
     </ul>
-    <p class="note">{t('settings.nextImport')}</p>
   </section>
 
   {#if !serverMode}
@@ -408,9 +424,11 @@
       <ul class="list">
         <li class="stack">
           <label>
-            <span>{t('settings.apiKey')}</span>
+            <span class="tile"><Icon name="key" size={18} /></span>
+            <span class="text">{t('settings.apiKey')}</span>
             <span class="keyrow">
-              <input
+              <Input
+                class="w-44"
                 type={showKey ? 'text' : 'password'}
                 bind:value={apiKey}
                 autocomplete="off"
@@ -419,25 +437,26 @@
                 aria-label={t('settings.apiKey')}
                 disabled={!loaded}
               />
-              <button class="btn btn-secondary" type="button" onclick={() => (showKey = !showKey)}>
+              <Button variant="secondary" onclick={() => (showKey = !showKey)}>
                 {showKey ? t('settings.hide') : t('settings.show')}
-              </button>
+              </Button>
             </span>
           </label>
           {#if keyMsg}
-            <p class:ok={keyMsg.ok} class:err={!keyMsg.ok} class="small" role="status">
+            <p class:ok={keyMsg.ok} class:text-unsub={!keyMsg.ok} class="small under" role="status">
               {keyMsg.text}
             </p>
           {/if}
           {#if channelInfo.status}
-            <p class="err small" role="status">{tm(channelInfo.status)}</p>
+            <p class="small under text-unsub" role="status">{tm(channelInfo.status)}</p>
           {/if}
         </li>
         <li>
           <label>
-            <span>{t('settings.clientId')}</span>
-            <input
-              class="wide"
+            <span class="tile"><Icon name="id-card" size={18} /></span>
+            <span class="text">{t('settings.clientId')}</span>
+            <Input
+              class="max-w-88 min-w-0 flex-[1_1_14rem]"
               type="text"
               bind:value={oauthClientId}
               autocomplete="off"
@@ -459,67 +478,35 @@
           README
         </a>{t('settings.integrationNote2')}
       </p>
-      <div class="row">
-        <button class="btn btn-primary" type="submit" disabled={!loaded}>
+      <div class="flex flex-wrap gap-2">
+        <Button type="submit" disabled={!loaded}>
           {t('settings.apply')}
-        </button>
-        <button
-          class="btn"
-          type="button"
+        </Button>
+        <Button
+          variant="outline"
           onclick={checkKey}
           disabled={!loaded || keyBusy || !apiKey.trim()}
         >
           {keyBusy ? t('settings.checking') : t('settings.checkKey')}
-        </button>
-        <button class="btn" type="button" onclick={clearThumbs}>{t('settings.clearThumbs')}</button>
+        </Button>
+        <Button variant="outline" onclick={clearThumbs}>
+          {t('settings.clearThumbs')}
+        </Button>
       </div>
     </form>
   {/if}
 
   <section class="section">
-    <h2 class="section-title">{t('settings.version')}</h2>
+    <h2 class="section-title">{t('settings.privacy')}</h2>
     <ul class="list">
       <li>
-        <span>{t('settings.currentVersion')}</span>
-        <span class="value" data-testid="build">{buildLabel(BUILD)}</span>
-      </li>
-      <li>
-        <button
-          class="row-action"
-          onclick={update?.kind === 'available' ? runUpdate : checkUpdate}
-          disabled={updateBusy !== null}
-        >
-          {#if updateBusy === 'check'}
-            {t('settings.checking')}
-          {:else if updateBusy === 'install'}
-            {t('settings.updating')}
-          {:else if update?.kind === 'available'}
-            {t('settings.updateNow')}
-          {:else}
-            {t('settings.checkUpdate')}
-          {/if}
+        <button class="row-action danger" onclick={wipe}>
+          <span class="tile"><Icon name="trash" size={18} /></span>
+          <span class="text">{t('settings.wipe')}</span>
         </button>
       </li>
     </ul>
-    <p class="note" role="status">
-      {#if update?.kind === 'available'}
-        {t('settings.updateAvailable', { version: buildLabel(update.latest) })}
-      {:else if update?.kind === 'current'}
-        {t('settings.upToDate')}
-      {:else if update?.kind === 'unknown'}
-        {t('settings.updateUnknown')}
-      {/if}
-    </p>
-  </section>
-
-  <section class="section">
-    <h2 class="section-title">{t('settings.privacy')}</h2>
     <p class="note">{t('settings.privacyNote')}</p>
-    <ul class="list">
-      <li>
-        <button class="row-action danger" onclick={wipe}>{t('settings.wipe')}</button>
-      </li>
-    </ul>
   </section>
 </main>
 
@@ -530,83 +517,126 @@
     margin: 0;
   }
   .note {
-    padding: 0 0.25rem;
-    font-size: 0.8125rem;
+    padding: 0 var(--space-1);
+    font-size: var(--text-sm);
+    line-height: var(--leading-normal);
     color: var(--muted);
   }
+  .note:empty {
+    display: none;
+  }
+
+  /* Rows: optional icon tile, a title with an optional line under it, the control at the end */
   .list label {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem 1rem;
+    gap: var(--space-2) var(--space-3);
     width: 100%;
   }
-  .list > li:has(label) {
-    padding-block: 0.375rem;
-  }
-  .value {
+  /* On a narrow screen the control moves under the title instead of squeezing it */
+  .list label > :global(:last-child) {
     margin-left: auto;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
   }
+  .list > li:has(label) {
+    padding-block: var(--space-2);
+  }
+  .text {
+    display: flex;
+    flex: 1 1 9rem;
+    flex-direction: column;
+    gap: var(--space-half);
+    min-width: 0;
+    padding-block: var(--space-1);
+    line-height: var(--leading-snug);
+  }
+  .tile {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    color: var(--fg);
+  }
+  /* Hairlines start after the tile, as in iOS Settings */
+  .list > li:has(.tile) + li:has(.tile) {
+    position: relative;
+    border-top: 0;
+  }
+  .list > li:has(.tile) + li:has(.tile)::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 3.75rem;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* App identity row */
+  .about {
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-4);
+  }
+  .list > li.about {
+    padding-block: var(--space-4);
+  }
+  .app-icon {
+    flex: none;
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: var(--radius-lg);
+    box-shadow: 0 0 0 1px var(--border);
+  }
+  .app-name {
+    font-size: var(--text-lg);
+    font-weight: 650;
+    letter-spacing: var(--tracking-snug);
+  }
+
+  .list > li.themes {
+    padding-block: var(--space-4) var(--space-4);
+  }
+
+  /* Whole-row buttons: the same 52px as the other rows */
+  .list .row-action {
+    min-height: 32px;
+  }
+  .link {
+    color: var(--accent);
+    font-weight: 500;
+  }
+  .row-action.danger {
+    color: var(--unsub);
+    font-weight: 550;
+  }
+  .row-action.danger .tile {
+    color: var(--unsub);
+  }
+
   .list > li.stack {
     flex-direction: column;
     align-items: stretch;
     gap: 0;
   }
-  input[type='number'] {
-    width: 6rem;
-    text-align: right;
-  }
-  select {
-    max-width: 12rem;
+  .under {
+    padding: 0 0 var(--space-1) var(--space-12);
   }
   .keyrow {
     display: flex;
-    gap: 0.5rem;
-  }
-  .keyrow input {
-    width: 11rem;
-  }
-  .keyrow .btn {
-    min-height: 44px;
-    padding: 0 0.875rem;
-  }
-  input.wide {
-    flex: 1 1 14rem;
-    min-width: 0;
-    max-width: 22rem;
-  }
-  .list label:has(.wide) {
-    flex-wrap: wrap;
-  }
-  .err {
-    color: var(--unsub);
+    gap: var(--space-2);
   }
   .ok {
     color: var(--keep);
-  }
-  input:disabled {
-    opacity: 0.6;
-  }
-  .row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-  .btn:disabled {
-    opacity: 0.5;
-  }
-  .row-action.danger {
-    color: var(--unsub);
-    font-weight: 550;
   }
   .switch {
     appearance: none;
     flex: none;
     width: 2.75rem;
     height: 1.625rem;
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     background: var(--border-strong);
     position: relative;
     cursor: pointer;

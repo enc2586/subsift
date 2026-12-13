@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test as base } from '@playwright/test'
 import type { Page, Route } from '@playwright/test'
+import { startAll } from './plan'
 
 const FIXTURES = new URL('../tests/fixtures/', import.meta.url).pathname
 const expected = JSON.parse(readFileSync(`${FIXTURES}expected.json`, 'utf8')) as {
@@ -157,7 +158,7 @@ async function toResultWithThreeUnsubs(page: Page): Promise<string[]> {
   })
   await setClientId(page)
   await page.getByRole('button', { name: '다음' }).click()
-  await page.getByRole('button', { name: '시작하기' }).click()
+  await startAll(page)
   const title = page.locator('[data-top] .title')
   await expect(title).toBeVisible()
   const unsubbed: string[] = []

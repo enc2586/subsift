@@ -3,6 +3,7 @@
   import type { ServerStatus } from './lib/analysis'
   import { channelInfo } from './lib/channel-info.svelte'
   import { getSettings, loadImport } from './lib/db'
+  import { exitFullscreen } from './lib/fullscreen.svelte'
   import type { ImportMeta } from './lib/db'
   import { DeckState } from './lib/deck.svelte'
   import { STATS_VERSION } from './lib/stats'
@@ -21,6 +22,7 @@
   import Result from './ui/Result.svelte'
   import Settings from './ui/Settings.svelte'
   import Summary from './ui/Summary.svelte'
+  import Plan from './ui/plan/Plan.svelte'
   import Privacy from './ui/Privacy.svelte'
   import { ads } from './lib/ads.svelte'
   import { getCloudConfig } from './lib/cloud'
@@ -34,6 +36,7 @@
     | 'guide'
     | 'upload'
     | 'summary'
+    | 'plan'
     | 'deck'
     | 'result'
     | 'settings'
@@ -48,6 +51,8 @@
   let meta = $state.raw<ImportMeta | null>(null)
   let loadError = $state('')
   let apiKey = $state('')
+  /** An OAuth client ID is set (Settings or the local server's config): bulk unsubscribe works. */
+  let hasClientId = $state(false)
   let server = $state.raw<ServerStatus | null>(null)
   let importing = $state(false)
   /** Hosted app (cloud/): lookups of channel details and video lengths through the server. */
@@ -157,12 +162,18 @@
   }
 
   async function loadKey() {
-    apiKey = (await getSettings()).apiKey.trim()
+    const s = await getSettings()
+    apiKey = s.apiKey.trim()
+    hasClientId = s.oauthClientId.trim() !== ''
     if (!apiKey) channelInfo.stop()
   }
 
+  async function loadClientId() {
+    hasClientId = (await getSettings()).oauthClientId.trim() !== ''
+  }
+
   /** Screens reachable via the URL hash (back button). */
-  const HASHED: Screen[] = [...NO_DATA, 'summary', 'deck', 'result', 'settings', 'insights']
+  const HASHED: Screen[] = [...NO_DATA, 'summary', 'plan', 'deck', 'result', 'settings', 'insights']
 
   /** A hash as a screen; `#import` (older links) is the file picker. */
   const screenOf = (hash: string): string => (hash === 'import' ? 'upload' : hash)
@@ -206,6 +217,23 @@
       history.pushState(NO_DATA.includes(next) ? { app: true } : null, '', want)
   }
 
+  /** The plan is applied and can't be un-applied by going back, so the deck replaces its entry. */
+  function leavePlan(next: 'deck' | 'result') {
+    screen = next
+    history.replaceState(null, '', `#${next}`)
+    if (next === 'result') kick()
+  }
+
+  // The client ID may have been set since the last check (Settings, a server import).
+  $effect(() => {
+    if (screen === 'result') void loadClientId()
+  })
+
+  // Every way out of the deck, the browser's back included.
+  $effect(() => {
+    if (screen !== 'deck') exitFullscreen()
+  })
+
   async function reload(): Promise<boolean> {
     const [d, imp] = await Promise.all([DeckState.load(), loadImport()])
     deck = d
@@ -232,6 +260,7 @@
         }
         // The config may have changed since the last import (e.g. an OAuth client ID was added).
         if (status) await applyServerConfig(await getServerConfig())
+        await loadClientId()
         let has = loaded
         if (!has && status?.analysis) has = await importFromServer()
         else if (
@@ -249,7 +278,7 @@
           ? noDataScreen(hash)
           : hash === 'deck' && !deck?.done
             ? 'deck'
-            : hash === 'result' || hash === 'insights'
+            : hash === 'result' || hash === 'insights' || hash === 'plan'
               ? hash
               : 'summary'
         screen = target
@@ -302,9 +331,16 @@
 </script>
 
 {#if screen === 'loading' || (importing && !deck)}
-  <p class="boot muted">{importing ? t('app.importingServer') : t('app.loading')}</p>
+  <div class="boot" role="status">
+    <span class="spinner" aria-hidden="true">
+      {#each Array.from({ length: 12 }, (_, i) => i) as i (i)}
+        <i style="--i: {i}"></i>
+      {/each}
+    </span>
+    <span class="sr-only">{importing ? t('app.importingServer') : t('app.loading')}</span>
+  </div>
 {:else if NO_DATA.includes(screen)}
-  {#if loadError && !deck}<p class="boot err">{t('app.loadError', { error: loadError })}</p>{/if}
+  {#if loadError && !deck}<p class="boot text-unsub">{t('app.loadError', { error: loadError })}</p>{/if}
   {#if screen === 'welcome'}
     <Welcome
       onguide={() => go('guide')}
@@ -329,7 +365,7 @@
   <Summary
     {deck}
     {meta}
-    onstart={() => go(deck?.done ? 'result' : 'deck')}
+    onstart={() => go(deck?.done ? 'result' : deck && deck.decisions.size === 0 ? 'plan' : 'deck')}
     onreimport={() => go('upload')}
     onresult={() => go('result')}
     onsettings={openSettings}
@@ -339,6 +375,8 @@
     onloadnew={loadNew}
     onprivacy={() => go('privacy')}
   />
+{:else if screen === 'plan' && deck}
+  <Plan {deck} onback={() => go('summary')} onstarted={leavePlan} onsettings={openSettings} />
 {:else if screen === 'deck' && deck && meta}
   <Deck
     {deck}
@@ -346,7 +384,6 @@
     extra={(id) => channelInfo.get(id)}
     onfinish={() => go('result')}
     onsettings={openSettings}
-    onpause={() => go('summary')}
   />
 {:else if screen === 'result' && deck && meta}
   <Result
@@ -355,7 +392,7 @@
     onback={() => go('summary')}
     oncontinue={() => go('deck')}
     onsettings={openSettings}
-    bulkUnsubscribe={!cloud || cloud.oauthClientId !== ''}
+    bulkUnsubscribe={cloud ? cloud.oauthClientId !== '' : hasClientId}
     supportUrl={cloud?.supportUrl ?? ''}
   />
 {:else if screen === 'insights' && deck && meta}
@@ -377,10 +414,46 @@
   .boot {
     max-width: 44rem;
     margin: 0 auto;
-    padding: 4rem 1rem;
-    font-size: 0.9375rem;
+    padding: var(--space-16) var(--space-4);
+    font-size: var(--text-base);
   }
-  .err {
-    color: var(--unsub);
+  .boot:has(.spinner) {
+    display: flex;
+    justify-content: center;
+  }
+  .spinner {
+    position: relative;
+    width: 2rem;
+    height: 2rem;
+    color: var(--muted);
+  }
+  .spinner i {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: 2.5px;
+    height: 28%;
+    margin-left: calc(var(--space-half) * -1);
+    border-radius: var(--radius-2xs);
+    background: currentColor;
+    transform-origin: 50% 1rem;
+    transform: rotate(calc(var(--i) * 30deg));
+    opacity: 0.15;
+    animation: spinner-fade 1s linear infinite;
+    animation-delay: calc((var(--i) - 12) / 12 * 1s);
+  }
+  @keyframes spinner-fade {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0.15;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .spinner i {
+      animation-duration: 2.4s;
+      animation-delay: calc((var(--i) - 12) / 12 * 2.4s);
+    }
   }
 </style>

@@ -22,7 +22,7 @@ const ADS_ENV = {
   ADS_FRAME_ORIGIN: 'https://ads.example.com',
   ADS_SLOTS: JSON.stringify({
     summary: { unit: '1111111111', width: 320, height: 100 },
-    'deck-break': { unit: '2222222222', width: 300, height: 250 },
+    insights: { unit: '2222222222', width: 300, height: 250 },
   }),
   PUBLIC_ORIGIN: 'https://subsift.example.com',
 }
@@ -84,7 +84,7 @@ describe('static files', () => {
 describe('ads', () => {
   it('turns on only with a complete configuration', () => {
     const ads = (env: Record<string, string>) => loadConfig({ YT_API_KEY: 'test-key', ...env })
-    expect(ads(ADS_ENV).config.app.ads).toMatchObject({ enabled: true, breakEvery: 50 })
+    expect(ads(ADS_ENV).config.app.ads).toMatchObject({ enabled: true })
     expect(ads(ADS_ENV).warnings).toEqual([])
     for (const broken of [
       { ADS_PROVIDER: 'other' },
@@ -159,7 +159,7 @@ describe('ads', () => {
     expect(html).toContain('https://t1.daumcdn.net/kas/static/ba.min.js')
     expect(res.headers.get('content-security-policy')).not.toContain('google')
     const config = (await (await s.app.request('/api/v1/config')).json()) as CloudConfig
-    expect(config.ads).toMatchObject({ client: '', breakEvery: 0 })
+    expect(config.ads).toMatchObject({ client: '' })
   })
 
   it('has no ad host when ads are off', async () => {

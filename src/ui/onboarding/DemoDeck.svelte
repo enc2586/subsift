@@ -5,6 +5,7 @@
    * on the compositor; paused off screen, a still stack with reduced motion.
    */
   import Icon from '../Icon.svelte'
+  import { Badge } from '$ui/primitives/badge'
   import { hueOf } from '../../lib/format'
   import { t } from '../../lib/i18n.svelte'
   import type { PlainKey } from '../../lib/i18n.svelte'
@@ -68,7 +69,7 @@
           <span class="avatar" style:--hue={hueOf(c.title)}>{title[0]}</span>
           <div class="who">
             <span class="title">{title}</span>
-            <span class="badge badge-{c.verdict}">{t(CHIP[c.verdict])}</span>
+            <Badge variant={c.verdict}>{t(CHIP[c.verdict])}</Badge>
           </div>
         </div>
         <div class="bars">
@@ -108,7 +109,7 @@
     /* Cards fly past the stage; clip here so the page never scrolls sideways. */
     overflow: clip;
     margin-inline: calc(-1 * max(1rem, env(safe-area-inset-left)));
-    padding: 0.5rem max(1rem, env(safe-area-inset-left)) 0;
+    padding: var(--space-2) max(1rem, env(safe-area-inset-left)) 0;
   }
   .stage {
     /* One phase: hold, lift, throw. Four phases make the loop. */
@@ -116,7 +117,7 @@
     position: relative;
     width: min(100%, 20rem);
     height: 13rem;
-    margin: 0 auto 1.75rem;
+    margin: 0 auto var(--space-8);
   }
   .card {
     position: absolute;
@@ -124,10 +125,10 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    padding: 1rem;
+    padding: var(--space-4);
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-xl);
     box-shadow: var(--shadow-lg);
     overflow: hidden;
     transform-origin: 50% 100%;
@@ -138,7 +139,7 @@
   .head {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: var(--space-3);
     min-width: 0;
   }
   .avatar {
@@ -151,21 +152,21 @@
     background: light-dark(hsl(var(--hue) 22% 56%), hsl(var(--hue) 16% 34%));
     color: light-dark(#fff, hsl(var(--hue) 20% 92%));
     font-weight: 600;
-    font-size: 1.125rem;
-    line-height: 1;
+    font-size: var(--text-lg);
+    line-height: var(--leading-none);
   }
   .who {
     display: grid;
     justify-items: start;
-    gap: 0.25rem;
+    gap: var(--space-1);
     min-width: 0;
   }
   .title {
     max-width: 100%;
-    font-size: 1.0625rem;
+    font-size: var(--text-lg);
     font-weight: 700;
-    letter-spacing: -0.02em;
-    line-height: 1.2;
+    letter-spacing: var(--tracking-tight);
+    line-height: var(--leading-tight);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -174,13 +175,13 @@
   .bars {
     display: flex;
     align-items: flex-end;
-    gap: 3px;
+    gap: var(--space-1);
     height: 2.25rem;
     color: var(--accent);
   }
   .bars i {
     flex: 1;
-    border-radius: 2px 2px 0 0;
+    border-radius: var(--radius-2xs) var(--radius-2xs) 0 0;
     background: currentColor;
     opacity: 0.85;
   }
@@ -197,7 +198,7 @@
   }
   .stats div {
     min-width: 0;
-    padding: 0.625rem 0 0 0.75rem;
+    padding: var(--space-3) 0 0 var(--space-3);
     border-left: 1px solid var(--border);
   }
   .stats div:first-child {
@@ -205,18 +206,18 @@
     border-left: 0;
   }
   .stats dt {
-    font-size: 0.6875rem;
-    letter-spacing: 0.01em;
+    font-size: var(--text-2xs);
+    letter-spacing: var(--tracking-wide);
     color: var(--muted);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .stats dd {
-    margin: 0.125rem 0 0;
-    font-size: 0.9375rem;
+    margin: var(--space-half) 0 0;
+    font-size: var(--text-base);
     font-weight: 650;
-    letter-spacing: -0.01em;
+    letter-spacing: var(--tracking-snug);
     white-space: nowrap;
   }
   /* The decision colour fills the card as it is thrown, as on the real deck. */
@@ -226,11 +227,11 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
+    gap: var(--space-2);
     color: #fff;
-    font-size: 1.375rem;
+    font-size: var(--text-xl);
     font-weight: 700;
-    letter-spacing: -0.02em;
+    letter-spacing: var(--tracking-tight);
     opacity: 0;
     animation: wash calc(var(--phase) * 4) linear infinite;
     animation-delay: calc(var(--phase) * var(--lag) * -1);
@@ -255,7 +256,7 @@
   .legend span {
     display: inline-flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: var(--space-1);
   }
 
   /*
@@ -334,7 +335,7 @@
   @media (max-height: 700px) {
     .stage {
       height: 10rem;
-      margin-bottom: 1.5rem;
+      margin-bottom: var(--space-6);
     }
     .bars {
       display: none;

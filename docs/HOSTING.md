@@ -50,8 +50,7 @@ Node 24 이상이 필요하다. 빌드 단계 없이 TypeScript를 바로 실행
 | `ADS_PROVIDER` | 없음 | `adsense`, `adfit`, `none` |
 | `ADS_CLIENT` | 없음 | AdSense 게시자 ID(`ca-pub-…`) |
 | `ADS_FRAME_ORIGIN` | 없음 | 광고 프레임의 원본. `https`이고 앱과 다른 호스트여야 한다 |
-| `ADS_SLOTS` | 없음 | 위치별 광고 단위 JSON. 위치는 `summary`, `result`, `insights`, `deck-break` |
-| `ADS_BREAK_EVERY` | `50` | 결정 몇 번마다 `deck-break` 광고를 보일지 (`0` = 안 보임) |
+| `ADS_SLOTS` | 없음 | 위치별 광고 단위 JSON. 위치는 `summary`, `result`, `insights` |
 
 광고 설정이 하나라도 잘못되면 광고만 끄고 시작하면서 이유를 로그에 남긴다.
 
