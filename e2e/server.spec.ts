@@ -244,6 +244,10 @@ test('server analysis is imported automatically and enriches the cards', async (
     const box = await chart.boundingBox()
     expect(card && box && box.y + box.height <= card.y + card.height).toBe(true)
     await expect(chart.getByRole('img')).toHaveAttribute('aria-label', /월별 시청/)
+    // The plot is drawn, not just its legend: the card's flex layout once squashed it to 0px.
+    const plot = await chart.getByRole('img').boundingBox()
+    expect(plot && plot.height >= 32).toBe(true)
+    expect(await chart.locator('.lc-bar').count()).toBeGreaterThan(0)
   }
 
   await page.keyboard.press('ArrowRight')

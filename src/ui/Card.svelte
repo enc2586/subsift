@@ -561,15 +561,15 @@
     font-size: var(--text-base);
     line-height: var(--leading-normal);
   }
-  .chart :global(figure),
-  .chart :global(.plot) {
+  .chart :global(figure) {
     flex: 1 0 auto;
     display: flex;
     flex-direction: column;
   }
-  .chart :global(svg) {
-    flex: 1 0 2.5rem;
-    height: 0;
+  /* The plot grows; the LayerChart inside fills it (it measures its box, not its content). */
+  .chart :global(.timeline-plot),
+  .chart :global(.spark-plot) {
+    flex: 1 0 auto;
   }
   .videos h3 {
     margin: 0 0 var(--space-2);

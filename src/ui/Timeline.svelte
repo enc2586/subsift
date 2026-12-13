@@ -141,6 +141,7 @@
       xDomain={rows.map((r) => r.i)}
       yDomain={[0, Math.max(1, top)]}
       padding={{ bottom: 'auto' }}
+      position="absolute"
     >
       {#snippet children({ context })}
         {@const floor = (top * MIN_BAR) / Math.max(1, context.height)}
@@ -240,6 +241,7 @@
   }
   /* The plot keeps its height; the year labels get the room under it. */
   .timeline-plot {
+    position: relative;
     height: calc(var(--timeline-height, 3rem) + var(--space-4));
   }
   .timeline :global(.tl-bar) {

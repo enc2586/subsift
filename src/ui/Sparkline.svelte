@@ -42,6 +42,7 @@
       xDomain={rows.map((r) => r.i)}
       yDomain={[0, Math.max(1, max)]}
       padding={0}
+      position="absolute"
     >
       {#snippet children({ context })}
         {@const floor = (max * MIN_BAR) / Math.max(1, context.height)}
@@ -73,6 +74,7 @@
     color: var(--accent, currentColor);
   }
   .spark-plot {
+    position: relative;
     height: var(--spark-height, 2.5rem);
   }
   .spark :global(.spark-bar) {
