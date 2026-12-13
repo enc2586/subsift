@@ -10,6 +10,8 @@
         keep: 'bg-keep/12 text-keep',
         unsub: 'bg-unsub/12 text-unsub',
         skip: 'bg-skip/14 text-skip',
+        /** Filled amber: the busiest month on a chart. */
+        gold: 'bg-skip text-skip-foreground',
         short: 'bg-short/12 text-short',
         long: 'bg-long/12 text-long',
         outline: 'border border-border text-foreground',

@@ -105,6 +105,8 @@ export interface I18n {
   month(key: number): string
   /** Month key → narrow label for tiles: "26.12" / "Dec 26". */
   monthShort(key: number): string
+  /** Month key → the month alone, for chart bars: "12월" / "Dec". */
+  monthName(key: number): string
   /** Date or date-time with Intl options (in the runtime's time zone unless given). */
   date(ms: number, opts?: Intl.DateTimeFormatOptions): string
 }
@@ -215,6 +217,9 @@ export function createI18n(locale: Locale, catalog: Catalog): I18n {
     monthShort(key) {
       if (locale === 'ko') return `${String(Math.floor(key / 12)).slice(2)}.${(key % 12) + 1}.`
       return dateFmt({ year: '2-digit', month: 'short', timeZone: 'UTC' }).format(monthDate(key))
+    },
+    monthName(key) {
+      return dateFmt({ month: 'short', timeZone: 'UTC' }).format(monthDate(key))
     },
     date(ms, opts = { year: 'numeric', month: 'short', day: 'numeric' }) {
       return dateFmt(opts).format(ms)
