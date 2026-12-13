@@ -14,8 +14,12 @@
 
   let { channels, reverse = false }: { channels: ChannelReport[]; reverse?: boolean } = $props()
 
-  /** Avatars per set: enough to read as "many", few enough to stay light. */
-  const MAX = 20
+  /**
+   * Avatars per set: at least MIN, and always a few more than the strip can hold, so a big group
+   * overflows (and drifts) on any screen without rendering every channel.
+   */
+  const MIN = 20
+  const SPARE = 4
   /** px: avatar size, and the advance per avatar (the rest overlaps the previous one). */
   const SIZE = 36
   const STEP = 24
@@ -24,7 +28,7 @@
 
   let width = $state(0)
   const failed = new SvelteSet<string>()
-  const shown = $derived(channels.slice(0, MAX))
+  const shown = $derived(channels.slice(0, Math.max(MIN, Math.ceil(width / STEP) + SPARE)))
   const setWidth = $derived(shown.length * STEP)
   const moving = $derived(!reducedMotion.current && width > 0 && setWidth + SIZE - STEP > width)
   const copies = $derived(moving ? [0, 1] : [0])
@@ -78,8 +82,8 @@
     mask-image: linear-gradient(
       to right,
       transparent,
-      #000 1.5rem,
-      #000 calc(100% - 1.5rem),
+      #000 3rem,
+      #000 calc(100% - 3rem),
       transparent
     );
   }
