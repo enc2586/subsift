@@ -23,6 +23,9 @@
  * Playwright runs in its own process group. When it ends, or this script gets Ctrl-C / SIGTERM,
  * only that group is stopped, so nobody needs `pkill -f` and other sessions' browsers stay alive.
  * On CI there is one job per machine, so the slot is skipped.
+ *
+ * Only the web servers the selected specs use are started (see servers()), so a run without
+ * e2e/pwa.spec.ts skips the production build.
  */
 import { execFileSync, spawn, type ChildProcess, type StdioOptions } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -279,8 +282,36 @@ wait $pid`
   return status
 }
 
+/**
+ * Which of the two web servers the selected specs need (E2E_SERVERS for playwright.config.ts).
+ * The preview server builds the app first, which is most of a short run; only pwa.spec.ts uses it.
+ * Asks Playwright for the selected files, so filters, --project and --grep all count. When that
+ * cannot be told, both start.
+ */
+function servers(bin: string, args: string[]): string {
+  const both = 'dev,preview'
+  if (args.some((a) => /^--(ui|list)/.test(a))) return both
+  try {
+    const out = execFileSync(bin, ['test', '--list', '--reporter=json', ...args], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      maxBuffer: 64 * 1024 * 1024,
+    })
+    const files = (JSON.parse(out) as { suites: { file: string }[] }).suites.map((s) => s.file)
+    if (!files.length) return both
+    const needed = []
+    if (files.some((f) => !f.endsWith('pwa.spec.ts'))) needed.push('dev')
+    if (files.some((f) => f.endsWith('pwa.spec.ts'))) needed.push('preview')
+    return needed.join(',')
+  } catch {
+    return both
+  }
+}
+
 async function runLocal(args: string[]): Promise<number> {
   const bin = join(ROOT, 'node_modules', '.bin', 'playwright')
+  process.env.E2E_SERVERS ??= servers(bin, args)
   return finished(start(bin, ['test', ...args], 'inherit'))
 }
 

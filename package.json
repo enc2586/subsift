@@ -14,6 +14,7 @@
     "test:watch": "vitest",
     "e2e": "node scripts/e2e.ts",
     "e2e:quick": "node scripts/e2e.ts --project=desktop",
+    "e2e:changed": "node scripts/e2e-changed.ts",
     "worktree:setup": "node scripts/worktree-setup.ts",
     "fixtures": "node scripts/make-fixtures.ts",
     "fixtures:big": "node scripts/make-fixtures.ts --big",

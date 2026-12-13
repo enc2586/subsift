@@ -6,6 +6,33 @@ import { DEV_PORT, HOST, ORIGIN, PREVIEW_ORIGIN, PREVIEW_PORT } from './e2e/port
 // then test that code, or fail when its owner stops it.
 const reuseExistingServer = !process.env.CI && !!process.env.E2E_REUSE
 
+// scripts/e2e.ts sets E2E_SERVERS to the servers the selected specs use (only pwa.spec.ts needs the
+// preview, whose build is most of a short run). Both when it is not set.
+const servers = {
+  dev: {
+    command: `npx vite --host ${HOST} --port ${DEV_PORT} --strictPort`,
+    url: ORIGIN,
+    reuseExistingServer,
+    timeout: 60_000,
+  },
+  preview: {
+    // Production build for e2e/pwa.spec.ts (CSP meta, service worker, offline). Its own folder:
+    // dist/ is what the personal cloud/ server hands to the tablet, so a test run must not replace it.
+    command: `npx vite build --outDir dist-e2e --emptyOutDir && npx vite preview --outDir dist-e2e --host ${HOST} --port ${PREVIEW_PORT} --strictPort`,
+    url: PREVIEW_ORIGIN,
+    reuseExistingServer,
+    timeout: 120_000,
+  },
+}
+
+/**
+ * Specs that check behavior (requests, storage, service worker, copy), not layout or touch. They
+ * give the same result in every viewport, so the tablet projects skip them; desktop runs them, and
+ * the phone project keeps the ones the public app needs there. A spec that measures boxes, drags,
+ * or branches on hasTouch belongs in every project.
+ */
+const behaviorOnly = /(i18n|pwa|unsubscribe|update)\.spec\.ts/
+
 export default defineConfig({
   testDir: 'e2e',
   testMatch: '*.spec.ts',
@@ -25,29 +52,18 @@ export default defineConfig({
     // The flow downloads files and uses a confirm() dialog; keep browser defaults otherwise.
     acceptDownloads: true,
   },
-  webServer: [
-    {
-      command: `npx vite --host ${HOST} --port ${DEV_PORT} --strictPort`,
-      url: ORIGIN,
-      reuseExistingServer,
-      timeout: 60_000,
-    },
-    {
-      // Production build for e2e/pwa.spec.ts (CSP meta, service worker, offline). Its own folder:
-      // dist/ is what the personal cloud/ server hands to the tablet, so a test run must not replace it.
-      command: `npx vite build --outDir dist-e2e --emptyOutDir && npx vite preview --outDir dist-e2e --host ${HOST} --port ${PREVIEW_PORT} --strictPort`,
-      url: PREVIEW_ORIGIN,
-      reuseExistingServer,
-      timeout: 120_000,
-    },
-  ],
+  webServer: (process.env.E2E_SERVERS ?? 'dev,preview')
+    .split(',')
+    .flatMap((name) => servers[name as keyof typeof servers] ?? []),
   projects: [
     {
       name: 'tablet-portrait',
+      testIgnore: behaviorOnly,
       use: { browserName: 'chromium', viewport: { width: 800, height: 1280 }, hasTouch: true },
     },
     {
       name: 'tablet-landscape',
+      testIgnore: behaviorOnly,
       use: { browserName: 'chromium', viewport: { width: 1280, height: 800 }, hasTouch: true },
     },
     {
