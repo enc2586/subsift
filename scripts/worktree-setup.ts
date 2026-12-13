@@ -54,6 +54,6 @@ console.log(`
 Ready: ${top}
   npm run e2e          dev server ${DEV_PORT}, preview ${PREVIEW_PORT} (this checkout only)
   npm run e2e:quick    desktop project only; add spec names, e.g. npm run e2e:quick -- flow
-  Server mode reads the real data of the main checkout: SUBSIFT_ROOT=${main}
-  (4180 is the phone's server from the main checkout; do not start a second one on it.)
+  Review server: YT_FAKE=1 node cloud/main.ts on DEV_PORT + 1000 (see AGENTS.md).
+  (4180 is the tablet's cloud/ server from the main checkout; do not start a second one on it.)
 `)

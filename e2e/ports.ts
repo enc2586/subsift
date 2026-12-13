@@ -18,7 +18,7 @@ function basePort(): number {
   const fixed = Number(process.env.E2E_PORT)
   if (Number.isInteger(fixed) && fixed > 0) return fixed
   const hash = createHash('sha256').update(ROOT).digest().readUInt32BE(0)
-  // 4300–4899, even numbers only: away from 4173/4174 (vite defaults) and 4180 (npm run serve).
+  // 4300–4899, even numbers only: away from 4173/4174 (vite defaults) and 4180 (the tablet's cloud/ server).
   return 4300 + (hash % 300) * 2
 }
 

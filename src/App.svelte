@@ -234,7 +234,6 @@
 {:else if screen === 'summary' && deck && meta}
   <Summary
     {deck}
-    {meta}
     onstart={() => go(deck?.done ? 'result' : deck && deck.decisions.size === 0 ? 'plan' : 'deck')}
     onreimport={() => go('upload')}
     onresult={() => go('result')}

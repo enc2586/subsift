@@ -1,6 +1,5 @@
 <script lang="ts">
   import AdSlot from './AdSlot.svelte'
-  import type { ImportMeta } from '../lib/db'
   import type { DeckState } from '../lib/deck.svelte'
   import Icon from './Icon.svelte'
   import { l, t, tm } from '../lib/i18n.svelte'
@@ -11,7 +10,6 @@
 
   let {
     deck,
-    meta,
     onstart,
     onreimport,
     onresult,
@@ -20,7 +18,6 @@
     onprivacy,
   }: {
     deck: DeckState
-    meta: ImportMeta
     onstart: () => void
     onreimport: () => void
     onresult: () => void

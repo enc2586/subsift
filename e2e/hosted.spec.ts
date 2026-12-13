@@ -189,3 +189,232 @@ test('hosted without OAuth: manual steps, a reversible checklist and the support
     'https://example.com/tip',
   )
 })
+
+const DAY = 86_400_000
+const cid = (c: string) => 'UC' + c.repeat(22)
+const planGroup = (page: Page, name: string) =>
+  page.locator('li.group', { has: page.locator('.name', { hasText: new RegExp(`^${name}$`) }) })
+
+/**
+ * A small Takeout as loose files. A: frequent, B: rare + channel inactive for 2 years, C: never,
+ * D: stale, E: neutral.
+ */
+function smallTakeout(now: number) {
+  const ev = (c: string, ago: number, v: string) => ({
+    header: 'YouTube',
+    title: `영상 ${c}${ago} 을(를) 시청했습니다.`,
+    titleUrl: `https://www.youtube.com/watch?v=${v}`,
+    subtitles: [{ name: `채널 ${c}`, url: `https://www.youtube.com/channel/${cid(c)}` }],
+    time: new Date(now - ago * DAY).toISOString(),
+    products: ['YouTube'],
+  })
+  const history = [
+    ...[1, 2, 3, 4, 5, 6, 7, 8].map((d) => ev('A', d, 'aaaaaaaaaa' + d)),
+    ev('B', 20, 'bbbbbbbbbbb'),
+    ev('D', 400, 'ddddddddddd'),
+    ...[100, 101, 102, 103].map((d) => ev('E', d, 'eeeeeeee' + d)),
+  ]
+  const csv = [
+    '채널 ID,채널 URL,채널 제목',
+    ...['A', 'B', 'C', 'D', 'E'].map(
+      (c) => `${cid(c)},http://www.youtube.com/channel/${cid(c)},채널 ${c}`,
+    ),
+  ].join('\n')
+  return [
+    {
+      name: 'watch-history.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(history)),
+    },
+    { name: 'subscriptions.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) },
+  ]
+}
+
+/** What cloud/ returns for the small Takeout's channels and videos. */
+function smallLookups(now: number) {
+  const active = { found: true, lastUploadAt: now - DAY, uploads90d: 3, uploads365d: 9 }
+  const channels: Record<string, Record<string, unknown>> = {
+    [cid('A')]: {
+      found: true,
+      thumbnailUrl: 'https://yt3.ggpht.com/a',
+      subscriberCount: 4321,
+      handle: '@channel-a',
+      description: '채널 A 소개 <b>태그 아님</b>\n둘째 줄',
+      recentUploads: [
+        {
+          id: 'upA-000001',
+          title: '최근 영상 하나',
+          publishedAt: now - 3 * DAY,
+          thumbnailUrl: 'https://i.ytimg.com/vi/upA-000001/mqdefault.jpg',
+          viewCount: 12_345,
+          durationSec: 754,
+        },
+        {
+          id: 'upA-000002',
+          title: '최근 영상 둘',
+          publishedAt: now - 20 * DAY,
+          thumbnailUrl: 'https://i.ytimg.com/vi/upA-000002/mqdefault.jpg',
+        },
+        { id: 'upA-000003', title: '최근 영상 셋', publishedAt: now - 30 * DAY },
+        { id: 'upA-000004', title: '최근 영상 넷', publishedAt: now - 40 * DAY },
+      ],
+      lastUploadAt: now - 2 * DAY,
+      uploads90d: 10,
+      uploads365d: 40,
+    },
+    [cid('B')]: { found: true, lastUploadAt: now - 730 * DAY, uploads90d: 0, uploads365d: 0 },
+    [cid('C')]: active,
+    [cid('D')]: active,
+    [cid('E')]: active,
+  }
+  const durations: Record<string, number | null> = { bbbbbbbbbbb: 3600 }
+  for (let d = 1; d <= 8; d++) durations['aaaaaaaaaa' + d] = 600
+  return { channels, durations }
+}
+
+test('hosted: enriched cards show activity, watch time, uploads and the detail sheet', async ({
+  page,
+  context,
+}) => {
+  const origins: string[] = []
+  context.on('request', (r) => {
+    if (!/^(data|blob|about):/.test(r.url())) origins.push(new URL(r.url()).origin)
+  })
+  const now = Date.now()
+  const { channels, durations } = smallLookups(now)
+  await mockCloud(page)
+  // Registered after mockCloud, so these win for the lookups.
+  await page.route('**/api/v1/channels', async (route) => {
+    const { ids } = route.request().postDataJSON() as { ids: string[] }
+    await route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        version: 1,
+        channels: Object.fromEntries(
+          ids.map((id) => [id, { ...(channels[id] ?? { found: false }), fetchedAt: now }]),
+        ),
+        pending: [],
+      }),
+    })
+  })
+  await page.route('**/api/v1/videos', async (route) => {
+    const { ids } = route.request().postDataJSON() as { ids: string[] }
+    await route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        version: 1,
+        durations: Object.fromEntries(ids.map((id) => [id, durations[id] ?? null])),
+        pending: [],
+      }),
+    })
+  })
+
+  await page.goto('/#upload')
+  await page.locator('input[type=file]').first().setInputFiles(smallTakeout(now))
+  await page.getByTestId('music-exclude').click()
+  await expect(page.getByRole('heading', { name: '불러오기 완료' })).toBeVisible({
+    timeout: 30_000,
+  })
+  await page.getByRole('button', { name: '다음' }).click()
+  await expect(page.getByText('5개 구독이 기다려요')).toBeVisible()
+
+  // The plan updates once the lookups are in.
+  await page.getByRole('button', { name: '시작하기' }).click()
+  await expect(planGroup(page, '채널 활동 중단').locator('.count')).toHaveText('1개')
+  await expect(planGroup(page, '본 적 없음').locator('.count')).toHaveText('1개')
+  await page.goBack()
+  await startAll(page)
+  // Order: never (C), stale (D), inactive (B).
+  const top = page.locator('[data-top]')
+  await expect(top.locator('.title')).toHaveText('채널 C')
+  await page.keyboard.press('ArrowRight')
+  await expect(top.locator('.title')).toHaveText('채널 D')
+  await page.keyboard.press('ArrowRight')
+  await expect(top.locator('.title')).toHaveText('채널 B')
+  await expect(top).toContainText('채널 활동 중단')
+  await expect(top.locator('.dormant')).toHaveText('마지막 업로드가 2년 전인 채널')
+  // Recommendation with numeric reasons.
+  await expect(top.locator('.verdict')).toHaveText('구독 취소 추천')
+  await expect(top.locator('.tiles [data-key="inactive"]')).toHaveClass(/bad/)
+  await expect(top.locator('.tiles')).toContainText('2년째 없음')
+  // Period tiles with watch time, and the channel's last upload.
+  await expect(top.locator('.tiles')).toContainText('1시간')
+  await expect(top.locator('.tiles')).toContainText('업로드 2년 전')
+  // The card must not be clipped.
+  const card = await top.locator('article').boundingBox()
+  const tiles = await top.locator('.tiles').boundingBox()
+  expect(card && tiles && tiles.y + tiles.height <= card.y + card.height).toBe(true)
+  const chart = top.locator('.chart')
+  if (await chart.isVisible()) {
+    const box = await chart.boundingBox()
+    expect(card && box && box.y + box.height <= card.y + card.height).toBe(true)
+    // LayerChart also draws text through nested <svg> elements, which Playwright reads as images.
+    const plotSvg = chart.locator('svg[role="img"]')
+    await expect(plotSvg).toHaveAttribute('aria-label', /월별 시청/)
+    // The plot is drawn, not just its legend: the card's flex layout once squashed it to 0px.
+    const plot = await plotSvg.boundingBox()
+    expect(plot && plot.height >= 32).toBe(true)
+    expect(await chart.locator('.lc-bar').count()).toBeGreaterThan(0)
+  }
+
+  await page.keyboard.press('ArrowRight')
+  await expect(top.locator('.title')).toHaveText('채널 E')
+  await expect(top.locator('.dormant')).toHaveCount(0)
+  await page.keyboard.press('ArrowRight')
+  await expect(top.locator('.title')).toHaveText('채널 A')
+  await expect(top.locator('.avatar img')).toBeVisible()
+  await expect(top).toContainText('@channel-a')
+  await expect(top).toContainText('4.3천명')
+  await expect(top.locator('.tiles')).toContainText('1.3시간')
+  await expect(top.locator('.verdict')).toHaveText('유지 추천')
+  // Newest uploads: views, relative date, length. Hidden on short cards, never clipped.
+  const uploads = top.locator('.uploads')
+  await expect(uploads).toContainText('최근 영상 하나')
+  await expect(uploads).toContainText('조회수 1.2만회 · 3일 전')
+  await expect(uploads).toContainText('12:34')
+  await expect(uploads).toContainText('2주 전')
+  if (await uploads.isVisible()) {
+    const box = await uploads.boundingBox()
+    const cardBox = await top.locator('article').boundingBox()
+    expect(box && cardBox && box.y + box.height <= cardBox.y + cardBox.height).toBe(true)
+    await expect(uploads.locator('img').first()).toBeVisible()
+  }
+
+  // Detail sheet: full description and links to the uploads.
+  await top.click()
+  const dialog = page.getByRole('dialog')
+  // Collapsed to one line with a "더보기" toggle; tapping expands, tapping again folds.
+  const more = dialog.locator('button.desc')
+  await expect(more).toHaveAttribute('aria-expanded', 'false')
+  await expect(more).toContainText('더보기')
+  const folded = (await more.boundingBox())?.height ?? 0
+  // YouTube style: "… 더보기" follows the first line instead of sitting at the right edge.
+  const tail = await more.locator('.desc-more').boundingBox()
+  const whole = await more.boundingBox()
+  expect(tail && whole && tail.x + tail.width < whole.x + whole.width * 0.8).toBe(true)
+  await more.click()
+  await expect(more).toHaveAttribute('aria-expanded', 'true')
+  await expect(dialog).toContainText('둘째 줄')
+  expect((await more.boundingBox())?.height ?? 0).toBeGreaterThan(folded)
+  await more.click()
+  await expect(more).toHaveAttribute('aria-expanded', 'false')
+  await expect(dialog.locator('.channel-avatar img')).toHaveAttribute(
+    'src',
+    'https://yt3.ggpht.com/a',
+  )
+  // Description is plain text, never HTML.
+  await expect(dialog.locator('.desc b')).toHaveCount(0)
+  await expect(dialog.locator('.verdict')).toContainText('유지 추천')
+  await expect(dialog.locator('.verdict')).toContainText(/점수 \+\d/)
+  await expect(dialog.locator('.yearly li')).not.toHaveCount(0)
+  await expect(dialog.getByRole('link', { name: /최근 영상 하나/ })).toHaveAttribute(
+    'href',
+    'https://www.youtube.com/watch?v=upA-000001',
+  )
+  // Three uploads at first; "더보기" reveals the rest, then goes away.
+  await expect(dialog.getByRole('link', { name: /최근 영상 넷/ })).toHaveCount(0)
+  await dialog.getByRole('button', { name: '더보기', exact: true }).first().click()
+  await expect(dialog.getByRole('link', { name: /최근 영상 넷/ })).toBeVisible()
+  await page.keyboard.press('Escape')
+  expect([...new Set(origins)].filter((o) => !ALLOWED.has(o))).toEqual([])
+})
