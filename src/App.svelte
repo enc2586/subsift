@@ -391,6 +391,7 @@
     extra={(id) => channelInfo.get(id)}
     onfinish={() => go('result')}
     onsettings={openSettings}
+    onhome={() => go('summary')}
   />
 {:else if screen === 'result' && deck && meta}
   <Result

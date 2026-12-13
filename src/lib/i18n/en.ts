@@ -241,6 +241,7 @@ const en = {
   // ---- navigation (titles shared by the summary rows and the screens) ----
   'nav.insights': 'My watch stats',
   'nav.result': 'Results',
+  'nav.home': 'Home',
   'nav.settings': 'Settings',
   'nav.privacy': 'Privacy and terms',
 

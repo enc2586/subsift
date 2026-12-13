@@ -217,6 +217,7 @@ const ko = {
   // ---- navigation (titles shared by the summary rows and the screens) ----
   'nav.insights': '내 시청 통계',
   'nav.result': '결과 보기',
+  'nav.home': '홈으로',
   'nav.settings': '설정',
   'nav.privacy': '개인정보와 이용 안내',
 
