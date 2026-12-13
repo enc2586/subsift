@@ -20,8 +20,45 @@ dirname "$(git rev-parse --path-format=absolute --git-common-dir)"      # 루트
   사용자에게 worktree 경로를 알리고, 이후의 편집, 빌드, 테스트는 모두 그 폴더에서 한다. 루트에 이미 미커밋 변경이 있어도 그것을 이어서 고치지 않는다.
 - 예외는 사용자가 **그 스레드에서** 루트에서 고치라고 분명히 말한 경우뿐이다. 그때는 `.git/allow-agent-root-edits` 파일을 만들어야 편집 가드(아래)가 풀린다. 끝나면 지운다. 에이전트가 스스로 판단해 만들지 않는다.
 - 루트에서 편집하면 Claude Code 훅(`.claude/settings.json` → `scripts/guard-root-edit.ts`)이 Edit/Write를 막는다. 셸(`sed -i`, `>`)로 우회하지 않는다. 다른 도구(Kiro 등)에는 이 훅이 없으니 위 확인을 직접 한다.
-- 자기 worktree 브랜치 안의 커밋은 작업을 저장하는 것이라 언제든 해도 된다. main에 합치기와 push는 사용자가 요청할 때만 한다.
-- **태블릿에서 보여 줄 때**: 루트 `dist/`는 태블릿용 4180 서버가 내려주는 것이다. worktree 작업을 보여 주려고 루트에서 빌드하지 않는다(루트의 남의 미커밋 변경까지 섞인다). worktree에서 커밋한 뒤 사용자가 합치라고 하면 main에 `git merge --ff-only`하고, 루트에 다른 미커밋 변경이 없을 때만 루트에서 `npm run build`한다.
+- 자기 worktree 브랜치 안의 커밋은 작업을 저장하는 것이라 언제든 해도 된다. main에 합치기와 push는 사용자가 요청할 때만 한다(작업 끝에 묻는 방법은 아래 "작업을 마칠 때").
+- **태블릿에서 보여 줄 때**: 루트 `dist/`는 태블릿용 4180 서버가 내려주는 것이다. worktree 작업을 보여 주려고 루트에서 빌드하지 않는다(루트의 남의 미커밋 변경까지 섞인다). 합치기 전에는 아래 "검토용 서버"를 쓴다. 사용자가 합치라고 하면 main에 `git merge --ff-only`하고, 루트에 다른 미커밋 변경이 없을 때만 루트에서 `npm run build`한다.
+
+## 작업을 마칠 때: 보여 주고, 합칠지 묻기
+
+파일을 고친 작업은 검사를 모두 통과시키고 worktree 브랜치에 커밋한 뒤, 사용자가 눈으로 확인할 수 있게 하고 나서 합칠지 묻는다. 순서는 **보여 주기 → 묻기**다. 서브에이전트는 하지 않고 메인 세션이 한다.
+
+### 보여 주기
+
+- **화면에 보이는 변경**(배치, 문구, 색, 아이콘): 바뀐 화면의 스크린샷을 답변에 붙인다(`![설명](/절대/경로.png)`). 영향을 받는 방향(태블릿 세로·가로, 폰)과 라이트·다크를 고르고, 고친 것이면 전후를 함께 보인다. 저장소 밖(scratch)의 Playwright 스크립트로 찍는다.
+- **직접 만져 봐야 아는 변경**(제스처, 애니메이션, 화면 흐름, 입력, PWA): 검토용 서버를 띄우고 `tailscale serve` 링크를 준다. 링크에는 무엇을 눌러 보면 되는지 한두 줄을 붙인다. 움직이지 않는 부분은 스크린샷도 함께 준다.
+- **화면에 변화가 없는 작업**(문서, 테스트, 리팩터링, 서버 로직): 억지로 만들지 말고 무엇을 어떻게 확인했는지 적는다.
+- 스크린샷과 검토용 서버에는 **가짜 데이터**(`tests/fixtures/`)만 쓴다. 실제 데이터로 봐야 하면 먼저 묻는다.
+
+### 검토용 서버
+
+4180과 tailnet의 443·8443은 이미 쓰고 있으니 건드리지 않는다. 포트는 이 worktree의 e2e 개발 포트 + 1000으로 하고, 로컬과 tailnet에 같은 번호를 쓴다. 원본이 달라 태블릿에 쌓인 실제 결정(IndexedDB)과 섞이지 않는다.
+
+```bash
+# worktree에서. SP는 이 세션의 scratch 폴더
+npx vite build
+PORT=$(( $(node -e "import('./e2e/ports.ts').then(m=>console.log(m.DEV_PORT))") + 1000 ))
+mkdir -p "$SP/review/private/inbox" && cp tests/fixtures/takeout-ko.zip "$SP/review/private/inbox/"   # 첫 실행 화면을 보일 때는 zip을 넣지 않는다
+echo "{\"port\": $PORT}" > "$SP/review/private/config.json"
+SUBSIFT_ROOT="$SP/review" nohup node --import ./server/register.ts server/cli.ts serve > "$SP/review/server.log" 2>&1 &
+echo $!   # 나중에 끌 PID
+tailscale serve --bg --https=$PORT http://127.0.0.1:$PORT   # 링크: tailscale serve status
+```
+
+- macOS 앱 버전이면 `tailscale`은 `/Applications/Tailscale.app/Contents/MacOS/Tailscale`이다.
+- 링크는 대화에만 쓰고 저장소(커밋 메시지 포함)에는 tailnet 이름을 넣지 않는다.
+- 결정이 난 뒤(합치기든 보류든 더 볼 것이 없으면) `tailscale serve --https=$PORT off`와 `kill <PID>`로 끈다. `tailscale serve reset`은 태블릿 서버까지 끊으니 쓰지 않는다. `tailscale funnel`도 쓰지 않는다.
+
+### 합칠지 묻기
+
+- 스크린샷·링크·변경 요약을 **먼저** 보낸 다음, 선택 대화상자(Claude Code는 `AskUserQuestion`)로 묻는다. 대화상자만 보일 수 있으니 질문에 무엇을 합치는지 한 줄로 적는다. 그런 도구가 없으면 답변 끝에 글로 묻는다.
+- 선택지: `main에 합치기`, `합치고 push`, `고칠 게 있어요`, `보류`. 직접 입력은 도구가 알아서 붙인다.
+- 합치기를 고른 것이 그 작업에 대한 합치기 요청이다(`합치고 push`는 push까지). 답이 없거나 창을 닫았으면 합치지 않는다. 이후에 커밋이 더 생기면 다시 묻는다.
+- 합치기는 main에 `git merge --ff-only`로 한다. main이 앞서 있으면 worktree에서 rebase하고 검사를 다시 돌린 뒤 합친다. 충돌을 풀어야 했으면 다시 묻는다.
 
 ## 프로젝트
 
