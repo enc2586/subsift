@@ -53,11 +53,24 @@
   /** Hosted app (cloud/): lookups of channel details and video lengths through the server. */
   let cloud = $state.raw<CloudConfig | null>(null)
 
-  /** Hosted mode: fills in thumbnails and lengths in the background, then refreshes the deck. */
+  /**
+   * Hosted mode: fills in thumbnails and lengths in the background, then refreshes the deck.
+   * Thumbnails show up live; the recomputed stats wait until the deck is off screen, so a card
+   * being swiped is never swapped out from under the finger.
+   */
+  let staleDeck = $state(false)
   async function syncCloud() {
     if (!cloud?.enrichment || !meta || meta.origin === 'server') return
-    if (await cloudSync.run()) await reload()
+    if (!(await cloudSync.run())) return
+    if (screen === 'deck') staleDeck = true
+    else await reload()
   }
+  $effect(() => {
+    if (staleDeck && screen !== 'deck') {
+      staleDeck = false
+      void reload()
+    }
+  })
 
   /** Poll fast while the server is working or has nothing yet; slowly while only enrichment waits (quota). */
   const pollMs = $derived.by(() => {
