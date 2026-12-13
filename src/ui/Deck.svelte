@@ -852,7 +852,7 @@
       class:long-labels={longLabels}
       class:coach-sheet={coach && !wide && !coachBeside}
     >
-      <div class="stage" bind:this={stageEl}>
+      <div class="stage" bind:this={stageEl} style:z-index={coach ? 8 : undefined}>
         <!-- "Decide later" hint, wide screens: a pill just above the card. -->
         {#if holdToast && wide}
           <p
@@ -999,7 +999,7 @@
   </p>
 
   {#if coach && deck.current}
-    <!-- Dims everything but the instructions, card included. The card stays fully usable. -->
+    <!-- Dims the rest; in portrait the card too (CSS). The card stays fully usable. -->
     <div class="coach-scrim" class:faded={dragging} aria-hidden="true"></div>
     <!-- Above the card: the instructions in free space. The card itself shows each swipe. -->
     <div class="coach-top" class:wide class:faded={dragging}>
@@ -1734,12 +1734,12 @@
     }
   }
 
-  /* ---- first-run swipe guide (everything behind it is shaded; the card stays usable) ---- */
+  /* ---- first-run swipe guide (outside the card; the card stays on top, fully usable) ---- */
   .coach-scrim {
     position: fixed;
     inset: 0;
-    /* Above the bar, buttons and cards; below the side panel (which shades itself). */
-    z-index: 22;
+    /* Above the bar, buttons and side panel; below the cards (z-index 8–10) and the modals. */
+    z-index: 5;
     pointer-events: none;
     background: var(--scrim);
     animation: fade-in var(--dur) ease-out;
@@ -1748,7 +1748,7 @@
   .coach-top {
     position: fixed;
     inset: 0;
-    /* Above the scrim and the side panel, below the modals (top layer). */
+    /* Above the cards (z-index 8–10), below the modals (top layer). */
     z-index: 30;
     pointer-events: none;
     transition: opacity 150ms ease-out;
@@ -1756,6 +1756,23 @@
   .coach-scrim.faded,
   .coach-top.faded {
     opacity: 0.15;
+  }
+
+  /*
+   * Portrait: the panel lies over the card, both --surface, so the shade covers the card too.
+   * In dark mode the shade barely separates them, so the panel is also a step up.
+   */
+  @media (orientation: portrait) {
+    .coach-scrim {
+      z-index: 22;
+    }
+    .coach-panel {
+      background: light-dark(var(--surface), var(--surface-2));
+      border-color: light-dark(var(--border), var(--border-strong));
+    }
+    .dir.tap {
+      background: var(--border);
+    }
   }
 
   /*
@@ -1856,9 +1873,6 @@
     overscroll-behavior: contain;
     padding: var(--space-5);
     pointer-events: auto;
-    /* In dark mode the shade barely separates two --surface planes, so the panel is a step up. */
-    background: light-dark(var(--surface), var(--surface-2));
-    border-color: light-dark(var(--border), var(--border-strong));
   }
   .coach-panel h2 {
     margin: 0 0 var(--space-4);
@@ -1901,7 +1915,6 @@
     background: color-mix(in srgb, var(--skip) 14%, var(--surface));
   }
   .dir.tap {
-    background: var(--border);
     color: var(--muted);
   }
   .coach-important {
