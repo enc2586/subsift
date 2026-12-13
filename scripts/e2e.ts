@@ -14,7 +14,7 @@
  * The remote machine is an SSH destination in ~/.config/subsift/e2e-remote (kept out of the
  * repository), or E2E_REMOTE; E2E_REMOTE=off keeps every run here. It needs bash, nvm with Node 24
  * and the system libraries of Chromium (`npx playwright install-deps chromium`). It has
- * E2E_REMOTE_SLOTS slots (default 2), each with a work folder of its own, so runs there do not
+ * E2E_REMOTE_SLOTS slots (default 3), each with a work folder of its own, so runs there do not
  * overwrite each other's files. The files git sees here (uncommitted ones included, ignored ones
  * such as private/ never) are copied to ~/.cache/subsift-e2e/work (the first slot) or work-<n>
  * there; a failed run brings test-results/ and playwright-report/ back. If the machine is off or
@@ -35,8 +35,8 @@ type Owner = { pid: number; cwd: string; started: string }
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const SLOT_DIR = process.env.E2E_SLOT_DIR || join(homedir(), '.cache', 'subsift', 'e2e-slots')
 const SLOTS = Math.max(1, Math.floor(Number(process.env.E2E_SLOTS)) || 1)
-/** Runs at once on the remote machine (12 cores there; each run starts 3 Playwright workers). */
-const REMOTE_SLOTS = Math.max(1, Math.floor(Number(process.env.E2E_REMOTE_SLOTS)) || 2)
+/** Runs at once on the remote machine (12 cores there; one run uses about 35% of them on average, in bursts). */
+const REMOTE_SLOTS = Math.max(1, Math.floor(Number(process.env.E2E_REMOTE_SLOTS)) || 3)
 const POLL_MS = 2000
 /** A slot folder without owner.json is a run that is just starting, unless it is older than this. */
 const STARTING_MS = 10_000
