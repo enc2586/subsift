@@ -235,7 +235,10 @@
   {/if}
 
   <div class="chart">
-    {#if s.history && assessment}
+    {#if s.totalWatches === 0}
+      <!-- An empty plot reads as "loading"; say what it means instead. -->
+      <p class="empty muted">{t('card.noHistory')}</p>
+    {:else if s.history && assessment}
       <Timeline history={s.history} peak={assessment.peak} passion={assessment.passion} />
     {:else}
       <Sparkline values={s.monthly} />
@@ -476,6 +479,11 @@
     flex: 1 0 auto;
     display: flex;
     flex-direction: column;
+  }
+  .empty {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
   }
   .chart :global(figure),
   .chart :global(.plot) {

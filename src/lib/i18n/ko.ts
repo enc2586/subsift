@@ -237,6 +237,7 @@ const ko = {
 
   // ---- Card.svelte ----
   'card.uploadMeta': '조회수 {views}회 · {ago}',
+  'card.noHistory': '시청 기록에 이 채널 영상이 한 번도 없어요.',
   'card.leanShort': '숏폼 위주',
   'card.leanLong': '롱폼 위주',
   'card.leanEven': '반반',

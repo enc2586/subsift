@@ -261,6 +261,7 @@ const en = {
 
   // ---- Card.svelte ----
   'card.uploadMeta': '{views} views · {ago}',
+  'card.noHistory': 'Your watch history has no videos from this channel.',
   'card.leanShort': 'Mostly Shorts',
   'card.leanLong': 'Mostly long-form',
   'card.leanEven': 'Half and half',
