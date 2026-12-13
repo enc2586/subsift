@@ -43,6 +43,7 @@
     onclose,
   }: Props = $props()
   const PAGE = 3
+  let uploadsShown = $state(PAGE)
   let watchedShown = $state(PAGE)
   const failedThumbs = new SvelteSet<string>()
   const ytThumb = (id: string) => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/mqdefault.jpg`
@@ -63,21 +64,53 @@
   const hue = $derived(hueOf(report.channelId))
   let imgFailed = $state(false)
   let descOpen = $state(false)
-  let descEl: HTMLSpanElement | undefined = $state()
-  /** Whether the one-line preview cuts something off (long line or extra lines). */
-  let descCut = $state(false)
+  let descBox: HTMLDivElement | undefined = $state()
+  let measureText: HTMLSpanElement | undefined = $state()
+  let measureMore: HTMLSpanElement | undefined = $state()
+  /** Collapsed preview: the first line, cut so that "… 더보기" ends the same line. null = fits. */
+  let descPreview = $state<string | null>(null)
+  const descLine = (text: string) => text.trim().split('\n')[0].replace(/\s+/g, ' ').trim()
   $effect(() => {
     void description
-    const el = descEl
-    if (!el) return
+    void t('card.descMore')
+    const box = descBox
+    const mt = measureText
+    const moreEl = measureMore
+    if (!box || !mt || !moreEl || !description) return
     const measure = () => {
-      if (!descOpen) descCut = el.scrollHeight > el.clientHeight + 1
+      const avail = box.clientWidth
+      if (avail === 0) return
+      const widthOf = (str: string) => {
+        mt.textContent = str
+        return mt.offsetWidth
+      }
+      const first = descLine(description)
+      const hasMore = description
+        .trim()
+        .split('\n')
+        .slice(1)
+        .some((x) => x.trim() !== '')
+      if (!hasMore && widthOf(first) <= avail) {
+        descPreview = null
+        return
+      }
+      const room = avail - moreEl.offsetWidth
+      const chars = Array.from(first)
+      let lo = 0
+      let hi = chars.length
+      while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2)
+        if (widthOf(chars.slice(0, mid).join('').trimEnd()) <= room) lo = mid
+        else hi = mid - 1
+      }
+      descPreview = chars.slice(0, lo).join('').trimEnd()
     }
     measure()
-    if (typeof ResizeObserver !== 'function') return
-    const ro = new ResizeObserver(measure)
-    ro.observe(el)
-    return () => ro.disconnect()
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : undefined
+    ro?.observe(box)
+    // The web font changes glyph widths once it arrives.
+    void document.fonts?.ready.then(measure)
+    return () => ro?.disconnect()
   })
   const showImg = $derived(!!thumbnailUrl && !imgFailed)
   const titleId = `detail-title-${Math.random().toString(36).slice(2, 8)}`
@@ -335,26 +368,42 @@
     {/if}
 
     {#if description}
-      {#if descCut || descOpen}
-        <button
-          type="button"
-          class="desc"
-          class:open={descOpen}
-          aria-expanded={descOpen}
-          onclick={() => (descOpen = !descOpen)}
-        >
-          <span class="desc-text" bind:this={descEl}>{description}</span>
-          <span class="desc-more">{descOpen ? t('card.descLess') : t('card.descMore')}</span>
-        </button>
-      {:else}
-        <p class="desc"><span class="desc-text" bind:this={descEl}>{description}</span></p>
-      {/if}
+      <div class="desc-box" bind:this={descBox}>
+        <!-- Off-screen ruler for fitting the preview line. -->
+        <span class="desc-ruler" aria-hidden="true">
+          <span bind:this={measureText}></span>
+          <span class="desc-more" bind:this={measureMore}>… {t('card.descMore')}</span>
+        </span>
+        {#if descOpen}
+          <button
+            type="button"
+            class="desc desc-open"
+            aria-expanded="true"
+            onclick={() => (descOpen = false)}
+          >
+            <span class="desc-text">{description}</span>
+            <span class="desc-more desc-less">{t('card.descLess')}</span>
+          </button>
+        {:else if descPreview !== null}
+          <button
+            type="button"
+            class="desc desc-closed"
+            aria-expanded="false"
+            aria-label={description}
+            onclick={() => (descOpen = true)}
+          >
+            {descPreview}<span class="desc-more">… {t('card.descMore')}</span>
+          </button>
+        {:else}
+          <p class="desc desc-text">{description}</p>
+        {/if}
+      </div>
     {/if}
 
     {#if uploads && uploads.length > 0}
       <h3>{t('card.uploads')}</h3>
       <ul class="uploads">
-        {#each uploads.slice(0, 3) as v (v.id)}
+        {#each uploads.slice(0, uploadsShown) as v (v.id)}
           <li>
             <a
               href="https://www.youtube.com/watch?v={encodeURIComponent(v.id)}"
@@ -379,6 +428,17 @@
           </li>
         {/each}
       </ul>
+      {#if uploadsShown < uploads.length}
+        <Button
+          variant="outline"
+          block
+          class="mt-3"
+          type="button"
+          onclick={() => (uploadsShown += PAGE)}
+        >
+          {t('card.descMore')}
+        </Button>
+      {/if}
     {/if}
 
     <h3>{t('detail.recentWatched')}</h3>
@@ -601,15 +661,23 @@
     font-size: var(--text-md);
   }
 
-  .desc {
+  .desc-box {
     position: relative;
+    font-size: var(--text-md);
+    line-height: var(--leading-normal);
+  }
+  .desc-ruler {
+    position: absolute;
+    visibility: hidden;
+    white-space: pre;
+    pointer-events: none;
+  }
+  .desc {
     display: block;
     width: 100%;
     margin: 0 0 var(--space-5);
     text-align: start;
     font: inherit;
-    font-size: var(--text-md);
-    line-height: var(--leading-normal);
     color: var(--muted);
   }
   button.desc {
@@ -617,44 +685,28 @@
     margin-bottom: var(--space-2);
     padding: var(--space-3) 0;
   }
-  .desc-text {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 1;
-    line-clamp: 1;
+  .desc-closed {
+    white-space: nowrap;
     overflow: hidden;
+  }
+  .desc-text {
     white-space: pre-line;
     overflow-wrap: anywhere;
   }
-  .open .desc-text {
-    display: block;
-    -webkit-line-clamp: unset;
-    line-clamp: unset;
-    overflow: visible;
-  }
-  /* Collapsed: "…더보기" sits at the end of the line, fading over the clipped text. */
   .desc-more {
-    position: absolute;
-    right: 0;
-    bottom: 0.75rem;
-    padding-left: var(--space-12);
-    background: linear-gradient(to right, transparent, var(--surface) 2rem);
-    color: var(--fg);
-    font-weight: 600;
-  }
-  .desc-more::before {
-    content: '… ';
-    font-weight: 400;
     color: var(--muted);
+    white-space: nowrap;
   }
-  .open .desc-more {
-    position: static;
+  .desc-closed .desc-more,
+  .desc-ruler .desc-more {
+    font-weight: 600;
+    color: var(--fg);
+  }
+  .desc-less {
     display: block;
-    padding: var(--space-1) 0 0;
-    background: none;
-  }
-  .open .desc-more::before {
-    content: none;
+    padding-top: var(--space-1);
+    font-weight: 600;
+    color: var(--fg);
   }
 
   h3 {

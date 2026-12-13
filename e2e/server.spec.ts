@@ -91,6 +91,8 @@ function makeAnalysis(over: Partial<Analysis> = {}): Analysis {
             publishedAt: Date.now() - 20 * DAY,
             thumbnailUrl: 'https://i.ytimg.com/vi/upA-000002/mqdefault.jpg',
           },
+          { id: 'upA-000003', title: '최근 영상 셋', publishedAt: Date.now() - 30 * DAY },
+          { id: 'upA-000004', title: '최근 영상 넷', publishedAt: Date.now() - 40 * DAY },
         ],
         lastUploadAt: GEN - 2 * DAY,
         uploads90d: 10,
@@ -270,18 +272,25 @@ test('server analysis is imported automatically and enriches the cards', async (
   // Detail sheet: full description and links to the uploads.
   await top.click()
   const dialog = page.getByRole('dialog')
-  await expect(dialog).toContainText('둘째 줄')
   // Collapsed to one line with a "더보기" toggle; tapping expands, tapping again folds.
   const more = dialog.locator('button.desc')
   await expect(more).toHaveAttribute('aria-expanded', 'false')
   await expect(more).toContainText('더보기')
-  const folded = (await more.locator('.desc-text').boundingBox())?.height ?? 0
+  const folded = (await more.boundingBox())?.height ?? 0
+  // YouTube style: "… 더보기" follows the first line instead of sitting at the right edge.
+  const tail = await more.locator('.desc-more').boundingBox()
+  const whole = await more.boundingBox()
+  expect(tail && whole && tail.x + tail.width < whole.x + whole.width * 0.8).toBe(true)
   await more.click()
   await expect(more).toHaveAttribute('aria-expanded', 'true')
-  expect((await more.locator('.desc-text').boundingBox())?.height ?? 0).toBeGreaterThan(folded)
+  await expect(dialog).toContainText('둘째 줄')
+  expect((await more.boundingBox())?.height ?? 0).toBeGreaterThan(folded)
   await more.click()
   await expect(more).toHaveAttribute('aria-expanded', 'false')
-  await expect(dialog.locator('.avatar img')).toHaveAttribute('src', 'https://yt3.ggpht.com/a')
+  await expect(dialog.locator('.channel-avatar img')).toHaveAttribute(
+    'src',
+    'https://yt3.ggpht.com/a',
+  )
   // Description is plain text, never HTML.
   await expect(dialog.locator('.desc b')).toHaveCount(0)
   await expect(dialog.locator('.verdict')).toContainText('유지')
@@ -291,6 +300,10 @@ test('server analysis is imported automatically and enriches the cards', async (
     'href',
     'https://www.youtube.com/watch?v=upA-000001',
   )
+  // Three uploads at first; "더보기" reveals the rest, then goes away.
+  await expect(dialog.getByRole('link', { name: /최근 영상 넷/ })).toHaveCount(0)
+  await dialog.getByRole('button', { name: '더보기', exact: true }).first().click()
+  await expect(dialog.getByRole('link', { name: /최근 영상 넷/ })).toBeVisible()
   await page.keyboard.press('Escape')
 })
 
