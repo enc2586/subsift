@@ -55,10 +55,10 @@
       class={['choice', v === value && 'on']}
       onclick={() => onchange(v)}
     >
-      <span class={['preview', `pv-${v}`]} aria-hidden="true">
+      <span class={['preview', v !== 'system' && `scheme-pin pv-${v}`]} aria-hidden="true">
         {#if v === 'system'}
-          <span class="half light-half">{@render mock()}</span>
-          <span class="half dark-half">{@render mock()}</span>
+          <span class="half scheme-pin light-half">{@render mock()}</span>
+          <span class="half scheme-pin dark-half">{@render mock()}</span>
         {:else}
           {@render mock()}
         {/if}

@@ -154,7 +154,12 @@
     font-size: 100%;
     line-height: var(--leading-normal);
     font-feature-settings: 'ss06';
-
+  }
+  /* The colours are declared again on .scheme-pin, an element that sets its own color-scheme (the
+     theme previews). The build rewrites light-dark() into variables that resolve where the token is
+     declared, so an inherited token would keep the page's scheme. */
+  :root,
+  .scheme-pin {
     /* Surfaces. light-dark() follows color-scheme: the system, or the theme set in 설정 (theme.ts). */
     --bg: light-dark(#fafafa, #09090b);
     --surface: light-dark(#ffffff, #141416);
@@ -200,7 +205,8 @@
     /* Material for floating chrome (backdrop-filter layers) */
     --material: light-dark(rgb(250 250 250 / 0.8), rgb(9 9 11 / 0.75));
     --scrim: light-dark(rgb(9 9 11 / 0.4), rgb(0 0 0 / 0.6));
-
+  }
+  :root {
     /* Short name for the theme shadow, used in <style> blocks */
     --shadow: var(--shadow-xs);
 
@@ -221,7 +227,8 @@
     }
   }
   @media (prefers-contrast: more) {
-    :root {
+    :root,
+    .scheme-pin {
       --muted: color-mix(in srgb, var(--fg) 75%, var(--bg));
       --border: color-mix(in srgb, var(--fg) 45%, var(--bg));
       --border-strong: var(--border);
