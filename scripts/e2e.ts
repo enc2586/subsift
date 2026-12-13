@@ -13,11 +13,12 @@
  *
  * The remote machine is an SSH destination in ~/.config/subsift/e2e-remote (kept out of the
  * repository), or E2E_REMOTE; E2E_REMOTE=off keeps every run here. It needs bash, nvm with Node 24
- * and the system libraries of Chromium (`npx playwright install-deps chromium`). It has one slot of
- * its own. The files git sees here (uncommitted ones included, ignored ones such as private/ never)
- * are copied to ~/.cache/subsift-e2e/work there; a failed run brings test-results/ and
- * playwright-report/ back. If the machine is off or cannot be set up, the run waits for this one.
- * Machines that are off are not woken.
+ * and the system libraries of Chromium (`npx playwright install-deps chromium`). It has
+ * E2E_REMOTE_SLOTS slots (default 2), each with a work folder of its own, so runs there do not
+ * overwrite each other's files. The files git sees here (uncommitted ones included, ignored ones
+ * such as private/ never) are copied to ~/.cache/subsift-e2e/work (the first slot) or work-<n>
+ * there; a failed run brings test-results/ and playwright-report/ back. If the machine is off or
+ * cannot be set up, the run waits for this one. Machines that are off are not woken.
  *
  * Playwright runs in its own process group. When it ends, or this script gets Ctrl-C / SIGTERM,
  * only that group is stopped, so nobody needs `pkill -f` and other sessions' browsers stay alive.
@@ -34,14 +35,19 @@ type Owner = { pid: number; cwd: string; started: string }
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const SLOT_DIR = process.env.E2E_SLOT_DIR || join(homedir(), '.cache', 'subsift', 'e2e-slots')
 const SLOTS = Math.max(1, Math.floor(Number(process.env.E2E_SLOTS)) || 1)
+/** Runs at once on the remote machine (12 cores there; each run starts 3 Playwright workers). */
+const REMOTE_SLOTS = Math.max(1, Math.floor(Number(process.env.E2E_REMOTE_SLOTS)) || 2)
 const POLL_MS = 2000
 /** A slot folder without owner.json is a run that is just starting, unless it is older than this. */
 const STARTING_MS = 10_000
-const REMOTE_SLOT = 'remote-0'
+const REMOTE_PREFIX = 'remote-'
 /** How long an unreachable remote machine is left alone before it is tried again. */
 const REMOTE_RETRY_MS = 30_000
-/** Relative to the remote home folder. */
-const REMOTE_DIR = '.cache/subsift-e2e/work'
+/** Relative to the remote home folder. The first slot keeps the folder (and node_modules) it always had. */
+const REMOTE_BASE = '.cache/subsift-e2e'
+const remoteDir = (n: number) => `${REMOTE_BASE}/${n === 0 ? 'work' : `work-${n}`}`
+/** Where the run on the remote machine keeps its own slot, so two runs there do not queue behind each other. */
+const remoteSlotDir = (n: number) => `${REMOTE_BASE}/slots-${n}`
 const RESULTS = ['test-results', 'playwright-report']
 
 function code(e: unknown): string | undefined {
@@ -220,8 +226,8 @@ function sources(): Buffer {
 
 const REMOTE_NODE = '. ~/.nvm/nvm.sh >/dev/null && nvm use 24 >/dev/null'
 const LAUNCH = `node -e "require('@playwright/test').chromium.launch().then((b) => b.close())"`
-const PREPARE = `set -e
-mkdir -p ~/${REMOTE_DIR} && cd ~/${REMOTE_DIR}
+const prepare = (dir: string) => `set -e
+mkdir -p ~/${dir} && cd ~/${dir}
 find . -mindepth 1 -maxdepth 1 ! -name node_modules -exec rm -rf {} +
 tar -xzf -
 ${REMOTE_NODE}
@@ -241,15 +247,20 @@ function quote(arg: string): string {
  * One run on `host`. 'unreachable' and 'failed' (could not be set up, or the connection dropped)
  * mean the tests did not finish there; a number is Playwright's own exit code.
  */
-async function runRemote(host: string, args: string[]): Promise<number | 'unreachable' | 'failed'> {
+async function runRemote(
+  host: string,
+  n: number,
+  args: string[],
+): Promise<number | 'unreachable' | 'failed'> {
+  const dir = remoteDir(n)
   if ((await sshData(host, 'true')).status !== 0) return 'unreachable'
   console.error(`e2e: this machine is busy, running on ${host}…`)
-  if ((await sshData(host, PREPARE, sources())).status !== 0) return 'failed'
+  if ((await sshData(host, prepare(dir), sources())).status !== 0) return 'failed'
 
   // ssh does not pass signals on, so the far side stops the run when our end of stdin closes.
-  const run = `cd ~/${REMOTE_DIR} && ${REMOTE_NODE} || exit 255
+  const run = `cd ~/${dir} && ${REMOTE_NODE} || exit 255
 exec 3<&0
-E2E_REMOTE=off node scripts/e2e.ts ${args.map(quote).join(' ')} &
+E2E_REMOTE=off E2E_SLOT_DIR=~/${remoteSlotDir(n)} node scripts/e2e.ts ${args.map(quote).join(' ')} &
 pid=$!
 (cat <&3; kill -TERM $pid) >/dev/null 2>&1 &
 wait $pid`
@@ -259,7 +270,7 @@ wait $pid`
   for (const dir of RESULTS) rmSync(join(ROOT, dir), { recursive: true, force: true })
   if (status !== 0) {
     const names = RESULTS.join(' ')
-    const pack = `cd ~/${REMOTE_DIR} && tar -czf - $(ls -d ${names} 2>/dev/null)`
+    const pack = `cd ~/${dir} && tar -czf - $(ls -d ${names} 2>/dev/null)`
     const results = await sshData(host, pack)
     if (results.status === 0)
       execFileSync('tar', ['-xzf', '-'], { cwd: ROOT, input: results.stdout })
@@ -280,7 +291,8 @@ async function main(args: string[]): Promise<number> {
   let shown = ''
   for (;;) {
     const local = Array.from({ length: SLOTS }, (_, i) => `slot-${i}`)
-    const names = host && Date.now() >= retryAt ? [...local, REMOTE_SLOT] : local
+    const remote = Array.from({ length: REMOTE_SLOTS }, (_, i) => `${REMOTE_PREFIX}${i}`)
+    const names = host && Date.now() >= retryAt ? [...local, ...remote] : local
     const result = tryAcquire(names)
     if ('busy' in result) {
       const who = result.busy.map((o) => `PID ${o.pid} in ${o.cwd}`).join('; ') || 'a run starting'
@@ -292,9 +304,9 @@ async function main(args: string[]): Promise<number> {
       continue
     }
     slot = result.slot
-    if (result.name !== REMOTE_SLOT || !host) return runLocal(args)
+    if (!result.name.startsWith(REMOTE_PREFIX) || !host) return runLocal(args)
 
-    const status = await runRemote(host, args)
+    const status = await runRemote(host, Number(result.name.slice(REMOTE_PREFIX.length)), args)
     if (typeof status === 'number') return status
     release()
     if (status === 'unreachable') {

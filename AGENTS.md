@@ -168,7 +168,7 @@ npm run cloud        # 공개 서비스 서버 (cloud/, 8787). YT_FAKE=1이면 �
   - `pkill -f`·`killall`처럼 이름으로 프로세스를 끄는 것: 다른 세션의 브라우저와 서버까지 끈다. 자기가 띄운 PID만 끈다.
   - `--bypass-lock`, 포트를 `sed`로 바꿨다 되돌리기, `pgrep`으로 남의 e2e 기다리기: 충돌은 worktree, `e2e/ports.ts`, `npm run e2e`의 대기열이 막는다.
 - e2e는 `npm run e2e`(또는 `e2e:quick`)로만 돌린다. `npx playwright test`를 직접 부르면 대기열을 건너뛴다. 이미 띄운 서버를 재사용하려면 `E2E_REUSE=1`, 포트가 드물게 겹치면 `E2E_PORT=<짝수>`를 쓴다. 오래 걸리므로 `timeout`으로 감싸지 말고 백그라운드로 돌려 끝나기를 기다린다.
-- **원격 e2e**: 이 Mac의 자리(`E2E_SLOTS`, 기본 1)가 차 있고 `~/.config/subsift/e2e-remote`(SSH 대상 한 줄, 저장소에 넣지 않는다)가 있으면 `npm run e2e`가 그 PC(WSL)에서 돈다. git이 보는 파일(미커밋 포함, `private/` 같은 무시 파일 제외)만 보내고, 실패하면 `test-results/`와 `playwright-report/`를 가져온다. PC가 꺼져 있으면 깨우지 않고 이 Mac의 차례를 기다린다. `E2E_REMOTE=off`면 항상 여기서 돈다. `E2E_REUSE`, `E2E_PORT`, `--headed`·`--ui`·`--debug`·`--last-failed`·`-u`도 여기서 돈다.
+- **원격 e2e**: 이 Mac의 자리(`E2E_SLOTS`, 기본 1)가 차 있고 `~/.config/subsift/e2e-remote`(SSH 대상 한 줄, 저장소에 넣지 않는다)가 있으면 `npm run e2e`가 그 PC(WSL)에서 돈다. git이 보는 파일(미커밋 포함, `private/` 같은 무시 파일 제외)만 보내고, 실패하면 `test-results/`와 `playwright-report/`를 가져온다. PC에는 자리가 2개 있고(`E2E_REMOTE_SLOTS`) 자리마다 작업 폴더(`~/.cache/subsift-e2e/work`, `work-1`)가 따로라 동시에 2개까지 돈다. PC가 꺼져 있으면 깨우지 않고 이 Mac의 차례를 기다린다. `E2E_REMOTE=off`면 항상 여기서 돈다. `E2E_REUSE`, `E2E_PORT`, `--headed`·`--ui`·`--debug`·`--last-failed`·`-u`도 여기서 돈다.
 - 서브에이전트는 e2e를 돌리지 않는다. 맡은 범위의 Vitest, `npm run check`, lint만 돌리고, 전체 e2e는 메인 세션이 통합할 때 한 번 돌린다.
 - 확인용 임시 스크립트와 spec은 저장소 밖(scratch)에 둔다. `e2e/`에 두면 다른 실행의 `*.spec.ts`에 같이 잡힌다.
 - main에 커밋하기·합치기와 push는 사용자가 요청할 때만 한다. 자기 worktree 브랜치 안의 커밋은 요청 없이 해도 된다(미커밋 변경을 남겨 두지 않기 위해서다). 커밋 메시지 끝에는 attribution 줄을 붙인다.
