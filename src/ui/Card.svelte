@@ -17,7 +17,7 @@
   import { Badge, type BadgeVariant } from '$ui/primitives/badge'
   import { SvelteSet } from 'svelte/reactivity'
   import type { UploadedVideo } from '../lib/analysis'
-  import { dormancyAlert, VERDICT_KEY } from '../lib/assess'
+  import { dormancyAlert, RECOMMEND_KEY } from '../lib/assess'
   import type { Assessment } from '../lib/assess'
   import type { ChannelReport } from '../lib/types'
   import { clock, hueOf, initial } from '../lib/format'
@@ -155,12 +155,6 @@
     for (const child of el.children) ro.observe(child)
     return () => ro.disconnect()
   }
-  /** On the card the verdict stands alone, so it says that it is a recommendation. */
-  const VERDICT_CHIP = {
-    keep: 'card.recommendKeep',
-    unsub: 'card.recommendUnsub',
-    hold: VERDICT_KEY.hold,
-  } as const
   const TONE: Record<string, BadgeVariant> = {
     keep: 'keep',
     unsub: 'unsub',
@@ -198,7 +192,7 @@
       <p class="byline">
         {#if assessment}
           <Badge variant={TONE[assessment.verdict]} class="verdict relative ml-4 flex-none">
-            {t(VERDICT_CHIP[assessment.verdict])}
+            {t(RECOMMEND_KEY[assessment.verdict])}
           </Badge>
           <span class="part">{t(SUGGESTION_KEY[report.suggestion])}</span>
         {:else}

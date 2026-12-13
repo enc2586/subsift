@@ -293,7 +293,7 @@ test('server analysis is imported automatically and enriches the cards', async (
   )
   // Description is plain text, never HTML.
   await expect(dialog.locator('.desc b')).toHaveCount(0)
-  await expect(dialog.locator('.verdict')).toContainText('유지')
+  await expect(dialog.locator('.verdict')).toContainText('유지 추천')
   await expect(dialog.locator('.verdict')).toContainText(/점수 \+\d/)
   await expect(dialog.locator('.yearly li')).not.toHaveCount(0)
   await expect(dialog.getByRole('link', { name: /최근 영상 하나/ })).toHaveAttribute(

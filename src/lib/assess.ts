@@ -18,6 +18,13 @@ export const VERDICT_KEY = {
   hold: 'verdict.hold',
 } as const satisfies Record<Verdict, MessageKey>
 
+/** Where the verdict stands alone (card, detail), it says that it is a recommendation. */
+export const RECOMMEND_KEY = {
+  keep: 'card.recommendKeep',
+  unsub: 'card.recommendUnsub',
+  hold: VERDICT_KEY.hold,
+} as const satisfies Record<Verdict, MessageKey>
+
 export interface Reason {
   /** Points: > 0 speaks for keeping, < 0 for unsubscribing, 0 = context only. */
   points: number

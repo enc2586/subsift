@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { PASSION_MIN, VERDICT_CUT, VERDICT_KEY, yearlyOf } from '../lib/assess'
+  import { PASSION_MIN, RECOMMEND_KEY, VERDICT_CUT, yearlyOf } from '../lib/assess'
   import type { Assessment } from '../lib/assess'
   import type { ChannelReport } from '../lib/types'
   import { pct, ymd } from '../lib/format'
@@ -54,7 +54,7 @@
   {#if assessment && !compact}
     <section class="verdict {assessment.verdict}" aria-label={t('insight.recommendation')}>
       <p class="vhead">
-        <b>{t(VERDICT_KEY[assessment.verdict])}</b>
+        <b>{t(RECOMMEND_KEY[assessment.verdict])}</b>
         <span>{t('insight.score', { score: signed(assessment.score) })}</span>
       </p>
       {#if reasons.length > 0}
