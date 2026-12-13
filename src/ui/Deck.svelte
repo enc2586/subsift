@@ -787,7 +787,7 @@
           <span class="n">{count(counts.skip)}</span>
         </li>
       </ul>
-      <!-- One group, so the two icon buttons sit side by side instead of a bar gap apart. -->
+      <!-- One group, so the icon buttons sit side by side instead of a bar gap apart. -->
       <div class="tools">
         {#if onhome}
           <Button
@@ -799,6 +799,18 @@
             onclick={() => onhome?.()}
           >
             <Icon name="home" size={22} />
+          </Button>
+        {/if}
+        {#if onsettings}
+          <Button
+            variant="ghost"
+            size="icon"
+            class="text-muted-foreground"
+            type="button"
+            aria-label={t('nav.settings')}
+            onclick={() => onsettings?.()}
+          >
+            <Icon name="settings" size={22} />
           </Button>
         {/if}
         {#if fullscreen.supported}
@@ -816,18 +828,6 @@
             }}
           >
             <Icon name={fullscreen.active ? 'minimize' : 'maximize'} size={22} />
-          </Button>
-        {/if}
-        {#if onsettings}
-          <Button
-            variant="ghost"
-            size="icon"
-            class="text-muted-foreground"
-            type="button"
-            aria-label={t('nav.settings')}
-            onclick={() => onsettings?.()}
-          >
-            <Icon name="settings" size={22} />
           </Button>
         {/if}
       </div>
