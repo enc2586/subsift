@@ -81,14 +81,29 @@
     return { r, c, v }
   })
 
-  /** 다른 사람과 비교: my columns sway between two heights; the average stays put. */
-  const COMPARE_ART = [
-    { me: 0.55, me2: 0.7, avg: 0.65 },
-    { me: 0.85, me2: 0.7, avg: 0.5 },
-    { me: 0.4, me2: 0.5, avg: 0.55 },
-    { me: 0.7, me2: 0.85, avg: 0.45 },
-    { me: 0.6, me2: 0.45, avg: 0.7 },
-  ]
+  /** The cell watched most: the heatmap's ring lands on it once the cells have filled in. */
+  const HEAT_PEAK = HEAT_ART.reduce((a, b) => (b.v > a.v ? b : a))
+
+  /**
+   * 다른 사람과 비교: other people drop in one by one and stack into a bell curve, then "me" lands
+   * a little right of the average. Lower layers fall first (in a scrambled column order) so every
+   * stack grows from the floor.
+   */
+  const DROP_COUNTS = [1, 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1, 1]
+  const DROP_AVG_COL = 6
+  const DROP_ME_COL = 9
+  /** Milliseconds between two drops. */
+  const DROP_STEP = 30
+  const DROP_ART = DROP_COUNTS.flatMap((n, c) =>
+    Array.from({ length: n }, (_, k) => ({ c, k, order: k + ((c * 7 + k * 3) % 5) * 0.32 })),
+  )
+    .sort((a, b) => a.order - b.order)
+    .map((b, i) => ({ c: b.c, k: b.k, d: i * DROP_STEP }))
+  const DROP_ME = {
+    c: DROP_ME_COL,
+    k: DROP_COUNTS[DROP_ME_COL],
+    d: DROP_ART.length * DROP_STEP + 350,
+  }
 </script>
 
 <main class="screen">
@@ -156,6 +171,8 @@
         {#each HEAT_ART as h, i (i)}
           <i style:--v={h.v} style:--r={h.r} style:--c={h.c}></i>
         {/each}
+        <b class="heat-pulse" style:--r={HEAT_PEAK.r} style:--c={HEAT_PEAK.c}></b>
+        <b class="heat-ring" style:--r={HEAT_PEAK.r} style:--c={HEAT_PEAK.c}></b>
       </span>
     </button>
 
@@ -173,13 +190,22 @@
         <Icon name="chevron-right" size={16} class="chevron" />
       </span>
       <span class="tile-desc muted small" id="tile-compare-desc">{t('summary.compareDesc')}</span>
-      <span class="compare-art" aria-hidden="true">
-        {#each COMPARE_ART as g, i (i)}
-          <span class="pair" style:--i={i}>
-            <i class="me" style:--h={g.me} style:--h2={g.me2}></i>
-            <i class="avg" style:--h={g.avg}></i>
-          </span>
-        {/each}
+      <span class="drop-art" aria-hidden="true" style:--cols={DROP_COUNTS.length}>
+        <span class="drop-floor"></span>
+        <span class="drop-field">
+          <span class="drop-avg" style:--c={DROP_AVG_COL}></span>
+          {#each DROP_ART as b, i (i)}
+            <i class="drop" style:--c={b.c} style:--k={b.k} style:--d="{b.d}ms"></i>
+          {/each}
+          <span
+            class="drop-ripple"
+            style:--c={DROP_ME.c}
+            style:--k={DROP_ME.k}
+            style:--d="{DROP_ME.d}ms"
+          ></span>
+          <i class="drop me" style:--c={DROP_ME.c} style:--k={DROP_ME.k} style:--d="{DROP_ME.d}ms"
+          ></i>
+        </span>
       </span>
     </button>
   </div>
@@ -614,7 +640,7 @@
     }
   }
 
-  /* ---- 내 시청 통계: a heatmap with a light sweeping across ---- */
+  /* ---- 내 시청 통계: the cells tally up column by column, then a ring lands on the peak ---- */
   .heat-art {
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -622,87 +648,235 @@
     margin-top: auto;
     padding-top: var(--space-3);
   }
+  .heat-art > * {
+    /* Placed explicitly so the ring and pulse share the peak cell instead of taking new ones. */
+    grid-row: calc(var(--r) + 1);
+    grid-column: calc(var(--c) + 1);
+    border-radius: var(--radius-2xs);
+  }
   .heat-art i {
     aspect-ratio: 1;
-    border-radius: var(--radius-2xs);
     background: color-mix(in oklab, var(--tile-ink) calc(8% + var(--v) * 85%), var(--surface));
-    opacity: 0.7;
-    animation: heat-sweep 5s var(--ease-in-out) infinite;
-    animation-delay: calc(var(--c) * 90ms + var(--r) * 45ms);
+    opacity: 0.18;
+    transform: scale(0.55);
+    animation: heat-tally 7s var(--ease-out) infinite;
+    /* Time runs left to right: one column after another. */
+    animation-delay: calc(var(--c) * 70ms + var(--r) * 25ms);
   }
-  @keyframes heat-sweep {
+  @keyframes heat-tally {
+    0% {
+      opacity: 0.18;
+      transform: scale(0.55);
+    }
+    8%,
+    82% {
+      opacity: 1;
+      transform: none;
+      animation-timing-function: var(--ease-in-out);
+    }
+    92%,
+    100% {
+      opacity: 0.18;
+      transform: scale(0.55);
+    }
+  }
+  .heat-ring {
+    box-shadow: 0 0 0 2px var(--tile-ink);
+    opacity: 0;
+    animation: heat-ring 7s var(--ease-out) infinite;
+  }
+  @keyframes heat-ring {
     0%,
+    20% {
+      opacity: 0;
+      transform: scale(1.8);
+    }
+    26%,
+    78% {
+      opacity: 1;
+      transform: none;
+      animation-timing-function: var(--ease-in-out);
+    }
+    84%,
+    100% {
+      opacity: 0;
+      transform: none;
+    }
+  }
+  .heat-pulse {
+    background: var(--tile-ink);
+    opacity: 0;
+    animation: heat-pulse 7s var(--ease-out) infinite;
+  }
+  @keyframes heat-pulse {
+    0%,
+    25% {
+      opacity: 0;
+      transform: none;
+    }
+    26% {
+      opacity: 0.45;
+      transform: none;
+    }
     40%,
     100% {
-      opacity: 0.7;
-    }
-    18% {
-      opacity: 1;
+      opacity: 0;
+      transform: scale(2.6);
     }
   }
 
-  /* ---- 다른 사람과 비교: my columns move, the average holds ---- */
-  .compare-art {
-    display: flex;
-    align-items: flex-end;
-    gap: var(--space-2);
-    height: 3.5rem;
+  /* ---- 다른 사람과 비교: everyone drops into a distribution, then I land ---- */
+  .drop-art {
+    position: relative;
+    height: 4rem;
     margin-top: auto;
     padding-top: var(--space-3);
     box-sizing: content-box;
   }
-  .pair {
-    flex: 1;
-    display: flex;
-    align-items: flex-end;
-    gap: var(--space-half);
-    height: 100%;
+  .drop-floor,
+  .drop-field {
+    position: absolute;
+    inset: var(--space-3) 0 0;
   }
-  .pair i {
-    flex: 1;
-    height: 100%;
-    border-radius: var(--radius-2xs) var(--radius-2xs) 0 0;
-    transform: scaleY(var(--h));
-    transform-origin: 50% 100%;
+  .drop-floor {
+    top: auto;
+    height: 1px;
+    background: color-mix(in srgb, var(--tile-ink) 22%, var(--border));
   }
-  .pair .me {
-    background: var(--tile-ink);
-    animation: compare-sway 6s var(--ease-in-out) infinite;
-    animation-delay: calc(var(--i) * 150ms);
+  /* The whole set fades out together; each ball resets above its column while it is hidden. One
+     loop is 8s: drops over the first ~1.8s, hold, fade 6.1–6.5s, empty until the loop restarts.
+     The last ball's delay (~1.4s) has to fit in that empty stretch. */
+  .drop-field {
+    animation: drop-field 8s var(--ease-out) infinite;
   }
-  .pair .avg {
-    background: color-mix(in srgb, var(--tile-ink) 25%, var(--border-strong));
-  }
-  @keyframes compare-sway {
+  @keyframes drop-field {
     0%,
+    76% {
+      opacity: 1;
+    }
+    81%,
+    100% {
+      opacity: 0;
+    }
+  }
+  .drop,
+  .drop-ripple {
+    position: absolute;
+    left: calc((var(--c) + 0.5) / var(--cols) * 100%);
+    bottom: calc(var(--k) * 0.625rem + 2px);
+    width: 0.5rem;
+    aspect-ratio: 1;
+    margin-left: calc(var(--space-1) * -1);
+    border-radius: 50%;
+  }
+  .drop {
+    background: color-mix(in srgb, var(--tile-ink) 30%, var(--border-strong));
+    opacity: 0;
+    animation: drop-fall 8s infinite;
+    animation-delay: var(--d);
+  }
+  .drop.me {
+    background: var(--tile-ink);
+    box-shadow: 0 0 0 2px var(--tile-bg);
+  }
+  /* Falling speeds up (gravity: easeInQuad), lands with a small bounce. */
+  @keyframes drop-fall {
+    0% {
+      opacity: 0;
+      transform: translateY(-2.25rem);
+      animation-timing-function: cubic-bezier(0.11, 0, 0.5, 0);
+    }
+    2.5% {
+      opacity: 1;
+    }
+    5% {
+      transform: none;
+      animation-timing-function: var(--ease-out);
+    }
+    6.5% {
+      transform: translateY(calc(var(--space-half) * -1));
+      animation-timing-function: var(--ease-out);
+    }
+    8%,
+    81.5% {
+      opacity: 1;
+      transform: none;
+    }
+    81.6%,
+    100% {
+      opacity: 0;
+      transform: translateY(-2.25rem);
+    }
+  }
+  .drop-ripple {
+    background: var(--tile-ink);
+    opacity: 0;
+    animation: drop-ripple 8s var(--ease-out) infinite;
+    animation-delay: var(--d);
+  }
+  @keyframes drop-ripple {
+    0%,
+    4.9% {
+      opacity: 0;
+      transform: none;
+    }
+    5% {
+      opacity: 0.45;
+      transform: none;
+    }
     20%,
     100% {
-      transform: scaleY(var(--h));
+      opacity: 0;
+      transform: scale(3.4);
     }
-    50%,
-    70% {
-      transform: scaleY(var(--h2));
+  }
+  /* The average: a dashed line that rises once most people have landed. */
+  .drop-avg {
+    position: absolute;
+    top: calc(var(--space-1) * -1);
+    bottom: 0;
+    left: calc((var(--c) + 0.5) / var(--cols) * 100%);
+    border-left: 1.5px dashed color-mix(in srgb, var(--tile-ink) 45%, var(--border-strong));
+    transform-origin: 50% 100%;
+    opacity: 0;
+    animation: drop-avg 8s var(--ease-out) infinite;
+  }
+  @keyframes drop-avg {
+    0%,
+    16% {
+      opacity: 0;
+      transform: scaleY(0);
+    }
+    22%,
+    100% {
+      opacity: 1;
+      transform: none;
     }
   }
 
-  .bento:global([data-paused]) .mini,
-  .bento:global([data-paused]) .mini-mark,
-  .bento:global([data-paused]) .heat-art i,
-  .bento:global([data-paused]) .pair .me {
+  .bento:global([data-paused]) :is(.mini, .mini-mark, .heat-art > *, .drop-field, .drop-field > *) {
     animation-play-state: paused;
   }
   @media (prefers-reduced-motion: reduce) {
-    /* A still stack and still charts. */
+    /* A still stack and still charts: the heatmap filled with its peak ringed, everyone landed. */
     .mini,
     .mini-mark,
-    .heat-art i,
-    .pair .me,
+    .heat-art > *,
+    .drop-field,
+    .drop-field > *,
     .meter span {
       animation: none;
     }
     .mini {
       transform: translateY(calc((3 - var(--lag)) * 7%)) scale(calc(1 - (3 - var(--lag)) * 0.07));
       z-index: calc(var(--lag) + 1);
+    }
+    .heat-art i,
+    .heat-ring,
+    .drop,
+    .drop-avg {
+      opacity: 1;
+      transform: none;
     }
   }
   .source {

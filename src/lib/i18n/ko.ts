@@ -221,7 +221,7 @@ const ko = {
   'summary.siftReady': '{n}개 구독이 기다려요',
   'summary.insightsDesc': '언제, 어떤 채널을 많이 보는지 봐요',
   'summary.compare': '다른 사람과 비교',
-  'summary.compareDesc': '공유에 동의하면 내 패턴을 평균과 비교해요',
+  'summary.compareDesc': '다른 사람들과 내 시청 패턴을 비교해요',
   'summary.soonTitle': '준비 중이에요',
   'summary.soonNote':
     '다른 사람과 비교는 아직 만들고 있어요. 준비되면 이 타일에서 바로 열 수 있어요.',
