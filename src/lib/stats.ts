@@ -30,6 +30,9 @@ export interface Thresholds {
   frequentTopRatio: number
 }
 
+/** No upload for this many days → the channel counts as inactive. Fixed, not a setting. */
+export const INACTIVE_DAYS = 365
+
 export const DEFAULT_THRESHOLDS: Thresholds = {
   staleDays: 365,
   rareMax: 2,
@@ -319,7 +322,7 @@ export function suggest(
   if (
     activity &&
     (base === 'rare' || base === 'neutral') &&
-    (activity.lastUploadAt === null || activity.lastUploadAt < activity.asOf - t.staleDays * DAY)
+    (activity.lastUploadAt === null || activity.lastUploadAt < activity.asOf - INACTIVE_DAYS * DAY)
   ) {
     return 'inactive'
   }

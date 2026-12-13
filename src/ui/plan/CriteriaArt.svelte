@@ -5,6 +5,7 @@
    * scale; it shows the shape of the rule. Dots and the window draw in once on open.
    */
   import { t } from '../../lib/i18n.svelte'
+  import { INACTIVE_DAYS } from '../../lib/stats'
   import type { Thresholds } from '../../lib/stats'
   import type { Suggestion } from '../../lib/types'
 
@@ -46,7 +47,7 @@
       case 'inactive':
         return {
           edge: 196,
-          edgeLabel: t('crit.daysAgo', { n: thresholds.staleDays }),
+          edgeLabel: t('crit.daysAgo', { n: INACTIVE_DAYS }),
           window: 'empty',
           dots: [92, 160, 252],
           hot: [],

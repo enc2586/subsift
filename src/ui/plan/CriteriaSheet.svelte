@@ -1,6 +1,7 @@
 <script lang="ts">
   /** What puts a channel in a suggestion group: a timeline sketch and the rule with its numbers. */
   import { l, t } from '../../lib/i18n.svelte'
+  import { INACTIVE_DAYS } from '../../lib/stats'
   import type { Thresholds } from '../../lib/stats'
   import type { Suggestion } from '../../lib/types'
   import { Button } from '$ui/primitives/button'
@@ -31,7 +32,7 @@
       case 'stale':
         return t('crit.stale', { days: thresholds.staleDays })
       case 'inactive':
-        return t('crit.inactive', { days: thresholds.staleDays })
+        return t('crit.inactive', { days: INACTIVE_DAYS })
       case 'rare':
         return t('crit.rare', { n: thresholds.rareMax })
       case 'neutral':

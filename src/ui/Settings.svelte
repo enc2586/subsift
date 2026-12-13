@@ -7,7 +7,7 @@
   import { clearProgress } from '../lib/onboarding'
   import type { DeckState } from '../lib/deck.svelte'
   import { validateApiKey } from '../lib/youtube'
-  import { DEFAULT_THRESHOLDS } from '../lib/stats'
+  import { DEFAULT_THRESHOLDS, suggest } from '../lib/stats'
   import type { SortMode, Thresholds } from '../lib/stats'
   import { buzz, canVibrate } from '../lib/haptics'
   import { clearTheme, getTheme, setTheme } from '../lib/theme'
@@ -18,7 +18,11 @@
   import Toast from './Toast.svelte'
   import Icon from './Icon.svelte'
   import ThemePicker from './ThemePicker.svelte'
-  import ThresholdField from './ThresholdField.svelte'
+  import ThresholdSheet from './ThresholdSheet.svelte'
+  import { shownValue, THRESHOLD_FIELDS } from '../lib/threshold-fields'
+  import type { ThresholdField } from '../lib/threshold-fields'
+  import { SUGGESTION_KEY } from './Card.svelte'
+  import type { Suggestion } from '../lib/types'
   import { Button } from '$ui/primitives/button'
   import { Input } from '$ui/primitives/input'
   import { NativeSelect } from '$ui/primitives/native-select'
@@ -58,10 +62,10 @@
   let loaded = $state(false)
   let sortMode = $state<SortMode>('suggestion')
   let haptics = $state(DEFAULT_SETTINGS.haptics)
-  let staleDays = $state(DEFAULT_THRESHOLDS.staleDays)
-  let rareMax = $state(DEFAULT_THRESHOLDS.rareMax)
-  let frequent90d = $state(DEFAULT_THRESHOLDS.frequent90d)
-  let topPercent = $state(DEFAULT_THRESHOLDS.frequentTopRatio * 100)
+  /** As stored. */
+  let thresholds = $state.raw<Thresholds>(DEFAULT_THRESHOLDS)
+  /** The threshold whose dialog is open. */
+  let editing = $state.raw<ThresholdField | null>(null)
   let toast = $state('')
   let apiKey = $state('')
   let oauthClientId = $state('')
@@ -90,39 +94,31 @@
 
   onMount(checkUpdate)
 
-  function fill(t: Thresholds) {
-    staleDays = t.staleDays
-    rareMax = t.rareMax
-    frequent90d = t.frequent90d
-    topPercent = Math.round(t.frequentTopRatio * 100)
-  }
-
   $effect(() => {
     void getSettings().then((s) => {
       sortMode = s.sortMode
       haptics = s.haptics
       apiKey = s.apiKey
       oauthClientId = s.oauthClientId
-      fill(s.thresholds)
+      thresholds = s.thresholds
       loaded = true
     })
   })
 
-  const clamp = (v: number, lo: number, hi: number) =>
-    Math.min(hi, Math.max(lo, Number.isFinite(v) ? Math.round(v) : lo))
+  const changed = $derived(
+    THRESHOLD_FIELDS.some((f) => shownValue(thresholds, f) !== shownValue(DEFAULT_THRESHOLDS, f)),
+  )
+  const countIn = (next: Thresholds, group: Suggestion) =>
+    deck.channels.filter(
+      (c) => suggest(c.stats, deck.channels.length, deck.now, next, c.activity) === group,
+    ).length
 
-  async function saveThresholds() {
-    const next: Thresholds = {
-      staleDays: clamp(staleDays, 30, 3650),
-      rareMax: clamp(rareMax, 1, 50),
-      frequent90d: clamp(frequent90d, 1, 200),
-      frequentTopRatio: clamp(topPercent, 1, 100) / 100,
-    }
-    fill(next)
+  async function saveThresholds(next: Thresholds) {
     try {
       const s = await getSettings()
       await putSettings({ ...s, thresholds: next })
       await deck.applyThresholds(next)
+      thresholds = next
       toast = t('settings.thresholdsSaved')
     } catch {
       toast = t('settings.saveFailed')
@@ -312,67 +308,37 @@
     </ul>
   </section>
 
-  <form
-    class="section"
-    onsubmit={(e) => (e.preventDefault(), void saveThresholds())}
-    aria-labelledby="h-thresholds"
-  >
+  <section class="section" aria-labelledby="h-thresholds">
     <h2 id="h-thresholds" class="section-title">{t('settings.thresholds')}</h2>
     <ul class="list">
-      <li>
-        <ThresholdField
-          title={t('suggest.stale')}
-          sub={t('settings.staleDays')}
-          bind:value={staleDays}
-          min={30}
-          max={3650}
-          step={10}
-          disabled={!loaded}
-        />
-      </li>
-      <li>
-        <ThresholdField
-          title={t('suggest.rare')}
-          sub={t('settings.rareMax')}
-          bind:value={rareMax}
-          min={1}
-          max={50}
-          step={1}
-          disabled={!loaded}
-        />
-      </li>
-      <li>
-        <ThresholdField
-          title={t('suggest.frequent')}
-          sub={t('settings.frequent90d')}
-          bind:value={frequent90d}
-          min={1}
-          max={200}
-          step={1}
-          disabled={!loaded}
-        />
-      </li>
-      <li>
-        <ThresholdField
-          title={t('suggest.frequent')}
-          sub={t('settings.topPercent')}
-          bind:value={topPercent}
-          min={1}
-          max={100}
-          step={1}
-          disabled={!loaded}
-        />
-      </li>
+      {#each THRESHOLD_FIELDS as f (f.key)}
+        <li>
+          <button
+            class="row-action"
+            type="button"
+            aria-haspopup="dialog"
+            disabled={!loaded}
+            onclick={() => (editing = f)}
+          >
+            <span class="text">
+              <span>{t(SUGGESTION_KEY[f.group])}</span>
+              <span class="text-sm leading-snug text-muted-foreground tabular-nums">
+                {t(f.rule, { n: shownValue(thresholds, f) })}
+              </span>
+            </span>
+            <span class="chevron"><Icon name="chevron-right" size={18} /></span>
+          </button>
+        </li>
+      {/each}
     </ul>
-    <div class="flex flex-wrap gap-2">
-      <Button type="submit" disabled={!loaded}>
-        {t('settings.save')}
-      </Button>
-      <Button variant="outline" onclick={() => fill(DEFAULT_THRESHOLDS)}>
-        {t('settings.defaults')}
-      </Button>
-    </div>
-  </form>
+    {#if changed}
+      <div>
+        <Button variant="outline" onclick={() => saveThresholds({ ...DEFAULT_THRESHOLDS })}>
+          {t('settings.defaults')}
+        </Button>
+      </div>
+    {/if}
+  </section>
 
   {#if !serverMode}
     <form
@@ -469,6 +435,17 @@
     <p class="note">{t('settings.privacyNote')}</p>
   </section>
 </main>
+
+{#if editing}
+  <ThresholdSheet
+    field={editing}
+    {thresholds}
+    count={countIn}
+    {haptics}
+    onsave={(next) => void saveThresholds(next)}
+    onclose={() => (editing = null)}
+  />
+{/if}
 
 <Toast message={toast} onclear={() => (toast = '')} />
 

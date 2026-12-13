@@ -596,7 +596,7 @@ test.describe('result, export, settings', () => {
   test('settings: random order persists across reloads and reshuffles', async ({ page }) => {
     await startDeck(page)
     await page.getByRole('button', { name: '설정' }).click()
-    await expect(page.getByRole('button', { name: '저장' })).toBeEnabled()
+    await expect(page.getByLabel('카드 순서')).toBeEnabled() // settings loaded
     await expect(page.getByRole('button', { name: '다시 섞기' })).toHaveCount(0)
     await page.getByLabel('카드 순서').selectOption('random')
     await expect(page.getByRole('button', { name: '다시 섞기' })).toBeVisible()
@@ -667,12 +667,33 @@ test.describe('result, export, settings', () => {
     await expect.poll(async () => decided(await tally(page))).toBe(1)
 
     await page.getByRole('button', { name: '설정' }).click()
-    const STALE = '마지막 시청 후 n일 넘게 안 봄'
-    await expect(page.getByRole('button', { name: '저장' })).toBeEnabled() // settings loaded
-    // The value is a button until tapped; then it becomes a number field.
+    const STALE = /마지막 시청 후 \d+일 넘게 안 봄/
+    // The row only opens a dialog; nothing changes until it is saved there.
     await page.getByRole('button', { name: STALE }).click()
-    await page.getByRole('spinbutton', { name: STALE }).fill('400')
-    await page.getByRole('button', { name: '저장' }).click()
+    const dialog = page.getByRole('dialog', { name: '오래 안 봄 기준값' })
+    const typed = dialog.getByRole('spinbutton', { name: '기준값 직접 입력' })
+    const slider = dialog.getByRole('slider', { name: '기준값' })
+    await typed.fill('500')
+    await expect(slider).toHaveAttribute('aria-valuenow', '500')
+    // Touching the bar alone changes nothing; dragging moves the value from where it was.
+    const box = (await slider.boundingBox())!
+    await page.mouse.click(box.x + box.width * 0.9, box.y + box.height / 2)
+    await expect(slider).toHaveAttribute('aria-valuenow', '500')
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2 - 60, box.y + box.height / 2, { steps: 6 })
+    await page.mouse.up()
+    expect(Number(await slider.getAttribute('aria-valuenow'))).toBeLessThan(500)
+    await slider.press('End')
+    await expect(slider).toHaveAttribute('aria-valuenow', '1095')
+    await dialog.getByRole('button', { name: '기본 365일' }).click()
+    await expect(typed).toHaveValue('365')
+    await dialog.getByRole('button', { name: '취소' }).click()
+    await expect(page.getByRole('button', { name: STALE })).toContainText('365일')
+
+    await page.getByRole('button', { name: STALE }).click()
+    await typed.fill('400')
+    await dialog.getByRole('button', { name: '저장' }).click()
     await expect(page.getByText('기준값을 저장했어요')).toBeVisible()
     await page.getByRole('button', { name: '돌아가기' }).click()
     await expect(topCard(page)).toBeVisible()
@@ -681,7 +702,7 @@ test.describe('result, export, settings', () => {
     // The saved threshold persists across a reload.
     await page.reload()
     await page.getByRole('button', { name: '설정' }).click()
-    await expect(page.getByRole('slider', { name: STALE })).toHaveValue('400')
+    await expect(page.getByRole('button', { name: STALE })).toContainText('400일')
     await page.getByRole('radio', { name: '다크' }).click() // stored in localStorage; wiped below
 
     page.once('dialog', (d) => void d.accept())

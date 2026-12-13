@@ -209,9 +209,9 @@ describe("'inactive' suggestion", () => {
   it('survives threshold re-application via stored activity', () => {
     const a = run().channels.find((c) => c.channelId === cid('A'))!
     expect(suggest(a.stats, 9, NOW, DEFAULT_THRESHOLDS, a.activity)).toBe('inactive')
-    // staleDays larger than the 400 days since the last upload: active again
+    // The upload period is fixed at 365 days: the staleDays setting does not move it.
     expect(suggest(a.stats, 9, NOW, { ...DEFAULT_THRESHOLDS, staleDays: 500 }, a.activity)).toBe(
-      'neutral',
+      'inactive',
     )
     // without activity the old signature is unchanged
     expect(suggest(a.stats, 9, NOW)).toBe('neutral')

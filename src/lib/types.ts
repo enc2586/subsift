@@ -134,7 +134,7 @@ export interface ChannelActivity {
 }
 
 /**
- * 'inactive' (server analysis only): the channel itself has not uploaded for `staleDays`;
+ * 'inactive' (server analysis only): the channel itself has not uploaded for INACTIVE_DAYS (365);
  * replaces 'rare' / 'neutral' (never overrides never/stale/frequent).
  */
 export type Suggestion = 'never' | 'stale' | 'inactive' | 'rare' | 'neutral' | 'frequent'

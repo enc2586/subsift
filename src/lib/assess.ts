@@ -3,7 +3,7 @@
 // Each reason adds or subtracts points; the sum decides the verdict. The reasons carry the
 // numbers they are based on so the user can judge them, not just the conclusion.
 
-import { DAY, DEFAULT_THRESHOLDS } from './stats'
+import { DAY, DEFAULT_THRESHOLDS, INACTIVE_DAYS } from './stats'
 import type { Thresholds } from './stats'
 import type { ChannelActivity, ChannelReport, MonthlyHistory } from './types'
 import { MONTH_DAYS, pct } from './format'
@@ -206,7 +206,7 @@ export function assess(
     // Nothing left to watch: the verdict below is unsubscribe whatever the other reasons say.
     add(-4, tr('assess.gone'), true)
   } else if (a) {
-    const inactive = a.lastUploadAt === null || a.lastUploadAt < a.asOf - t.staleDays * DAY
+    const inactive = a.lastUploadAt === null || a.lastUploadAt < a.asOf - INACTIVE_DAYS * DAY
     if (a.lastUploadAt === null) add(-2, tr('assess.noVideos'), true)
     else if (inactive) add(-2, tr('assess.lastUpload', { ago: relativeKo(a.lastUploadAt, a.asOf) }))
     if (!inactive && a.recentTotal !== undefined && a.recentTotal >= 3) {
@@ -470,7 +470,7 @@ function highlightsOf(
   }
 
   if (a) {
-    const inactive = a.lastUploadAt === null || a.lastUploadAt < a.asOf - t.staleDays * DAY
+    const inactive = a.lastUploadAt === null || a.lastUploadAt < a.asOf - INACTIVE_DAYS * DAY
     if (a.lastUploadAt === null) {
       add({
         key: 'inactive',
