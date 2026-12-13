@@ -101,6 +101,7 @@ npm run cloud        # 공개 서비스 서버 (cloud/, 8787). YT_FAKE=1이면 �
 - 큰 작업은 서브에이전트에게 나눠 맡긴다. 기본은 Sonnet이고, 까다로운 파싱이나 제스처 UI처럼 복잡한 작업만 Opus를 쓴다. 공유하는 타입·API 계약은 먼저 정하고, 에이전트마다 겹치지 않는 파일을 맡긴 뒤 통합 검증은 메인 세션이 직접 한다.
 - 작은 수정이나 한두 파일짜리 작업은 서브에이전트 없이 직접 한다(에이전트는 매번 맥락을 처음부터 다시 읽느라 비싸다).
 - 에이전트 스레드는 worktree에서 작업한다(T3의 worktree 모드, `~/.t3/worktrees/subsift/…`). 루트 체크아웃(`~/Developer/subsift`)은 사람이 쓰고, 태블릿용 4180 서버가 그 `dist/`를 내려준다. 저장소 안(`.claude/worktrees/` 등)에 worktree를 만들지 않는다. 새 worktree에서는 먼저 `npm run worktree:setup`을 실행한다. `node_modules`를 심링크로 공유하지 않는다(`node_modules/.vite`의 Vite 캐시와 프로세스 락은 체크아웃마다 따로 있어야 한다).
+- 작업이 main에 합쳐지면 그 worktree와 브랜치를 바로 지운다(`git worktree remove <경로>`, `git branch -d <브랜치>`). 미커밋 변경이 남았거나 main에 없는 커밋이 있으면 지우지 말고 사용자에게 알린다. `--force`와 `git branch -D`는 쓰지 않는다.
 - 여러 세션이 같은 Mac과 같은 저장소를 쓴다. 그래서 다음은 하지 않는다.
   - `git stash`: stash 스택은 worktree끼리도 하나를 같이 쓴다. 루트에서는 다른 세션의 미커밋 변경까지 가져가서, 실제로 두 번 작업이 사라졌다. 변경 전 기준선과 비교하려면 `git worktree add <scratch 경로> HEAD`로 깨끗한 폴더를 따로 만든다.
   - `git add -A`, `git add .`, `git commit -a`: 자기가 고친 경로만 지정해서 올린다. 내가 만들지 않은 변경이나 untracked 파일은 고치지도 커밋하지도 않는다.
