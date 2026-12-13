@@ -195,6 +195,16 @@ test.describe('import and summary', () => {
   })
 })
 
+test('the 다른 사람과 비교 tile says it is coming soon', async ({ page }) => {
+  await importFile(page, KO_ZIP)
+  await page.getByRole('button', { name: '다음' }).click()
+  await page.getByRole('button', { name: '다른 사람과 비교' }).click()
+  const dialog = page.getByRole('dialog', { name: '준비 중이에요' })
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: '확인' }).click()
+  await expect(dialog).toHaveCount(0)
+})
+
 test.describe('sift plan', () => {
   test('the suggested plan swipes only 뜸함 and 보통; custom and the criteria sheet', async ({
     page,

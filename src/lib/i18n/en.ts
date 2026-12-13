@@ -263,7 +263,9 @@ const en = {
   'summary.insightsDesc': 'When you watch and which channels you watch most',
   'summary.compare': 'Compare with others',
   'summary.compareDesc': 'Opt in to see how your pattern compares with the average',
-  'summary.soon': 'Coming soon',
+  'summary.soonTitle': 'Coming soon',
+  'summary.soonNote':
+    "Comparing with others is still being built. Once it's ready, it opens right from this tile.",
 
   // ---- Card.svelte ----
   'card.uploadMeta': '{views} views · {ago}',

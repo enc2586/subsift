@@ -7,7 +7,6 @@
   import { l, t, tm } from '../lib/i18n.svelte'
   import Header from './Header.svelte'
   import { Button } from '$ui/primitives/button'
-  import { Badge } from '$ui/primitives/badge'
   import { cloudSync } from '../lib/cloud-sync.svelte'
   import { pauseWhenHidden } from './onboarding/motion.svelte'
 
@@ -42,6 +41,16 @@
     server?.analysis != null && server.analysis.id !== meta.analysisId && onloadnew !== undefined,
   )
   const enr = $derived(meta.enrichment)
+
+  /** The "coming soon" dialog behind the 다른 사람과 비교 tile. */
+  let soonOpen = $state(false)
+
+  function modal(node: HTMLDialogElement) {
+    if (!node.open) node.showModal()
+    return () => {
+      if (node.open) node.close()
+    }
+  }
 
   const counts = $derived(deck.counts)
   const started = $derived(counts.decided > 0)
@@ -175,13 +184,20 @@
       </span>
     </button>
 
-    <!-- Reserved for the opt-in comparison with other people (docs/PATTERNS.md). -->
-    <div class="bento-tile tile-compare area-compare">
-      <span class="tile-head wrap">
-        <span class="tile-title">{t('summary.compare')}</span>
-        <Badge variant="outline">{t('summary.soon')}</Badge>
+    <!-- Reserved for the opt-in comparison with other people (docs/PATTERNS.md). Not built yet:
+         tapping it says so in a dialog. -->
+    <button
+      class="bento-tile tappable tile-compare area-compare"
+      onclick={() => (soonOpen = true)}
+      aria-labelledby="tile-compare"
+      aria-describedby="tile-compare-desc"
+      aria-haspopup="dialog"
+    >
+      <span class="tile-head">
+        <span class="tile-title" id="tile-compare">{t('summary.compare')}</span>
+        <Icon name="chevron-right" size={16} class="chevron" />
       </span>
-      <span class="tile-desc muted small">{t('summary.compareDesc')}</span>
+      <span class="tile-desc muted small" id="tile-compare-desc">{t('summary.compareDesc')}</span>
       <span class="compare-art" aria-hidden="true">
         {#each COMPARE_ART as g, i (i)}
           <span class="pair" style:--i={i}>
@@ -190,7 +206,7 @@
           </span>
         {/each}
       </span>
-    </div>
+    </button>
   </div>
 
   {#if isServer && enr && (enr.error || enr.enabled)}
@@ -258,6 +274,27 @@
   </ul>
   <AdSlot placement="summary" />
 </main>
+
+{#if soonOpen}
+  <dialog
+    class="modal-surface modal-dialog"
+    aria-labelledby="soon-title"
+    aria-describedby="soon-note"
+    {@attach modal}
+    onclose={() => (soonOpen = false)}
+    onclick={(e) => {
+      if (e.target === e.currentTarget) soonOpen = false
+    }}
+  >
+    <div class="modal-inner">
+      <h2 id="soon-title" class="text-xl leading-tight">{t('summary.soonTitle')}</h2>
+      <p id="soon-note" class="mt-2 text-md text-muted-foreground">{t('summary.soonNote')}</p>
+      <div class="modal-actions">
+        <Button onclick={() => (soonOpen = false)}>{t('common.ok')}</Button>
+      </div>
+    </div>
+  </dialog>
+{/if}
 
 {#snippet chev()}
   <Icon name="chevron-right" size={16} class="chevron" />
@@ -382,10 +419,6 @@
     margin-top: var(--space-half);
   }
   /* The badge goes under a long title instead of squeezing it. */
-  .tile-head.wrap {
-    flex-wrap: wrap;
-    align-items: center;
-  }
   /* One type set for every tile: title, then a muted one- or two-line description. Only the main
      tile's title is a step larger; its size already says it matters most. */
   .tile-title,
