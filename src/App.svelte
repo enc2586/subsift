@@ -271,6 +271,7 @@
   })
 
   async function imported() {
+    cloudSync.stop()
     await reload()
     go(deck ? 'summary' : noDataScreen())
     kick()

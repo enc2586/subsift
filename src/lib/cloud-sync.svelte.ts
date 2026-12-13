@@ -85,6 +85,9 @@ class CloudSync {
         enrichment: { videoDurations: durations, channels, asOf },
       })
       const pendingChannels = ids.filter((id) => !channelComplete(channels[id])).length
+      // A new file may have been imported while the lookups ran: never write over it.
+      const current = await loadImport()
+      if (abort.signal.aborted || current?.meta.importedAt !== imp.meta.importedAt) return false
       await putChannels(stats.channels)
       await putMeta({
         ...imp.meta,
