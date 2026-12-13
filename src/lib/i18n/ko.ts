@@ -27,6 +27,7 @@ const ko = {
 
   // ---- recommendation reasons (assess.ts) ----
   'assess.noWatches': '시청 기록에 이 채널 영상이 없어요',
+  'assess.gone': 'YouTube에서 찾을 수 없어요. 삭제됐거나 정지된 채널일 수 있어요',
   'assess.lastWatched': '마지막 시청 {ago}',
   'assess.watches90d': '지난 90일 {n}회 시청',
   'assess.none90d': '지난 90일 시청 0회',
@@ -44,6 +45,7 @@ const ko = {
   'assess.recentNone': '채널 최근 영상 {n}개 중 본 영상이 없어요',
   'assess.recentSome': '채널 최근 영상 {total}개 중 {n}개 시청',
   'assess.shorts': '시청의 {pct}가 숏폼',
+  'assess.goneAlert': 'YouTube에서 찾을 수 없는 채널',
   'assess.dormantNoVideos': '영상이 없거나 모두 삭제된 채널',
   'assess.dormantLastUpload': '마지막 업로드가 {ago}인 채널',
 

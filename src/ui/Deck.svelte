@@ -38,6 +38,8 @@
     handle?: string
     description?: string
     recentUploads?: UploadedVideo[]
+    /** false: YouTube has no such channel (deleted, terminated or hidden). */
+    found?: boolean
   }
 
   interface Props {
@@ -819,6 +821,7 @@
     subscriberCount={info?.subscriberCount}
     handle={info?.handle}
     uploads={info?.recentUploads}
+    missing={info?.found === false}
   />
 {/snippet}
 

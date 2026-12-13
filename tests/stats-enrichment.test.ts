@@ -137,6 +137,9 @@ describe('computeStats with enrichment', () => {
     })
     expect(by(r, 'B').activity).toBeUndefined()
     expect(by(r, 'C').activity).toBeUndefined()
+    expect(by(r, 'C').gone).toBe(true)
+    expect(by(r, 'A')).not.toHaveProperty('gone')
+    expect(by(r, 'B')).not.toHaveProperty('gone')
   })
 })
 

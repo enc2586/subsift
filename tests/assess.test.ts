@@ -152,6 +152,28 @@ describe('assess', () => {
     expect(a.reasons[0].text).toContain('영상이 없어요')
   })
 
+  it('a channel YouTube no longer has → unsubscribe, however much it was watched', () => {
+    const a = assess(
+      {
+        ...report(
+          baseStats({
+            totalWatches: 40,
+            watches365d: 30,
+            watches90d: 12,
+            lastWatchedAt: NOW - 2 * DAY,
+            rank365d: 1,
+          }),
+        ),
+        gone: true,
+      },
+      NOW,
+      DEFAULT_THRESHOLDS,
+      10,
+    )
+    expect(a.verdict).toBe('unsub')
+    expect(a.reasons.find((r) => r.pinned)?.text).toContain('찾을 수 없어요')
+  })
+
   it('stale + passion long gone + inactive channel → unsubscribe, numbers in the reasons', () => {
     const counts = new Array<number>(36).fill(0)
     counts[2] = 8 // Aug 2023: last passionate month, long ago
@@ -484,6 +506,13 @@ describe('dormancyAlert', () => {
     expect(dormancyAlert(undefined)).toBeNull()
     expect(dormancyAlert(act(asOf - 10 * DAY))).toBeNull()
     expect(dormancyAlert(act(asOf - 91 * DAY))).toBeNull()
+  })
+
+  it('flags a channel YouTube no longer has, before anything else', () => {
+    expect(dormancyAlert(undefined, undefined, true)).toBe('YouTube에서 찾을 수 없는 채널')
+    expect(dormancyAlert(act(asOf - 10 * DAY), undefined, true)).toBe(
+      'YouTube에서 찾을 수 없는 채널',
+    )
   })
 
   it('flags a channel with no videos left', () => {

@@ -39,9 +39,20 @@
     handle?: string
     /** Newest uploads, newest first (server analysis). */
     uploads?: UploadedVideo[]
+    /** The channel lookup found no such channel (before the report itself knows it). */
+    missing?: boolean
   }
 
-  let { report, now, assessment, thumbnailUrl, subscriberCount, handle, uploads }: Props = $props()
+  let {
+    report,
+    now,
+    assessment,
+    thumbnailUrl,
+    subscriberCount,
+    handle,
+    uploads,
+    missing = false,
+  }: Props = $props()
 
   /** Upload dates are relative to today, not to the latest watch in the history. */
   const today = Date.now()
@@ -58,7 +69,7 @@
 
   const s = $derived(report.stats)
   /** The channel itself stopped uploading (or has nothing left): said before any number. */
-  const dormant = $derived(dormancyAlert(report.activity, l()))
+  const dormant = $derived(dormancyAlert(report.activity, l(), !!report.gone || missing))
   const hue = $derived(hueOf(report.channelId))
   let imgFailed = $state(false)
   const showImg = $derived(!!thumbnailUrl && !imgFailed)

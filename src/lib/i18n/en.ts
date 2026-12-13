@@ -28,6 +28,7 @@ const en = {
 
   // ---- recommendation reasons (assess.ts) ----
   'assess.noWatches': 'No videos from this channel in your history',
+  'assess.gone': 'Not found on YouTube. It may have been deleted or terminated',
   'assess.lastWatched': 'Last watched {ago}',
   'assess.watches90d': {
     one: 'Watched once in the last 90 days',
@@ -54,6 +55,7 @@ const en = {
   'assess.recentNone': 'Watched none of the channel’s {n} latest videos',
   'assess.recentSome': 'Watched {n} of the channel’s {total} latest videos',
   'assess.shorts': '{pct} of your watches are Shorts',
+  'assess.goneAlert': 'Not found on YouTube',
   'assess.dormantNoVideos': 'No videos, or all of them deleted',
   'assess.dormantLastUpload': 'Last upload {ago}',
 

@@ -202,7 +202,10 @@ export function assess(
   }
 
   // The channel side.
-  if (a) {
+  if (r.gone) {
+    // Nothing left to watch: the verdict below is unsubscribe whatever the other reasons say.
+    add(-4, tr('assess.gone'), true)
+  } else if (a) {
     const inactive = a.lastUploadAt === null || a.lastUploadAt < a.asOf - t.staleDays * DAY
     if (a.lastUploadAt === null) add(-2, tr('assess.noVideos'), true)
     else if (inactive) add(-2, tr('assess.lastUpload', { ago: relativeKo(a.lastUploadAt, a.asOf) }))
@@ -217,7 +220,13 @@ export function assess(
     add(0, tr('assess.shorts', { pct: pct(s.shortsRatio) }))
 
   const score = reasons.reduce((n, x) => n + x.points, 0)
-  const verdict: Verdict = score >= VERDICT_CUT ? 'keep' : score <= -VERDICT_CUT ? 'unsub' : 'hold'
+  const verdict: Verdict = r.gone
+    ? 'unsub'
+    : score >= VERDICT_CUT
+      ? 'keep'
+      : score <= -VERDICT_CUT
+        ? 'unsub'
+        : 'hold'
   // Strongest first; within the same strength, the side of the verdict first.
   const side = verdict === 'keep' ? 1 : verdict === 'unsub' ? -1 : 0
   reasons.sort(
@@ -576,10 +585,16 @@ function highlightsOf(
 export const DORMANT_MONTHS = 3
 
 /**
- * Warning about the channel itself (server analysis only): no public videos at all, or no upload
- * for DORMANT_MONTHS or more. Null when the channel is active or its activity is unknown.
+ * Warning about the channel itself: YouTube no longer has it (`gone`), or (server analysis) no
+ * public videos at all, or no upload for DORMANT_MONTHS or more. Null when the channel is active or
+ * its activity is unknown.
  */
-export function dormancyAlert(a: ChannelActivity | undefined, l: I18n = KO): string | null {
+export function dormancyAlert(
+  a: ChannelActivity | undefined,
+  l: I18n = KO,
+  gone = false,
+): string | null {
+  if (gone) return l.t('assess.goneAlert')
   if (!a) return null
   if (a.lastUploadAt === null || a.videoCount === 0) return l.t('assess.dormantNoVideos')
   const days = Math.floor((a.asOf - a.lastUploadAt) / DAY)

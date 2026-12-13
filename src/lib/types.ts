@@ -147,6 +147,11 @@ export interface ChannelReport {
   suggestion: Suggestion
   /** Server analysis with an API key only. */
   activity?: ChannelActivity
+  /**
+   * YouTube returned no such channel: deleted, terminated or hidden by its owner (the API does not
+   * say which). Only known when channel lookups ran.
+   */
+  gone?: true
 }
 
 export interface StatsResult {

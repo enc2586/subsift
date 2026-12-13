@@ -40,7 +40,7 @@
   let titleEl: HTMLHeadingElement
   const s = $derived(report.stats)
   const a = $derived(report.activity)
-  const dormant = $derived(dormancyAlert(a, l()))
+  const dormant = $derived(dormancyAlert(a, l(), !!report.gone))
   const hue = $derived(hueOf(report.channelId))
   let imgFailed = $state(false)
   const showImg = $derived(!!thumbnailUrl && !imgFailed)

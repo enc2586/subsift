@@ -263,11 +263,8 @@ export function computeStats(
       stats.watchTimePrev365dSec = a.wtPrev
       stats.durationCoverage = a.total > 0 ? a.known / a.total : 0
     }
-    const activity = activityOf(
-      opts.enrichment?.channels[a.sub.channelId],
-      opts.enrichment?.asOf,
-      a.videos,
-    )
+    const enrichment = opts.enrichment?.channels[a.sub.channelId]
+    const activity = activityOf(enrichment, opts.enrichment?.asOf, a.videos)
     return {
       channelId: a.sub.channelId,
       title: a.sub.title,
@@ -275,6 +272,7 @@ export function computeStats(
       stats,
       suggestion: suggest(stats, subCount, now, thresholds, activity),
       ...(activity ? { activity } : {}),
+      ...(enrichment?.found === false ? { gone: true as const } : {}),
     }
   })
 
