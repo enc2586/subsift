@@ -210,6 +210,7 @@ const en = {
   'app.noAnalysis': 'Didn’t get the analysis from the server',
   'app.importingServer': 'Loading the analysis…',
   'app.loading': 'Loading…',
+  'app.loadingWait': 'Just a moment, please!',
   'app.loadError': 'Couldn’t read the saved data: {error}',
 
   // ---- Timeline.svelte ----

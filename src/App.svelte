@@ -332,11 +332,16 @@
 
 {#if screen === 'loading' || (importing && !deck)}
   <div class="boot" role="status">
+    <div class="brand-mark" aria-hidden="true">
+      <img src="/favicon.svg" alt="" width="56" height="56" />
+      <span>Subsift</span>
+    </div>
     <span class="spinner" aria-hidden="true">
       {#each Array.from({ length: 12 }, (_, i) => i) as i (i)}
         <i style="--i: {i}"></i>
       {/each}
     </span>
+    <p class="boot-note">{t('app.loadingWait')}</p>
     <span class="sr-only">{importing ? t('app.importingServer') : t('app.loading')}</span>
   </div>
 {:else if NO_DATA.includes(screen)}
@@ -421,7 +426,30 @@
   }
   .boot:has(.spinner) {
     display: flex;
+    flex-direction: column;
+    align-items: center;
     justify-content: center;
+    gap: var(--space-6);
+    min-height: 100dvh;
+    padding-block: var(--space-8);
+  }
+  .brand-mark {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+    font-size: var(--text-2xl);
+    font-weight: 650;
+    letter-spacing: var(--tracking-tight);
+  }
+  .brand-mark img {
+    border-radius: var(--radius-md);
+  }
+  .boot-note {
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--text-base);
+    text-align: center;
   }
   .spinner {
     position: relative;

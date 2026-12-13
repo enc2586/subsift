@@ -189,6 +189,7 @@ const ko = {
   'app.noAnalysis': '서버에서 분석 결과를 받지 못했어요',
   'app.importingServer': '분석 결과를 불러오는 중…',
   'app.loading': '불러오는 중…',
+  'app.loadingWait': '조금만 기다려주세요!',
   'app.loadError': '저장된 데이터를 읽지 못했어요: {error}',
 
   // ---- Timeline.svelte ----
