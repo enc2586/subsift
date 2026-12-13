@@ -705,7 +705,13 @@
       if (!e.repeat) commit(dir)
       return
     }
-    if (e.code === 'KeyZ' || e.key === 'z' || e.key === 'Z' || e.key === 'Backspace') {
+    if (
+      e.code === 'KeyZ' ||
+      e.key === 'z' ||
+      e.key === 'Z' ||
+      e.key === 'Backspace' ||
+      e.key === 'ArrowDown'
+    ) {
       e.preventDefault()
       if (!e.repeat) void undo()
       return
@@ -720,7 +726,7 @@
     ['←', 'verdict.unsub'],
     ['→', 'verdict.keep'],
     ['↑', 'decision.skip'],
-    ['Z / Backspace', 'deck.undo'],
+    ['↓ / Z / Backspace', 'deck.undo'],
     ['Enter / Space / I', 'deck.showDetail'],
     ['Esc', 'deck.keyClose'],
     ['?', 'deck.keyHelp'],
