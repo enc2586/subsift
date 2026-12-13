@@ -2,6 +2,27 @@
 
 AI 코딩 에이전트가 이 저장소에서 작업할 때 지켜야 할 규칙과 맥락이다. 제품 명세는 [docs/SPEC.md](docs/SPEC.md)에 있다. 홈 배치와 앞으로 넣을 시청 패턴 분석·비교 계획은 [docs/PATTERNS.md](docs/PATTERNS.md)에 있다.
 
+## 파일을 고치기 전에 (모든 에이전트, 매 작업)
+
+여러 에이전트가 같은 Mac에서 동시에 돈다. 루트 체크아웃(`~/Developer/subsift`)에서 고치면 다른 스레드의 미커밋 변경과 섞여서 누구의 변경인지 가를 수 없게 된다. 그래서 첫 편집 전에 지금 위치를 확인한다.
+
+```bash
+git rev-parse --show-toplevel                                          # 지금 체크아웃
+dirname "$(git rev-parse --path-format=absolute --git-common-dir)"      # 루트 체크아웃
+```
+
+- **두 값이 다르면** worktree다. 그대로 작업한다.
+- **두 값이 같으면** 루트다. 읽기, 조사, 질문에 답하기만 하고 파일을 고치지 않는다. 고쳐야 하면 먼저 worktree를 만들고 그 안에서만 고친다.
+  ```bash
+  git worktree add ~/.t3/worktrees/subsift/<짧은-이름> -b t3/<짧은-이름> main
+  cd ~/.t3/worktrees/subsift/<짧은-이름> && npm run worktree:setup
+  ```
+  사용자에게 worktree 경로를 알리고, 이후의 편집, 빌드, 테스트는 모두 그 폴더에서 한다. 루트에 이미 미커밋 변경이 있어도 그것을 이어서 고치지 않는다.
+- 예외는 사용자가 **그 스레드에서** 루트에서 고치라고 분명히 말한 경우뿐이다. 그때는 `.git/allow-agent-root-edits` 파일을 만들어야 편집 가드(아래)가 풀린다. 끝나면 지운다. 에이전트가 스스로 판단해 만들지 않는다.
+- 루트에서 편집하면 Claude Code 훅(`.claude/settings.json` → `scripts/guard-root-edit.ts`)이 Edit/Write를 막는다. 셸(`sed -i`, `>`)로 우회하지 않는다. 다른 도구(Kiro 등)에는 이 훅이 없으니 위 확인을 직접 한다.
+- 자기 worktree 브랜치 안의 커밋은 작업을 저장하는 것이라 언제든 해도 된다. main에 합치기와 push는 사용자가 요청할 때만 한다.
+- **태블릿에서 보여 줄 때**: 루트 `dist/`는 태블릿용 4180 서버가 내려주는 것이다. worktree 작업을 보여 주려고 루트에서 빌드하지 않는다(루트의 남의 미커밋 변경까지 섞인다). worktree에서 커밋한 뒤 사용자가 합치라고 하면 main에 `git merge --ff-only`하고, 루트에 다른 미커밋 변경이 없을 때만 루트에서 `npm run build`한다.
+
 ## 프로젝트
 
 Subsift는 Google Takeout의 YouTube 시청 기록으로 구독 채널별 통계를 내고, 카드를 스와이프해서 keep / unsubscribe를 고르는 개인용 웹앱이다. 브라우저 앱과 선택적인 로컬 분석 서버(`server/`, Node 내장 모듈만)로 이루어진다. 서버 모드는 `private/inbox/`의 Takeout을 분석하고 YouTube API로 영상 길이·채널 활동을 보강해 `api/*`로 내려준다. 서버가 없으면 앱은 파일 끌어 놓기(정적 모드)로 동작한다. 주 사용 기기는 갤럭시탭 S10 Ultra의 Chrome(터치, 가로·세로)이고, 데스크톱 키보드도 지원한다. 저장소는 **public**이다.
@@ -77,6 +98,7 @@ npm run cloud        # 공개 서비스 서버 (cloud/, 8787). YT_FAKE=1이면 �
 | `dev.html`, `src/dev.ts`                                    | 개발용 통계 표 페이지                                                                                                                                                                                                                                                                                                                    |
 | `scripts/make-fixtures.ts`                                  | 가짜 Takeout 생성기. 결과물은 `tests/fixtures/`(ko·en, JSON·HTML, zip, `expected.json`). `--big` 옵션은 10만 건 샘플을 git에서 제외된 `tests/fixtures/big/`에 만든다.                                                                                                                                                                    |
 | `scripts/check-sensitive.mjs`, `.githooks/pre-commit`       | 개인 데이터와 Google 키·토큰이 커밋되는 것을 막는다(`npm install` 시 `core.hooksPath` 설정).                                                                                                                                                                                                                                             |
+| `scripts/guard-root-edit.ts`, `.claude/settings.json`       | Claude Code PreToolUse 훅. 루트 체크아웃 안의 파일을 Edit/Write하면 막고 worktree를 만들라고 안내한다(`.git/allow-agent-root-edits`가 있으면 통과).                                                                                                                                                                                      |
 
 ## 개인정보와 보안 (반드시 지킬 것)
 
@@ -100,7 +122,7 @@ npm run cloud        # 공개 서비스 서버 (cloud/, 8787). YT_FAKE=1이면 �
 
 - 큰 작업은 서브에이전트에게 나눠 맡긴다. 기본은 Sonnet이고, 까다로운 파싱이나 제스처 UI처럼 복잡한 작업만 Opus를 쓴다. 공유하는 타입·API 계약은 먼저 정하고, 에이전트마다 겹치지 않는 파일을 맡긴 뒤 통합 검증은 메인 세션이 직접 한다.
 - 작은 수정이나 한두 파일짜리 작업은 서브에이전트 없이 직접 한다(에이전트는 매번 맥락을 처음부터 다시 읽느라 비싸다).
-- 에이전트 스레드는 worktree에서 작업한다(T3의 worktree 모드, `~/.t3/worktrees/subsift/…`). 루트 체크아웃(`~/Developer/subsift`)은 사람이 쓰고, 태블릿용 4180 서버가 그 `dist/`를 내려준다. 저장소 안(`.claude/worktrees/` 등)에 worktree를 만들지 않는다. 새 worktree에서는 먼저 `npm run worktree:setup`을 실행한다. `node_modules`를 심링크로 공유하지 않는다(`node_modules/.vite`의 Vite 캐시와 프로세스 락은 체크아웃마다 따로 있어야 한다).
+- 에이전트 스레드는 worktree에서 작업한다(`~/.t3/worktrees/subsift/…`, 맨 위 "파일을 고치기 전에"). T3 프로젝트 기본값은 worktree 모드이고 worktree를 만들면 `npm run worktree:setup`이 자동으로 돈다. 그래도 local 모드로 만든 스레드는 루트에서 시작하니 위치 확인을 건너뛰지 않는다. 루트 체크아웃(`~/Developer/subsift`)은 사람이 쓰고, 태블릿용 4180 서버가 그 `dist/`를 내려준다. 저장소 안(`.claude/worktrees/` 등)에 worktree를 만들지 않는다. 새 worktree에서는 먼저 `npm run worktree:setup`을 실행한다. `node_modules`를 심링크로 공유하지 않는다(`node_modules/.vite`의 Vite 캐시와 프로세스 락은 체크아웃마다 따로 있어야 한다).
 - 작업이 main에 합쳐지면 그 worktree와 브랜치를 바로 지운다(`git worktree remove <경로>`, `git branch -d <브랜치>`). 미커밋 변경이 남았거나 main에 없는 커밋이 있으면 지우지 말고 사용자에게 알린다. `--force`와 `git branch -D`는 쓰지 않는다.
 - 여러 세션이 같은 Mac과 같은 저장소를 쓴다. 그래서 다음은 하지 않는다.
   - `git stash`: stash 스택은 worktree끼리도 하나를 같이 쓴다. 루트에서는 다른 세션의 미커밋 변경까지 가져가서, 실제로 두 번 작업이 사라졌다. 변경 전 기준선과 비교하려면 `git worktree add <scratch 경로> HEAD`로 깨끗한 폴더를 따로 만든다.
@@ -110,4 +132,4 @@ npm run cloud        # 공개 서비스 서버 (cloud/, 8787). YT_FAKE=1이면 �
 - e2e는 `npm run e2e`(또는 `e2e:quick`)로만 돌린다. `npx playwright test`를 직접 부르면 대기열을 건너뛴다. 이미 띄운 서버를 재사용하려면 `E2E_REUSE=1`, 포트가 드물게 겹치면 `E2E_PORT=<짝수>`를 쓴다. 오래 걸리므로 `timeout`으로 감싸지 말고 백그라운드로 돌려 끝나기를 기다린다.
 - 서브에이전트는 e2e를 돌리지 않는다. 맡은 범위의 Vitest, `npm run check`, lint만 돌리고, 전체 e2e는 메인 세션이 통합할 때 한 번 돌린다.
 - 확인용 임시 스크립트와 spec은 저장소 밖(scratch)에 둔다. `e2e/`에 두면 다른 실행의 `*.spec.ts`에 같이 잡힌다.
-- 커밋과 push는 사용자가 요청할 때만 한다. 커밋 메시지 끝에는 attribution 줄을 붙인다.
+- main에 커밋하기·합치기와 push는 사용자가 요청할 때만 한다. 자기 worktree 브랜치 안의 커밋은 요청 없이 해도 된다(미커밋 변경을 남겨 두지 않기 위해서다). 커밋 메시지 끝에는 attribution 줄을 붙인다.
