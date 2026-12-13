@@ -69,6 +69,8 @@ function scan(): Finding[] {
   const hiddenByAncestor = (el: Element): boolean => {
     for (let cur: Element | null = el; cur; cur = cur.parentElement) {
       if (cur.classList.contains('sr-only')) return true
+      // LayerChart's 0x0 svg, parked off screen, that it measures text widths in.
+      if (cur.id === '__text_measurement_id') return true
       if (cur.hasAttribute('inert') || cur.hasAttribute('data-overflow-ok')) return true
       const cs = getComputedStyle(cur)
       if (cs.display === 'none' || cs.visibility === 'hidden') return true

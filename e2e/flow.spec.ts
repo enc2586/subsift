@@ -817,7 +817,26 @@ test.describe('first-run guide', () => {
     await expect(guide).toHaveCount(0)
     await expect.poll(async () => decided(await tally(page))).toBe(1)
 
-    // Remembered across reloads.
+    // Remembered across reloads. The flag is written to IndexedDB after the guide is gone, so a
+    // reload straight away can cut the write short.
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            new Promise<boolean>((resolve) => {
+              const req = indexedDB.open('subsift')
+              req.onsuccess = () => {
+                const g = req.result.transaction('settings').objectStore('settings').getAll()
+                g.onsuccess = () => {
+                  const done = g.result.some((v) => v && typeof v === 'object' && v.onboarded)
+                  req.result.close()
+                  resolve(done)
+                }
+              }
+            }),
+        ),
+      )
+      .toBe(true)
     await page.reload()
     await expect(topCard(page)).toBeVisible()
     await expect(guide).toHaveCount(0)
