@@ -9,6 +9,7 @@ import {
   getQueue,
   orderedIds,
   prepareQueue,
+  quotaDay,
   resetFailed,
   runQueue,
 } from '../src/lib/unsub-queue'
@@ -385,5 +386,16 @@ describe('DeckState with unsubscribed channels', () => {
     const persisted = await getDecisions()
     expect(persisted.get('a')?.decision).toBe('unsub')
     expect(persisted.get('b')?.decision).toBe('keep')
+  })
+})
+
+describe('quotaDay', () => {
+  it('rolls over at midnight Pacific time, not local midnight', () => {
+    // 2026-12-13 07:59 UTC = 12-12 23:59 PST; 08:00 UTC = 12-13 00:00 PST.
+    expect(quotaDay(Date.UTC(2026, 11, 13, 7, 59))).toBe('2026-12-12')
+    expect(quotaDay(Date.UTC(2026, 11, 13, 8, 0))).toBe('2026-12-13')
+    // Summer: PDT is UTC-7.
+    expect(quotaDay(Date.UTC(2026, 6, 1, 6, 59))).toBe('2026-06-30')
+    expect(quotaDay(Date.UTC(2026, 6, 1, 7, 0))).toBe('2026-07-01')
   })
 })

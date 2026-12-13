@@ -405,6 +405,13 @@ const en = {
     'Estimated quota: about {quota} units ({list} for the list + {deletes} unsubscribes × {cost}). The default quota is {daily} units a day, enough for about {perDay} unsubscribes; any channels past that continue the next day.',
   'unsubPanel.irreversible':
     'This really unsubscribes you on YouTube and can’t be undone in this app.',
+  'unsubPanel.quotaOutTitle': 'Today’s YouTube quota is used up',
+  'unsubPanel.quotaOutBody': {
+    one: 'Continue the remaining {n} channel tomorrow, or unsubscribe on YouTube yourself now. Doing it yourself uses no quota.',
+    other:
+      'Continue the remaining {n} channels tomorrow, or unsubscribe on YouTube yourself now. Doing it yourself uses no quota.',
+  },
+  'unsubPanel.manual': 'Unsubscribe myself',
 
   // ---- Deck.svelte ----
   'decision.skip': 'Later',

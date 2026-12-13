@@ -6,7 +6,7 @@
   import { copyText, downloadText } from '../lib/download'
   import { getSettings, putSettings } from '../lib/db'
   import type { DecisionRecord } from '../lib/db'
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import type { DeckState } from '../lib/deck.svelte'
   import {
     decisionsToJson,
@@ -51,8 +51,8 @@
   } = $props()
 
   /**
-   * Channels the user marked as unsubscribed by hand (Settings.manualDone): the only way without
-   * an OAuth client, and an alternative to the bulk run, which leaves them out.
+   * Channels the user marked as unsubscribed by hand (Settings.manualDone). The only way without
+   * an OAuth client, and the way out when the bulk run's API quota is gone.
    */
   const manual = new SvelteSet<string>()
   onMount(() => {
@@ -67,6 +67,17 @@
     await putSettings({ ...s, manualDone: [...manual] })
   }
   const support = $derived(/^https:\/\//.test(supportUrl) ? supportUrl : '')
+
+  /** Bulk mode: the manual steps are shown once the panel asks for them (quota used up). */
+  let manualHelp = $state(false)
+  let howToHeading: HTMLElement | undefined = $state()
+  async function showManual() {
+    manualHelp = true
+    await tick()
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+    howToHeading?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
+    howToHeading?.focus({ preventScroll: true })
+  }
 
   const c = $derived(deck.counts)
   const list = $derived(deck.unsubscribed)
@@ -188,9 +199,9 @@
     {/if}
   </section>
 
-  {#if !bulkUnsubscribe && !empty}
+  {#if (!bulkUnsubscribe || manualHelp) && !empty}
     <section class="section">
-      <h2 class="section-title">{t('result.howTo')}</h2>
+      <h2 class="section-title" tabindex="-1" bind:this={howToHeading}>{t('result.howTo')}</h2>
       <ol class="steps muted">
         <li>{t('result.howTo1')}</li>
         <li>{t('result.howTo2')}</li>
@@ -312,7 +323,7 @@
   </section>
 
   {#if bulkUnsubscribe}
-    <UnsubscribePanel {deck} manualDone={manual} />
+    <UnsubscribePanel {deck} manualDone={manual} onmanual={() => void showManual()} />
   {/if}
 
   <section class="section">

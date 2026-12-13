@@ -371,6 +371,10 @@ const ko = {
   'unsubPanel.quota':
     '예상 할당량: 약 {quota} units (목록 조회 {list} + 구독 취소 {deletes}건 × {cost}). 기본 할당량은 하루 {daily} units로 약 {perDay}건까지 구독 취소할 수 있고 넘으면 남은 채널은 다음 날 이어서 해요.',
   'unsubPanel.irreversible': 'YouTube에서 실제로 구독 취소되며 이 앱에서 되돌릴 수 없어요.',
+  'unsubPanel.quotaOutTitle': '오늘 쓸 수 있는 YouTube 할당량을 다 썼어요',
+  'unsubPanel.quotaOutBody':
+    '남은 {n}개는 내일 이어서 하거나, 지금 YouTube에서 직접 구독 취소할 수 있어요. 직접 취소하면 할당량을 쓰지 않아요.',
+  'unsubPanel.manual': '직접 구독 취소하기',
 
   // ---- Deck.svelte ----
   'decision.skip': '나중에',

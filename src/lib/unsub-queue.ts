@@ -108,6 +108,18 @@ export function orderedIds(
     .sort((a, b) => (pos.get(a) ?? Infinity) - (pos.get(b) ?? Infinity))
 }
 
+const PT_DAY = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Los_Angeles',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+/** The quota day of `ms` (YYYY-MM-DD): YouTube refills the daily quota at midnight Pacific time. */
+export function quotaDay(ms: number): string {
+  return PT_DAY.format(ms)
+}
+
 export function quotaStopMessage(remaining: number, l: I18n = activeI18n()): string {
   return l.t('unsub.quotaStop', { n: remaining })
 }

@@ -324,3 +324,53 @@ test('quotaExceeded on the 2nd delete leaves 2 pending; resumes after reload', a
   await expect.poll(() => revoked(page)).toEqual([FAKE_TOKEN])
   expect(await tokenTraces(page)).toEqual([])
 })
+
+test('quota used up: unsubscribe by hand, which the next run leaves out', async ({ page }) => {
+  let quotaHit = false
+  const google = await fakeGoogle(page, {
+    onDelete: () => {
+      if (!quotaHit) {
+        quotaHit = true
+        return {
+          status: 403,
+          body: { error: { code: 403, message: 'quota', errors: [{ reason: 'quotaExceeded' }] } },
+        }
+      }
+      return { status: 204 }
+    },
+  })
+  await toResultWithThreeUnsubs(page)
+
+  await panel(page).getByRole('button', { name: 'YouTube에서 구독 취소하기' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: '확인' }).click()
+  const notice = panel(page).getByText('오늘 쓸 수 있는 YouTube 할당량을 다 썼어요')
+  await expect(notice).toBeVisible()
+  await expect(panel(page)).toContainText('남은 3개는 내일 이어서 하거나')
+
+  // The way out: the manual steps, then "취소했어요" on one channel.
+  await expect(page.getByRole('heading', { name: 'YouTube에서 구독 취소하는 법' })).toHaveCount(0)
+  await panel(page).getByRole('button', { name: '직접 구독 취소하기' }).click()
+  const howTo = page.getByRole('heading', { name: 'YouTube에서 구독 취소하는 법' })
+  await expect(howTo).toBeFocused()
+  const mark = page.locator('ul.rows > li').first().getByRole('button', { name: '취소했어요' })
+  await mark.click()
+  await expect(mark).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText('3개 중 1개 취소함')).toBeVisible()
+  await expect(panel(page)).toContainText('남은 2개는 내일 이어서 하거나')
+  const resume = panel(page).getByRole('button', { name: '남은 2개 이어서 구독 취소하기' })
+  await expect(resume).toBeVisible()
+
+  // Same quota day after a reload: the notice and the mark are still there.
+  await page.reload()
+  await expect(notice).toBeVisible()
+  await expect(mark).toHaveAttribute('aria-pressed', 'true')
+
+  // Quota is back: the run skips the hand-marked channel, and the notice goes away.
+  await resume.click()
+  await expect(page.getByRole('dialog').getByRole('heading')).toHaveText('2개 채널 구독을 취소해요')
+  await page.getByRole('dialog').getByRole('button', { name: '확인' }).click()
+  await expect(doneItems(page)).toHaveCount(2)
+  expect(google.deletes).toHaveLength(3)
+  await expect(notice).toHaveCount(0)
+  await expect(page.getByText('3개 중 3개 취소함')).toBeVisible()
+})

@@ -1,7 +1,9 @@
 <script lang="ts">
   /* eslint-disable svelte/prefer-svelte-reactivity -- Maps are replaced wholesale ($state.raw) */
   import { onDestroy, onMount, tick } from 'svelte'
+  import { Alert, AlertDescription, AlertTitle } from '$ui/primitives/alert'
   import { Button } from '$ui/primitives/button'
+  import Icon from './Icon.svelte'
   import { AuthError, loadGis, requestAccessToken, revoke } from '../lib/auth'
   import type { AccessToken } from '../lib/auth'
   import { getSettings } from '../lib/db'
@@ -14,6 +16,7 @@
     getQueue,
     orderedIds,
     prepareQueue,
+    quotaDay,
     quotaStopMessage,
     resetFailed,
     runQueue,
@@ -31,14 +34,38 @@
     deck,
     onstatus,
     manualDone = new Set<string>(),
+    onmanual,
   }: {
     deck: DeckState
     onstatus?: (msg: string) => void
     /** Channels the user unsubscribed by hand on YouTube: left out of every run. */
     manualDone?: ReadonlySet<string>
+    /** Shows the manual steps (the way out once the API quota is gone). */
+    onmanual?: () => void
   } = $props()
 
   const PREVIEW = 10
+  /** localStorage: when a run last hit quotaExceeded (Unix ms). Holds for that quota day only. */
+  const QUOTA_KEY = 'subsift-quota-out'
+
+  function readQuotaOut(): boolean {
+    try {
+      const at = Number(localStorage.getItem(QUOTA_KEY))
+      return at > 0 && quotaDay(at) === quotaDay(Date.now())
+    } catch {
+      return false
+    }
+  }
+
+  function setQuotaOut(on: boolean) {
+    quotaOut = on
+    try {
+      if (on) localStorage.setItem(QUOTA_KEY, String(Date.now()))
+      else localStorage.removeItem(QUOTA_KEY)
+    } catch {
+      // Private mode: the notice just won't survive a reload.
+    }
+  }
 
   type Phase = 'idle' | 'auth' | 'listing' | 'confirm' | 'running'
 
@@ -54,6 +81,7 @@
   let plan = $state.raw<{ ids: string[]; retry: boolean; subsCount: number } | null>(null)
   let progress = $state({ index: 0, total: 0 })
   let cancelling = $state(false)
+  let quotaOut = $state(readQuotaOut())
 
   let dialog: HTMLDialogElement | undefined = $state()
   let confirmBtn: HTMLElement | null = $state(null)
@@ -146,8 +174,10 @@
   function describe(err: unknown): string {
     if (err instanceof AuthError) return errorText(err)
     if (err instanceof YouTubeApiError) {
-      if (err.reason === 'quotaExceeded')
+      if (err.reason === 'quotaExceeded') {
+        setQuotaOut(true)
         return quotaStopMessage(plan?.ids.length ?? targets.length)
+      }
       if (err.reason === 'authError') return t('unsubPanel.expired')
       if (err.status === 403) return t('unsubPanel.forbidden')
       return t('unsubPanel.listFailed', { error: err.message })
@@ -243,6 +273,8 @@
       plan = null
     }
     lastRun = result
+    if (result.outcome === 'quota') setQuotaOut(true)
+    else if (result.outcome === 'completed') setQuotaOut(false)
     say(result.message, result.outcome === 'completed' && result.failed === 0 ? 'info' : 'error')
   }
 
@@ -313,6 +345,23 @@
         remaining: lastRun.remaining,
       })}
     </p>
+  {/if}
+
+  {#if quotaOut && phase === 'idle' && targets.length + failedRows.length > 0}
+    <Alert role={undefined}>
+      <Icon name="alert" size={16} />
+      <div class="flex flex-col gap-2">
+        <AlertTitle>{t('unsubPanel.quotaOutTitle')}</AlertTitle>
+        <AlertDescription>
+          {t('unsubPanel.quotaOutBody', { n: targets.length + failedRows.length })}
+        </AlertDescription>
+        {#if onmanual}
+          <div class="flex flex-wrap gap-2">
+            <Button variant="outline" onclick={onmanual}>{t('unsubPanel.manual')}</Button>
+          </div>
+        {/if}
+      </div>
+    </Alert>
   {/if}
 
   {#if failedRows.length > 0}
