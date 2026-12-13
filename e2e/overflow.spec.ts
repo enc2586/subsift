@@ -185,9 +185,38 @@ function scan(): Finding[] {
   return out
 }
 
+/**
+ * Waits until the screen has stopped changing: entrance animations are jumped to their end, looping
+ * ones are held still, and then every box (springs, data that arrives late) has to stay put for a
+ * while.
+ */
 async function settle(page: Page) {
-  await page.evaluate(() => document.fonts.ready)
-  await page.waitForTimeout(500) // entrance animations
+  await page.evaluate(async () => {
+    await document.fonts.ready
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+    const snapshot = () =>
+      Array.from(document.body.querySelectorAll('*'), (el) => {
+        const r = el.getBoundingClientRect()
+        return `${r.x},${r.y},${r.width},${r.height}`
+      }).join(';') + document.body.textContent
+    const start = performance.now()
+    let last = ''
+    let since = start
+    // Gives up after 3s and scans what is there: something never comes to rest.
+    while (performance.now() - start < 3000) {
+      for (const a of document.getAnimations()) {
+        if (a.effect?.getComputedTiming().endTime !== Infinity) a.finish()
+        else {
+          a.pause()
+          a.currentTime = 500
+        }
+      }
+      await frame()
+      const now = snapshot()
+      if (now !== last) [last, since] = [now, performance.now()]
+      else if (performance.now() - since >= 150) return
+    }
+  })
 }
 
 async function check(page: Page, name: string, found: string[], seen: Set<string>) {

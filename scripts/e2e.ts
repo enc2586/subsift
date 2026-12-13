@@ -1,9 +1,10 @@
 /**
- * `npm run e2e`: Playwright, but at most E2E_SLOTS runs at once on this machine (default 1).
+ * `npm run e2e`: Playwright, but at most E2E_SLOTS runs at once on this machine (default 2).
  *
- * Agents in several worktrees used to start e2e together. Each run starts a few browsers and two
- * Vite servers; five at once filled 16 GB, everything slowed down, and timeouts failed tests that
- * pass on their own. Waiting for a slot is faster than sharing the machine.
+ * Agents in several worktrees start e2e together. Each run starts a few browsers and two Vite
+ * servers; five at once filled 16 GB, everything slowed down, and timeouts failed tests that pass
+ * on their own. One at a time made runs queue for minutes. On this 10-core Mac two at once clears
+ * a queue fastest (about 2.6 min a run, 1.9 alone); three took 4.6 min a run and four 7.4 min.
  *
  *   node scripts/e2e.ts [playwright test args]   e.g. npm run e2e -- flow --project=desktop
  *
@@ -25,7 +26,7 @@ type Owner = { pid: number; cwd: string; started: string }
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const SLOT_DIR = process.env.E2E_SLOT_DIR || join(homedir(), '.cache', 'subsift', 'e2e-slots')
-const SLOTS = Math.max(1, Math.floor(Number(process.env.E2E_SLOTS)) || 1)
+const SLOTS = Math.max(1, Math.floor(Number(process.env.E2E_SLOTS)) || 2)
 const POLL_MS = 2000
 /** A slot folder without owner.json is a run that is just starting, unless it is older than this. */
 const STARTING_MS = 10_000

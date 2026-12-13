@@ -329,14 +329,20 @@ test.describe('deck gestures', () => {
   test('5s after a card was first picked up, the header or the space above the card suggests "나중에"', async ({
     page,
   }) => {
+    // The 5s timer runs on a fake clock. It is stopped while the card is dragged, so a slow
+    // machine cannot use up the 5s, and moved forward by hand.
+    await page.clock.install()
     await startDeck(page)
+    await page.clock.pauseAt(Date.now() + 60_000)
     const hint = page.locator('.later-hint', { hasText: '나중에' })
     // Pick it up briefly and let it spring back: the timer keeps running.
     const t0 = await titleOrNull(page)
     await drag(page, 0.1, 0)
-    await page.waitForTimeout(3500)
+    await page.clock.runFor(4900)
     await expect(hint).toHaveCount(0)
-    await expect(hint).toBeVisible({ timeout: 3000 })
+    await page.clock.runFor(100)
+    await page.clock.resume()
+    await expect(hint).toBeVisible()
     expect(await titleOrNull(page)).toBe(t0)
     // Over the header on narrow screens, just above the card on wide ones: never on the card.
     // The stage is the card's resting box (the card itself may still be tilting back).
@@ -352,7 +358,7 @@ test.describe('deck gestures', () => {
     }
     await expect(hint.locator('.cue')).toBeVisible()
     // It stays until the card is moved.
-    await page.waitForTimeout(5500)
+    await page.clock.runFor(5500)
     await expect(hint).toBeVisible()
     // Swiping it up defers the card and clears the hint.
     await drag(page, 0, -0.6)
@@ -362,20 +368,23 @@ test.describe('deck gestures', () => {
   })
 
   test('tapping the "나중에" hint in the header dismisses it', async ({ page }) => {
+    await page.clock.install()
     await startDeck(page)
     test.skip((await page.locator('.deck.wide').count()) > 0, 'header hint is narrow only')
     const t0 = await titleOrNull(page)
     await drag(page, 0.1, 0)
     const hint = page.locator('.later-bar')
-    await expect(hint).toBeVisible({ timeout: 7000 })
+    await page.clock.runFor(5000)
+    await expect(hint).toBeVisible()
     await hint.click()
     await expect(hint).toHaveCount(0)
     expect(await titleOrNull(page)).toBe(t0)
   })
 
   test('no "나중에" hint for a card that was never picked up', async ({ page }) => {
+    await page.clock.install()
     await startDeck(page)
-    await page.waitForTimeout(5600)
+    await page.clock.runFor(5600)
     await expect(page.locator('.later-hint')).toHaveCount(0)
   })
 

@@ -73,7 +73,7 @@ Subsift는 Google Takeout의 YouTube 시청 기록으로 구독 채널별 통계
 ```bash
 npm run dev          # 개발 서버. 태블릿에서 접속하려면: npm run dev -- --host
 npm test             # Vitest
-npm run e2e          # Playwright. 이 Mac에서 동시에 한 번만 돈다(scripts/e2e.ts, 기다리면 안내). 인수는 -- 뒤에
+npm run e2e          # Playwright. 이 Mac에서 동시에 2개까지 돌고 그 뒤는 기다린다(scripts/e2e.ts, `E2E_SLOTS`). 인수는 -- 뒤에
 npm run e2e:quick    # 작업 중 빠른 확인: desktop 프로젝트만. 예: npm run e2e:quick -- flow
 npm run worktree:setup  # 새 worktree 준비(node_modules 복제 또는 npm ci)
 npm run check        # svelte-check + tsc (tsconfig.node.json: tests, e2e, scripts)

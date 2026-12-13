@@ -93,6 +93,26 @@ async function overflowX(page: Page): Promise<number> {
   )
 }
 
+/**
+ * The welcome demo throws cards past the edge every phase. Steps its CSS animations through a whole
+ * loop instead of waiting for it, and returns the widest overflow seen.
+ */
+async function loopOverflowX(page: Page): Promise<number> {
+  await page.waitForFunction(() => document.getAnimations().length > 0)
+  return page.evaluate(() => {
+    const animations = document.getAnimations()
+    const loop = Math.max(...animations.map((a) => Number(a.effect!.getTiming().duration)))
+    const root = document.documentElement
+    let worst = 0
+    for (const a of animations) a.pause()
+    for (let t = 0; t < loop; t += 100) {
+      for (const a of animations) a.currentTime = t
+      worst = Math.max(worst, root.scrollWidth - root.clientWidth)
+    }
+    return worst
+  })
+}
+
 // ---- tests ----------------------------------------------------------------------------------
 
 test('welcome → guide (buttons and swipes) → upload → summary', async ({ page, context }) => {
@@ -245,16 +265,14 @@ test('arrow keys move through the guide', async ({ page }) => {
   await expectStep(page, 1, 'Google 테이크아웃 열기')
 })
 
-test('no horizontal overflow at 360px, with default and large text', async ({ page }) => {
+test('no horizontal overflow at 360px, with default and large text', async ({ page }, info) => {
+  // The test sets its own viewport, so other projects would only repeat it.
+  test.skip(info.project.name !== 'phone', 'runs once, in the phone project')
   await page.setViewportSize({ width: 360, height: 640 })
   for (const size of ['100%', '150%']) {
     await page.goto('/')
     await page.addStyleTag({ content: `html { font-size: ${size} !important }` })
-    // The demo throws cards past the edge every phase: sample across a whole loop.
-    for (let t = 0; t < 5; t++) {
-      expect(await overflowX(page), `welcome ${size} t${t}`).toBeLessThanOrEqual(0)
-      await page.waitForTimeout(1800)
-    }
+    expect(await loopOverflowX(page), `welcome ${size}`).toBeLessThanOrEqual(0)
     await page.getByRole('button', { name: '시작하기' }).click()
     for (let i = 0; i < 4; i++) {
       await expectSettled(page)
