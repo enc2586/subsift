@@ -246,7 +246,7 @@
         <li>
           <label>
             <span>{t('settings.sorting')}</span>
-            <NativeSelect class="max-w-52" bind:value={sortMode} onchange={changeSort}>
+            <NativeSelect bind:value={sortMode} onchange={changeSort}>
               {#each SORTS as [v, k] (v)}<option value={v}>{t(k)}</option>{/each}
             </NativeSelect>
           </label>

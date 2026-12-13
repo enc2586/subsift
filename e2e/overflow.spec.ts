@@ -9,13 +9,15 @@ import type { Page } from '@playwright/test'
  *  - ellipsis: `text-overflow: ellipsis` is cutting text. Allowed only on elements marked
  *    `data-truncate` (channel names and titles of unknown length).
  *  - offscreen: a text box sticks out of the viewport horizontally (or is cut by the page edge).
+ *  - select: an option of a `<select>` is wider than the room the closed control has for it.
+ *    The shown value has no text box of its own, so the checks above cannot see it.
  */
 
 const FIXTURES = new URL('../tests/fixtures/', import.meta.url).pathname
 const KO_ZIP = `${FIXTURES}takeout-ko.zip`
 
 interface Finding {
-  kind: 'clipped' | 'ellipsis' | 'offscreen'
+  kind: 'clipped' | 'ellipsis' | 'offscreen' | 'select'
   where: string
   text: string
   detail: string
@@ -117,6 +119,32 @@ function scan(): Finding[] {
         break
       }
     }
+  }
+
+  // Every option, not just the selected one: any of them can become the shown value.
+  const ruler = document.createElement('span')
+  for (const el of Array.from(document.body.querySelectorAll('select'))) {
+    if (!visible(el) || hiddenByAncestor(el)) continue
+    const cs = getComputedStyle(el)
+    const room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+    ruler.style.cssText = 'position:absolute;visibility:hidden;white-space:pre'
+    // Property by property: the `font` shorthand reads back empty for many elements.
+    for (const p of ['family', 'size', 'weight', 'style', 'stretch', 'variant', 'feature-settings'])
+      ruler.style.setProperty(`font-${p}`, cs.getPropertyValue(`font-${p}`))
+    ruler.style.letterSpacing = cs.letterSpacing
+    document.body.append(ruler)
+    for (const option of Array.from(el.options)) {
+      ruler.textContent = option.label
+      const over = Math.ceil(ruler.getBoundingClientRect().width - room)
+      if (over > 1)
+        out.push({
+          kind: 'select',
+          where: label(el),
+          text: option.label,
+          detail: `${over}px too wide for ${Math.round(room)}px`,
+        })
+    }
+    ruler.remove()
   }
 
   // Text clipped by an ancestor that is not the element itself (a card, a sheet, a row).
@@ -253,6 +281,8 @@ test('the detector itself finds cut-off text', async ({ page }) => {
       <div style="width:80px;overflow:auto;white-space:nowrap"><span>Scrollers are fine, long text here</span></div>
       <p class="sr-only" style="width:1px;height:1px;overflow:hidden;white-space:nowrap">Screen reader only</p>
       <p style="width:80px">Wrapped text is fine because it wraps onto lines</p>
+      <select style="width:80px"><option>Ok</option><option>An option too long for it</option></select>
+      <select><option>A select sized to its longest option</option></select>
     </body>`)
   const found = await page.evaluate(scan)
   const hit = (kind: string, text: string) =>
@@ -261,5 +291,8 @@ test('the detector itself finds cut-off text', async ({ page }) => {
   expect(hit('ellipsis', 'Another long')).toBe(true)
   expect(hit('clipped', 'Pushed out')).toBe(true)
   expect(hit('offscreen', 'Left of')).toBe(true)
-  expect(found.some((f) => /Allowed|Scrollers|Screen reader|Wrapped/.test(f.text))).toBe(false)
+  expect(hit('select', 'An option too long')).toBe(true)
+  expect(
+    found.some((f) => /Allowed|Scrollers|Screen reader|Wrapped|^Ok$|sized to/.test(f.text)),
+  ).toBe(false)
 })

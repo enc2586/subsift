@@ -262,12 +262,7 @@
         <label>
           <span class="tile"><Icon name="globe" size={18} /></span>
           <span class="text">{t('settings.language')}</span>
-          <NativeSelect
-            class="max-w-48"
-            bind:value={localePref}
-            onchange={changeLocale}
-            data-testid="language"
-          >
+          <NativeSelect bind:value={localePref} onchange={changeLocale} data-testid="language">
             <option value="auto">{t('settings.languageAuto')}</option>
             {#each LOCALES as loc (loc)}<option value={loc} lang={loc}>
                 {LOCALE_NAMES[loc]}
@@ -285,12 +280,7 @@
         <label>
           <span class="tile"><Icon name="cards" size={18} /></span>
           <span class="text">{t('settings.cardOrder')}</span>
-          <NativeSelect
-            class="max-w-48"
-            bind:value={sortMode}
-            onchange={changeSort}
-            disabled={!loaded}
-          >
+          <NativeSelect bind:value={sortMode} onchange={changeSort} disabled={!loaded}>
             {#each SORTS as [v, k] (v)}<option value={v}>{t(k)}</option>{/each}
           </NativeSelect>
         </label>
@@ -309,7 +299,9 @@
             <span class="tile"><Icon name="vibrate" size={18} /></span>
             <span class="text">
               <span id="l-haptics">{t('settings.vibrateOnSwipe')}</span>
-              <span class="text-sm leading-snug text-muted-foreground" id="d-haptics">{t('settings.vibrationNote')}</span>
+              <span class="text-sm leading-snug text-muted-foreground" id="d-haptics">
+                {t('settings.vibrationNote')}
+              </span>
             </span>
             <input
               class="switch"
@@ -397,7 +389,9 @@
           <span class="tile"><Icon name="music" size={18} /></span>
           <span class="text">
             <span id="l-music">{t('settings.includeMusic')}</span>
-            <span class="text-sm leading-snug text-muted-foreground" id="d-music">{t('settings.nextImport')}</span>
+            <span class="text-sm leading-snug text-muted-foreground" id="d-music">
+              {t('settings.nextImport')}
+            </span>
           </span>
           <input
             class="switch"
