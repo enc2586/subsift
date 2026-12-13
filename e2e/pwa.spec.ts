@@ -1,11 +1,11 @@
 /**
- * Production build (vite preview on :4174): CSP meta, manifest, service worker and offline use.
+ * Production build (vite preview from dist-e2e/, see e2e/ports.ts): CSP meta, manifest, service worker and offline use.
  */
 import { expect, test } from '@playwright/test'
 import type { BrowserContext, Page } from '@playwright/test'
 import { startAll } from './plan'
+import { PREVIEW_ORIGIN as ORIGIN } from './ports'
 
-const ORIGIN = 'http://localhost:4174'
 const KO_ZIP = new URL('../tests/fixtures/takeout-ko.zip', import.meta.url).pathname
 
 test.use({ baseURL: ORIGIN })

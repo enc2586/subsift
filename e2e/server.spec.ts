@@ -2,8 +2,8 @@ import { expect, test as base } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import type { Analysis, ServerConfig, ServerStatus } from '../src/lib/analysis'
 import { startAll } from './plan'
+import { ORIGIN } from './ports'
 
-const ORIGIN = 'http://localhost:4173'
 const ALLOWED = new Set([ORIGIN, 'https://yt3.ggpht.com', 'https://i.ytimg.com'])
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',

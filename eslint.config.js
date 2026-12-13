@@ -9,6 +9,8 @@ export default ts.config(
   {
     ignores: [
       'dist',
+      'dist-e2e',
+      '.claude',
       'node_modules',
       'tests/fixtures',
       'private',

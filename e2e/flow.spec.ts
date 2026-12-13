@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test as base } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { startAll } from './plan'
+import { ORIGIN } from './ports'
 
 const FIXTURES = new URL('../tests/fixtures/', import.meta.url).pathname
 const expected = JSON.parse(readFileSync(`${FIXTURES}expected.json`, 'utf8')) as {
@@ -11,8 +12,6 @@ const expected = JSON.parse(readFileSync(`${FIXTURES}expected.json`, 'utf8')) as
 }
 const KO_ZIP = `${FIXTURES}takeout-ko.zip`
 const KO_HTML_ZIP = `${FIXTURES}takeout-ko-html.zip`
-
-const ORIGIN = 'http://localhost:4173'
 
 function assertSameOrigin(urls: string[]) {
   const external = urls.filter((u) => {

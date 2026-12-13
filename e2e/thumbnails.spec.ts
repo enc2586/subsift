@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { startAll } from './plan'
+import { ORIGIN } from './ports'
 
 const KO_ZIP = new URL('../tests/fixtures/takeout-ko.zip', import.meta.url).pathname
-const ORIGIN = 'http://localhost:4173'
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',
   'base64',

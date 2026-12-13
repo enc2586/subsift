@@ -1,4 +1,10 @@
 import { defineConfig } from '@playwright/test'
+import { DEV_PORT, HOST, ORIGIN, PREVIEW_ORIGIN, PREVIEW_PORT } from './e2e/ports'
+
+// Opt in to reuse a server you started yourself on this checkout's ports (E2E_REUSE=1). Off by
+// default: a server already listening there may belong to another checkout, and the run would
+// then test that code, or fail when its owner stops it.
+const reuseExistingServer = !process.env.CI && !!process.env.E2E_REUSE
 
 export default defineConfig({
   testDir: 'e2e',
@@ -6,11 +12,13 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 8_000 },
   fullyParallel: true,
+  // Several sessions share one machine; scripts/e2e.ts also limits how many runs go at once.
+  workers: process.env.CI ? undefined : 3,
   forbidOnly: !!process.env.CI,
   retries: 0,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    baseURL: 'http://localhost:4173',
+    baseURL: ORIGIN,
     // The UI follows the browser language; the existing specs check Korean copy.
     locale: 'ko-KR',
     trace: 'retain-on-failure',
@@ -19,16 +27,17 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'npx vite --port 4173 --strictPort',
-      url: 'http://localhost:4173',
-      reuseExistingServer: !process.env.CI,
+      command: `npx vite --host ${HOST} --port ${DEV_PORT} --strictPort`,
+      url: ORIGIN,
+      reuseExistingServer,
       timeout: 60_000,
     },
     {
-      // Production build for e2e/pwa.spec.ts (CSP meta, service worker, offline).
-      command: 'npx vite build && npx vite preview --port 4174 --strictPort',
-      url: 'http://localhost:4174',
-      reuseExistingServer: !process.env.CI,
+      // Production build for e2e/pwa.spec.ts (CSP meta, service worker, offline). Its own folder:
+      // dist/ is what `npm run serve` hands to the phone, so a test run must not replace it.
+      command: `npx vite build --outDir dist-e2e --emptyOutDir && npx vite preview --outDir dist-e2e --host ${HOST} --port ${PREVIEW_PORT} --strictPort`,
+      url: PREVIEW_ORIGIN,
+      reuseExistingServer,
       timeout: 120_000,
     },
   ],

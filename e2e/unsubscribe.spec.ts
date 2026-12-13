@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test as base } from '@playwright/test'
 import type { Page, Route } from '@playwright/test'
 import { startAll } from './plan'
+import { ORIGIN } from './ports'
 
 const FIXTURES = new URL('../tests/fixtures/', import.meta.url).pathname
 const expected = JSON.parse(readFileSync(`${FIXTURES}expected.json`, 'utf8')) as {
@@ -17,7 +18,7 @@ const SCOPE = 'https://www.googleapis.com/auth/youtube'
 
 /** Origins the OAuth flow may reach (SPEC 개인정보 제약 2). Asserted after every test. */
 const ALLOWED = new Set([
-  'http://localhost:4173',
+  ORIGIN,
   'https://accounts.google.com',
   'https://www.googleapis.com',
   'https://oauth2.googleapis.com',

@@ -7,7 +7,7 @@ AI 코딩 에이전트가 이 저장소에서 작업할 때 지켜야 할 규칙
 Subsift는 Google Takeout의 YouTube 시청 기록으로 구독 채널별 통계를 내고, 카드를 스와이프해서 keep / unsubscribe를 고르는 개인용 웹앱이다. 브라우저 앱과 선택적인 로컬 분석 서버(`server/`, Node 내장 모듈만)로 이루어진다. 서버 모드는 `private/inbox/`의 Takeout을 분석하고 YouTube API로 영상 길이·채널 활동을 보강해 `api/*`로 내려준다. 서버가 없으면 앱은 파일 끌어 놓기(정적 모드)로 동작한다. 주 사용 기기는 갤럭시탭 S10 Ultra의 Chrome(터치, 가로·세로)이고, 데스크톱 키보드도 지원한다. 저장소는 **public**이다.
 
 - 스택: Vite 8, TypeScript (strict), Svelte 5 (runes), Tailwind CSS v4 + shadcn-svelte, `fflate`, `idb`
-- 테스트: Vitest (`tests/`), Playwright (`e2e/`; 프로젝트는 tablet-portrait, tablet-landscape, desktop. `pwa.spec.ts`는 빌드 결과물을 `vite preview` 4174 포트로 띄워 검사)
+- 테스트: Vitest (`tests/`), Playwright (`e2e/`; 프로젝트는 tablet-portrait, tablet-landscape, desktop. `pwa.spec.ts`는 `dist-e2e/`에 빌드해 `vite preview`로 띄워 검사. 포트는 체크아웃 경로에서 정한다(`e2e/ports.ts`))
 - 진행 상황: M0~M8 완료. 마일스톤과 인수 조건은 SPEC에, 배포 방법은 [docs/DEPLOY.md](docs/DEPLOY.md)에 있다.
 
 ## 명령
@@ -15,7 +15,9 @@ Subsift는 Google Takeout의 YouTube 시청 기록으로 구독 채널별 통계
 ```bash
 npm run dev          # 개발 서버. 태블릿에서 접속하려면: npm run dev -- --host
 npm test             # Vitest
-npm run e2e          # Playwright (Vite 서버를 4173 포트에 자동으로 띄움)
+npm run e2e          # Playwright. 이 Mac에서 동시에 한 번만 돈다(scripts/e2e.ts, 기다리면 안내). 인수는 -- 뒤에
+npm run e2e:quick    # 작업 중 빠른 확인: desktop 프로젝트만. 예: npm run e2e:quick -- flow
+npm run worktree:setup  # 새 worktree 준비(node_modules 복제 또는 npm ci)
 npm run check        # svelte-check + tsc (tsconfig.node.json: tests, e2e, scripts)
 npm run lint         # ESLint
 npx prettier --check .
@@ -98,4 +100,13 @@ npm run cloud        # 공개 서비스 서버 (cloud/, 8787). YT_FAKE=1이면 �
 
 - 큰 작업은 서브에이전트에게 나눠 맡긴다. 기본은 Sonnet이고, 까다로운 파싱이나 제스처 UI처럼 복잡한 작업만 Opus를 쓴다. 공유하는 타입·API 계약은 먼저 정하고, 에이전트마다 겹치지 않는 파일을 맡긴 뒤 통합 검증은 메인 세션이 직접 한다.
 - 작은 수정이나 한두 파일짜리 작업은 서브에이전트 없이 직접 한다(에이전트는 매번 맥락을 처음부터 다시 읽느라 비싸다).
+- 에이전트 스레드는 worktree에서 작업한다(T3의 worktree 모드, `~/.t3/worktrees/subsift/…`). 루트 체크아웃(`~/Developer/subsift`)은 사람이 쓰고, 태블릿용 4180 서버가 그 `dist/`를 내려준다. 저장소 안(`.claude/worktrees/` 등)에 worktree를 만들지 않는다. 새 worktree에서는 먼저 `npm run worktree:setup`을 실행한다. `node_modules`를 심링크로 공유하지 않는다(`node_modules/.vite`의 Vite 캐시와 프로세스 락은 체크아웃마다 따로 있어야 한다).
+- 여러 세션이 같은 Mac과 같은 저장소를 쓴다. 그래서 다음은 하지 않는다.
+  - `git stash`: stash 스택은 worktree끼리도 하나를 같이 쓴다. 루트에서는 다른 세션의 미커밋 변경까지 가져가서, 실제로 두 번 작업이 사라졌다. 변경 전 기준선과 비교하려면 `git worktree add <scratch 경로> HEAD`로 깨끗한 폴더를 따로 만든다.
+  - `git add -A`, `git add .`, `git commit -a`: 자기가 고친 경로만 지정해서 올린다. 내가 만들지 않은 변경이나 untracked 파일은 고치지도 커밋하지도 않는다.
+  - `pkill -f`·`killall`처럼 이름으로 프로세스를 끄는 것: 다른 세션의 브라우저와 서버까지 끈다. 자기가 띄운 PID만 끈다.
+  - `--bypass-lock`, 포트를 `sed`로 바꿨다 되돌리기, `pgrep`으로 남의 e2e 기다리기: 충돌은 worktree, `e2e/ports.ts`, `npm run e2e`의 대기열이 막는다.
+- e2e는 `npm run e2e`(또는 `e2e:quick`)로만 돌린다. `npx playwright test`를 직접 부르면 대기열을 건너뛴다. 이미 띄운 서버를 재사용하려면 `E2E_REUSE=1`, 포트가 드물게 겹치면 `E2E_PORT=<짝수>`를 쓴다. 오래 걸리므로 `timeout`으로 감싸지 말고 백그라운드로 돌려 끝나기를 기다린다.
+- 서브에이전트는 e2e를 돌리지 않는다. 맡은 범위의 Vitest, `npm run check`, lint만 돌리고, 전체 e2e는 메인 세션이 통합할 때 한 번 돌린다.
+- 확인용 임시 스크립트와 spec은 저장소 밖(scratch)에 둔다. `e2e/`에 두면 다른 실행의 `*.spec.ts`에 같이 잡힌다.
 - 커밋과 push는 사용자가 요청할 때만 한다. 커밋 메시지 끝에는 attribution 줄을 붙인다.

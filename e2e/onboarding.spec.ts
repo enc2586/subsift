@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { ORIGIN } from './ports'
 
 const FIXTURES = new URL('../tests/fixtures/', import.meta.url).pathname
 const KO_ZIP = `${FIXTURES}takeout-ko.zip`
 const expected = JSON.parse(readFileSync(`${FIXTURES}expected.json`, 'utf8')) as {
   subscriptions: number
 }
-const ORIGIN = 'http://localhost:4173'
 const TAKEOUT_URL = 'https://takeout.google.com/settings/takeout/custom/youtube'
 
 // ---- helpers --------------------------------------------------------------------------------
