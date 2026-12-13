@@ -376,6 +376,27 @@
 }
 
 /* Inset grouped list (iOS Settings). Rows are separated by hairlines, not boxes. */
+.channel-avatar {
+  flex: none;
+  width: var(--avatar-size, 3rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  /* --hue comes from the channel (hueOf) */
+  background: light-dark(hsl(var(--hue) 22% 56%), hsl(var(--hue) 16% 34%));
+  color: light-dark(#fff, hsl(var(--hue) 20% 92%));
+  font-size: var(--avatar-font, var(--text-xl));
+  font-weight: 600;
+  line-height: var(--leading-none);
+}
+.channel-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
 .list {
   list-style: none;
   margin: 0;

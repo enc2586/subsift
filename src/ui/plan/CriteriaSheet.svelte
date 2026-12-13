@@ -55,7 +55,7 @@
 </script>
 
 <dialog
-  class="crit modal-surface"
+  class="modal-surface modal-dialog"
   aria-labelledby="crit-title"
   aria-describedby="crit-rule"
   {@attach modal}
@@ -64,7 +64,7 @@
     if (e.target === e.currentTarget) onclose()
   }}
 >
-  <div class="inner">
+  <div class="modal-inner">
     <h2 id="crit-title">
       {t(SUGGESTION_KEY[group])}
       <span class="muted tnum">{t('plan.count', { n: count })}</span>
@@ -74,7 +74,7 @@
     </div>
     <p id="crit-rule" class="rule">{rule}</p>
     <p class="muted small">{t('crit.asOf', { date: l().date(asOf) })}</p>
-    <div class="actions">
+    <div class="modal-actions">
       <Button variant="outline" onclick={onsettings}>{t('crit.edit')}</Button>
       <Button data-autofocus onclick={onclose}>{t('common.close')}</Button>
     </div>
@@ -82,18 +82,6 @@
 </dialog>
 
 <style>
-  .crit {
-    width: min(26rem, calc(100vw - 2rem));
-    max-height: calc(100dvh - 2rem);
-    padding: 0;
-    color: var(--fg);
-  }
-  .crit::backdrop {
-    background: var(--scrim);
-  }
-  .inner {
-    padding: var(--space-6);
-  }
   h2 {
     margin: 0;
     display: flex;
@@ -116,12 +104,5 @@
   }
   .small {
     margin: 0;
-  }
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--space-2);
-    margin-top: var(--space-6);
   }
 </style>

@@ -15,7 +15,7 @@ Subsift 화면을 만들거나 고칠 때 따르는 기준이다. 시각 언어�
 | `--keep` `--unsub` `--skip`                              | 결정 색. 결정과 직접 관련된 곳(스와이프, 결정 버튼)에만 쓴다 |
 | `--keep-fg` `--unsub-fg` | 결정 색으로 채운 면 위의 아이콘·글자. 덱의 `유지`·`구독 취소` 버튼은 채운 원이다 |
 | `--material` `--scrim`                                   | 떠 있는 반투명 막(`.material`), 모달 뒤 어둡게               |
-| `--radius-xs`(6) `--radius-sm`(8) `--radius-md`(10) `--radius-lg`(12) `--radius-xl`(16) | 배지, 입력, 버튼, 카드·리스트, 모달·스와이프 카드. `--radius`는 `--radius-lg`와 같다 |
+| `--radius-2xs`(3) `--radius-xs`(6) `--radius-sm`(8) `--radius-md`(10) `--radius-lg`(12) `--radius-xl`(16) `--radius-full` | 막대·눈금, 배지, 입력, 버튼, 카드·리스트, 모달·스와이프 카드, 알약. 원은 `50%` |
 | `--shadow-xs`(= `--shadow`) `--shadow-lg`                | 카드(거의 없음), 떠 있는 것(모달, 스와이프 카드)             |
 | `--shadow-side` | 넓은 화면의 분석 패널. 카드보다 위에 있어 넘긴 카드가 그 아래로 들어간다 |
 | `--ease-out` `--dur-fast` `--dur`                        | 제스처가 아닌 짧은 전환                                      |
@@ -24,13 +24,56 @@ Subsift 화면을 만들거나 고칠 때 따르는 기준이다. 시각 언어�
 
 색 토큰은 `light-dark(라이트, 다크)`로 정의한다. 기본은 기기 설정(`prefers-color-scheme`)을 따르고, 설정의 "테마"에서 라이트·다크를 고르면 `src/lib/theme.ts`가 `<html data-theme>`로 `color-scheme`을 고정한다(localStorage에 저장, 첫 렌더 전에 적용). 컴포넌트에서 `@media (prefers-color-scheme)`를 쓰지 말고 `light-dark()`를 쓴다.
 
-간격은 4px 단위(0.25rem)만 쓴다. 터치 대상은 48px 이상이다.
+글자 크기, 행간, 자간, 간격, 반경은 아래 "스케일"의 토큰만 쓴다. 터치 대상은 48px 이상이다.
 
 보이는 크기와 터치 대상은 따로 정한다. Material 3의 버튼은 40dp 높이에 48dp 터치 영역을 두고, Apple HIG는 보이는 크기와 상관없이 44pt 이상의 터치 영역을 요구한다. Fitts의 법칙에서 누르기 쉬움을 정하는 것은 손가락이 닿는 영역이지 그려진 상자가 아니다. 그래서 컨트롤은 8px 격자의 32·40·48px로 그리고, 터치 영역은 투명한 `::after`로 48px까지 넓힌다(`Button`). 기본은 40px다. 가로 여백은 높이의 약 0.4배, 같은 줄에 놓이는 버튼과 입력은 높이를 맞춘다. 영역끼리 겹치지 않도록 버튼 사이는 8px 이상 띄운다.
 
+## 스케일
+
+글자 크기, 행간, 자간, 간격, 반경은 `src/app.css`의 `@theme static`에 정의한 단계 중에서만 고른다. 단계 사이의 값(`0.8125rem` 대신 `13px`처럼 비슷한 값, `0.375rem`)은 만들지 않고 가장 가까운 단계로 맞춘다. `tests/design-tokens.test.ts`가 `<style>`과 Tailwind 클래스에서 단계 밖의 값을 찾아 실패시킨다. 단계가 모자라 보이면 값을 새로 만들지 말고 이 표에 단계를 더할지 먼저 정한다.
+
+`<style>`에서는 `var(--text-md)`처럼 쓰고, 마크업에서는 같은 이름의 Tailwind 유틸리티(`text-md`, `leading-snug`, `tracking-wide`, `gap-3`, `rounded-lg`)를 쓴다. 둘은 같은 값이다.
+
+**글자 크기** (`--text-*`, 유틸리티 `text-*`)
+
+| 단계 | 크기 | 쓰는 곳 |
+| --- | --- | --- |
+| `2xs` | 11px | 차트 눈금, 축 이름 |
+| `xs` | 12px | 캡션, 배지 |
+| `sm` | 13px | 보조 글자, 메타 줄 |
+| `md` | 14px | 조밀한 본문, 폼 라벨, 작은 버튼 |
+| `base` | 15px | 본문, 기본 버튼 |
+| `lg` | 17px | 목록 제목, 카드 이름, h2, 큰 버튼 |
+| `xl` | 20px | 섹션·시트 제목 |
+| `2xl` | 24px | |
+| `3xl` | 28px | h1, 큰 숫자 |
+| `4xl` | 32px | 첫 화면 제목 |
+
+화면 폭이나 컨테이너에 따라 변하는 큰 글자만 `clamp()`로 쓸 수 있다(예: 환영 화면 제목, 덱 카드 이름). 그 밖에는 표의 값이다.
+
+**행간** (`--leading-*`): `none` 1(아이콘, 한 글자, 큰 숫자), `tight` 1.15(제목, 큰 글자), `snug` 1.3(짧은 제목, 줄바꿈되는 짧은 글), `normal` 1.5(본문), `relaxed` 1.6(긴 설명). 아이콘이나 막대와 높이를 맞출 때만 `1.25rem`처럼 길이를 쓴다.
+
+**자간** (`--tracking-*`): `tight` −0.025em(큰 제목), `snug` −0.01em(제목, 버튼), `normal` 0, `wide` 0.01em(작은 글자), `wider` 0.02em(작은 라벨).
+
+**간격** (`--space-*`, padding·margin·gap, 유틸리티 `p-N` `gap-N`은 같은 단계): 4px 격자다.
+
+| 토큰 | 값 | 토큰 | 값 |
+| --- | --- | --- | --- |
+| `--space-half` | 2px (눈으로 맞추는 미세 조정에만) | `--space-6` | 24px |
+| `--space-1` | 4px | `--space-8` | 32px |
+| `--space-2` | 8px | `--space-12` | 48px |
+| `--space-3` | 12px | `--space-16` | 64px |
+| `--space-4` | 16px | `--space-5` | 20px |
+
+`0`, `auto`, `%`, `vw`·`dvh`, `calc()`·`clamp()`·`env()`(안전 영역)는 그대로 쓴다. 음수는 `calc(var(--space-2) * -1)`로 쓴다. 너비·높이·위치(`width`, `top`, `inset`)는 이 스케일이 아니라 레이아웃 값이다.
+
+**반경** (`--radius-*`): 위 토큰 표를 따른다. 막대·눈금·차트 끝은 `2xs`, 알약은 `full`, 원은 `50%`다. 반경 값을 `px`로 직접 쓰지 않는다.
+
+**자주 쓰는 배치는 유틸리티로 쓴다.** 마크업에 `flex flex-wrap gap-2`(버튼 줄), `flex flex-col gap-2`(세로 묶음), `text-sm leading-snug text-muted-foreground`(보조 글), `text-unsub`(오류 글자)를 직접 쓰고, 같은 규칙을 컴포넌트 `<style>`에 `.row`, `.actions`, `.sub`, `.err`로 다시 정의하지 않는다. 한 줄짜리 배치 때문에 클래스를 만들지 않는다.
+
 ## Tailwind와 프리미티브
 
-Tailwind v4와 shadcn-svelte를 쓴다. `src/app.css`의 `@theme`이 위 토큰을 유틸리티 이름에 연결하고, Tailwind 기본 팔레트·반경·그림자는 지웠다. 그래서 유틸리티로도 토큰만 쓸 수 있다(`bg-red-500`, `rounded-2xl`, `shadow-2xl`은 없다).
+Tailwind v4와 shadcn-svelte를 쓴다. `src/app.css`의 `@theme`이 위 토큰을 유틸리티 이름에 연결하고, Tailwind 기본 팔레트·반경·그림자는 지웠다. 그래서 유틸리티로도 토큰만 쓸 수 있다(`bg-red-500`, `rounded-2xl`, `shadow-2xl`, `text-5xl`은 없다). Tailwind 기본 `text-sm`(14px)은 없고 이 프로젝트의 `text-sm`은 13px다. 14px는 `text-md`다.
 
 | 유틸리티 | 토큰 |
 | --- | --- |
@@ -44,11 +87,12 @@ Tailwind v4와 shadcn-svelte를 쓴다. `src/app.css`의 `@theme`이 위 토큰�
 | `bg-destructive` `text-destructive-foreground` | `--unsub`, 흰 글자 |
 | `keep` `unsub` `skip` `short` `long` (+ `-foreground`) | 결정·형식 색 |
 | `bg-scrim` `bg-material` | `--scrim` `--material` |
-| `rounded-xs`…`rounded-xl`, `shadow-xs` `shadow-sm` `shadow-lg` `shadow-side`, `ease-out` | 반경, 그림자, 곡선 |
+| `text-2xs`…`text-4xl`, `leading-*`, `tracking-*` | 글자 크기, 행간, 자간("스케일") |
+| `rounded-2xs`…`rounded-xl` `rounded-full`, `shadow-xs` `shadow-sm` `shadow-lg` `shadow-side`, `ease-out` | 반경, 그림자, 곡선 |
 
 - 화면은 `src/ui/primitives/`(shadcn-svelte: `Button`, `Badge`, `Card`, `Alert`, `Input`, `NativeSelect`)와 유틸리티로 만든다. 위젯 고유의 복잡한 모양이나 스프링으로 움직이는 것은 지금처럼 `<style>`에 토큰(`var(--surface)`)으로 써도 된다.
 - 클래스를 합칠 때는 `$lib/utils`의 `cn()`, 변형을 만들 때는 같은 곳의 `tv()`를 쓴다(우리 테마를 아는 tailwind-merge 설정).
-- 임의 값으로 새 색·반경·그림자를 만들지 않는다(`bg-[#…]`, `rounded-[20px]`). 토큰이 `light-dark()`라서 `dark:`는 거의 필요 없다. 필요하면 `dark:`는 설정의 테마(`data-theme`)를 따른다.
+- 임의 값으로 새 색·반경·그림자·글자 크기·간격을 만들지 않는다(`bg-[#…]`, `rounded-[20px]`, `text-[13px]`, `tracking-[-0.01em]`). 토큰이 `light-dark()`라서 `dark:`는 거의 필요 없다. 필요하면 `dark:`는 설정의 테마(`data-theme`)를 따른다.
 - 프리미티브를 더할 때: `npx shadcn-svelte@1.8.2 add <이름>`으로 받은 뒤 이 문서에 맞춘다. `dark:`와 없는 색을 지우고, 터치 대상은 48px, `@lucide/svelte` 아이콘은 `Icon.svelte`로, `$lib/utils.js`의 `.js`는 뗀다. 클래스 순서는 Prettier(`prettier-plugin-tailwindcss`)가 정한다.
 - `<style>` 안의 클래스 이름은 Tailwind 유틸리티 이름과 겹치지 않게 짓는다(`ring`, `grow`, `hidden`, `container`, `truncate` 등). 겹치면 Tailwind 규칙까지 같이 붙는다.
 - 층(layer): 토큰과 요소 기본값은 `@layer base`라서 유틸리티가 이긴다. Tailwind preflight를 쓰고, 기존 화면에 필요한 브라우저 기본값(링크 밑줄, 체크박스 여백, placeholder 색 등)만 base에서 되살렸다. 그래서 `ul`·`ol`·`dl`의 여백과 글머리표는 없는 것이 기본이다. 아래 레이아웃 클래스는 층 밖에 있다.
@@ -70,11 +114,13 @@ Tailwind v4와 shadcn-svelte를 쓴다. `src/app.css`의 `@theme`이 위 토큰�
 - `.screen` 페이지 틀, `.section` + `.section-title` 묶음과 작은 제목
 - `.list` 인셋 그룹 리스트(iOS 설정). 행은 `li`, 행 전체가 버튼·링크면 `.row-action`, 끝의 꺾쇠는 `.chevron`.
   설정 화면의 행은 앞에 중립색 아이콘 타일(32px, `--surface-2` 면, `--fg` 아이콘)을 두고, 부연은 행 안의 둘째 줄(작은 `--muted` 글자)로 쓴다. 타일이 있는 행끼리는 구분선이 타일 뒤에서 시작한다. 타일에 색을 칠하지 않는다.
-- `.modal-scrim` + `.modal-surface` 모달
+- `.modal-scrim` + `.modal-surface` 모달. 가운데 대화상자는 `.modal-surface .modal-dialog`(좁은 폭, 안에서 스크롤)에 `.modal-inner`(안쪽 여백)와 `.modal-actions`(오른쪽 정렬 버튼 줄)을 쓴다.
+- `.channel-avatar` 채널 프로필 원(없으면 이니셜). `--hue`를 주고, 크기는 `--avatar-size`, 글자는 `--avatar-font`로 바꾼다. 이미지(`<img>`)는 안에 넣으면 꽉 채운다.
 - `.material` 반투명 막
 - `.muted` `.small` `.tnum`(고정폭 숫자), `sr-only`(Tailwind 유틸리티)
 - `ThemePicker.svelte`: 테마 선택(자동·라이트·다크). 미리보기마다 `color-scheme`을 고정해 같은 토큰으로 그 모드의 작은 화면을 그린다.
-- `ThresholdField.svelte`: 설정의 기준값 행(제목·조건·값·슬라이더). 값은 40px 테두리 상자이고, 누르면 숫자 입력으로 바뀐다.
+- `ThresholdSheet.svelte`: 설정의 기준값 조정 대화상자(제목 "<분류> 기준값", 그 아래 값이 재는 것). 설정 목록에는 슬라이더를 두지 않는다(스크롤하다 값이 바뀐다). 숫자 입력(슬라이더보다 넓은 범위), `Slider`, 화살표 아이콘으로 방향별 효과, 해당 채널 수를 담은 `--surface-2` 채운 카드를 보여 주고 `저장`해야 반영한다. 범위·방향·햅틱 간격은 `lib/threshold-fields.ts`.
+- `Slider.svelte`: 두꺼운 슬라이더(iOS 제어 센터). 누른 곳으로 값이 뛰지 않고 끈 만큼 움직인다(4px 넘게 움직여야 시작). 위의 아래 삼각형이 기본값을 가리키고, 라벨을 누르면 기본값으로 돌아간다. 기본값 근처 8px에서 달라붙고, 양 끝을 넘기면 러버밴드로 늘어났다 스프링으로 돌아온다. 진동 설정이 켜져 있으면 끝·기본값·`detent` 배수에서 짧게 진동한다. 키보드는 화살표·PageUp/Down·Home/End.
 - `plan/Segmented.svelte`: 세그먼트 컨트롤(radiogroup). 선택 표시가 스프링으로 미끄러진다. 결정 선택이면 `tone`으로 선택된 글자만 결정 색
 - `lib/spring-value.svelte.ts`: 선택에 따라 바뀌는 값(막대 비율, 카운터, 세그먼트 위치)을 스프링으로 잇는 반응형 숫자
 - `Header.svelte`: `title`, `subtitle`, `back`(있으면 왼쪽 위 뒤로 버튼), `backLabel`

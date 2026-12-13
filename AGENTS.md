@@ -7,7 +7,7 @@ AI 코딩 에이전트가 이 저장소에서 작업할 때 지켜야 할 규칙
 Subsift는 Google Takeout의 YouTube 시청 기록으로 구독 채널별 통계를 내고, 카드를 스와이프해서 keep / unsubscribe를 고르는 개인용 웹앱이다. 브라우저 앱과 선택적인 로컬 분석 서버(`server/`, Node 내장 모듈만)로 이루어진다. 서버 모드는 `private/inbox/`의 Takeout을 분석하고 YouTube API로 영상 길이·채널 활동을 보강해 `api/*`로 내려준다. 서버가 없으면 앱은 파일 끌어 놓기(정적 모드)로 동작한다. 주 사용 기기는 갤럭시탭 S10 Ultra의 Chrome(터치, 가로·세로)이고, 데스크톱 키보드도 지원한다. 저장소는 **public**이다.
 
 - 스택: Vite 8, TypeScript (strict), Svelte 5 (runes), Tailwind CSS v4 + shadcn-svelte, `fflate`, `idb`
-- 테스트: Vitest (`tests/`), Playwright (`e2e/`; 프로젝트는 tablet-portrait, tablet-landscape, desktop. `pwa.spec.ts`는 `dist-e2e/`에 빌드해 `vite preview`로 띄워 검사. 포트는 체크아웃 경로에서 정한다(`e2e/ports.ts`))
+- 테스트: Vitest (`tests/`, `design-tokens.test.ts`는 디자인 스케일 밖의 값을 막는다), Playwright (`e2e/`; 프로젝트는 tablet-portrait, tablet-landscape, desktop. `pwa.spec.ts`는 `dist-e2e/`에 빌드해 `vite preview`로 띄워 검사. 포트는 체크아웃 경로에서 정한다(`e2e/ports.ts`))
 - 진행 상황: M0~M8 완료. 마일스톤과 인수 조건은 SPEC에, 배포 방법은 [docs/DEPLOY.md](docs/DEPLOY.md)에 있다.
 
 ## 명령
@@ -39,7 +39,7 @@ npm run cloud        # 공개 서비스 서버 (cloud/, 8787). YT_FAKE=1이면 �
 - Svelte 5 runes(`$props`, `$state`, `$derived`, `$effect`)를 쓰고, 이벤트는 `onclick=` 형식으로 단다.
 - 채널명과 영상 제목은 신뢰할 수 없는 텍스트다. `{@html}`이나 `innerHTML`에 넣지 않는다.
 - 파서와 통계는 순수 함수로 둔다(`takeout.ts`, `stats.ts`, `deck-logic.ts`, `export.ts`). DOM이나 IndexedDB에 의존하지 않게 해서 Node에서 테스트한다.
-- 디자인은 [docs/DESIGN.md](docs/DESIGN.md)를 따른다(shadcn/ui 시각 언어 + Apple HIG 움직임·글자, 하지 않을 것 목록). 토큰과 레이아웃 클래스(`.screen .section .list .modal-* .material`)는 `src/app.css`에 있고, 같은 토큰이 Tailwind 테마(`@theme`)로도 연결돼 있다(기본 팔레트는 지웠다). 버튼·배지·카드·경고·입력은 `src/ui/primitives/`(shadcn-svelte `Button` `Badge` `Card` `Alert` `Input` `NativeSelect`)를 쓰고, 나머지는 유틸리티로 만들며, 클래스는 `$lib/utils`의 `cn()`·`tv()`로 합친다. 컴포넌트에서 색·반경·그림자를 새로 만들지 않는다(임의 값 `bg-[#…]` 포함). `<style>`의 클래스 이름은 Tailwind 유틸리티 이름과 겹치지 않게 짓는다. 라이트·다크 모드를 모두 지원한다. 터치 대상은 48px 이상으로 한다. 아이콘은 `src/ui/Icon.svelte`에 추가해서 쓰고, 화면에 SVG를 직접 넣지 않는다(차트는 예외).
+- 디자인은 [docs/DESIGN.md](docs/DESIGN.md)를 따른다(shadcn/ui 시각 언어 + Apple HIG 움직임·글자, 하지 않을 것 목록). 토큰과 레이아웃 클래스(`.screen .section .list .modal-* .material`)는 `src/app.css`에 있고, 같은 토큰이 Tailwind 테마(`@theme`)로도 연결돼 있다(기본 팔레트는 지웠다). 버튼·배지·카드·경고·입력은 `src/ui/primitives/`(shadcn-svelte `Button` `Badge` `Card` `Alert` `Input` `NativeSelect`)를 쓰고, 나머지는 유틸리티로 만들며, 클래스는 `$lib/utils`의 `cn()`·`tv()`로 합친다. 컴포넌트에서 색·반경·그림자·글자 크기·행간·자간·간격을 새로 만들지 않는다(임의 값 `bg-[#…]`, `text-[13px]` 포함). 글자·행간·자간·간격·반경은 `src/app.css`의 스케일 토큰(`--text-*` `--leading-*` `--tracking-*` `--space-*` `--radius-*`, 단계는 docs/DESIGN.md "스케일")에서만 고르고, 단계가 모자라면 값을 만들지 말고 스케일에 단계를 더할지 먼저 정한다. `tests/design-tokens.test.ts`가 지킨다. `.row`·`.actions`·`.sub`처럼 한 줄짜리 배치 클래스를 `<style>`에 다시 만들지 말고 `flex flex-wrap gap-2` 같은 유틸리티를 마크업에 쓴다. 채널 프로필 원은 `.channel-avatar`, 가운데 대화상자는 `.modal-dialog`를 쓴다. `<style>`의 클래스 이름은 Tailwind 유틸리티 이름과 겹치지 않게 짓는다. 라이트·다크 모드를 모두 지원한다. 터치 대상은 48px 이상으로 한다. 아이콘은 `src/ui/Icon.svelte`에 추가해서 쓰고, 화면에 SVG를 직접 넣지 않는다(차트는 예외).
 - 제스처로 움직이는 것은 CSS transition 대신 `src/lib/spring.ts`의 스프링(감쇠비·response, 속도 이어받기, 투영)으로 움직인다. `prefers-reduced-motion`이면 페이드로 바꾼다.
 - UI 문구는 한국어 해요체로 쓴다. 결정 이름은 `유지`와 `구독 취소`로 통일한다(`keep`, `해지`를 화면에 쓰지 않는다). 버튼 이름 뒤에 조사를 붙일 때는 이름을 따옴표로 감싼다.
 - 화면 문구는 한국어와 영어를 지원한다. 새 문구는 컴포넌트에 직접 쓰지 않고 `src/lib/i18n/ko.ts`에 한국어로 먼저 넣은 뒤 `en.ts`에 같은 키로 영어를 넣는다(키가 빠지면 타입 오류). 컴포넌트는 `t('key', { n })`, 날짜·숫자·상대 시간은 `l()`의 포매터(`relative`, `duration`, `compact`, `month`, `date`)를 쓴다. 문구를 이어 붙이지 말고 `{name}` 자리표시자를 쓰고, 개수는 `{ one, other }` 복수형으로 쓴다. 영어 결정 이름은 `Keep`과 `Unsubscribe`다.

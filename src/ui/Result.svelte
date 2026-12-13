@@ -230,7 +230,7 @@
           {@const url = safeUrl(ch.url)}
           {@const thumb = channelInfo.get(ch.channelId)?.thumbnailUrl}
           <li>
-            <div class="avatar" style:--hue={hueOf(ch.channelId)} aria-hidden="true">
+            <div class="avatar channel-avatar" style:--hue={hueOf(ch.channelId)} aria-hidden="true">
               {#if thumb && !failed.has(ch.channelId)}
                 <img
                   src={thumb}
@@ -459,23 +459,8 @@
     contain-intrinsic-size: auto 5rem;
   }
   .avatar {
-    flex: none;
-    width: 2.5rem;
-    height: 2.5rem;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    background: hsl(var(--hue) 12% 46%);
-    color: #fff;
-    font-size: var(--text-lg);
-    font-weight: 600;
-    line-height: var(--leading-none);
-    overflow: hidden;
-  }
-  .avatar img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
+    --avatar-size: 2.5rem;
+    --avatar-font: var(--text-lg);
   }
   .info {
     flex: 1 1 10rem;

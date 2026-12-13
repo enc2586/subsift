@@ -297,7 +297,7 @@
     onlostpointercapture={onpointercancel}
   >
     {#if asSheet}<span class="grabber" aria-hidden="true"></span>{/if}
-    <div class="avatar" style:--hue={hue} aria-hidden="true">
+    <div class="channel-avatar" style:--hue={hue} aria-hidden="true">
       {#if showImg}
         <img
           src={thumbnailUrl}
@@ -571,26 +571,6 @@
     height: 0.3125rem;
     border-radius: var(--radius-full);
     background: var(--border-strong);
-  }
-  .avatar {
-    flex: none;
-    width: 3rem;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    overflow: hidden;
-    background: light-dark(hsl(var(--hue) 22% 56%), hsl(var(--hue) 16% 34%));
-    color: light-dark(#fff, hsl(var(--hue) 20% 92%));
-    font-size: var(--text-xl);
-    font-weight: 600;
-    line-height: var(--leading-none);
-  }
-  .avatar img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    pointer-events: none;
   }
   .titles {
     flex: 1;

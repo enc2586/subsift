@@ -179,7 +179,7 @@
   {@attach watchOverflow}
 >
   <header>
-    <div class="avatar" style:--hue={hue} aria-hidden="true">
+    <div class="avatar channel-avatar" style:--hue={hue} aria-hidden="true">
       {#if showImg}
         <img
           src={thumbnailUrl}
@@ -370,24 +370,8 @@
   }
   /* Letter avatar: muted, low-saturation hue per channel. */
   .avatar {
-    flex: none;
-    width: clamp(3rem, 13cqw, 4.25rem);
-    aspect-ratio: 1;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    overflow: hidden;
-    background: light-dark(hsl(var(--hue) 22% 56%), hsl(var(--hue) 16% 34%));
-    color: light-dark(#fff, hsl(var(--hue) 20% 92%));
-    font-size: clamp(1.25rem, 5.5cqw, 1.75rem);
-    font-weight: 600;
-    line-height: var(--leading-none);
-  }
-  .avatar img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    pointer-events: none;
+    --avatar-size: clamp(3rem, 13cqw, 4.25rem);
+    --avatar-font: clamp(1.25rem, 5.5cqw, 1.75rem);
   }
   .head {
     min-width: 0;

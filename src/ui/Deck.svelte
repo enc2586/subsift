@@ -1065,7 +1065,7 @@
 
 {#if help}
   <dialog
-    class="modal modal-surface"
+    class="modal modal-surface modal-dialog"
     aria-labelledby="keys-title"
     {@attach modal}
     onclose={closeHelp}
@@ -1998,27 +1998,8 @@
   }
 
   /* ---- modal: shortcut help ---- */
-  .modal {
-    width: min(26rem, calc(100vw - 2rem));
-    max-height: calc(100dvh - 2rem);
-    padding: 0;
-    color: var(--fg);
-  }
-  .modal::backdrop {
-    background: var(--scrim);
-  }
-  .modal-inner {
-    padding: var(--space-6);
-  }
   .modal h2 {
     margin: 0 0 var(--space-4);
-  }
-  .modal-actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--space-2);
-    margin-top: var(--space-6);
   }
   .keymap {
     display: grid;

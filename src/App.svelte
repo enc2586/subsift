@@ -340,7 +340,9 @@
     <span class="sr-only">{importing ? t('app.importingServer') : t('app.loading')}</span>
   </div>
 {:else if NO_DATA.includes(screen)}
-  {#if loadError && !deck}<p class="boot text-unsub">{t('app.loadError', { error: loadError })}</p>{/if}
+  {#if loadError && !deck}<p class="boot text-unsub">
+      {t('app.loadError', { error: loadError })}
+    </p>{/if}
   {#if screen === 'welcome'}
     <Welcome
       onguide={() => go('guide')}

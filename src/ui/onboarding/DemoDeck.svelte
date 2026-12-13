@@ -66,7 +66,7 @@
       {@const title = t(c.title)}
       <div class="card" style:--lag={(4 - i) % 4} style:--dir={c.verdict === 'keep' ? 1 : -1}>
         <div class="head">
-          <span class="avatar" style:--hue={hueOf(c.title)}>{title[0]}</span>
+          <span class="avatar channel-avatar" style:--hue={hueOf(c.title)}>{title[0]}</span>
           <div class="who">
             <span class="title">{title}</span>
             <Badge variant={c.verdict}>{t(CHIP[c.verdict])}</Badge>
@@ -143,17 +143,8 @@
     min-width: 0;
   }
   .avatar {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 2.75rem;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background: light-dark(hsl(var(--hue) 22% 56%), hsl(var(--hue) 16% 34%));
-    color: light-dark(#fff, hsl(var(--hue) 20% 92%));
-    font-weight: 600;
-    font-size: var(--text-lg);
-    line-height: var(--leading-none);
+    --avatar-size: 2.75rem;
+    --avatar-font: var(--text-lg);
   }
   .who {
     display: grid;
