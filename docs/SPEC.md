@@ -203,7 +203,7 @@ API 키와 OAuth 클라이언트는 서버를 띄우는 사람의 GCP 프로젝�
 - 스와이프: Pointer Events로 직접 구현한다 (제스처 라이브러리 없이).
 - OAuth: Google Identity Services의 token client(브라우저 전용, 액세스 토큰만). 리프레시 토큰은 받지 않는다.
 - 서버: `cloud/`(Hono, SQLite). TypeScript는 Node의 타입 스트리핑으로 바로 실행한다.
-- 테스트: Vitest(파서·통계·`cloud/`), Playwright(카드 스와이프, 조회 API는 흉내 내서).
+- 테스트: Vitest(파서·통계·`cloud/`). 브라우저 e2e는 두지 않는다(2026-12-14에 없앴다). 화면은 스크린샷과 검토용 서버로 사람이 확인한다.
 
 ### 데이터 흐름
 

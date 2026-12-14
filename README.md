@@ -84,7 +84,6 @@ API 키와 OAuth 클라이언트 ID는 `cloud/` 서버의 환경 변수(`cloud/.
 
 ```bash
 npm test              # Vitest (파서·통계·저장)
-npm run e2e           # Playwright (불러오기→스와이프→결과 전체 흐름, 태블릿 가로·세로)
 npm run check         # 타입 검사
 npm run lint          # ESLint
 npm run format        # Prettier

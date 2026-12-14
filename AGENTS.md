@@ -36,12 +36,12 @@ dirname "$(git rev-parse --path-format=absolute --git-common-dir)"      # 루트
 
 ### 검토용 서버
 
-4180과 tailnet의 443·8443은 이미 쓰고 있으니 건드리지 않는다. 포트는 이 worktree의 e2e 개발 포트 + 1000으로 하고, 로컬과 tailnet에 같은 번호를 쓴다. 원본이 달라 태블릿에 쌓인 실제 결정(IndexedDB)과 섞이지 않는다.
+4180과 tailnet의 443·8443은 이미 쓰고 있으니 건드리지 않는다. 포트는 체크아웃 경로에서 정한 번호(`scripts/review-port.ts`)로 하고, 로컬과 tailnet에 같은 번호를 쓴다. 원본이 달라 태블릿에 쌓인 실제 결정(IndexedDB)과 섞이지 않는다.
 
 ```bash
 # worktree에서. SP는 이 세션의 scratch 폴더
 npx vite build
-PORT=$(( $(node -e "import('./e2e/ports.ts').then(m=>console.log(m.DEV_PORT))") + 1000 ))
+PORT=$(node scripts/review-port.ts)
 mkdir -p "$SP/review"
 YT_FAKE=1 PORT=$PORT nohup node cloud/main.ts > "$SP/review/server.log" 2>&1 &   # 가짜 데이터, 캐시는 메모리. DIST_DIR 기본값 dist/를 worktree에서 내려준다
 echo $!   # 나중에 끌 PID
@@ -66,7 +66,7 @@ tailscale serve --bg --https=$PORT http://127.0.0.1:$PORT   # 링크: tailscale 
 Subsift는 Google Takeout의 YouTube 시청 기록으로 구독 채널별 통계를 내고, 카드를 스와이프해서 keep / unsubscribe를 고르는 개인용 웹앱이다. 브라우저 앱과 `cloud/` 서버(Hono, SQLite)로 이루어진다. 앱은 Takeout을 브라우저 안에서만 파싱하고, `cloud/`는 채널·영상 ID를 받아 YouTube API로 썸네일·영상 길이·채널 활동을 조회해 `api/v1/*`로 내려준다(운영자 키, 공개 서비스와 개인용이 같은 서버). 개인용은 Mac에서 `cloud/`를 `127.0.0.1:4180`에 띄우고 `tailscale serve`로 태블릿에 연다([docs/DEPLOY.md](docs/DEPLOY.md)). `cloud/` 없이 정적 호스팅하면 상세 정보 없이 동작한다. 2026-12-13에 로컬 분석 서버(`server/`)를 없앴다. 주 사용 기기는 갤럭시탭 S10 Ultra의 Chrome(터치, 가로·세로)이고, 데스크톱 키보드도 지원한다. 저장소는 **public**이다.
 
 - 스택: Vite 8, TypeScript (strict), Svelte 5 (runes), Tailwind CSS v4 + shadcn-svelte, LayerChart 2(차트), `fflate`, `idb`
-- 테스트: Vitest (`tests/`, `design-tokens.test.ts`는 디자인 스케일 밖의 값을 막는다), Playwright (`e2e/`; 프로젝트는 tablet-portrait, tablet-landscape, desktop, phone. 레이아웃·터치와 무관한 spec(`behaviorOnly`)은 태블릿 프로젝트에서 건너뛴다. `pwa.spec.ts`는 `dist-e2e/`에 빌드해 `vite preview`로 띄워 검사하고, 이 빌드는 고른 spec에 `pwa.spec.ts`가 있을 때만 한다. 포트는 체크아웃 경로에서 정한다(`e2e/ports.ts`))
+- 테스트: Vitest (`tests/`, `design-tokens.test.ts`는 디자인 스케일 밖의 값을 막는다). 브라우저 e2e(Playwright 테스트)는 두지 않는다. 2026-12-14에 없앴다: 에이전트 작업 시간의 약 3분의 1을 쓰면서 실제 버그는 거의 잡지 못했고, 실패 대부분이 문구 변경·타이밍·세션 충돌이었다. 화면은 스크린샷과 검토용 서버로 사람이 확인한다. 사용자가 요청하지 않으면 다시 만들지 않는다.
 - 진행 상황: M0~M8 완료. 마일스톤과 인수 조건은 SPEC에, 배포 방법은 [docs/DEPLOY.md](docs/DEPLOY.md)에 있다.
 
 ## 명령
@@ -74,11 +74,8 @@ Subsift는 Google Takeout의 YouTube 시청 기록으로 구독 채널별 통계
 ```bash
 npm run dev          # 개발 서버. 태블릿에서 접속하려면: npm run dev -- --host
 npm test             # Vitest
-npm run e2e          # Playwright. 이 Mac에서 한 번에 하나, 차 있으면 원격 PC에서 돈다(scripts/e2e.ts). 인수는 -- 뒤에
-npm run e2e:quick    # 작업 중 빠른 확인: desktop 프로젝트만. 예: npm run e2e:quick -- flow
-npm run e2e:changed  # 이 브랜치에서 바뀐 파일이 닿는 spec만(scripts/e2e-changed.ts). -- --print는 고르기만 한다
 npm run worktree:setup  # 새 worktree 준비(node_modules 복제 또는 npm ci)
-npm run check        # svelte-check + tsc (tsconfig.node.json: tests, e2e, scripts)
+npm run check        # svelte-check + tsc (tsconfig.node.json: tests, scripts)
 npm run lint         # ESLint
 npx prettier --check .
 npm run fixtures     # 가짜 Takeout 샘플 재생성 (결정적 출력)
@@ -88,13 +85,10 @@ npm run cloud        # 앱 + 조회 API 서버 (cloud/, 8787). YT_FAKE=1이면 �
 node --env-file=cloud/.env cloud/main.ts   # 개인용: cloud/.env에 PORT=4180 (docs/DEPLOY.md)
 ```
 
-검사는 바꾼 범위만큼 돌린다. 전체 e2e는 여러 프로젝트에서 돌아 오래 걸리니 작은 수정마다 돌리지 않는다.
-
-- **작업 중**: 고친 모듈의 Vitest(`npx vitest run tests/<파일>`)와, 화면을 고쳤으면 `npm run e2e:changed -- --project=desktop`.
-- **작업을 끝냈다고 하기 전**: test, check, lint, prettier, `npx vite build`, `npm run e2e:changed`(고른 spec을 모든 프로젝트에서). 문서·Vitest 테스트·스크립트만 고쳤으면 e2e:changed가 e2e를 건너뛰고, 공용 파일(`src/app.css`, `App.svelte`, 픽스처, 설정)이나 규칙에 없는 파일을 고쳤으면 전체를 돈다. 어느 spec을 왜 골랐는지는 첫 줄에 나온다.
-- **전체 `npm run e2e`**: 여러 화면에 걸친 큰 변경, 사용자가 요청할 때. push하면 CI(`.github/workflows/ci.yml`)가 전체를 같은 순서로 돌린다.
-- spec이나 기능 폴더를 새로 만들면 `scripts/e2e-changed.ts`의 `RULES`에 규칙을 더한다.
-- 내 변경과 무관해 보이는 실패는 다시 돌리기 전에 main에서 같은 spec을 돌려 원래 깨져 있는지 본다(`git worktree add <scratch 경로> main`).
+- **작업 중**: 고친 모듈의 Vitest(`npx vitest run tests/<파일>`).
+- **작업을 끝냈다고 하기 전**: test, check, lint, prettier, `npx vite build`. 화면을 고쳤으면 "보여 주기"대로 스크린샷이나 검토용 서버로 확인한다. push하면 CI(`.github/workflows/ci.yml`)가 같은 검사를 돌린다.
+- e2e·Playwright 테스트를 쓰거나 돌리지 않는다. 브라우저는 스크린샷을 찍을 때만 쓴다. 로직은 순수 모듈로 빼서 Vitest로 확인한다.
+- 내 변경과 무관해 보이는 실패는 다시 돌리기 전에 main에서 같은 테스트를 돌려 원래 깨져 있는지 본다(`git worktree add <scratch 경로> main`).
 
 ## 코드 규칙
 
@@ -149,7 +143,7 @@ node --env-file=cloud/.env cloud/main.ts   # 개인용: cloud/.env에 PORT=4180 
 - 개인용 `cloud/`는 `127.0.0.1`에만 바인드하고 다른 기기는 `tailscale serve`로만 접속한다(Funnel 금지). API 키를 브라우저로 보내지 않고, 로그에 제목·채널명·시각을 남기지 않는다.
 - **실제 Takeout 데이터는 `private/`에 있다(git 제외).** 서브에이전트에게 그 폴더를 읽히지 않는다. 직접 확인할 때도 개수, 마스킹한 구조, 집계만 출력한다. 영상 제목, 채널명, 시각 같은 원본 내용은 출력하지 않는다. 확인용 스크립트는 저장소 밖(scratch)에 두고, 저장소 안에 만들었으면 지운다.
 - 저장소에 실제 시청 기록, API 키, OAuth 클라이언트 ID·시크릿, 토큰을 넣지 않는다. 테스트에는 `test-key`, `test-client.apps.googleusercontent.com`처럼 누가 봐도 가짜인 값을 쓴다. guard가 잡는 형식(`AIza…`, `숫자-…apps.googleusercontent.com`, `ya29.…`, `GOCSPX-…`)은 쓰지 않는다.
-- 외부 요청은 Google API(`www.googleapis.com`, `oauth2.googleapis.com`, `accounts.google.com`의 GIS)와 썸네일 이미지(`yt3.ggpht.com`, `*.googleusercontent.com`, 영상 썸네일 `i.ytimg.com`)만 허용한다. 외부 폰트, CDN, 분석 도구, 에러 리포팅은 쓰지 않는다(글꼴 Pretendard는 npm 패키지 `pretendard`를 번들해 같은 출처에서 내려준다). e2e가 같은 출처(same-origin) 외의 요청이 없는지 검사한다.
+- 외부 요청은 Google API(`www.googleapis.com`, `oauth2.googleapis.com`, `accounts.google.com`의 GIS)와 썸네일 이미지(`yt3.ggpht.com`, `*.googleusercontent.com`, 영상 썸네일 `i.ytimg.com`)만 허용한다. 외부 폰트, CDN, 분석 도구, 에러 리포팅은 쓰지 않는다(글꼴 Pretendard는 npm 패키지 `pretendard`를 번들해 같은 출처에서 내려준다).
 - 공개 서비스 서버(`cloud/`, [docs/HOSTING.md](docs/HOSTING.md))는 채널·영상 ID만 받는다. ID, IP, 요청 본문을 로그나 디스크에 남기지 않고, YouTube 데이터는 30일을 넘겨 두지 않는다. 광고는 앱과 다른 원본의 프레임에서만 돌린다.
 - 액세스 토큰은 메모리에만 둔다. `subscriptions.delete`는 확인 대화상자에서 사용자가 승인한 뒤에만 호출한다.
 - 공개 커밋에 개인 메일이나 호스트 이름을 넣지 않는다. git 작성자는 저장소 로컬 설정(이름 + GitHub noreply 주소)을 그대로 쓴다. 작성자 이름은 공개돼도 된다.
@@ -171,9 +165,6 @@ node --env-file=cloud/.env cloud/main.ts   # 개인용: cloud/.env에 PORT=4180 
   - `git stash`: stash 스택은 worktree끼리도 하나를 같이 쓴다. 루트에서는 다른 세션의 미커밋 변경까지 가져가서, 실제로 두 번 작업이 사라졌다. 변경 전 기준선과 비교하려면 `git worktree add <scratch 경로> HEAD`로 깨끗한 폴더를 따로 만든다.
   - `git add -A`, `git add .`, `git commit -a`: 자기가 고친 경로만 지정해서 올린다. 내가 만들지 않은 변경이나 untracked 파일은 고치지도 커밋하지도 않는다.
   - `pkill -f`·`killall`처럼 이름으로 프로세스를 끄는 것: 다른 세션의 브라우저와 서버까지 끈다. 자기가 띄운 PID만 끈다.
-  - `--bypass-lock`, 포트를 `sed`로 바꿨다 되돌리기, `pgrep`으로 남의 e2e 기다리기: 충돌은 worktree, `e2e/ports.ts`, `npm run e2e`의 대기열이 막는다.
-- e2e는 `npm run e2e`(또는 `e2e:quick`, `e2e:changed`)로만 돌린다. `npx playwright test`를 직접 부르면 대기열을 건너뛴다. 이미 띄운 서버를 재사용하려면 `E2E_REUSE=1`, 포트가 드물게 겹치면 `E2E_PORT=<짝수>`를 쓴다. 오래 걸리므로 `timeout`으로 감싸지 말고 백그라운드로 돌려 끝나기를 기다린다.
-- **원격 e2e**: 이 Mac의 자리(`E2E_SLOTS`, 기본 1)가 차 있고 `~/.config/subsift/e2e-remote`(SSH 대상 한 줄, 저장소에 넣지 않는다)가 있으면 `npm run e2e`가 그 PC(WSL)에서 돈다. git이 보는 파일(미커밋 포함, `private/` 같은 무시 파일 제외)만 보내고, 실패하면 `test-results/`와 `playwright-report/`를 가져온다. PC에는 자리가 3개 있고(`E2E_REMOTE_SLOTS`) 자리마다 작업 폴더(`~/.cache/subsift-e2e/work`, `work-1`, `work-2`)가 따로라 동시에 3개까지 돈다. PC가 꺼져 있으면 깨우지 않고 이 Mac의 차례를 기다린다. `E2E_REMOTE=off`면 항상 여기서 돈다. `E2E_REUSE`, `E2E_PORT`, `--headed`·`--ui`·`--debug`·`--last-failed`·`-u`도 여기서 돈다.
-- 서브에이전트는 e2e를 돌리지 않는다. 맡은 범위의 Vitest, `npm run check`, lint만 돌리고, e2e는 메인 세션이 통합할 때 `npm run e2e:changed`로 한 번 돌린다.
-- 확인용 임시 스크립트와 spec은 저장소 밖(scratch)에 둔다. `e2e/`에 두면 다른 실행의 `*.spec.ts`에 같이 잡힌다.
+- 서브에이전트는 맡은 범위의 Vitest, `npm run check`, lint만 돌린다. 통합 검증은 메인 세션이 한다.
+- 확인용 임시 스크립트(스크린샷용 Playwright 스크립트 포함)는 저장소 밖(scratch)에 둔다.
 - main에 커밋하기·합치기와 push는 사용자가 요청할 때만 한다. 자기 worktree 브랜치 안의 커밋은 요청 없이 해도 된다(미커밋 변경을 남겨 두지 않기 위해서다). 커밋 메시지 끝에는 attribution 줄을 붙인다.
