@@ -183,6 +183,9 @@
     justify-content: center;
     gap: var(--space-1);
   }
+  .pick-row .pick-state {
+    margin-top: 0;
+  }
   .pick-row .pick-mark {
     justify-content: flex-end;
   }
