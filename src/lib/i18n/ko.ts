@@ -366,6 +366,13 @@ const ko = {
   'unsubPanel.quotaOutBody':
     '남은 {n}개는 내일 이어서 하거나, 지금 YouTube에서 직접 구독 취소할 수 있어요. 직접 하면 할당량을 쓰지 않아요.',
   'unsubPanel.manual': '직접 구독 취소하기',
+  'unsubPanel.todayLeft': '오늘은 약 {n}개까지 구독 취소할 수 있어요.',
+  'unsubPanel.todayPartial':
+    '오늘은 약 {n}개까지 할 수 있어요. 나머지 {rest}개는 {time} 이후에 이어서 하면 돼요.',
+  'unsubPanel.todayNone': '오늘 쓸 수 있는 할당량이 거의 남지 않았어요. {time}에 다시 채워져요.',
+  'unsubPanel.etaSoon': '곧 끝나요',
+  'unsubPanel.etaSeconds': '약 {n}초 남았어요',
+  'unsubPanel.etaTime': '약 {time} 남았어요',
 
   // ---- unsub/ (review, run, endings) ----
   'picks.title': '구독 취소할 채널 {n}개',
@@ -391,6 +398,8 @@ const ko = {
   'flow.runningTitle': '구독 취소하는 중',
   'flow.keepOpen': '끝날 때까지 이 화면을 열어 두세요.',
   'flow.successTitle': '구독 취소를 마쳤어요',
+  'flow.allDoneTitle': '구독 정리를 모두 마쳤어요',
+  'flow.allDoneBody': '고른 채널 {n}개를 YouTube에서 모두 구독 취소했어요.',
   'flow.successBody': '{n}개 채널을 YouTube에서 구독 취소했어요.',
   'flow.sorryTitle': '죄송해요, {n}개는 구독 취소하지 못했어요',
   'flow.sorryDone': '{n}개는 구독 취소했어요.',
@@ -618,7 +627,7 @@ const ko = {
     '과도한 요청을 막으려고 접속 IP를 변형한 값을 서버 메모리에 잠시 두고 디스크나 로그에는 남기지 않아요.',
   'privacy.googleTitle': 'Google 로그인 (선택)',
   'privacy.google':
-    '"구독 취소"를 앱 안에서 한 번에 하려면 Google 계정으로 로그인해야 해요. 이때 받는 권한은 내 구독 목록을 읽고 내가 고른 채널의 구독을 취소하는 데에만 써요. 로그인 정보(액세스 토큰)는 이 탭의 메모리에만 두고 저장하지 않아요. 구독 취소는 확인 창에서 직접 승인해야만 실행돼요.',
+    '"구독 취소"를 앱 안에서 한 번에 하려면 Google 계정으로 로그인해야 해요. 이때 받는 권한은 내 구독 목록을 읽고 내가 고른 채널의 구독을 취소하는 데에만 써요. 로그인 정보(액세스 토큰)는 이 탭의 메모리에만 두고 저장하지 않아요. 구독 취소는 확인 창에서 직접 승인해야만 실행돼요. 남은 할당량을 미리 알려 주려고, 구독 취소에 쓴 할당량 숫자만 서버에 보내요. 어떤 채널인지, 어떤 계정인지는 보내지 않아요.',
   'privacy.googleLimitedUse':
     'Subsift가 Google API에서 받은 정보를 쓰고 다른 앱으로 넘기는 방식은 제한적 사용(Limited Use) 요구사항을 포함한 Google API 서비스 사용자 데이터 정책을 따라요.',
   'privacy.adsTitle': '광고',

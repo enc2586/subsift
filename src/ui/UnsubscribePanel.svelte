@@ -9,6 +9,10 @@
    * left (quota, errors, expired sign-in) the ending apologises and hands them to the manual
    * steps (`onmanual`). subscriptions.delete is called only after 확인 in that modal.
    *
+   * Before a run the panel says how many channels today's quota still covers (the server's
+   * estimate, api/v1/quota; the app reports what each run spends), the progress step shows the
+   * time left, and the run that clears every pick ends in a burst of confetti.
+   *
    * Motion: the modal grows from the pressed button and leaves the same way (app.css), its height
    * follows each step on a spring while the steps crossfade, and the counts and the progress bar
    * follow their values on springs. Reduced motion: fades and jumps only.
@@ -24,6 +28,7 @@
   import Icon from './Icon.svelte'
   import Segmented from './plan/Segmented.svelte'
   import Avatar from './unsub/Avatar.svelte'
+  import Confetti from './unsub/Confetti.svelte'
   import Picks from './unsub/Picks.svelte'
   import RunRail from './unsub/RunRail.svelte'
   import UnsubArt from './unsub/UnsubArt.svelte'
@@ -31,6 +36,8 @@
   import { AuthError, loadGis, requestAccessToken, revoke } from '../lib/auth'
   import type { AccessToken } from '../lib/auth'
   import { channelInfo } from '../lib/channel-info.svelte'
+  import { getQuota, reportQuota } from '../lib/cloud'
+  import type { QuotaStatus } from '../lib/cloud-api'
   import { getSettings } from '../lib/db'
   import type { UnsubQueueItem } from '../lib/db'
   import type { DeckState } from '../lib/deck.svelte'
@@ -38,11 +45,19 @@
   import { SHEET } from '../lib/spring'
   import { SpringValue } from '../lib/spring-value.svelte'
   import { count } from '../lib/format'
-  import { errorText, t } from '../lib/i18n.svelte'
+  import { errorText, l, t } from '../lib/i18n.svelte'
+  import {
+    channelsPossible,
+    createQuotaReporter,
+    etaSeconds,
+    etaView,
+    setupUnits,
+  } from '../lib/unsub-estimate'
   import { checkAccount, endingOf } from '../lib/unsub-flow'
   import type { AccountCheck, EndingView } from '../lib/unsub-flow'
   import {
     getQueue,
+    nextQuotaReset,
     orderedIds,
     prepareQueue,
     quotaDay,
@@ -131,6 +146,14 @@
   let check = $state.raw<AccountCheck | null>(null)
   let ending = $state.raw<EndingView | null>(null)
   let failure = $state('')
+  /** Today's quota estimate from the server; null when it has none (the static perDay is used). */
+  let quotaStatus = $state.raw<QuotaStatus | null>(null)
+  /** The run that just ended cleared every pick: confetti and the all-done words. */
+  let celebrate = $state(false)
+  /** When the current run started, and when each of its channels finished (the time estimate). */
+  let startedAt = 0
+  let finishedAt = $state.raw<number[]>([])
+  let clock = $state(Date.now())
   /** What "다시 시도" on the error page repeats. */
   let lastRetry = false
 
@@ -193,10 +216,24 @@
       const [s] = await Promise.all([getSettings(), refresh()])
       clientId = s.oauthClientId.trim()
       loaded = true
+      if (clientId) await refreshQuota()
     })()
   })
 
+  async function refreshQuota() {
+    const q = await getQuota()
+    if (q) quotaStatus = q
+  }
+
+  /** Units this tab spent, sent to the server in batches (counts only). */
+  const reporter = createQuotaReporter((units, exhausted) => {
+    void reportQuota({ units, exhausted }).then((q) => {
+      if (q) quotaStatus = q
+    })
+  })
+
   onDestroy(() => {
+    reporter.flush()
     controller?.abort()
     void dropToken()
   })
@@ -254,6 +291,7 @@
 
   /** Plan, check and ending stay until the next start() so the closing modal keeps its content. */
   function closeFlow() {
+    reporter.flush()
     phase = 'idle'
     void dropToken()
   }
@@ -276,6 +314,7 @@
     }
     if (err instanceof YouTubeApiError && err.reason === 'quotaExceeded') {
       setQuotaOut(true)
+      reporter.flush(true)
       const n = plan?.ids.length ?? targets.length
       ending = { ending: 'sorry', done: 0, left: n, reason: 'quota' }
       phase = 'end'
@@ -304,6 +343,7 @@
     check = null
     me = null
     plan = null
+    celebrate = false
     lastRetry = retry
     if (!clientId) {
       message = t('auth.noClientId')
@@ -314,6 +354,7 @@
       phase = 'auth'
       token = await requestAccessToken(clientId, { prompt: 'select_account' })
       phase = 'listing'
+      void refreshQuota()
       const ids = retry ? [...failedIds] : [...targets]
       const [list, mine] = await Promise.all([
         listMySubscriptions(token.token),
@@ -324,6 +365,7 @@
         message = t('unsubPanel.nothing')
         return
       }
+      reporter.add(setupUnits(list.size))
       subs = list
       me = mine
       check = checkAccount(
@@ -354,6 +396,9 @@
     progress = { index: 0, total: ids.length }
     controller = new AbortController()
     cancelling = false
+    startedAt = Date.now()
+    finishedAt = []
+    clock = startedAt
     let result: RunResult | null = null
     try {
       result = await runQueue({
@@ -361,6 +406,7 @@
         subsMap,
         ids,
         signal: controller.signal,
+        onCall: () => reporter.add(DELETE_COST),
         onProgress: (row, ph) => {
           if (ph === 'working') {
             working = row.channelId
@@ -369,6 +415,8 @@
           rows = new Map(rows).set(row.channelId, row)
           if (row.status === 'done') deck.markUnsubscribed(row.channelId)
           progress = { index: progress.index + 1, total: ids.length }
+          clock = Date.now()
+          finishedAt = [...finishedAt, clock]
         },
       })
     } catch (err) {
@@ -376,6 +424,7 @@
     } finally {
       controller = null
       working = null
+      reporter.flush(result?.outcome === 'quota')
       await dropToken()
       await refresh()
     }
@@ -386,6 +435,11 @@
     if (result.outcome === 'quota') setQuotaOut(true)
     else if (result.outcome === 'completed') setQuotaOut(false)
     ending = endingOf(result)
+    celebrate =
+      ending.ending === 'success' &&
+      targets.length === 0 &&
+      failedIds.length === 0 &&
+      unsubIds.length > 0
     phase = 'end'
   }
 
@@ -403,6 +457,41 @@
 
   const previewIds = $derived(plan ? plan.ids.slice(0, PREVIEW) : [])
   const quota = $derived(plan ? estimateQuota(plan.subsCount, plan.ids.length) : 0)
+  /** Local time of the next refill: "오후 5시", with minutes only where the offset has them. */
+  function resetTime(): string {
+    const at = nextQuotaReset(Date.now())
+    const minutes = new Date(at).getMinutes() !== 0
+    return l().date(at, minutes ? { hour: 'numeric', minute: '2-digit' } : { hour: 'numeric' })
+  }
+  /** What today's quota covers against `want` channels. */
+  function quotaText(possible: number, want: number): string {
+    if (possible === 0) return t('unsubPanel.todayNone', { time: resetTime() })
+    if (possible < want) {
+      return t('unsubPanel.todayPartial', { n: possible, rest: want - possible, time: resetTime() })
+    }
+    return t('unsubPanel.todayLeft', { n: possible })
+  }
+  /** Before sign-in the Takeout's subscription count stands in for the account's. */
+  const possibleToday = $derived(
+    quotaStatus ? channelsPossible(quotaStatus.unitsLeft, deck.channels.length) : null,
+  )
+
+  // The time left ticks down between channels.
+  $effect(() => {
+    if (phase !== 'running') return
+    const id = setInterval(() => (clock = Date.now()), 1000)
+    return () => clearInterval(id)
+  })
+  const etaText = $derived.by(() => {
+    const sec = etaSeconds(startedAt, finishedAt, progress.total, clock)
+    if (sec === null) return ''
+    const v = etaView(sec)
+    if (v.kind === 'soon') return t('unsubPanel.etaSoon')
+    if (v.kind === 'seconds') return t('unsubPanel.etaSeconds', { n: v.n })
+    return t('unsubPanel.etaTime', { time: l().duration(v.sec) })
+  })
+  const doneCount = $derived(doneRows.filter((r) => unsubSet.has(r.channelId)).length)
+
   /** ≈190: 10,000 / 50, minus headroom for the list calls. */
   const perDay = Math.floor(DAILY_QUOTA / DELETE_COST) - 10
   const pct = $derived(progress.total ? Math.round((progress.index / progress.total) * 100) : 0)
@@ -567,6 +656,9 @@
         </div>
       </Alert>
     {:else if targets.length > 0}
+      {#if possibleToday !== null}
+        <p class="muted small tnum px-1 break-keep">{quotaText(possibleToday, targets.length)}</p>
+      {/if}
       <div class="start-bar" class:material={stuck} class:stuck {@attach watchStuck}>
         <Button
           block
@@ -727,7 +819,14 @@
             {/if}
           </div>
           <div>
-            <p class="muted small">{t('unsubPanel.quotaLine', { perDay })}</p>
+            <p class="muted small tnum break-keep">
+              {quotaStatus
+                ? quotaText(
+                    channelsPossible(quotaStatus.unitsLeft, plan.subsCount),
+                    plan.ids.length,
+                  )
+                : t('unsubPanel.quotaLine', { perDay })}
+            </p>
             <details class="quota-how">
               <summary class="muted small">
                 {t('unsubPanel.quotaHow')}
@@ -739,7 +838,7 @@
                   list: Math.ceil(plan.subsCount / 50) || 1,
                   deletes: plan.ids.length,
                   cost: DELETE_COST,
-                  daily: DAILY_QUOTA,
+                  daily: quotaStatus?.dailyUnits ?? DAILY_QUOTA,
                 })}
               </p>
             </details>
@@ -793,7 +892,12 @@
               style:clip-path="inset(0 {100 - fill.current}% 0 0 round var(--radius-full))"
             ></span>
           </div>
-          <p class="muted small">{cancelling ? t('unsubPanel.stopping') : t('flow.keepOpen')}</p>
+          <div class="flex flex-col gap-1">
+            <p class="small tnum eta">{etaText}</p>
+            <p class="muted small">
+              {cancelling ? t('unsubPanel.stopping') : t('flow.keepOpen')}
+            </p>
+          </div>
           <div class="modal-actions">
             <Button variant="danger" onclick={cancelRun} disabled={cancelling}>
               {t('unsubPanel.stop')}
@@ -803,8 +907,15 @@
           {#if ending.ending === 'sorry'}
             {@render closeIcon()}
           {/if}
+          {#if ending.ending === 'success' && celebrate}
+            <Confetti />
+          {/if}
           <div class="flow-center">
-            {#if ending.ending === 'success'}
+            {#if ending.ending === 'success' && celebrate}
+              <UnsubArt pose="success" />
+              <h2>{t('flow.allDoneTitle')}</h2>
+              <p class="muted">{t('flow.allDoneBody', { n: doneCount })}</p>
+            {:else if ending.ending === 'success'}
               <UnsubArt pose="success" />
               <h2>{t('flow.successTitle')}</h2>
               <p class="muted">{t('flow.successBody', { n: ending.done })}</p>
@@ -1029,6 +1140,10 @@
     font-weight: 700;
     line-height: var(--leading-none);
     letter-spacing: var(--tracking-tight);
+  }
+  /* Empty until two channels are done: the line keeps its height so nothing jumps. */
+  .eta {
+    min-height: 1.5em;
   }
   .current {
     min-height: 1.5em;

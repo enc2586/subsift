@@ -19,6 +19,11 @@ export interface Store {
   addUnits(day: string, n: number): void
   /** Marks the day as used up to `limit` (YouTube says the quota is gone). */
   exhaust(day: string, limit: number): void
+  /** Units the app reported for bulk unsubscribe on a day, and whether the project ran out. */
+  unsubUnits(day: string): { units: number; out: boolean }
+  addUnsubUnits(day: string, n: number): void
+  /** YouTube said the project's quota is gone for the day (seen by a lookup or a run). */
+  markOut(day: string): void
   /** Deletes data fetched before `before` and ledger rows of days before `beforeDay`. */
   purge(before: number, beforeDay: string): void
   close(): void
@@ -39,6 +44,9 @@ export function openStore(file: string): Store {
     ) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS quota (
       day TEXT PRIMARY KEY, units INTEGER NOT NULL
+    ) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS unsub_quota (
+      day TEXT PRIMARY KEY, units INTEGER NOT NULL, out INTEGER NOT NULL DEFAULT 0
     ) WITHOUT ROWID;
     CREATE INDEX IF NOT EXISTS channels_age ON channels (fetched_at);
     CREATE INDEX IF NOT EXISTS videos_age ON videos (fetched_at);
@@ -63,6 +71,16 @@ export function openStore(file: string): Store {
     'INSERT INTO quota (day, units) VALUES (?, ?) ' +
       'ON CONFLICT (day) DO UPDATE SET units = max(units, excluded.units)',
   )
+  const getUnsub = db.prepare('SELECT units, out FROM unsub_quota WHERE day = ?')
+  const addUnsub = db.prepare(
+    'INSERT INTO unsub_quota (day, units) VALUES (?, ?) ' +
+      'ON CONFLICT (day) DO UPDATE SET units = units + excluded.units',
+  )
+  const markOut = db.prepare(
+    'INSERT INTO unsub_quota (day, units, out) VALUES (?, 0, 1) ' +
+      'ON CONFLICT (day) DO UPDATE SET out = 1',
+  )
+  const purgeUnsub = db.prepare('DELETE FROM unsub_quota WHERE day < ?')
   const purgeChannels = db.prepare('DELETE FROM channels WHERE fetched_at < ?')
   const purgeVideos = db.prepare('DELETE FROM videos WHERE fetched_at < ?')
   const purgeQuota = db.prepare('DELETE FROM quota WHERE day < ?')
@@ -96,10 +114,21 @@ export function openStore(file: string): Store {
     exhaust(day, limit) {
       exhaust.run(day, limit)
     },
+    unsubUnits(day) {
+      const row = getUnsub.get(day) as { units: number; out: number } | undefined
+      return { units: row?.units ?? 0, out: !!row?.out }
+    },
+    addUnsubUnits(day, n) {
+      addUnsub.run(day, n)
+    },
+    markOut(day) {
+      markOut.run(day)
+    },
     purge(before, beforeDay) {
       purgeChannels.run(before)
       purgeVideos.run(before)
       purgeQuota.run(beforeDay)
+      purgeUnsub.run(beforeDay)
     },
     close() {
       db.close()

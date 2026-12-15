@@ -403,6 +403,15 @@ const en = {
       'Continue the remaining {n} channels tomorrow, or unsubscribe on YouTube yourself now. Doing it yourself uses no quota.',
   },
   'unsubPanel.manual': 'Unsubscribe myself',
+  'unsubPanel.todayLeft': {
+    one: 'About {n} channel can be unsubscribed today.',
+    other: 'About {n} channels can be unsubscribed today.',
+  },
+  'unsubPanel.todayPartial': 'About {n} can be done today. Continue the other {rest} after {time}.',
+  'unsubPanel.todayNone': 'Today’s quota is nearly used up. It refills at {time}.',
+  'unsubPanel.etaSoon': 'Almost done',
+  'unsubPanel.etaSeconds': 'About {n} sec left',
+  'unsubPanel.etaTime': 'About {time} left',
 
   // ---- unsub/ (review, run, endings) ----
   'picks.title': { one: '{n} channel to unsubscribe', other: '{n} channels to unsubscribe' },
@@ -429,6 +438,11 @@ const en = {
   'flow.runningTitle': 'Unsubscribing',
   'flow.keepOpen': 'Keep this screen open until it finishes.',
   'flow.successTitle': 'All done',
+  'flow.allDoneTitle': 'Your subscriptions are all sorted',
+  'flow.allDoneBody': {
+    one: 'The {n} channel you picked is unsubscribed on YouTube.',
+    other: 'All {n} channels you picked are unsubscribed on YouTube.',
+  },
   'flow.successBody': {
     one: 'Unsubscribed from {n} channel on YouTube.',
     other: 'Unsubscribed from {n} channels on YouTube.',
@@ -666,7 +680,7 @@ const en = {
     'To prevent abuse, a transformed version of your IP address is kept briefly in server memory, never on disk or in logs.',
   'privacy.googleTitle': 'Google sign-in (optional)',
   'privacy.google':
-    'To unsubscribe in bulk from inside the app, you sign in with Google. The permission is used only to read your subscriptions and unsubscribe from the channels you picked. The sign-in token stays in this tab’s memory and is never stored. Nothing is unsubscribed until you approve it in the confirmation dialog.',
+    'To unsubscribe in bulk from inside the app, you sign in with Google. The permission is used only to read your subscriptions and unsubscribe from the channels you picked. The sign-in token stays in this tab’s memory and is never stored. Nothing is unsubscribed until you approve it in the confirmation dialog. To show how much quota is left, the app sends the server only the number of quota units a run used, never which channels or which account.',
   'privacy.googleLimitedUse':
     'Subsift’s use and transfer of information received from Google APIs to any other app will adhere to the Google API Services User Data Policy, including the Limited Use requirements.',
   'privacy.adsTitle': 'Ads',

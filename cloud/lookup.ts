@@ -138,6 +138,7 @@ export function createLookup(o: LookupOptions): Lookup {
         o.warn?.(`youtube error: ${kind} (${e.status} ${e.reason})`)
         if (kind === 'quota') {
           store.exhaust(pacificDay(now()), o.dailyQuota)
+          store.markOut(pacificDay(now()))
           error = 'quota'
           stopped = true
         } else {

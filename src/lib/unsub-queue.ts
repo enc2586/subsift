@@ -120,6 +120,19 @@ export function quotaDay(ms: number): string {
   return PT_DAY.format(ms)
 }
 
+/** When the quota day after `now` begins (midnight Pacific time, on the hour in UTC). */
+export function nextQuotaReset(now: number): number {
+  const today = quotaDay(now)
+  let lo = now
+  let hi = now + 25 * 3600_000
+  while (hi - lo > 60_000) {
+    const mid = Math.floor((lo + hi) / 2)
+    if (quotaDay(mid) === today) lo = mid
+    else hi = mid
+  }
+  return Math.floor(hi / 3600_000) * 3600_000
+}
+
 export function quotaStopMessage(remaining: number, l: I18n = activeI18n()): string {
   return l.t('unsub.quotaStop', { n: remaining })
 }
@@ -134,6 +147,8 @@ export interface RunResult {
   failed: number
   /** Rows of this run that were not processed (still pending/failed as before). */
   remaining: number
+  /** subscriptions.delete calls YouTube counted (each 50 units; quotaExceeded ones cost nothing). */
+  calls: number
   message: string
 }
 
@@ -145,6 +160,8 @@ export interface RunOptions {
   ids: string[]
   /** Called when a row starts (`working`) and after each persisted change (`saved`). */
   onProgress?: (row: UnsubQueueItem, phase: 'working' | 'saved') => void
+  /** After each subscriptions.delete call that used quota (retries included). */
+  onCall?: () => void
   /** Abort = cancel: stops after the current request. */
   signal?: AbortSignal
   fetchFn?: FetchFn
@@ -193,6 +210,11 @@ export async function runQueue(opts: RunOptions): Promise<RunResult> {
   let done = 0
   let failed = 0
   let processed = 0
+  let calls = 0
+  const counted = () => {
+    calls++
+    opts.onCall?.()
+  }
 
   const save = async (row: UnsubQueueItem) => {
     await putRow(row)
@@ -203,6 +225,7 @@ export async function runQueue(opts: RunOptions): Promise<RunResult> {
     done,
     failed,
     remaining: ids.length - processed,
+    calls,
     message,
   })
 
@@ -235,11 +258,13 @@ export async function runQueue(opts: RunOptions): Promise<RunResult> {
       attempt++
       try {
         await deleteSubscription(token, subscriptionId, opts.fetchFn)
+        counted()
         await save({ channelId: id, subscriptionId, status: 'done', updatedAt: Date.now() })
         done++
         break
       } catch (err) {
         if (!(err instanceof YouTubeApiError)) throw err
+        if (err.reason !== 'quotaExceeded' && err.reason !== 'networkError') counted()
         if (err.reason === 'subscriptionNotFound') {
           await save({
             channelId: id,

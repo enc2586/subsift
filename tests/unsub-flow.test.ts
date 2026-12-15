@@ -40,6 +40,7 @@ const run = (r: Partial<RunResult>): RunResult => ({
   done: 0,
   failed: 0,
   remaining: 0,
+  calls: 0,
   message: '',
   ...r,
 })

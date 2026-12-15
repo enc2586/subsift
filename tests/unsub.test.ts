@@ -206,7 +206,7 @@ describe('runQueue', () => {
       ids: ['c', 'a', 'b'],
       onProgress: (r, ph) => seen.push(`${ph}:${r.channelId}:${r.status}`),
     })
-    expect(res).toMatchObject({ outcome: 'completed', done: 3, failed: 0, remaining: 0 })
+    expect(res).toMatchObject({ outcome: 'completed', done: 3, failed: 0, remaining: 0, calls: 3 })
     expect(calls.map((c) => c.url.searchParams.get('id'))).toEqual(['sub-c', 'sub-a', 'sub-b'])
     expect(seen.slice(0, 2)).toEqual(['working:c:pending', 'saved:c:done'])
     const rows = await getQueue()
@@ -248,7 +248,7 @@ describe('runQueue', () => {
         return Promise.resolve()
       },
     })
-    expect(res.outcome).toBe('completed')
+    expect(res).toMatchObject({ outcome: 'completed', calls: 3 }) // retries cost quota too
     expect(calls).toHaveLength(3)
     expect(waits).toEqual([100, 200])
     expect(await statusOf()).toEqual({ a: 'done' })
@@ -276,7 +276,8 @@ describe('runQueue', () => {
       n === 2 ? apiError(403, 'quotaExceeded') : new Response(null, { status: 204 }),
     )
     const res = await run({ fetchFn: first.fn, ids: ['a', 'b', 'c'] })
-    expect(res).toMatchObject({ outcome: 'quota', done: 1, remaining: 2 })
+    // The refused call is not counted: quotaExceeded costs nothing.
+    expect(res).toMatchObject({ outcome: 'quota', done: 1, remaining: 2, calls: 1 })
     expect(res.message).toBe(
       '오늘 할당량을 다 써서 2개가 남았어요. 내일(태평양 시간 자정 이후) 이어서 하세요.',
     )

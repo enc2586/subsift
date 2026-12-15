@@ -20,6 +20,11 @@ export const CLOUD_PATHS = {
   channels: 'api/v1/channels',
   /** POST VideosRequest → VideosResponse */
   videos: 'api/v1/videos',
+  /**
+   * GET → QuotaStatus. POST QuotaReport → QuotaStatus: the app reports what a bulk-unsubscribe
+   * run spent, since those calls go from the browser straight to Google.
+   */
+  quota: 'api/v1/quota',
   /** GET → { ok: true } (load balancer health check) */
   health: 'api/v1/health',
 } as const
@@ -109,3 +114,27 @@ export interface CloudConfig {
   /** Operator's tip/support page (https:), shown after the result. Empty = hidden. Optional for older servers. */
   supportUrl?: string
 }
+
+/**
+ * What is left of the operator's YouTube quota today, estimated by the server. Bulk unsubscribe
+ * runs on the same project as the lookups, but its calls go from the browser to Google, so the
+ * server knows about them only from the app's reports (QuotaReport). An estimate, never a promise.
+ */
+export interface QuotaStatus {
+  version: typeof CLOUD_API_VERSION
+  /** Units left today (Pacific day); 0 once anyone saw YouTube say the quota is gone. */
+  unitsLeft: number
+  /** The project's daily quota the estimate starts from. */
+  dailyUnits: number
+}
+
+/** POST api/v1/quota. Counts only: no IDs, nothing about the account. */
+export interface QuotaReport {
+  /** Units a run spent since its last report (list pages + 50 per delete call). */
+  units: number
+  /** YouTube answered quotaExceeded. */
+  exhausted?: boolean
+}
+
+/** The largest `units` one report may carry. */
+export const MAX_QUOTA_REPORT = 10_000

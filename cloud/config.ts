@@ -12,6 +12,11 @@ export interface AppConfig {
   supportUrl: string
   /** Quota units the whole server may spend per Pacific day. */
   dailyQuota: number
+  /**
+   * The YouTube project's whole daily quota (lookups and bulk unsubscribe together); the start
+   * of the unsubscribe estimate the app shows.
+   */
+  projectQuota: number
   /** Quota units one client may spend per Pacific day. */
   clientDailyUnits: number
   /** API POSTs one client may make per minute (also the burst size). */
@@ -158,6 +163,7 @@ export function loadConfig(env: Env): { config: ServerEnvConfig; warnings: strin
       oauthClientId: env.OAUTH_CLIENT_ID?.trim() ?? '',
       supportUrl: httpsUrl(env, 'SUPPORT_URL', warnings),
       dailyQuota: integer(env, 'DAILY_QUOTA', 9000, warnings),
+      projectQuota: integer(env, 'PROJECT_QUOTA', 10_000, warnings),
       clientDailyUnits: integer(env, 'CLIENT_DAILY_UNITS', 1500, warnings),
       ratePerMinute: integer(env, 'RATE_PER_MINUTE', 60, warnings) || 60,
       trustProxy: flag(env.TRUST_PROXY),

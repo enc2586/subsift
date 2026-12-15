@@ -335,3 +335,50 @@ describe('support link', () => {
     expect(b.supportUrl).toBeUndefined()
   })
 })
+
+describe('unsubscribe quota estimate', () => {
+  const quota = async (s: Setup, report?: unknown, headers: Record<string, string> = {}) => {
+    const res = report
+      ? await s.app.request('/api/v1/quota', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...headers },
+          body: JSON.stringify(report),
+        })
+      : await s.app.request('/api/v1/quota')
+    return { status: res.status, body: (await res.json()) as Record<string, unknown> }
+  }
+
+  it('starts from the project quota minus what lookups spent', async () => {
+    const s = setup({ PROJECT_QUOTA: '10000' })
+    expect((await quota(s)).body).toEqual({ version: 1, unitsLeft: 10_000, dailyUnits: 10_000 })
+    await channels(s, [channelId(1)])
+    expect((await quota(s)).body.unitsLeft).toBe(10_000 - spent(s))
+  })
+
+  it('subtracts reported runs and resets the next Pacific day', async () => {
+    const s = setup()
+    expect((await quota(s, { units: 1004 })).body.unitsLeft).toBe(8996)
+    expect((await quota(s, { units: 50 })).body.unitsLeft).toBe(8946)
+    s.clock.now += DAY
+    expect((await quota(s)).body.unitsLeft).toBe(10_000)
+  })
+
+  it('reads zero once YouTube said the quota is gone, from a run or a lookup', async () => {
+    const s = setup()
+    expect((await quota(s, { units: 0, exhausted: true })).body.unitsLeft).toBe(0)
+    const t = setup()
+    t.api.fail = { endpoint: '*', status: 403, reason: 'quotaExceeded' }
+    await channels(t, [channelId(1)])
+    expect((await quota(t)).body.unitsLeft).toBe(0)
+  })
+
+  it('rejects bad reports and other sites', async () => {
+    const s = setup()
+    for (const units of [-1, 1.5, '50', 10_001, null]) {
+      expect((await quota(s, { units })).status).toBe(400)
+    }
+    const other = await quota(s, { units: 50 }, { Origin: 'https://evil.example' })
+    expect(other.status).toBe(403)
+    expect((await quota(s)).body.unitsLeft).toBe(10_000)
+  })
+})

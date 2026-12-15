@@ -20,6 +20,8 @@ import type {
   ChannelsResponse,
   CloudConfig,
   CloudErrorCode,
+  QuotaReport,
+  QuotaStatus,
   VideosResponse,
 } from './cloud-api'
 import type { WatchEvent } from './types'
@@ -304,4 +306,37 @@ export function cloudErrorMessage(code: CloudErrorCode): Msg {
     case 'unavailable':
       return msg('cloud.unavailable')
   }
+}
+
+/** Today's quota estimate (api/v1/quota), or null when the server has none or is unreachable. */
+export async function getQuota(
+  fetchFn: FetchFn = fetch,
+  report?: QuotaReport,
+): Promise<QuotaStatus | null> {
+  try {
+    const res = await fetchFn(
+      CLOUD_PATHS.quota,
+      report
+        ? {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(report),
+            keepalive: true,
+          }
+        : { cache: 'no-store' },
+    )
+    if (!res.ok) return null
+    const j: unknown = await res.json()
+    if (!isObj(j) || j.version !== CLOUD_API_VERSION) return null
+    const { unitsLeft, dailyUnits } = j
+    if (typeof unitsLeft !== 'number' || typeof dailyUnits !== 'number') return null
+    return { version: CLOUD_API_VERSION, unitsLeft, dailyUnits }
+  } catch {
+    return null
+  }
+}
+
+/** Tells the server what a bulk-unsubscribe run spent; answers the new estimate. */
+export function reportQuota(report: QuotaReport, fetchFn: FetchFn = fetch) {
+  return getQuota(fetchFn, report)
 }

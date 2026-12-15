@@ -41,6 +41,7 @@ Node 24 이상이 필요하다. 빌드 단계 없이 TypeScript를 바로 실행
 | `DATA_DIR` | `./data` | SQLite 파일(`cloud.sqlite`) 위치. 쓰기 권한이 필요하다 |
 | `DIST_DIR` | `dist` | 빌드한 앱 |
 | `DAILY_QUOTA` | `9000` | 서버 전체가 하루(태평양 시간)에 쓰는 할당량 |
+| `PROJECT_QUOTA` | `10000` | YouTube 프로젝트의 하루 할당량 전체(조회 + 구독 취소). 앱이 보여 주는 "오늘 약 n개까지 구독 취소할 수 있어요"의 출발점. 증설을 받았으면 그 값으로 |
 | `CLIENT_DAILY_UNITS` | `1500` | 클라이언트 하나가 하루에 쓰는 할당량 |
 | `RATE_PER_MINUTE` | `60` | 클라이언트 하나의 분당 API 요청 수. 넘으면 429 |
 | `TRUST_PROXY` | `0` | `1`이면 `X-Forwarded-For`의 **마지막** 값을 클라이언트 주소로 쓴다. Fly.io에서는 `Fly-Client-IP`를 쓴다 |
@@ -79,6 +80,7 @@ YouTube Data API 기본 할당량은 **프로젝트당 하루 10,000 units**이�
 - 다 쓰면 캐시에 있는 것만 답하고 `error: "quota"`를 돌려준다. 앱은 길이·활동 정보 없이 계속 동작한다.
 - **구독 취소도 같은 프로젝트의 할당량을 쓴다.** 채널 100개 취소가 5,000 units이다. 취소 기능을 켜면 `DAILY_QUOTA`를 낮춰 몫을 남기거나, 공개하기 전에 [할당량 증설](https://support.google.com/youtube/contact/yt_api_form)을 신청한다. 할당량을 늘리려고 프로젝트를 나누는 것은 YouTube API 정책 위반이다.
 - `CLIENT_DAILY_UNITS`와 분당 제한은 IP 단위다. 통신사 NAT처럼 여러 사람이 한 IP를 쓰면 몫을 함께 쓰므로, 휴대폰 사용자가 많으면 값을 올린다.
+- 구독 취소 요청은 브라우저가 Google로 바로 보내므로 서버는 그 사용량을 모른다. 그래서 앱이 실행마다 쓴 units 숫자만 `POST api/v1/quota`로 알리고(채널·계정 정보 없음, 10건마다 한 번과 실행이 끝날 때), 서버는 `PROJECT_QUOTA − 조회에 쓴 양 − 알려 온 양`을 `GET api/v1/quota`로 내려준다. Google이 `quotaExceeded`를 돌려주면(조회든 구독 취소든) 그날은 0으로 본다. 앱은 이 값으로 구독 취소 전에 오늘 처리할 수 있는 채널 수를 보여 준다. 추정일 뿐이라 실행을 막지는 않는다.
 - 서버는 **한 대만** 띄운다. 할당량 장부와 캐시가 로컬 SQLite에 있어서 여러 대면 각자 9,000까지 쓰려고 한다.
 
 ## 배포

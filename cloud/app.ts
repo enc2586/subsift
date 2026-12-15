@@ -11,6 +11,7 @@ import {
   CLOUD_API_VERSION,
   CLOUD_PATHS,
   MAX_CHANNEL_IDS,
+  MAX_QUOTA_REPORT,
   MAX_VIDEO_IDS,
   VIDEO_ID_RE,
 } from '../src/lib/cloud-api.ts'
@@ -19,6 +20,7 @@ import type {
   ChannelsResponse,
   CloudConfig,
   CloudErrorCode,
+  QuotaStatus,
   VideosResponse,
 } from '../src/lib/cloud-api.ts'
 import { pacificDay } from './channel-cache.ts'
@@ -169,7 +171,9 @@ export function createApp(deps: AppDeps): Hono<Env> {
 
   // One line per API request. Health checks are left out: they would bury everything else.
   const logged = new Set<string>(
-    [CLOUD_PATHS.config, CLOUD_PATHS.channels, CLOUD_PATHS.videos].map((p) => `/${p}`),
+    [CLOUD_PATHS.config, CLOUD_PATHS.channels, CLOUD_PATHS.videos, CLOUD_PATHS.quota].map(
+      (p) => `/${p}`,
+    ),
   )
   app.use('/api/*', async (c, next) => {
     const start = performance.now()
@@ -199,6 +203,53 @@ export function createApp(deps: AppDeps): Hono<Env> {
     onError: (c) => c.json({ error: 'too_large' }, 413),
   })
 
+  const sameOrigin = async (c: Context, next: () => Promise<void>) => {
+    const origin = c.req.header('origin')
+    if (!originAllowed(origin, requestHost(c), config.publicOrigin)) {
+      return c.json({ error: 'forbidden_origin' }, 403)
+    }
+    return next()
+  }
+
+  /** The project's quota minus what lookups spent and what unsubscribe runs reported. */
+  const quotaStatus = (): QuotaStatus => {
+    const day = pacificDay(now())
+    const unsub = store.unsubUnits(day)
+    const left = config.projectQuota - store.units(day) - unsub.units
+    return {
+      version: CLOUD_API_VERSION,
+      unitsLeft: unsub.out ? 0 : Math.max(0, left),
+      dailyUnits: config.projectQuota,
+    }
+  }
+
+  app.get(`/${CLOUD_PATHS.quota}`, (c) => c.json(quotaStatus()))
+  // Reports only move an estimate the app shows; they never gate a lookup or a run.
+  app.post(`/${CLOUD_PATHS.quota}`, sameOrigin, limit, async (c) => {
+    const wait = limits.request(limits.key(clientIp(c)))
+    if (wait) {
+      c.header('Retry-After', String(wait))
+      return c.json({ error: 'rate_limited' }, 429)
+    }
+    const body = (await c.req.json().catch(() => null)) as {
+      units?: unknown
+      exhausted?: unknown
+    } | null
+    const units = body?.units
+    if (
+      typeof units !== 'number' ||
+      !Number.isSafeInteger(units) ||
+      units < 0 ||
+      units > MAX_QUOTA_REPORT
+    ) {
+      return c.json({ error: 'bad_request' }, 400)
+    }
+    const day = pacificDay(now())
+    if (units > 0) store.addUnsubUnits(day, units)
+    if (body?.exhausted === true) store.markOut(day)
+    return c.json(quotaStatus())
+  })
+
   /** The checks both lookups share; `run` gets the valid, distinct ids. */
   function lookupRoute<R extends { pending: string[]; error?: CloudErrorCode }>(
     path: string,
@@ -207,33 +258,22 @@ export function createApp(deps: AppDeps): Hono<Env> {
     empty: () => R,
     run: (ids: string[], spend: Spend) => Promise<R>,
   ) {
-    app.post(
-      `/${path}`,
-      async (c, next) => {
-        const origin = c.req.header('origin')
-        if (!originAllowed(origin, requestHost(c), config.publicOrigin)) {
-          return c.json({ error: 'forbidden_origin' }, 403)
-        }
-        return next()
-      },
-      limit,
-      async (c) => {
-        const client = limits.key(clientIp(c))
-        const wait = limits.request(client)
-        const raw = await readIds(c)
-        const ids = raw ? [...new Set(raw.filter((id) => pattern.test(id)))] : []
-        c.set('idCount', raw?.length ?? 0)
-        const refuse = (error: CloudErrorCode) => ({ ...empty(), pending: ids, error })
-        if (wait) {
-          c.header('Retry-After', String(wait))
-          return c.json(refuse('rate_limited'), 429)
-        }
-        if (!raw) return c.json({ error: 'bad_request' }, 400)
-        if (raw.length > max) return c.json({ error: 'too_many_ids' }, 400)
-        if (!enrichment && ids.length) return c.json(refuse('unavailable'))
-        return c.json(await run(ids, spendFor(client)))
-      },
-    )
+    app.post(`/${path}`, sameOrigin, limit, async (c) => {
+      const client = limits.key(clientIp(c))
+      const wait = limits.request(client)
+      const raw = await readIds(c)
+      const ids = raw ? [...new Set(raw.filter((id) => pattern.test(id)))] : []
+      c.set('idCount', raw?.length ?? 0)
+      const refuse = (error: CloudErrorCode) => ({ ...empty(), pending: ids, error })
+      if (wait) {
+        c.header('Retry-After', String(wait))
+        return c.json(refuse('rate_limited'), 429)
+      }
+      if (!raw) return c.json({ error: 'bad_request' }, 400)
+      if (raw.length > max) return c.json({ error: 'too_many_ids' }, 400)
+      if (!enrichment && ids.length) return c.json(refuse('unavailable'))
+      return c.json(await run(ids, spendFor(client)))
+    })
   }
 
   lookupRoute<ChannelsResponse>(
