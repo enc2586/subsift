@@ -550,7 +550,7 @@ const ko = {
   'settings.display': '화면',
   'settings.theme': '테마',
   'settings.language': '언어 / Language',
-  'settings.languageAuto': '자동 (기기 언어)',
+  'settings.languageAuto': '자동',
   'settings.vibrateOnSwipe': '카드 넘길 때 진동',
   'settings.vibrationNote': '무음 모드에서는 작동하지 않아요.',
   'settings.checking': '확인 중…',
