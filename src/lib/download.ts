@@ -39,3 +39,18 @@ export async function copyText(text: string): Promise<boolean> {
     ta.remove()
   }
 }
+
+export type ShareResult = 'shared' | 'copied' | 'failed' | 'cancelled'
+
+/** Opens the system share sheet; without one (desktop browsers) copies the text and link. */
+export async function shareLink(title: string, text: string, url: string): Promise<ShareResult> {
+  if (typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ title, text, url })
+      return 'shared'
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled'
+    }
+  }
+  return (await copyText(`${text} ${url}`)) ? 'copied' : 'failed'
+}

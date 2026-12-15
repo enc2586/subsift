@@ -2,7 +2,7 @@
   import AdSlot from './AdSlot.svelte'
   import Icon from './Icon.svelte'
   import { SvelteSet } from 'svelte/reactivity'
-  import { copyText, downloadText } from '../lib/download'
+  import { copyText, downloadText, shareLink } from '../lib/download'
   import { getSettings, putSettings } from '../lib/db'
   import type { DecisionRecord } from '../lib/db'
   import { onMount, tick } from 'svelte'
@@ -147,15 +147,9 @@
   async function share() {
     const url = `${location.origin}${location.pathname}`
     const text = t('result.shareText', { total: c.total, unsub: c.unsub })
-    if (typeof navigator.share === 'function') {
-      try {
-        await navigator.share({ title: 'Subsift', text, url })
-        return
-      } catch (e) {
-        if (e instanceof DOMException && e.name === 'AbortError') return
-      }
-    }
-    toast = (await copyText(`${text} ${url}`)) ? t('result.shareCopied') : t('result.copyFailed')
+    const r = await shareLink('Subsift', text, url)
+    if (r === 'copied') toast = t('result.shareCopied')
+    else if (r === 'failed') toast = t('result.copyFailed')
   }
 
   async function pick(e: Event) {

@@ -412,6 +412,9 @@ const ko = {
   'flow.stoppedTitle': '멈췄어요',
   'flow.back': '돌아가기',
   'flow.stoppedBody': '{done}개를 구독 취소했고 {left}개가 남았어요.',
+  'flow.saveList': '취소한 목록 저장',
+  'export.doneTitle': 'Subsift에서 구독 취소한 채널 {n}개',
+  'export.doneHowTo': '다시 구독하려면 링크를 열어 YouTube에서 구독하세요.',
   'flow.errorTitle': 'YouTube에 연결하지 못했어요',
   'flow.errorHint':
     '아무 채널도 구독 취소하지 않았어요. 잠시 뒤 다시 시도하거나 직접 구독 취소해 주세요.',

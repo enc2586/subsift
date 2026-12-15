@@ -41,7 +41,8 @@
   import { getSettings } from '../lib/db'
   import type { UnsubQueueItem } from '../lib/db'
   import type { DeckState } from '../lib/deck.svelte'
-  import { normalizeUrl } from '../lib/export'
+  import { normalizeUrl, exportFileName, unsubDoneText } from '../lib/export'
+  import { downloadText, shareLink } from '../lib/download'
   import { SHEET } from '../lib/spring'
   import { SpringValue } from '../lib/spring-value.svelte'
   import { count } from '../lib/format'
@@ -150,6 +151,10 @@
   let quotaStatus = $state.raw<QuotaStatus | null>(null)
   /** The run that just ended cleared every pick: confetti and the all-done words. */
   let celebrate = $state(false)
+  /** Channels the run in progress (or the last one) unsubscribed, in order: the list to save. */
+  let ranDone = $state.raw<string[]>([])
+  /** What saving or sharing from the ending said ("저장했어요"). */
+  let endNote = $state('')
   /** When the current run started, and when each of its channels finished (the time estimate). */
   let startedAt = 0
   let finishedAt = $state.raw<number[]>([])
@@ -344,6 +349,7 @@
     me = null
     plan = null
     celebrate = false
+    endNote = ''
     lastRetry = retry
     if (!clientId) {
       message = t('auth.noClientId')
@@ -394,6 +400,7 @@
     if (retry) await resetFailed(ids)
     await refresh()
     progress = { index: 0, total: ids.length }
+    ranDone = []
     controller = new AbortController()
     cancelling = false
     startedAt = Date.now()
@@ -413,7 +420,10 @@
             return
           }
           rows = new Map(rows).set(row.channelId, row)
-          if (row.status === 'done') deck.markUnsubscribed(row.channelId)
+          if (row.status === 'done') {
+            deck.markUnsubscribed(row.channelId)
+            ranDone = [...ranDone, row.channelId]
+          }
           progress = { index: progress.index + 1, total: ids.length }
           clock = Date.now()
           finishedAt = [...finishedAt, clock]
@@ -446,6 +456,31 @@
   function cancelRun() {
     cancelling = true
     controller?.abort()
+  }
+
+  /** The channels this run unsubscribed, as a text file to keep in case one is missed later. */
+  function saveList() {
+    try {
+      const items = ranDone.map((id) => ({ title: titleOf(id), url: channelUrl(id) }))
+      const now = Date.now()
+      downloadText(
+        exportFileName('unsubscribed', now),
+        unsubDoneText(items, now, l()),
+        'text/plain',
+      )
+      endNote = t('result.saved')
+    } catch {
+      endNote = t('result.saveFailed')
+    }
+  }
+
+  /** Counts and the app's address only: nothing about which channels. */
+  async function shareApp() {
+    const url = `${location.origin}${location.pathname}`
+    const text = t('result.shareText', { total: deck.counts.total, unsub: deck.counts.unsub })
+    const r = await shareLink('Subsift', text, url)
+    if (r === 'copied') endNote = t('result.shareCopied')
+    else if (r === 'failed') endNote = t('result.copyFailed')
   }
 
   /** Esc: closes the modal except mid-run (stop is a deliberate button there). */
@@ -932,6 +967,21 @@
               <p class="muted">{t('flow.stoppedBody', { done: ending.done, left: ending.left })}</p>
             {/if}
           </div>
+          {#if ranDone.length > 0}
+            <div class="flex flex-col items-center gap-2">
+              <Button variant="outline" onclick={saveList}>
+                <Icon name="download" size={16} />
+                {t('flow.saveList')}
+              </Button>
+              {#if ending.ending === 'success'}
+                <Button variant="ghost" onclick={() => void shareApp()}>
+                  <Icon name="share" size={16} />
+                  {t('result.share')}
+                </Button>
+              {/if}
+              {#if endNote}<p class="muted small" role="status">{endNote}</p>{/if}
+            </div>
+          {/if}
           <div class="modal-actions">
             {#if ending.ending === 'sorry'}
               {#if ending.reason !== 'quota'}

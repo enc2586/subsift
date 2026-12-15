@@ -464,6 +464,12 @@ const en = {
   'flow.stoppedTitle': 'Stopped',
   'flow.back': 'Go back',
   'flow.stoppedBody': 'Unsubscribed {done}, {left} left.',
+  'flow.saveList': 'Save the unsubscribed list',
+  'export.doneTitle': {
+    one: '{n} channel unsubscribed with Subsift',
+    other: '{n} channels unsubscribed with Subsift',
+  },
+  'export.doneHowTo': 'To resubscribe, open a link and subscribe on YouTube.',
   'flow.errorTitle': "Couldn't reach YouTube",
   'flow.errorHint':
     'Nothing was unsubscribed. Try again in a moment, or unsubscribe on YouTube yourself.',

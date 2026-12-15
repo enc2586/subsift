@@ -1,5 +1,7 @@
 import type { Decision, DecisionRecord } from './db'
 import type { ChannelReport } from './types'
+import { KO } from './i18n/core'
+import type { I18n } from './i18n/core'
 import { LocalizedError, msg } from './i18n/msg'
 
 const CHANNEL_ID_RE = /^UC[\w-]{22}$/
@@ -120,11 +122,37 @@ export function parseDecisionsJson(text: string): DecisionRecord[] {
 }
 
 export function exportFileName(
-  kind: 'links' | 'csv' | 'decisions',
+  kind: 'links' | 'csv' | 'decisions' | 'unsubscribed',
   now: number = Date.now(),
 ): string {
   const d = new Date(now)
   const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`
   if (kind === 'decisions') return `subsift-decisions-${ymd}.json`
+  if (kind === 'unsubscribed') return `subsift-unsubscribed-${ymd}.txt`
   return `subsift-unsub-${ymd}.${kind === 'links' ? 'txt' : 'csv'}`
+}
+
+export interface DoneChannel {
+  title: string
+  /** https channel URL. */
+  url: string
+}
+
+/**
+ * The channels a run unsubscribed from, as a plain-text list a person can read and tap through:
+ * a title, the date, then "1. name" and its link per channel. Titles are untrusted text, so they
+ * are squeezed onto one line.
+ */
+export function unsubDoneText(items: DoneChannel[], at: number, l: I18n = KO): string {
+  const lines = [
+    l.t('export.doneTitle', { n: items.length }),
+    l.date(at, { dateStyle: 'long' }),
+    '',
+    l.t('export.doneHowTo'),
+    '',
+  ]
+  items.forEach((c, i) => {
+    lines.push(`${i + 1}. ${c.title.replace(/\s+/g, ' ').trim()}`, `   ${c.url}`, '')
+  })
+  return lines.join('\n')
 }
