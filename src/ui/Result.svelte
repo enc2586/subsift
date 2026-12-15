@@ -314,17 +314,22 @@
                     variant="secondary"
                     class="gap-2 px-3 text-md aria-pressed:border-keep/45 aria-pressed:text-keep"
                     aria-pressed={manual.has(ch.channelId)}
+                    aria-label={t('result.markDoneLabel', { title: ch.title })}
                     onclick={() => void toggleManual(ch.channelId)}
                   >
-                    {#if manual.has(ch.channelId)}<Icon name="check" size={16} />{/if}
+                    <Icon
+                      name={manual.has(ch.channelId) ? 'circle-check' : 'circle-empty'}
+                      size={18}
+                    />
                     {t('result.markDone')}
                   </Button>
                   {#if !manual.has(ch.channelId)}
                     <Button
                       variant="ghost"
-                      class="px-3 text-md text-muted-foreground"
+                      class="gap-2 px-3 text-md text-muted-foreground"
                       onclick={() => void deck.setDecision(ch.channelId, null)}
                     >
+                      <Icon name="undo" size={16} />
                       {t('result.undoDecision')}
                     </Button>
                   {/if}

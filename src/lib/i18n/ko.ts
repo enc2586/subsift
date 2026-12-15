@@ -121,7 +121,7 @@ const ko = {
   // ---- Google sign-in (auth.ts) ----
   'auth.noClientId': '지금은 YouTube에서 바로 구독 취소할 수 없어요.',
   'auth.loadFailed': 'Google 로그인 스크립트를 불러오지 못했어요. 네트워크를 확인해 주세요.',
-  'auth.popupClosed': '로그인 창이 닫혀서 취소됐어요. 다시 시도해 주세요.',
+  'auth.popupClosed': '로그인 창이 닫혔어요. 다시 시도해 주세요.',
   'auth.popupBlocked': '로그인 창을 열지 못했어요. 팝업 차단을 해제하고 다시 눌러 주세요.',
   'auth.accessDenied': 'YouTube 권한을 허용하지 않아 구독 취소할 수 없어요.',
   'auth.scopeMissing': 'YouTube 관리 권한에 체크하지 않았어요. 다시 로그인해 권한을 허용해 주세요.',
@@ -293,11 +293,11 @@ const ko = {
   'result.soFar': '지금까지의 결과',
   'result.remaining': '남은 카드',
   'result.continue': '남은 카드 계속하기',
-  'result.listTitle': '구독 취소 목록 ({n})',
+  'result.listTitle': '직접 구독 취소할 채널 ({n})',
   'result.empty': '아직 구독 취소로 고른 채널이 없어요.',
   'result.unsubscribedOnYt': 'YouTube에서 구독 취소됨',
   'result.openToResubscribe': '다시 구독하려면 채널 열기',
-  'result.undoDecision': '결정 취소',
+  'result.undoDecision': '다시 고르기',
   'result.exportLinks': '링크 목록 내보내기',
   'result.copyText': '텍스트 복사',
   'result.downloadText': '텍스트 다운로드',
@@ -305,9 +305,10 @@ const ko = {
   'result.howTo': 'YouTube에서 구독 취소하는 법',
   'result.howTo1': '목록에서 "채널 열기"를 누르면 YouTube 앱이나 새 탭에서 채널이 열려요.',
   'result.howTo2': '"구독중"을 누르고 "구독 취소"를 고른 다음 이 화면으로 돌아오세요.',
-  'result.howTo3': '"취소했어요"를 눌러 표시해 두세요.',
-  'result.markDone': '취소했어요',
-  'result.manualProgress': '{total}개 중 {done}개 취소함',
+  'result.howTo3': '다 했으면 "완료"를 눌러 표시해 두세요.',
+  'result.markDone': '완료',
+  'result.markDoneLabel': '{title} 구독 취소 완료',
+  'result.manualProgress': '{total}개 중 {done}개 완료',
   'result.support': '도움이 됐다면 후원하기',
   'result.share': '친구에게 알려 주기',
   'result.shareText':
@@ -330,12 +331,12 @@ const ko = {
   'unsubPanel.forbidden': 'YouTube 권한이 없어요. 다시 로그인하고 권한을 허용해 주세요.',
   'unsubPanel.listFailed': '구독 목록을 받지 못했어요: {error}',
   'unsubPanel.nothing': '구독 취소할 채널이 없어요.',
-  'unsubPanel.cancelled': '취소했어요. 아무 채널도 구독 취소하지 않았어요.',
+  'unsubPanel.cancelled': '그만뒀어요. 아무 채널도 구독 취소하지 않았어요.',
   'unsubPanel.crashed': '오류로 중단했어요: {error}',
   'unsubPanel.stopping': '현재 요청이 끝나면 멈춰요…',
   'unsubPanel.title': 'YouTube에서 바로 구독 취소하기',
   'unsubPanel.intro': 'Google 계정으로 로그인해 고른 채널을 한 번에 구독 취소해요.',
-  'unsubPanel.stop': '중단',
+  'unsubPanel.stop': '멈추기',
   'unsubPanel.pendingNote':
     '대기 중인 채널이 있어요. 할당량이 남아 있으면 이어서 구독 취소할 수 있어요.',
   'unsubPanel.authorizing': 'Google 로그인 창에서 권한을 허용해 주세요…',
@@ -349,7 +350,7 @@ const ko = {
   'unsubPanel.pendingTitle': '대기 중 ({n})',
   'unsubPanel.working': '처리 중',
   'unsubPanel.waiting': '대기',
-  'unsubPanel.doneTitle': '구독 취소 완료 ({n})',
+  'unsubPanel.doneTitle': 'YouTube에서 구독 취소됨 ({n})',
   'unsubPanel.confirmTitle': '{n}개 채널 구독을 취소해요',
   'unsubPanel.more': '외 {n}개',
   'unsubPanel.quota':
@@ -357,7 +358,7 @@ const ko = {
   'unsubPanel.irreversible': 'YouTube에서 실제로 구독 취소되며 이 앱에서 되돌릴 수 없어요.',
   'unsubPanel.quotaOutTitle': '오늘 쓸 수 있는 YouTube 할당량을 다 썼어요',
   'unsubPanel.quotaOutBody':
-    '남은 {n}개는 내일 이어서 하거나, 지금 YouTube에서 직접 구독 취소할 수 있어요. 직접 취소하면 할당량을 쓰지 않아요.',
+    '남은 {n}개는 내일 이어서 하거나, 지금 YouTube에서 직접 구독 취소할 수 있어요. 직접 하면 할당량을 쓰지 않아요.',
   'unsubPanel.manual': '직접 구독 취소하기',
 
   // ---- unsub/ (review, run, endings) ----
@@ -386,19 +387,20 @@ const ko = {
   'flow.keepOpen': '끝날 때까지 이 화면을 열어 두세요.',
   'flow.successTitle': '구독 취소를 마쳤어요',
   'flow.successBody': '{n}개 채널을 YouTube에서 구독 취소했어요.',
-  'flow.sorryTitle': '죄송해요, {n}개는 취소하지 못했어요',
+  'flow.sorryTitle': '죄송해요, {n}개는 구독 취소하지 못했어요',
   'flow.sorryDone': '{n}개는 구독 취소했어요.',
   'flow.reasonQuota':
-    '오늘 쓸 수 있는 YouTube 할당량을 다 썼어요. 남은 채널은 YouTube에서 직접 취소해 주세요.',
-  'flow.reasonAuth': '로그인이 만료됐어요. 다시 시도하거나 YouTube에서 직접 취소해 주세요.',
+    '오늘 쓸 수 있는 YouTube 할당량을 다 썼어요. 남은 채널은 YouTube에서 직접 구독 취소해 주세요.',
+  'flow.reasonAuth': '로그인이 만료됐어요. 다시 시도하거나 YouTube에서 직접 구독 취소해 주세요.',
   'flow.reasonErrors':
-    'YouTube가 일부 요청을 받아 주지 않았어요. 다시 시도하거나 YouTube에서 직접 취소해 주세요.',
-  'flow.continueManual': '직접 이어서 취소하기',
+    'YouTube가 일부 요청을 받아 주지 않았어요. 다시 시도하거나 YouTube에서 직접 구독 취소해 주세요.',
+  'flow.continueManual': '남은 {n}개 직접 구독 취소하기',
   'flow.stoppedTitle': '멈췄어요',
+  'flow.back': '돌아가기',
   'flow.stoppedBody': '{done}개를 구독 취소했고 {left}개가 남았어요.',
   'flow.errorTitle': 'YouTube에 연결하지 못했어요',
   'flow.errorHint':
-    '아무 채널도 구독 취소하지 않았어요. 잠시 뒤 다시 시도하거나 직접 취소해 주세요.',
+    '아무 채널도 구독 취소하지 않았어요. 잠시 뒤 다시 시도하거나 직접 구독 취소해 주세요.',
 
   // ---- Deck.svelte ----
   'decision.skip': '나중에',
@@ -755,7 +757,7 @@ const ko = {
   'crit.uploads': '새 영상',
   'crit.watches': '시청',
   'result.autoNote':
-    "{n}개는 정리 방식에 따라 미리 넣었어요. 아니다 싶으면 '결정 취소'를 누르세요.",
+    "{n}개는 정리 방식에 따라 미리 넣었어요. 아니다 싶으면 '다시 고르기'를 누르세요.",
 } as const
 
 export default ko

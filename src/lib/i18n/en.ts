@@ -317,11 +317,11 @@ const en = {
   'result.soFar': 'So far',
   'result.remaining': 'Cards left',
   'result.continue': 'Continue with the rest',
-  'result.listTitle': 'To unsubscribe ({n})',
+  'result.listTitle': 'To unsubscribe yourself ({n})',
   'result.empty': 'You haven’t picked any channel to unsubscribe from yet.',
   'result.unsubscribedOnYt': 'Unsubscribed on YouTube',
   'result.openToResubscribe': 'Open channel to resubscribe',
-  'result.undoDecision': 'Undo decision',
+  'result.undoDecision': 'Decide again',
   'result.exportLinks': 'Export the links',
   'result.copyText': 'Copy text',
   'result.downloadText': 'Download text',
@@ -329,9 +329,10 @@ const en = {
   'result.howTo': 'How to unsubscribe on YouTube',
   'result.howTo1': 'Tap “Open channel” in the list; it opens in the YouTube app or a new tab.',
   'result.howTo2': 'Tap “Subscribed”, choose “Unsubscribe”, then come back here.',
-  'result.howTo3': 'Tap “Unsubscribed” to check it off.',
-  'result.markDone': 'Unsubscribed',
-  'result.manualProgress': '{done} of {total} unsubscribed',
+  'result.howTo3': 'When you’re done, tap “Done” to check it off.',
+  'result.markDone': 'Done',
+  'result.markDoneLabel': 'Done: unsubscribed from {title}',
+  'result.manualProgress': '{done} of {total} done',
   'result.support': 'Support Subsift',
   'result.share': 'Tell a friend',
   'result.shareText':
@@ -357,7 +358,7 @@ const en = {
   'unsubPanel.forbidden': 'No YouTube permission. Sign in again and allow access.',
   'unsubPanel.listFailed': 'Couldn’t get your subscriptions: {error}',
   'unsubPanel.nothing': 'No channels to unsubscribe from.',
-  'unsubPanel.cancelled': 'Cancelled. Nothing was unsubscribed.',
+  'unsubPanel.cancelled': 'Stopped. Nothing was unsubscribed.',
   'unsubPanel.crashed': 'Stopped by an error: {error}',
   'unsubPanel.stopping': 'Stopping after the current request…',
   'unsubPanel.title': 'Unsubscribe directly on YouTube',
@@ -376,7 +377,7 @@ const en = {
   'unsubPanel.pendingTitle': 'Queued ({n})',
   'unsubPanel.working': 'Working',
   'unsubPanel.waiting': 'Queued',
-  'unsubPanel.doneTitle': 'Unsubscribed ({n})',
+  'unsubPanel.doneTitle': 'Unsubscribed on YouTube ({n})',
   'unsubPanel.confirmTitle': {
     one: 'Unsubscribe from {n} channel',
     other: 'Unsubscribe from {n} channels',
@@ -434,8 +435,12 @@ const en = {
   'flow.reasonAuth': 'Your sign-in expired. Try again, or unsubscribe on YouTube yourself.',
   'flow.reasonErrors':
     "YouTube didn't accept some requests. Try again, or unsubscribe on YouTube yourself.",
-  'flow.continueManual': 'Continue by hand',
+  'flow.continueManual': {
+    one: 'Unsubscribe from the last {n} yourself',
+    other: 'Unsubscribe from the last {n} yourself',
+  },
   'flow.stoppedTitle': 'Stopped',
+  'flow.back': 'Go back',
   'flow.stoppedBody': 'Unsubscribed {done}, {left} left.',
   'flow.errorTitle': "Couldn't reach YouTube",
   'flow.errorHint':
@@ -799,8 +804,8 @@ const en = {
   'crit.uploads': 'Uploads',
   'crit.watches': 'Watches',
   'result.autoNote': {
-    one: '{n} channel was added by your sorting choice. Tap “Undo decision” to take one out.',
-    other: '{n} channels were added by your sorting choice. Tap “Undo decision” to take one out.',
+    one: '{n} channel was added by your sorting choice. Tap “Decide again” to take one out.',
+    other: '{n} channels were added by your sorting choice. Tap “Decide again” to take one out.',
   },
 } satisfies Catalog
 

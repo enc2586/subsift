@@ -547,7 +547,7 @@
         {#if phase === 'auth'}<p class="muted">{t('flow.authBody')}</p>{/if}
       </div>
       <div class="modal-actions">
-        <Button variant="outline" onclick={closeFlow}>{t('common.cancel')}</Button>
+        <Button variant="outline" onclick={closeFlow}>{t('flow.back')}</Button>
       </div>
     {:else if phase === 'confirm' && plan && check}
       <h2>{t('unsubPanel.confirmTitle', { n: plan.ids.length })}</h2>
@@ -611,7 +611,7 @@
           {t('flow.switchAccount')}
         </Button>
         <div class="flex flex-wrap gap-2">
-          <Button variant="outline" onclick={closeFlow}>{t('common.cancel')}</Button>
+          <Button variant="outline" onclick={closeFlow}>{t('flow.back')}</Button>
           {#if check.verdict === 'match'}
             <Button variant="destructive" bind:ref={focusTarget} onclick={() => void confirmRun()}>
               {t('flow.confirm', { n: plan.ids.length })}
@@ -679,7 +679,9 @@
               {t('common.retry')}
             </Button>
           {/if}
-          <Button bind:ref={focusTarget} onclick={handOver}>{t('flow.continueManual')}</Button>
+          <Button bind:ref={focusTarget} onclick={handOver}>
+            {t('flow.continueManual', { n: ending.left })}
+          </Button>
         {:else}
           <Button bind:ref={focusTarget} onclick={closeFlow}>{t('common.ok')}</Button>
         {/if}
