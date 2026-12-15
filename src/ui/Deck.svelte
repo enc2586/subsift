@@ -5,6 +5,8 @@
   import { onMount, tick, untrack } from 'svelte'
   import { fade } from 'svelte/transition'
   import { cubicOut } from 'svelte/easing'
+  import Cherry from './Cherry.svelte'
+  import Roll from './Roll.svelte'
   import { getSettings, putSettings } from '../lib/db'
   import {
     enterFullscreen,
@@ -18,7 +20,9 @@
   import { count } from '../lib/format'
   import { t } from '../lib/i18n.svelte'
   import type { PlainKey } from '../lib/i18n.svelte'
-  import { advance, MOMENTUM, MOVE, project, releaseVelocity } from '../lib/spring'
+  import { advance, project, releaseVelocity } from '../lib/spring'
+  import { ease, kick, play, reduced as motionReduced, springFor } from '../lib/motion'
+  import { pressFlash } from '../lib/press'
   import type { Sample, SpringParams, SpringState } from '../lib/spring'
   import {
     DECISION_OF,
@@ -60,11 +64,10 @@
 
   let { deck, now, extra, onfinish, onsettings, onhome }: Props = $props()
 
-  /**
-   * Decision names that need the whole button on a phone ("Unsubscribe"): the low button row
-   * drops their icons rather than clip the label. Korean ("구독 취소", "유지") keeps them.
-   */
-  const longLabels = $derived(t('verdict.unsub').length + t('verdict.keep').length > 10)
+  /** The decision button a dragged card has reached the line of (it sinks 2px, `.is-armed`). */
+  let armedUi = $state<SwipeDir | null>(null)
+  /** Extra stamp scale per direction while it pops (0 = at rest). */
+  let stampPop = $state<Record<SwipeDir, number>>({ left: 0, right: 0, up: 0 })
 
   /** Top card offset from its resting place (px): the on-screen (presentation) value. */
   let x = $state(0)
@@ -104,6 +107,8 @@
     x: number
     y: number
     fade: boolean
+    /** Extra stamp scale while the stamp pops (a decision made without a drag). */
+    pop: number
   }
   let ghosts = $state<Ghost[]>([])
   /** Spring state per ghost (not reactive: stepped every frame, written to `ghosts`). */
@@ -122,11 +127,132 @@
 
   const stack = $derived(deck.current ? [deck.current, ...deck.upcoming.slice(0, 2)] : [])
   const counts = $derived(deck.counts)
-  const stamps = $derived(stampOpacity(x, y, size.width, size.height))
+  /** Stamps fill in with the lean: faint at first, full a little before the commit line. */
+  const stamps = $derived.by(() => {
+    const o = stampOpacity(x, y, size.width, size.height)
+    const f = (n: number) => Math.min(1, Math.max(0, n * 1.15 - 0.15))
+    return { left: f(o.left), right: f(o.right), up: f(o.up) }
+  })
+  /** A stamp pops to 1.15× and back on the `pop` spring. */
+  function popStamp(dir: SwipeDir, ghostKey?: number) {
+    void kick('pop', 0.15, (v) => {
+      if (ghostKey === undefined) stampPop[dir] = v
+      else {
+        const g = ghosts.find((h) => h.key === ghostKey)
+        if (g) g.pop = v
+      }
+    })
+  }
+  const STAMP_BASE: Record<SwipeDir, string> = {
+    right: 'rotate(-12deg)',
+    left: 'rotate(12deg)',
+    up: 'translateX(-50%)',
+  }
+  const stampTransform = (dir: SwipeDir, pop: number) =>
+    `${STAMP_BASE[dir]} scale(${(1 + pop).toFixed(4)})`
   /** How far the top card leans toward a decision (0..1): the cards behind rise to meet it. */
   const lean = $derived.by(() => {
     const p = progress(x, y, size.width, size.height)
     return Math.min(1, Math.max(p.left, p.right, p.up))
+  })
+
+  /** Disc buttons by decision, so a shortcut can press them (`pressFlash`). */
+  const discs: Record<string, HTMLElement | undefined> = {}
+
+  // ---- 이정표: 체리 comes up from the bottom edge at the halfway mark and at the last card ----
+
+  const MS_DOWN = 96
+  let msOn = $state(false)
+  let msText = $state('')
+  let msBox: HTMLElement | undefined = $state()
+  let msBubble: HTMLElement | undefined = $state()
+  let msToken = 0
+  let msLastDecided = untrack(() => deck.counts.decided)
+  const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
+
+  async function milestone(text: string) {
+    const token = ++msToken
+    const box = msBox
+    const bubble = msBubble
+    if (!box || !bubble) return
+    msText = text
+    announce = text
+    msOn = true
+    await tick()
+    for (const el of [box, bubble]) el.getAnimations().forEach((a) => a.cancel())
+    play(
+      box,
+      [
+        { transform: `translateY(${MS_DOWN}px)`, opacity: 0 },
+        { transform: 'translateY(0)', opacity: 1 },
+      ],
+      'hop',
+      { fill: 'forwards' },
+    )
+    bubble.style.opacity = '0'
+    await wait(160)
+    if (token !== msToken) return
+    play(
+      bubble,
+      [
+        { opacity: 0, transform: 'scale(0.9)' },
+        { opacity: 1, transform: 'none' },
+      ],
+      'pop',
+      { fill: 'forwards' },
+    )
+    await wait(1600)
+    if (token !== msToken) return
+    play(
+      bubble,
+      [
+        { opacity: 1, transform: 'none' },
+        { opacity: 0, transform: 'scale(0.96)' },
+      ],
+      'sheet',
+      { fill: 'forwards' },
+    )
+    const down = play(
+      box,
+      [
+        { transform: 'translateY(0)', opacity: 1 },
+        { transform: `translateY(${MS_DOWN}px)`, opacity: 0 },
+      ],
+      'sheet',
+      { fill: 'forwards' },
+    )
+    await down.finished.catch(() => undefined)
+    if (token === msToken) msOn = false
+  }
+
+  // Forward progress only: undo, or opening a half-done deck, shows nothing.
+  $effect(() => {
+    const { decided, total } = counts
+    const prev = msLastDecided
+    msLastDecided = decided
+    if (decided <= prev || total < 2) return
+    if (total >= 4 && decided === Math.floor(total / 2))
+      untrack(() => void milestone(t('deck.milestoneHalf')))
+    else if (decided === total - 1) untrack(() => void milestone(t('deck.milestoneLast')))
+  })
+
+  // The progress bar's end: a highlight passes over it once when it grew (400ms, linear).
+  let shineEl: HTMLElement | undefined = $state()
+  let shineLast = untrack(() => deck.counts.decided)
+  $effect(() => {
+    const decided = counts.decided
+    const grew = decided > shineLast
+    shineLast = decided
+    if (grew && shineEl && !motionReduced()) {
+      shineEl.animate(
+        [
+          { opacity: 0, transform: 'translateX(-56px)' },
+          { opacity: 1, transform: 'translateX(-24px)', offset: 0.45 },
+          { opacity: 0, transform: 'translateX(12px)' },
+        ],
+        { duration: 400, easing: 'linear', delay: 120 },
+      )
+    }
   })
 
   // The last card's exit plays out before the result screen.
@@ -225,13 +351,12 @@
     saveState = 'failed'
   }
 
-  /** The colour wash that fills the top card while it leans toward a choice. */
+  /** The three stamps a card carries while it leans toward a choice. */
   const CHOICES: { dir: SwipeDir; kind: SwipeDecision; label: PlainKey }[] = [
     { dir: 'right', kind: 'keep', label: 'verdict.keep' },
     { dir: 'left', kind: 'unsub', label: 'verdict.unsub' },
     { dir: 'up', kind: 'skip', label: 'decision.skip' },
   ]
-  const KIND_OF: Record<SwipeDir, SwipeDecision> = DECISION_OF
   const ICON_OF = { keep: 'check', unsub: 'x', skip: 'clock' } as const
 
   const VERB = { right: 'verdict.keep', left: 'verdict.unsub', up: 'decision.skip' } as const
@@ -257,19 +382,16 @@
 
   // ---- springs ------------------------------------------------------------------------------
 
-  /** Release speed (px/s) above which the motion counts as momentum-driven (a flick). */
-  const FLICK = 300
   /**
    * A button or key throw has no finger to carry, so it must not start at full speed (a jump in
-   * velocity reads as a jerk). It gets a gentle nudge and a softer spring that eases it up to
-   * speed, so the card visibly lifts off and accelerates away.
+   * velocity reads as a jerk). It gets a gentle nudge, and the `fly` spring (critically damped)
+   * eases it up to speed.
    */
   const NUDGE = 250
-  const THROWN: SpringParams = { dampingRatio: 1, response: 0.62 }
 
   let sx: SpringState = { position: 0, velocity: 0, target: 0 }
   let sy: SpringState = { position: 0, velocity: 0, target: 0 }
-  let topParams: SpringParams = MOVE
+  let topParams: SpringParams = springFor('back')
   let raf = 0
   let lastT = 0
   const fadeTimers: ReturnType<typeof setTimeout>[] = []
@@ -340,7 +462,7 @@
       resetTop()
       return
     }
-    topParams = Math.hypot(vx, vy) > FLICK ? MOMENTUM : MOVE
+    topParams = springFor('back')
     sx = { position: x, velocity: vx, target: 0 }
     sy = { position: y, velocity: vy, target: 0 }
     springing = true
@@ -348,6 +470,11 @@
   }
 
   // ---- transforms ---------------------------------------------------------------------------
+
+  const riseT = $derived.by(() => {
+    void reducedMotion
+    return ease('rise')
+  })
 
   function cardTransform(cx: number, cy: number): string {
     const r = reduced() ? 0 : rotationFor(cx, size.width)
@@ -411,7 +538,11 @@
    * Decides the top card. It leaves as a ghost from where it is on screen, in the direction it
    * was thrown, carrying `v` (px/s); the next card is usable at once.
    */
-  function commit(dir: SwipeDir, v: { vx: number; vy: number } | null = null) {
+  function commit(
+    dir: SwipeDir,
+    v: { vx: number; vy: number } | null = null,
+    via: 'button' | null = null,
+  ) {
     if (detail || undoing || help) return
     endCoach()
     fsNudge = false
@@ -419,7 +550,9 @@
     if (!card) return
     // A drag already ticked when it crossed the line; a button, key or flick has not ticked yet.
     if (haptics && armed !== dir) buzz()
+    const wasArmed = armed === dir
     armed = null
+    armedUi = null
     measure()
     const hadFocus = !!stageEl?.contains(document.activeElement)
 
@@ -431,7 +564,6 @@
       else if (dir === 'left') vx = Math.min(vx, -NUDGE)
       else vy = Math.min(vy, -NUDGE)
     }
-    const flick = !!v && Math.hypot(v.vx, v.vy) > FLICK
     // Keep the throw's sideways momentum, within reason.
     const lim = (n: number, m: number) => Math.max(-m, Math.min(m, n))
     const o = flyOutOffset(
@@ -449,7 +581,11 @@
     )
     const key = ++ghostSeq
     const fade = reduced()
-    ghosts.push({ key, card, dir, x, y, fade })
+    ghosts.push({ key, card, dir, x, y, fade, pop: 0 })
+    // The stamp lands with a pop unless the drag already popped it; the button sinks unless it
+    // was the thing pressed.
+    if (!wasArmed && !fade) popStamp(dir, key)
+    if (via !== 'button') pressFlash(discs[dir])
     if (fade) {
       const t = setTimeout(() => {
         fadeTimers.splice(fadeTimers.indexOf(t), 1)
@@ -460,7 +596,7 @@
       ghostSprings[key] = {
         sx: { position: x, velocity: vx, target: o.x },
         sy: { position: y, velocity: vy, target: o.y },
-        p: v ? (flick ? MOMENTUM : MOVE) : THROWN,
+        p: springFor('fly'),
         t0: performance.now(),
       }
       run()
@@ -523,7 +659,7 @@
           }
       x = from.x
       y = from.y
-      topParams = MOVE
+      topParams = springFor('back')
       sx = { position: from.x, velocity: from.vx, target: 0 }
       sy = { position: from.y, velocity: from.vy, target: 0 }
       springing = true
@@ -628,6 +764,8 @@
     const now = armedDir(x, y, size.width, size.height, armed)
     if (now !== armed) {
       armed = now
+      armedUi = now
+      if (now) popStamp(now)
       if (haptics) buzz()
     }
   }
@@ -644,6 +782,7 @@
     if (dir) commit(dir, v)
     else springTo0(v.vx, v.vy)
     armed = null
+    armedUi = null
   }
 
   function onpointercancel(e: PointerEvent) {
@@ -653,6 +792,7 @@
     if (!p.dragging) return
     dragging = false
     armed = null
+    armedUi = null
     springTo0(0, 0)
   }
 
@@ -713,7 +853,10 @@
       e.key === 'ArrowDown'
     ) {
       e.preventDefault()
-      if (!e.repeat) void undo()
+      if (!e.repeat) {
+        pressFlash(discs.undo)
+        void undo()
+      }
       return
     }
     if (((e.key === 'Enter' || e.key === ' ') && !onControl) || e.code === 'KeyI') {
@@ -732,8 +875,11 @@
     ['?', 'deck.keyHelp'],
   ]
 
+  const fillT = $derived.by(() => {
+    void reducedMotion
+    return ease('fill')
+  })
   const pctDone = $derived(counts.total > 0 ? (counts.decided / counts.total) * 100 : 0)
-  const clamp01 = (n: number) => Math.min(1, Math.max(0, n))
 </script>
 
 <svelte:window {onkeydown} />
@@ -753,78 +899,94 @@
   />
 {/snippet}
 
-<section class="deck" class:wide aria-label={t('deck.label')}>
+<section class="deck" class:wide class:ms-on={msOn} aria-label={t('deck.label')}>
   <!-- Above the cards (a card dragged up slides under it), except under the guide's scrim. -->
-  <header class="bar material" class:raised={!coach}>
+  <header class="bar" class:raised={!coach}>
     <div class="bar-inner">
-      <div class="meta">
-        <p class="fraction">
-          <b>{count(counts.decided)}</b> / {count(counts.total)}
-        </p>
-        <!-- Visual only: failures are also announced through the live region below. -->
-        <span
-          class="save"
-          data-overflow-ok
-          class:on={saveState !== 'idle'}
-          class:failed={saveState === 'failed'}
-          aria-hidden="true"
+      {#if onhome}
+        <Button
+          variant="outline"
+          size="icon"
+          type="button"
+          aria-label={t('nav.home')}
+          onclick={() => onhome?.()}
         >
-          {#if saveLabel}
-            {#if saveState === 'failed'}
-              <Icon name="alert" size={14} />
-            {:else}
-              <Icon name="check" size={14} />
-            {/if}
-            <span class="save-label">{saveLabel}</span>
-          {/if}
-        </span>
+          <Icon name="home" size={22} />
+        </Button>
+      {/if}
+      <div
+        class="track"
+        role="progressbar"
+        aria-label={t('deck.progress')}
+        aria-valuemin={0}
+        aria-valuemax={counts.total}
+        aria-valuenow={counts.decided}
+        aria-valuetext={t('deck.progressText', { total: counts.total, n: counts.decided })}
+      >
+        <div
+          class="fill"
+          style:transform="translateX({pctDone - 100}%)"
+          style:transition-duration="{fillT.duration}ms"
+          style:transition-timing-function={fillT.easing}
+        >
+          <span class="gloss"></span>
+          <span class="shine" bind:this={shineEl}></span>
+        </div>
       </div>
+      <p class="fraction" aria-hidden="true">
+        <Roll value={counts.decided} format={count} /> / {count(counts.total)}
+      </p>
+      {#if onsettings}
+        <Button
+          variant="outline"
+          size="icon"
+          type="button"
+          aria-label={t('nav.settings')}
+          onclick={() => onsettings?.()}
+        >
+          <Icon name="settings" size={22} />
+        </Button>
+      {/if}
+    </div>
+    <div class="bar-sub">
+      <!-- Visual only: failures are also announced through the live region below. -->
+      <span
+        class="save"
+        data-overflow-ok
+        class:on={saveState !== 'idle'}
+        class:failed={saveState === 'failed'}
+        aria-hidden="true"
+      >
+        {#if saveLabel}
+          {#if saveState === 'failed'}
+            <Icon name="alert" size={14} />
+          {:else}
+            <Icon name="check" size={14} />
+          {/if}
+          <span class="save-label">{saveLabel}</span>
+        {/if}
+      </span>
       <ul class="tally" aria-label={t('deck.tally')}>
         <li class="keep" aria-label={t('deck.tallyKeep', { n: counts.keep })}>
-          <Icon name="check" size={16} />
-          <span class="n">{count(counts.keep)}</span>
+          <Icon name="check" size={18} />
+          <Roll value={counts.keep} spring="pop" format={count} />
         </li>
         <li class="unsub" aria-label={t('deck.tallyUnsub', { n: counts.unsub })}>
-          <Icon name="x" size={16} />
-          <span class="n">{count(counts.unsub)}</span>
+          <Icon name="x" size={18} />
+          <Roll value={counts.unsub} spring="pop" format={count} />
         </li>
         <li class="skip" aria-label={t('deck.tallySkip', { n: counts.skip })}>
-          <Icon name="clock" size={16} />
-          <span class="n">{count(counts.skip)}</span>
+          <Icon name="clock" size={18} />
+          <Roll value={counts.skip} spring="pop" format={count} />
         </li>
       </ul>
-      <!-- One group, so the icon buttons sit side by side instead of a bar gap apart. -->
       <div class="tools">
-        {#if onhome}
-          <Button
-            variant="ghost"
-            size="icon"
-            class="text-muted-foreground"
-            type="button"
-            aria-label={t('nav.home')}
-            onclick={() => onhome?.()}
-          >
-            <Icon name="home" size={22} />
-          </Button>
-        {/if}
-        {#if onsettings}
-          <Button
-            variant="ghost"
-            size="icon"
-            class="text-muted-foreground"
-            type="button"
-            aria-label={t('nav.settings')}
-            onclick={() => onsettings?.()}
-          >
-            <Icon name="settings" size={22} />
-          </Button>
-        {/if}
         {#if fullscreen.supported}
           <!-- While nudging, a ring pulses outward from the button. -->
           <Button
             variant="ghost"
             size="icon"
-            class={cn('text-muted-foreground', fsNudge && 'fs-ring')}
+            class={cn('text-ink-2', fsNudge && 'fs-ring')}
             type="button"
             aria-label={fullscreen.active ? t('deck.exitFullscreen') : t('deck.fullscreen')}
             onclick={() => {
@@ -837,17 +999,6 @@
           </Button>
         {/if}
       </div>
-    </div>
-    <div
-      class="track"
-      role="progressbar"
-      aria-label={t('deck.progress')}
-      aria-valuemin={0}
-      aria-valuemax={counts.total}
-      aria-valuenow={counts.decided}
-      aria-valuetext={t('deck.progressText', { total: counts.total, n: counts.decided })}
-    >
-      <div class="fill" style:width="{pctDone}%"></div>
     </div>
     <!-- "Decide later" hint, narrow screens: the bar fills with the skip colour. -->
     {#if holdToast && !wide}
@@ -866,11 +1017,7 @@
   </header>
 
   <div class="body">
-    <div
-      class="main"
-      class:long-labels={longLabels}
-      class:coach-sheet={coach && !wide && !coachBeside}
-    >
+    <div class="main" class:coach-sheet={coach && !wide && !coachBeside}>
       <div class="stage" bind:this={stageEl} style:z-index={coach ? 8 : undefined}>
         <!-- "Decide later" hint, wide screens: a pill just above the card. -->
         {#if holdToast && wide}
@@ -901,7 +1048,9 @@
             inert={!top}
             style:z-index={10 - i}
             style:transform={top ? cardTransform(x, y) : behindTransform(i)}
-            style:transition={dragging || springing ? 'none' : undefined}
+            style:transition={dragging || springing || reducedMotion
+              ? 'none'
+              : `transform ${riseT.duration}ms ${riseT.easing}`}
             onpointerdown={top ? onpointerdown : undefined}
             onpointermove={top ? onpointermove : undefined}
             onpointerup={top ? onpointerup : undefined}
@@ -910,15 +1059,21 @@
             onclick={top ? onclick : undefined}
             onanimationend={top ? () => (appearId = null) : undefined}
           >
-            {@render cardFor(c)}
-            {#if top}
-              {#each CHOICES as ch (ch.dir)}
-                <span class="wash {ch.kind}" style:opacity={stamps[ch.dir]} aria-hidden="true">
-                  <Icon name={ICON_OF[ch.kind]} />
-                  <span class="wash-label">{t(ch.label)}</span>
-                </span>
-              {/each}
-            {/if}
+            <div class="lift" class:held={top && dragging}>
+              {@render cardFor(c)}
+              {#if top}
+                {#each CHOICES as ch (ch.dir)}
+                  <span
+                    class="stamp {ch.kind}"
+                    style:opacity={stamps[ch.dir]}
+                    style:transform={stampTransform(ch.dir, stampPop[ch.dir])}
+                    aria-hidden="true"
+                  >
+                    {t(ch.label)}
+                  </span>
+                {/each}
+              {/if}
+            </div>
           </div>
         {/each}
         {#each ghosts as g (g.key)}
@@ -930,62 +1085,81 @@
             inert
             style:transform={cardTransform(g.x, g.y)}
           >
-            {@render cardFor(g.card)}
-            {#if ch}
-              <span
-                class="wash {ch.kind}"
-                style:opacity={g.fade
-                  ? 1
-                  : clamp01(progress(g.x, g.y, size.width, size.height)[g.dir])}
-              >
-                <Icon name={ICON_OF[KIND_OF[g.dir]]} />
-                <span class="wash-label">{t(ch.label)}</span>
-              </span>
-            {/if}
+            <div class="lift">
+              {@render cardFor(g.card)}
+              {#if ch}
+                <span
+                  class="stamp {ch.kind}"
+                  style:opacity="1"
+                  style:transform={stampTransform(ch.dir, g.pop)}
+                >
+                  {t(ch.label)}
+                </span>
+              {/if}
+            </div>
           </div>
         {/each}
       </div>
 
-      <button
-        class="act unsub primary"
-        type="button"
-        aria-label={t('deck.ariaUnsub')}
-        disabled={!deck.current}
-        onclick={() => commit('left')}
-      >
-        <span class="disc"><Icon name="x" size={28} /></span>
-        <span class="cap">{t('verdict.unsub')}</span>
-      </button>
-      <button
-        class="act undo"
-        type="button"
-        aria-label={t('deck.ariaUndo')}
-        disabled={!deck.canUndo}
-        onclick={() => void undo()}
-      >
-        <span class="disc"><Icon name="undo" size={24} /></span>
-        <span class="cap">{t('deck.undo')}</span>
-      </button>
-      <button
-        class="act skip"
-        type="button"
-        aria-label={t('deck.ariaSkip')}
-        disabled={!deck.current}
-        onclick={() => commit('up')}
-      >
-        <span class="disc"><Icon name="clock" size={24} /></span>
-        <span class="cap">{t('decision.skip')}</span>
-      </button>
-      <button
-        class="act keep primary"
-        type="button"
-        aria-label={t('deck.ariaKeep')}
-        disabled={!deck.current}
-        onclick={() => commit('right')}
-      >
-        <span class="disc"><Icon name="check" size={28} /></span>
-        <span class="cap">{t('verdict.keep')}</span>
-      </button>
+      <div class="act unsub primary">
+        <button
+          class="disc"
+          type="button"
+          data-press
+          bind:this={discs.left}
+          class:is-armed={armedUi === 'left'}
+          aria-label={t('deck.ariaUnsub')}
+          disabled={!deck.current}
+          onclick={() => commit('left', null, 'button')}
+        >
+          <Icon name="x" size={32} />
+        </button>
+        <span class="cap" aria-hidden="true">{t('verdict.unsub')}</span>
+      </div>
+      <div class="act undo">
+        <button
+          class="disc"
+          type="button"
+          data-press
+          bind:this={discs.undo}
+          aria-label={t('deck.ariaUndo')}
+          disabled={!deck.canUndo}
+          onclick={() => void undo()}
+        >
+          <Icon name="undo" size={24} />
+        </button>
+        <span class="cap" aria-hidden="true">{t('deck.undo')}</span>
+      </div>
+      <div class="act skip">
+        <button
+          class="disc"
+          type="button"
+          data-press
+          bind:this={discs.up}
+          class:is-armed={armedUi === 'up'}
+          aria-label={t('deck.ariaSkip')}
+          disabled={!deck.current}
+          onclick={() => commit('up', null, 'button')}
+        >
+          <Icon name="clock" size={24} />
+        </button>
+        <span class="cap" aria-hidden="true">{t('decision.skip')}</span>
+      </div>
+      <div class="act keep primary">
+        <button
+          class="disc"
+          type="button"
+          data-press
+          bind:this={discs.right}
+          class:is-armed={armedUi === 'right'}
+          aria-label={t('deck.ariaKeep')}
+          disabled={!deck.current}
+          onclick={() => commit('right', null, 'button')}
+        >
+          <Icon name="check" size={32} />
+        </button>
+        <span class="cap" aria-hidden="true">{t('verdict.keep')}</span>
+      </div>
     </div>
   </div>
 
@@ -1063,6 +1237,14 @@
     </div>
   {/if}
 
+  <!-- 이정표: 체리 rises from the bottom edge, says one line, and goes back down. -->
+  <div class="milestone" class:on={msOn} aria-hidden="true">
+    <div class="ms-cherry" bind:this={msBox}>
+      <Cherry size={72} face="happy" />
+    </div>
+    <p class="ms-bubble" bind:this={msBubble}>{msText}</p>
+  </div>
+
   <p id="deck-hint" class="sr-only">{t('deck.srHint')}</p>
   <p class="sr-only" role="status" aria-live="polite">{announce}</p>
 </section>
@@ -1113,6 +1295,7 @@
 <style>
   .deck {
     --peek: 20px;
+    position: relative;
     box-sizing: border-box;
     height: 100vh;
     height: 100dvh;
@@ -1126,67 +1309,172 @@
     color: var(--fg);
   }
 
-  /* ---- top bar: quiet translucent material with a hairline progress track ---- */
+  /* ---- HUD: home, a fat progress bar, the count, settings; the tally under it ---- */
   .bar {
     position: relative;
     z-index: 2;
-    padding: env(safe-area-inset-top) max(1rem, env(safe-area-inset-right)) 0
-      max(1rem, env(safe-area-inset-left));
+    background: var(--bg);
+    padding: max(var(--space-3), env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right))
+      var(--space-1) max(1.25rem, env(safe-area-inset-left));
   }
   .bar-inner {
     display: flex;
     align-items: center;
-    gap: var(--space-5);
-    width: min(100%, 1440px);
-    min-height: 56px;
-    margin: 0 auto;
-  }
-  .meta {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    align-items: baseline;
     gap: var(--space-3);
-  }
-  .fraction {
-    font-size: var(--text-base);
-    font-variant-numeric: tabular-nums;
-    color: var(--muted);
-    white-space: nowrap;
-  }
-  .fraction b {
-    color: var(--fg);
-    font-size: var(--text-lg);
-    font-weight: 650;
-    letter-spacing: var(--tracking-snug);
+    width: min(100%, 1440px);
+    margin: 0 auto;
+    /* The buttons' lips hang 3px below their faces. */
+    padding-bottom: var(--space-1);
   }
   .track {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    height: 1rem;
+    border-radius: var(--radius-full);
+    background: var(--tint);
+    overflow: hidden;
+  }
+  :global(:root[data-theme='dark']) .track {
+    background: var(--line);
+  }
+  /* The fill is as wide as the track and slides in from the left on the `fill` spring (the
+     duration and easing are set inline). */
+  .fill {
     position: absolute;
-    left: 0;
+    inset: 0;
+    border-radius: var(--radius-full);
+    background: var(--blue);
+    transition-property: transform;
+    will-change: transform;
+  }
+  .gloss {
+    position: absolute;
+    top: 3px;
+    left: 8px;
+    right: 8px;
+    height: 4px;
+    border-radius: var(--radius-full);
+    background: rgb(255 255 255 / 0.32);
+  }
+  /* One highlight passes the filled end each time the bar grows. */
+  .shine {
+    position: absolute;
+    top: 0;
     right: 0;
     bottom: 0;
-    height: 2px;
-    background: var(--border);
+    width: 28px;
+    border-radius: var(--radius-full);
+    background: rgb(255 255 255 / 0.45);
+    opacity: 0;
   }
-  .fill {
-    height: 100%;
-    background: var(--primary);
-    transition: width var(--dur) var(--ease-out);
+  .fraction {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+    line-height: var(--leading-snug);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
+  .bar-sub {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    width: min(100%, 1440px);
+    margin: 0 auto;
+  }
+  /* Short of room (a phone with three-digit counts), only the icon shows: the label wraps to a
+     second line that is clipped away. The bar never grows past the screen. */
+  .save {
+    justify-self: start;
+    min-width: 14px;
+    height: 1.25rem;
+    overflow: clip;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--space-1);
+    line-height: 1.25rem;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--ink-3);
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 400ms var(--ease-out);
+  }
+  /* As tall as the line (14px + 2 × 3px), so a wrapped label starts below the clip. */
+  .save :global(svg) {
+    flex: none;
+    margin-block: var(--space-1);
+  }
+  .save-label {
+    white-space: nowrap;
+  }
+  .save.on {
+    opacity: 1;
+    transition-duration: var(--dur-fast);
+  }
+  .save.failed {
+    color: var(--red-ink);
+  }
+  .tally {
+    display: flex;
+    gap: var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-base);
+    font-weight: 800;
+    line-height: var(--leading-compact);
+    font-variant-numeric: tabular-nums;
+  }
+  .tally li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .tally .keep :global(svg) {
+    color: var(--green);
+  }
+  .tally .unsub :global(svg) {
+    color: var(--red);
+  }
+  .tally .skip :global(svg) {
+    color: light-dark(var(--yellow-lip), var(--yellow));
+  }
+  .tools {
+    justify-self: end;
+    display: flex;
+    align-items: center;
+    /* The button's box is 48px; the row stays as tall as the tally. */
+    margin-block: calc(var(--space-3) * -1);
+  }
+  .tools :global(.fs-ring) {
+    animation: fs-ring 1.8s var(--ease-out) 3;
+  }
+  @keyframes fs-ring {
+    from {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--blue) 45%, transparent);
+    }
+    to {
+      box-shadow: 0 0 0 0.75rem transparent;
+    }
+  }
+
   /* ---- "decide later" hint ---- */
   .later-bar {
     position: absolute;
-    inset: 0 0 2px;
+    inset: 0;
     z-index: 1;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: var(--space-2);
     padding: env(safe-area-inset-top) var(--space-4) 0;
-    background: var(--skip);
+    background: var(--yellow);
     color: var(--skip-fg);
     font-size: var(--text-base);
-    font-weight: 600;
+    font-weight: 800;
     line-height: var(--leading-snug);
     text-align: center;
     text-wrap: balance;
@@ -1210,10 +1498,10 @@
     margin: 0;
     padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
     border-radius: var(--radius-full);
-    background: var(--skip);
+    background: var(--yellow);
     color: var(--skip-fg);
     font-size: var(--text-base);
-    font-weight: 600;
+    font-weight: 800;
     line-height: var(--leading-snug);
     word-break: keep-all;
     pointer-events: none;
@@ -1221,9 +1509,10 @@
   .later-top :global(svg) {
     flex: none;
   }
+  /* The arrow nudges up three times, then rests. */
   .cue {
     display: inline-flex;
-    animation: cue-up 1.1s var(--ease-out) infinite;
+    animation: cue-up 1.1s var(--ease-out) 3;
   }
   @keyframes cue-up {
     0%,
@@ -1237,85 +1526,7 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .cue {
-      animation: none;
-    }
-  }
-  /* Short of room (a phone with three-digit counts), only the icon shows: the label wraps to a
-     second line that is clipped away. The bar never grows past the screen. */
-  .save {
-    min-width: 14px;
-    height: 1.25rem;
-    overflow: clip;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    column-gap: var(--space-1);
-    line-height: 1.25rem;
-    font-size: var(--text-sm);
-    color: var(--muted);
-    white-space: nowrap;
-    opacity: 0;
-    transition: opacity 400ms ease-out;
-  }
-  /* As tall as the line (14px + 2 × 3px), so a wrapped label starts below the clip. */
-  .save :global(svg) {
-    flex: none;
-    margin-block: var(--space-1);
-  }
-  .save-label {
-    white-space: nowrap;
-  }
-  .save.on {
-    opacity: 1;
-    transition-duration: var(--dur-fast);
-  }
-  .save.failed {
-    color: var(--unsub);
-    font-weight: 600;
-  }
-  .tally {
-    display: flex;
-    gap: var(--space-4);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    font-size: var(--text-md);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .tally li {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-  }
-  .tally .keep :global(svg) {
-    color: var(--keep);
-  }
-  .tally .unsub :global(svg) {
-    color: var(--unsub);
-  }
-  .tally .skip :global(svg) {
-    color: var(--skip);
-  }
-  .tools {
-    display: flex;
-    align-items: center;
-    /* The last button's box reaches past the content edge so its icon lines up with the card. */
-    margin-right: calc(var(--space-2) * -1);
-  }
-  .tools :global(.fs-ring) {
-    animation: fs-ring 1.8s ease-out 3;
-  }
-  @keyframes fs-ring {
-    from {
-      box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 45%, transparent);
-    }
-    to {
-      box-shadow: 0 0 0 0.75rem transparent;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
+    .cue,
     .tools :global(.fs-ring) {
       animation: none;
     }
@@ -1326,7 +1537,7 @@
     min-height: 0;
     display: grid;
     grid-template-rows: minmax(0, 1fr);
-    padding: 0 max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left));
+    padding: 0 max(1.25rem, env(safe-area-inset-right)) 0 max(1.25rem, env(safe-area-inset-left));
   }
   .deck.wide {
     --side-w: clamp(380px, 32vw, 440px);
@@ -1342,7 +1553,7 @@
   }
   .wide .body {
     grid-area: 2 / 1;
-    padding-left: max(1rem, env(safe-area-inset-left), (100vw - 1440px) / 2);
+    padding-left: max(1.25rem, env(safe-area-inset-left), (100vw - 1440px) / 2);
     padding-right: var(--space-6);
   }
   .wide .keys {
@@ -1356,7 +1567,7 @@
     min-height: 0;
     margin-bottom: calc(-1 * env(safe-area-inset-bottom));
     background: var(--surface);
-    border-left: 1px solid var(--border);
+    border-left: 2px solid var(--line);
     box-shadow: var(--shadow-side);
   }
   .side-scroll {
@@ -1375,7 +1586,7 @@
     inset: 0;
     background: var(--scrim);
     pointer-events: none;
-    transition: opacity 150ms ease-out;
+    transition: opacity 150ms var(--ease-out);
   }
   .side.dimmed.faded::after {
     opacity: 0.15;
@@ -1393,10 +1604,10 @@
       'stage stage stage stage'
       'unsub undo skip keep';
     align-content: stretch;
-    padding: var(--space-5) 0 var(--space-8);
-    justify-content: center;
+    padding: var(--space-3) 0 var(--space-4);
+    justify-content: space-between;
     align-items: start;
-    column-gap: clamp(1.25rem, 6vw, 3rem);
+    column-gap: var(--space-4);
     row-gap: var(--space-4);
     --card-w: min(680px, 100cqw);
   }
@@ -1409,7 +1620,19 @@
     min-height: 0;
     max-height: 1200px;
     transform-origin: 50% 0;
-    transition: transform 250ms var(--ease-out);
+  }
+  /* The row of buttons keeps to the card's width (a 560px column on a tablet). */
+  @media (min-width: 600px) and (orientation: portrait) {
+    .main {
+      grid-template-columns: repeat(4, 1fr);
+      justify-content: center;
+      width: min(100%, 560px);
+      margin: 0 auto;
+    }
+    .stage {
+      grid-column: 1 / -1;
+      width: 100%;
+    }
   }
 
   /* Landscape: unsub/undo on the left, keep/skip on the right, so thumbs reach them. */
@@ -1422,6 +1645,7 @@
         'undo  stage skip';
       align-content: stretch;
       align-items: center;
+      justify-content: stretch;
       padding: 0;
       column-gap: clamp(1.5rem, 4vw, 3rem);
       row-gap: var(--space-6);
@@ -1430,7 +1654,7 @@
     .stage {
       grid-row: 1 / 3;
       align-self: center;
-      /* Room above for the "나중에" pill (about 2.75rem), mirrored below so the card stays centred. */
+      /* Room above for the "나중에" pill, mirrored below so the card stays centred. */
       height: min(100cqh - 6rem, var(--card-w) * 1.6, 960px);
     }
     .act.unsub,
@@ -1457,10 +1681,10 @@
     right: 0;
     top: 0;
     bottom: var(--peek);
-    border-radius: var(--radius-xl);
+    border-radius: var(--radius-2xl);
     transform-origin: 50% 100%;
-    /* Cards behind settle into place; the top card is driven by springs (transition: none). */
-    transition: transform var(--dur) var(--ease-out);
+    /* Cards behind rise into place on the `rise` spring (set inline); the top card is driven by
+       springs while it moves (transition: none). */
     will-change: transform;
   }
   .slot.top {
@@ -1478,15 +1702,28 @@
     transition: none;
   }
   .slot:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 3px solid var(--blue);
     outline-offset: 4px;
+  }
+  /* Picked up: 1.02× (the pressed spring brings it back down). */
+  .lift {
+    position: relative;
+    height: 100%;
+    border-radius: inherit;
+    transition:
+      transform var(--press-dur) var(--press-ease),
+      opacity var(--dur) var(--ease-out);
+  }
+  .lift.held {
+    transform: scale(1.02);
+    transition: transform 120ms var(--ease-out);
   }
   /* Reduced motion: decisions cross-fade instead of flying. */
   .slot.fade {
-    animation: fade-out 160ms ease-out forwards;
+    animation: fade-out 150ms var(--ease-out) forwards;
   }
   .slot.appear {
-    animation: fade-in 160ms ease-out;
+    animation: fade-in 150ms var(--ease-out);
   }
   @keyframes fade-out {
     to {
@@ -1499,89 +1736,54 @@
     }
   }
 
-  /* ---- swipe wash: fills the card with the choice's colour as it leans that way ---- */
-  .wash {
+  /* ---- stamps: fill in with the lean, pop at the decision line ---- */
+  .stamp {
     position: absolute;
-    inset: 0;
-    z-index: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-3);
-    border-radius: inherit;
-    color: #fff;
-    pointer-events: none;
+    z-index: 5;
+    padding: var(--space-half) var(--space-3) 0;
+    border: 4px solid currentColor;
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--raised) 90%, transparent);
+    font-family: var(--font-display);
+    font-size: var(--text-34);
+    line-height: var(--leading-snug);
+    white-space: nowrap;
     opacity: 0;
+    pointer-events: none;
+    will-change: transform, opacity;
   }
-  .wash.keep {
-    background: var(--keep);
+  .stamp.keep {
+    top: var(--space-5);
+    left: var(--space-5);
+    color: var(--green-ink);
   }
-  .wash.unsub {
-    background: var(--unsub);
+  .stamp.unsub {
+    top: var(--space-5);
+    right: var(--space-5);
+    color: var(--red-ink);
   }
-  .wash.skip {
-    background: var(--skip);
-    color: var(--skip-fg);
-  }
-  /* The big mark under a dragged card keeps its weight in proportion to its size. */
-  .wash :global(svg) {
-    width: clamp(4.5rem, 22%, 7rem);
-    height: auto;
-    aspect-ratio: 1;
-    stroke-width: 1.75;
-  }
-  .wash :global(path) {
-    vector-effect: none;
-  }
-  .wash-label {
-    font-size: clamp(2rem, 8vw, 3rem);
-    font-weight: 700;
-    line-height: var(--leading-tight);
-    letter-spacing: var(--tracking-tight);
+  .stamp.skip {
+    bottom: var(--space-6);
+    left: 50%;
+    color: var(--yellow-ink);
+    border-color: var(--yellow);
   }
 
-  /* ---- action buttons: one family, decision colour on the icon, instant press ---- */
+  /* ---- action buttons: round, with a lip; the two decisions are big ---- */
   .act {
-    --disc: 52px;
-    --act-box: 64px;
+    --disc: 56px;
+    --lip-h: 4px;
     display: grid;
-    grid-template-rows: var(--act-box) auto;
+    grid-template-rows: 77px auto;
     justify-items: center;
     align-items: center;
-    gap: var(--space-2);
+    row-gap: var(--space-1);
     min-width: 4.5rem;
-    color: var(--muted);
-    font-size: var(--text-xs);
-    font-weight: 500;
-    letter-spacing: var(--tracking-wide);
     user-select: none;
     -webkit-user-select: none;
   }
   .act.primary {
-    --disc: 64px;
-  }
-  .act.unsub {
-    --tone: var(--unsub);
-    --tone-fg: var(--unsub-fg);
-  }
-  .act.keep {
-    --tone: var(--keep);
-    --tone-fg: var(--keep-fg);
-  }
-  .disc {
-    display: grid;
-    place-items: center;
-    width: var(--disc);
-    height: var(--disc);
-    border-radius: 50%;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    box-shadow: var(--shadow);
-    /* Release eases back; the press itself is instant (below). */
-    transition:
-      transform 320ms var(--ease-out),
-      background-color var(--dur) ease-out;
+    --disc: 72px;
   }
   .act.unsub {
     grid-area: unsub;
@@ -1595,52 +1797,55 @@
   .act.keep {
     grid-area: keep;
   }
-  /* The two main actions are filled with their decision colour. */
+  .disc {
+    display: grid;
+    place-items: center;
+    width: var(--disc);
+    height: var(--disc);
+    border-radius: 50%;
+    border: 2px solid var(--line);
+    background: var(--raised);
+    color: var(--ink);
+    touch-action: manipulation;
+  }
   .act.primary .disc {
-    color: var(--tone-fg);
-    background: var(--tone);
-    border-color: var(--tone);
+    --lip-h: 5px;
+    border-color: transparent;
+    color: var(--on-color);
+  }
+  .act.primary .disc :global(svg) {
+    stroke-width: 3;
+  }
+  .act.unsub .disc {
+    --lip-c: var(--red-lip);
+    background: var(--red);
+  }
+  .act.keep .disc {
+    --lip-c: var(--green-lip);
+    background: var(--green);
   }
   .act.skip .disc {
-    color: var(--skip);
+    color: light-dark(var(--yellow-lip), var(--yellow));
   }
-  .act.undo .disc {
-    color: var(--fg);
-  }
-  .act:active:not(:disabled) .disc {
-    transform: scale(0.94);
-    background: var(--surface-2);
-    transition: none;
-  }
-  @media (hover: hover) {
-    .act:hover:not(:disabled) .disc {
-      background: var(--surface-2);
-    }
-  }
-  @media (hover: hover) {
-    .act.primary:hover:not(:disabled) .disc {
-      background: color-mix(in srgb, var(--tone) 88%, var(--bg));
-    }
-  }
-  .act.primary:active:not(:disabled) .disc {
-    background: color-mix(in srgb, var(--tone) 82%, var(--bg));
-  }
-  .act:disabled {
-    cursor: default;
-  }
-  .act:disabled .disc {
+  .disc:disabled {
     opacity: 0.4;
     box-shadow: none;
+    cursor: default;
   }
-  .act:disabled .cap {
+  .cap {
+    font-size: var(--text-sm);
+    font-weight: 700;
+    line-height: var(--leading-compact);
+    color: var(--ink-2);
+    white-space: nowrap;
+    transition: opacity 150ms var(--ease-out);
+  }
+  .act:has(.disc:disabled) .cap {
     opacity: 0.5;
   }
-  .act:focus-visible {
-    outline: none;
-  }
-  .act:focus-visible .disc {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
+  .disc:focus-visible {
+    outline: 3px solid var(--blue);
+    outline-offset: 3px;
   }
 
   /* Short viewports (phone landscape): tighter chrome. */
@@ -1648,109 +1853,72 @@
     .deck {
       --peek: 12px;
     }
-    .bar-inner {
-      min-height: 48px;
-    }
     .cap {
       display: none;
     }
     .act,
     .act.primary {
-      --disc: 52px;
-      --act-box: 52px;
+      --disc: 56px;
+      grid-template-rows: 61px;
     }
   }
 
-  /* Phone portrait: the buttons are a low row of rounded rectangles (48px, the touch minimum)
-     instead of tall discs with captions, so the card gets the room. The two decisions carry
-     their label and are wider; undo and later show only their icon (aria-label has the name). */
-  @media (orientation: portrait) and (max-width: 599px) {
-    .main {
-      grid-template-columns: 1.7fr 1fr 1fr 1.7fr;
-      justify-content: stretch;
-      padding: var(--space-4) 0 var(--space-3);
-      column-gap: var(--space-2);
-      row-gap: var(--space-3);
-    }
-    .act,
-    .act.primary {
-      --disc: 20px;
-      --act-box: 48px;
-      grid-template-rows: none;
-      grid-auto-flow: column;
-      justify-content: center;
-      gap: var(--space-2);
-      min-width: 0;
-      height: 48px;
-      border-radius: var(--radius-lg);
-      border: 1px solid var(--border);
-      background: var(--surface);
-      box-shadow: var(--shadow);
-      color: var(--fg);
-      font-size: var(--text-base);
-      font-weight: 600;
-    }
-    .act.primary {
-      color: var(--tone-fg);
-      background: var(--tone);
-      border-color: var(--tone);
-    }
-    .act.undo,
-    .act.skip {
-      color: var(--fg);
-    }
-    .act.skip .disc {
-      color: var(--skip);
-    }
-    .act.undo .cap,
-    .act.skip .cap {
-      display: none;
-    }
-    .long-labels .act.primary .disc {
-      display: none;
-    }
-    /* The disc is only an icon holder here; the whole button is the face. */
-    .act .disc,
-    .act.primary .disc,
-    .act:active:not(:disabled) .disc,
-    .act.primary:active:not(:disabled) .disc {
-      width: auto;
-      height: auto;
-      border: 0;
-      border-radius: 0;
-      background: none;
-      box-shadow: none;
-      color: inherit;
-      transform: none;
-    }
-    .act.skip .disc {
-      color: var(--skip);
-    }
-    .act .disc :global(svg) {
-      width: 20px;
-      height: 20px;
-    }
-    .act:active:not(:disabled) {
-      background: var(--surface-2);
-    }
-    .act.primary:active:not(:disabled) {
-      background: color-mix(in srgb, var(--tone) 82%, var(--bg));
-    }
-    .act:disabled {
-      opacity: 0.4;
-      box-shadow: none;
-    }
-    .act:disabled .disc,
-    .act:disabled .cap {
-      opacity: 1;
-    }
-    .act:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
-    .act:focus-visible .disc {
-      outline: none;
-    }
+  /* ---- 이정표: 체리 comes up from the bottom edge ---- */
+  .milestone {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    gap: var(--space-3);
+    height: 6rem;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .milestone.on {
+    display: flex;
+  }
+  .ms-cherry {
+    flex: none;
+    width: 72px;
+    height: 72px;
+    margin-bottom: calc(var(--space-6) * -1);
+    will-change: transform;
+  }
+  .ms-bubble {
+    position: relative;
+    margin: 0 0 var(--space-2);
+    padding: var(--space-1) var(--space-4);
+    border: 2px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--float);
+    font-size: var(--text-md);
+    font-weight: 800;
+    line-height: var(--leading-compact);
+    white-space: nowrap;
+    opacity: 0;
+    transform-origin: 0 100%;
+  }
+  .ms-bubble::after {
+    content: '';
+    position: absolute;
+    left: -7px;
+    bottom: 10px;
+    width: 10px;
+    height: 10px;
+    border-left: 2px solid var(--line);
+    border-bottom: 2px solid var(--line);
+    border-radius: 0 0 0 var(--radius-2xs);
+    background: var(--float);
+    transform: rotate(45deg);
+  }
+  /* The labels and the keyboard hint step aside so nothing overlaps. */
+  .deck.ms-on .cap,
+  .deck.ms-on .keys {
+    opacity: 0;
   }
 
   /* ---- first-run swipe guide (outside the card; the card stays on top, fully usable) ---- */
@@ -1761,8 +1929,8 @@
     z-index: 5;
     pointer-events: none;
     background: var(--scrim);
-    animation: fade-in var(--dur) ease-out;
-    transition: opacity 150ms ease-out;
+    animation: fade-in var(--dur) var(--ease-out);
+    transition: opacity 150ms var(--ease-out);
   }
   .coach-top {
     position: fixed;
@@ -1770,51 +1938,41 @@
     /* Above the cards (z-index 8–10), below the modals (top layer). */
     z-index: 30;
     pointer-events: none;
-    transition: opacity 150ms ease-out;
+    transition: opacity 150ms var(--ease-out);
   }
   .coach-scrim.faded,
   .coach-top.faded {
     opacity: 0.15;
   }
 
-  /*
-   * Portrait: the panel lies over the card, both --surface, so the shade covers the card too.
-   * In dark mode the shade barely separates them, so the panel is also a step up.
-   */
+  /* Portrait: the panel lies over the card, so the shade covers the card too. */
   @media (orientation: portrait) {
     .coach-scrim {
       z-index: 22;
-    }
-    .coach-panel {
-      background: light-dark(var(--surface), var(--surface-2));
-      border-color: light-dark(var(--border), var(--border-strong));
-    }
-    .dir.tap {
-      background: var(--border);
     }
   }
 
   /*
    * The resting top card acts out the three swipes: a lean left (구독 취소), right (유지), then
-   * up (나중에), each with its colour wash. Independent translate/rotate compose with the inline
+   * up (나중에), each with its stamp. Independent translate/rotate compose with the inline
    * transform, which is the identity while the card rests. Any touch ends it (the class drops).
    */
   .slot.demo {
     animation: demo-move 7.2s 0.8s var(--ease-out) infinite both;
   }
-  .slot.demo .wash.unsub {
-    animation: demo-wash-unsub 7.2s 0.8s var(--ease-out) infinite both;
+  .slot.demo .stamp.unsub {
+    animation: demo-stamp-unsub 7.2s 0.8s var(--ease-out) infinite both;
   }
-  .slot.demo .wash.keep {
-    animation: demo-wash-keep 7.2s 0.8s var(--ease-out) infinite both;
+  .slot.demo .stamp.keep {
+    animation: demo-stamp-keep 7.2s 0.8s var(--ease-out) infinite both;
   }
-  .slot.demo .wash.skip {
-    animation: demo-wash-skip 7.2s 0.8s var(--ease-out) infinite both;
+  .slot.demo .stamp.skip {
+    animation: demo-stamp-skip 7.2s 0.8s var(--ease-out) infinite both;
   }
-  /* With the bottom sheet over the card's lower part, the demo's mark sits in the part in view. */
-  .coach-sheet .slot.demo .wash {
-    justify-content: flex-start;
-    padding-top: 5rem;
+  /* With the bottom sheet over the card's lower part, the "나중에" stamp sits in the part in view. */
+  .coach-sheet .slot.demo .stamp.skip {
+    bottom: auto;
+    top: 8rem;
   }
   @keyframes demo-move {
     0%,
@@ -1843,7 +2001,7 @@
       rotate: 0deg;
     }
   }
-  @keyframes demo-wash-unsub {
+  @keyframes demo-stamp-unsub {
     0%,
     6%,
     32%,
@@ -1852,10 +2010,10 @@
     }
     16%,
     22% {
-      opacity: 0.92;
+      opacity: 1;
     }
   }
-  @keyframes demo-wash-keep {
+  @keyframes demo-stamp-keep {
     0%,
     40%,
     66%,
@@ -1864,10 +2022,10 @@
     }
     50%,
     56% {
-      opacity: 0.92;
+      opacity: 1;
     }
   }
-  @keyframes demo-wash-skip {
+  @keyframes demo-stamp-skip {
     0%,
     74%,
     100% {
@@ -1875,7 +2033,7 @@
     }
     84%,
     90% {
-      opacity: 0.92;
+      opacity: 1;
     }
   }
 
@@ -1910,31 +2068,31 @@
     gap: var(--space-3);
   }
   .legend b {
-    font-weight: 600;
+    font-weight: 800;
   }
   .dir {
     flex: none;
     display: grid;
     place-items: center;
-    width: 2rem;
-    height: 2rem;
-    border-radius: var(--radius-sm);
-    background: var(--surface-2);
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: var(--radius-md);
+    background: var(--tint);
   }
   .dir.unsub {
-    color: var(--unsub);
-    background: color-mix(in srgb, var(--unsub) 12%, var(--surface));
+    color: var(--red-ink);
+    background: var(--red-soft);
   }
   .dir.keep {
-    color: var(--keep);
-    background: color-mix(in srgb, var(--keep) 12%, var(--surface));
+    color: var(--green-ink);
+    background: var(--green-soft);
   }
   .dir.skip {
-    color: var(--skip);
-    background: color-mix(in srgb, var(--skip) 14%, var(--surface));
+    color: var(--yellow-ink);
+    background: var(--yellow-soft);
   }
   .dir.tap {
-    color: var(--muted);
+    color: var(--ink-2);
   }
   .coach-important {
     font-size: var(--text-md);
@@ -1944,7 +2102,7 @@
     display: none;
     margin-top: var(--space-2);
     font-size: var(--text-sm);
-    color: var(--muted);
+    color: var(--ink-3);
   }
   /* Wide: over the side panel column. Narrow landscape with room: left of the card. */
   .coach-top.wide .coach-panel {
@@ -1962,15 +2120,15 @@
     bottom: max(1rem, env(safe-area-inset-bottom));
     width: min(28rem, calc(100vw - 2rem));
     max-height: calc(100dvh - 4rem);
-    animation: sheet-in 420ms var(--ease-out);
+    animation: sheet-in var(--sheet-dur) var(--sheet-ease);
   }
   @media (max-width: 599px) {
     .coach-panel.sheet {
       bottom: 0;
       width: 100%;
       padding: var(--space-6) var(--space-5) max(1.25rem, env(safe-area-inset-bottom));
-      border-width: 1px 0 0;
-      border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+      border-width: 2px 0 0;
+      border-radius: var(--radius-3xl) var(--radius-3xl) 0 0;
     }
   }
   @keyframes sheet-in {
@@ -1980,7 +2138,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .coach-panel.sheet {
-      animation: fade-in var(--dur) ease-out;
+      animation: fade-in var(--dur) var(--ease-out);
     }
   }
   .coach-panel.beside {
@@ -1999,6 +2157,7 @@
   /* ---- keyboard hint: mouse + keyboard devices, and landscape tablets (keyboard covers) ---- */
   .keys {
     display: none;
+    transition: opacity 150ms var(--ease-out);
   }
   @media (hover: hover) and (pointer: fine),
     (orientation: landscape) and (min-width: 900px) and (min-height: 560px) {
@@ -2009,15 +2168,15 @@
       gap: var(--space-1) var(--space-5);
       padding: var(--space-1) var(--space-4) var(--space-3);
       font-size: var(--text-xs);
-      color: var(--muted);
+      font-weight: 600;
+      color: var(--ink-3);
     }
     .keys kbd {
       background: none;
       padding: 0;
       min-width: 0;
       margin-right: var(--space-half);
-      color: var(--fg);
-      opacity: 0.7;
+      color: var(--ink-2);
     }
   }
   kbd {
@@ -2025,10 +2184,10 @@
     min-width: 1.5em;
     padding: var(--space-half) var(--space-2);
     border-radius: var(--radius-xs);
-    background: var(--surface-2);
+    background: var(--tint);
     font: inherit;
     font-size: var(--text-sm);
-    font-weight: 600;
+    font-weight: 700;
     text-align: center;
     color: var(--fg);
   }
@@ -2049,7 +2208,7 @@
     min-height: 2.5rem;
   }
   .keymap div + div {
-    border-top: 1px solid var(--border);
+    border-top: 2px solid var(--line);
   }
   .keymap dd {
     margin: 0;
@@ -2061,11 +2220,8 @@
     .fill,
     .save,
     .stage,
-    .disc {
+    .lift {
       transition: none !important;
-    }
-    .act:active:not(:disabled) .disc {
-      transform: none;
     }
     .hint :global(.arrow) {
       animation: none !important;

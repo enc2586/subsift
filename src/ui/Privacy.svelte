@@ -28,14 +28,14 @@
 <main class="screen">
   <Header title={t('nav.privacy')} back={onback} />
 
-  {#each SECTIONS as [title, paras] (title)}
-    <section class="section prose">
-      <h2>{t(title)}</h2>
+  {#each SECTIONS as [title, paras], i (title)}
+    <section class="section prose enter" style:--i={i}>
+      <h2 class="font-display text-22 leading-snug">{t(title)}</h2>
       {#each paras as p (p)}<p>{t(p)}</p>{/each}
     </section>
   {/each}
 
-  <ul class="list">
+  <ul class="list enter" style:--i={5}>
     {#each LINKS as [label, href] (href)}
       <li>
         <a class="row-action" {href} target="_blank" rel="noopener noreferrer">
@@ -59,17 +59,13 @@
   .prose h2 {
     margin: 0;
     padding: 0 var(--space-1);
-    font-size: var(--text-lg);
-    font-weight: 650;
-    letter-spacing: var(--tracking-snug);
-    line-height: var(--leading-snug);
   }
   .prose p {
     margin: 0;
     padding: 0 var(--space-1);
-    color: var(--muted);
+    color: var(--ink-2);
     font-size: var(--text-base);
-    line-height: var(--leading-relaxed);
+    line-height: var(--leading-normal);
   }
   .row-action span {
     flex: 1;

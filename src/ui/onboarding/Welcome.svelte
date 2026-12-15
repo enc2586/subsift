@@ -6,7 +6,7 @@
    */
   import Icon from '../Icon.svelte'
   import { Button } from '$ui/primitives/button'
-  import { NativeSelect } from '$ui/primitives/native-select'
+  import Cherry from '../Cherry.svelte'
   import {
     clearProgress,
     deviceHomeScreenTip,
@@ -43,16 +43,21 @@
 </script>
 
 <main class="welcome" class:waiting>
-  <header class="brand">
-    <img src="/favicon.svg" alt="" width="28" height="28" />
-    <span>Subsift</span>
+  <header class="brand enter">
+    <span class="logo">
+      <Cherry size={28} />
+      <span class="font-display text-22 leading-none">Subsift</span>
+    </span>
     <!-- First-time visitors need this before Settings exists. -->
-    <label class="lang">
-      <Icon name="globe" size={16} />
+    <label
+      class="lang relative inline-flex min-h-12 items-center gap-1 rounded-md border-2 border-line bg-card px-3 text-md font-bold text-ink-2 [--lip-c:var(--lip)]"
+      data-press="sm"
+    >
+      <Icon name="globe" size={20} />
+      <span aria-hidden="true">{LOCALE_NAMES[locale()]}</span>
       <span class="sr-only">Language / 언어</span>
-      <NativeSelect
-        class="min-h-0 cursor-pointer appearance-none rounded-sm border-0 bg-transparent px-0 py-3 text-inherit focus-visible:outline-offset-2 focus-visible:outline-ring"
-        chevron={false}
+      <select
+        class="absolute inset-0 size-full cursor-pointer appearance-none opacity-0"
         value={locale()}
         onchange={pickLocale}
         data-testid="welcome-language"
@@ -60,28 +65,34 @@
         {#each LOCALES as loc (loc)}<option value={loc} lang={loc}>
             {LOCALE_NAMES[loc]}
           </option>{/each}
-      </NativeSelect>
+      </select>
     </label>
   </header>
 
   {#if waiting}
-    <div class="intro">
-      <h1>{t('welcome.mailTitle')}</h1>
+    <div class="intro enter" style:--i="1">
+      <h1 class="font-display text-30 leading-snug">{t('welcome.mailTitle')}</h1>
       <p>
         {justNow || requestedAt === null
           ? t('welcome.requestedJustNow')
           : t('welcome.requested', { since: since(requestedAt, now, l()) })}
       </p>
     </div>
-    <div class="art">
+    <div class="art enter" style:--i="2">
       <GuideArt step="email" playing={!reducedMotion.current} />
     </div>
-    <div class="actions flex flex-col gap-2">
-      <Button block class="text-center whitespace-normal" type="button" onclick={onupload}>
+    <div class="actions enter flex flex-col gap-2" style:--i="3">
+      <Button
+        block
+        size="lg"
+        class="text-center whitespace-normal"
+        type="button"
+        onclick={onupload}
+      >
         {t('welcome.pickReceived')}
       </Button>
     </div>
-    <ul class="list more">
+    <ul class="list more enter" style:--i="4">
       <li>
         <button class="row-action" type="button" onclick={onguide}>
           {t('welcome.guideAgain')}
@@ -94,48 +105,46 @@
             {t('welcome.noMail')}
             <Icon name="chevron-down" size={16} class="chevron" />
           </summary>
-          <p class="muted small">
+          <p class="small">
             {t('welcome.noMailBody')}
             {deviceHomeScreenTip(l())}
           </p>
         </details>
       </li>
     </ul>
-    <div class="restart">
-      <Button variant="ghost" class="px-1 text-muted-foreground" type="button" onclick={restart}>
+    <div class="restart enter" style:--i="5">
+      <Button variant="ghost" class="px-1 text-ink-3" type="button" onclick={restart}>
         {t('welcome.restart')}
       </Button>
     </div>
   {:else}
-    <div class="intro">
-      <h1>
-        {#each t('welcome.title').split('\n') as line, i (i)}{#if i > 0}<br />{/if}{line}{/each}
-      </h1>
+    <div class="intro enter" style:--i="1">
+      <h1 class="hero font-display leading-tight tracking-snug">{t('welcome.title')}</h1>
       <p>{t('welcome.body')}</p>
     </div>
-    <div class="art">
+    <div class="art enter" style:--i="2">
       <DemoDeck />
     </div>
-    <div class="actions flex flex-col gap-2">
+    <div class="actions enter flex flex-col gap-3" style:--i="3">
       {#if onprivacy}
-        <button class="privacy muted small" type="button" onclick={onprivacy}>
-          <Icon name="lock" size={14} />
+        <button class="privacy" type="button" onclick={onprivacy}>
+          <Icon name="lock" size={18} />
           <span>{t('welcome.privacy')}</span>
           <Icon name="chevron-right" size={14} />
         </button>
       {:else}
-        <p class="privacy muted small">
-          <Icon name="lock" size={14} />
+        <p class="privacy">
+          <Icon name="lock" size={18} />
           <span>{t('welcome.privacy')}</span>
         </p>
       {/if}
-      <Button block class="text-center whitespace-normal" type="button" onclick={onguide}>
+      <Button block size="lg" class="text-center whitespace-normal" type="button" onclick={onguide}>
         {t('summary.start')}
       </Button>
       <Button
         variant="ghost"
         block
-        class="text-center whitespace-normal"
+        class="-mt-1 text-center whitespace-normal"
         type="button"
         onclick={onupload}
       >
@@ -147,61 +156,50 @@
 
 <style>
   .welcome {
-    max-width: 30rem;
+    max-width: 35rem;
     min-height: 100dvh;
     margin: 0 auto;
     display: flex;
     flex-direction: column;
     gap: var(--space-6);
-    padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
-      max(1.25rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+    padding: max(1rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right))
+      max(1.25rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
+    text-align: center;
   }
   .brand {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
-    min-height: 2.5rem;
-    padding: 0 var(--space-1);
-    font-weight: 650;
-    font-size: var(--text-lg);
-    letter-spacing: var(--tracking-snug);
+    justify-content: space-between;
+    min-height: 3rem;
   }
-  .brand img {
-    border-radius: var(--radius-xs);
-  }
-  /* Small and quiet: the native picker does the work; the whole chip is the touch target. */
-  .lang {
-    position: relative;
-    margin-left: auto;
+  .logo {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-1);
-    min-height: 48px;
-    padding: 0 var(--space-1);
-    color: var(--muted);
-    font-size: var(--text-md);
-    font-weight: 500;
-    letter-spacing: var(--tracking-normal);
+    gap: var(--space-2);
+    color: var(--ink);
   }
-  .lang:active {
-    color: var(--fg);
+  .logo :global(.font-display) {
+    padding-top: var(--space-half);
+  }
+  .lang:has(select:focus-visible) {
+    outline: 3px solid var(--blue);
+    outline-offset: var(--space-1);
   }
   .intro {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    padding: 0 var(--space-1);
+    margin-top: var(--space-2);
   }
-  h1 {
-    font-size: var(--text-4xl);
-    line-height: var(--leading-tight);
-    letter-spacing: var(--tracking-tight);
+  .hero {
+    font-size: var(--text-40);
     word-break: keep-all;
   }
   .intro p {
-    color: var(--muted);
+    color: var(--ink-2);
     font-size: var(--text-base);
-    line-height: var(--leading-relaxed);
+    line-height: var(--leading-normal);
+    text-wrap: balance;
     word-break: keep-all;
     overflow-wrap: break-word;
   }
@@ -214,40 +212,39 @@
   }
   .privacy {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
+    justify-content: center;
     gap: var(--space-2);
-    margin-bottom: var(--space-2);
-    padding: 0 var(--space-1);
-    line-height: var(--leading-normal);
-  }
-  .privacy :global(svg) {
-    flex: none;
-    margin-top: var(--space-half);
-  }
-  button.privacy {
-    min-height: 48px;
-    margin: 0 0 var(--space-1);
+    min-height: 3rem;
+    margin: 0;
+    padding: 0;
     border: 0;
     background: none;
+    color: var(--ink-3);
     font: inherit;
     font-size: var(--text-sm);
-    text-align: left;
-    cursor: pointer;
-    align-items: center;
+    line-height: var(--leading-compact);
   }
-  button.privacy :global(svg) {
-    margin-top: 0;
+  button.privacy {
+    cursor: pointer;
+    border-radius: var(--radius-md);
   }
   button.privacy:active {
-    color: var(--fg);
+    color: var(--ink);
   }
 
   /* Returning */
+  .waiting {
+    text-align: left;
+  }
+  .waiting .intro {
+    margin-top: var(--space-4);
+  }
   .waiting .art {
     flex: none;
   }
   .more {
-    margin-top: calc(var(--space-2) * -1);
+    text-align: left;
   }
   .more li {
     display: block;
@@ -272,6 +269,7 @@
   }
   .wait p {
     padding: 0 var(--space-4) var(--space-4);
+    color: var(--ink-2);
     line-height: var(--leading-normal);
   }
   .restart {
@@ -279,13 +277,16 @@
     margin-top: auto;
   }
 
-  /* Short screens: a smaller title, so the buttons stay in view. */
+  /* Tablets, tall enough for the big title. */
+  @media (min-width: 40rem) and (min-height: 60rem) {
+    .hero {
+      font-size: var(--text-56);
+    }
+  }
+  /* Short screens: a smaller gap, so the buttons stay in view. */
   @media (max-height: 700px) {
     .welcome {
-      gap: var(--space-5);
-    }
-    h1 {
-      font-size: var(--text-3xl);
+      gap: var(--space-4);
     }
   }
   /* Phones held sideways: text and buttons beside the demo. */

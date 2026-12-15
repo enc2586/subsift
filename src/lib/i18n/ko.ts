@@ -4,7 +4,7 @@
  * placeholder; the param names here are the ones `t()` accepts for that key.
  */
 const ko = {
-  // ---- time & units (shared formatters) ----
+  // ---- time ----
   'time.today': '오늘',
   'time.yesterday': '어제',
   'time.daysAgo': '{n}일 전',
@@ -16,16 +16,18 @@ const ko = {
   'time.hoursShort': '{n}시간',
   'time.hoursMinutes': '{h}시간 {m}분',
   'time.underMinute': '1분 미만',
+
+  // ---- unit ----
   'unit.watches': '{n}회',
   'unit.days': '{n}일',
   'unit.channels': '{n}개',
 
-  // ---- verdicts ----
+  // ---- verdict ----
   'verdict.keep': '유지',
   'verdict.unsub': '구독 취소',
   'verdict.hold': '판단 보류',
 
-  // ---- recommendation reasons (assess.ts) ----
+  // ---- assess ----
   'assess.noWatches': '시청 기록에 이 채널 영상이 없어요',
   'assess.gone': 'YouTube에서 찾을 수 없어요. 삭제됐거나 정지된 채널일 수 있어요',
   'assess.lastWatched': '마지막 시청 {ago}',
@@ -49,7 +51,7 @@ const ko = {
   'assess.dormantNoVideos': '영상이 없거나 모두 삭제된 채널',
   'assess.dormantLastUpload': '마지막 업로드가 {ago}인 채널',
 
-  // ---- card stat tiles ----
+  // ---- tile ----
   'tile.90d': '지난 90일 시청',
   'tile.365d': '지난 1년 시청',
   'tile.last': '마지막 시청',
@@ -58,6 +60,8 @@ const ko = {
   'tile.never': '없음',
   'tile.noUploads': '업로드 없음',
   'tile.uploaded': '업로드 {ago}',
+
+  // ---- hl ----
   'hl.never': '시청 기록',
   'hl.neverSub': '한 번도 안 봄',
   'hl.trend': '1년 전 대비 시청',
@@ -89,9 +93,11 @@ const ko = {
   'hl.year': '지난 1년',
   'hl.total': '전체',
 
-  // ---- reading Takeout files (archive.ts, parse-files.ts) ----
+  // ---- archive ----
   'archive.truncated': '압축 파일이 손상됐거나 중간에 잘렸어요.',
   'archive.unknownFormat': '지원하지 않는 압축 형식이에요. (.zip, .tgz, .tar만 지원)',
+
+  // ---- parse ----
   'parse.fileError': '{name}: {reason}',
   'parse.fileCorrupt': '{name}: 압축 파일이 손상됐거나 중간에 잘렸어요. ({detail})',
   'parse.gzipRetry': '{name}: 기본 gzip 해제에 실패해 다른 방식으로 다시 읽었어요.',
@@ -108,7 +114,7 @@ const ko = {
   'common.networkErrorDetail': '네트워크 오류: {detail}',
   'common.withDetail': '{message} ({detail})',
 
-  // ---- decisions file import (export.ts) ----
+  // ---- import ----
   'import.notJson': 'JSON 형식이 아니에요.',
   'import.notSubsift': 'Subsift에서 내보낸 결정 파일이 아니에요.',
   'import.badVersion': '지원하지 않는 파일 버전이에요.',
@@ -118,13 +124,13 @@ const ko = {
   'import.badDecision': '{n}번째 결정의 값이 올바르지 않아요.',
   'import.badTime': '{n}번째 결정의 시각이 올바르지 않아요.',
 
-  // ---- Google sign-in (auth.ts) ----
+  // ---- auth ----
   'auth.noClientId': '지금은 YouTube에서 바로 구독 취소할 수 없어요.',
   'auth.accessDenied': 'YouTube 권한을 허용하지 않아 구독 취소할 수 없어요.',
   'auth.scopeMissing': 'YouTube 관리 권한에 체크하지 않았어요. 다시 로그인해 권한을 허용해 주세요.',
   'auth.failed': 'Google 로그인에 실패했어요.',
 
-  // ---- bulk unsubscribe runner (unsub-queue.ts) ----
+  // ---- unsub ----
   'unsub.notSubscribed': '이미 구독 중이 아니에요',
   'unsub.quotaStop':
     '오늘 할당량을 다 써서 {n}개가 남았어요. 내일(태평양 시간 자정 이후) 이어서 하세요.',
@@ -140,32 +146,40 @@ const ko = {
   'unsub.doneWithFailures': '{done}개 구독 취소, {failed}개 실패했어요.',
   'unsub.done': '{n}개 채널 구독을 취소했어요.',
 
-  // ---- hosted channel lookups (cloud.ts, cloud-sync) ----
+  // ---- cloud ----
   'cloud.quota': '오늘 조회할 수 있는 양을 다 썼어요. 내일 이어서 받아요',
   'cloud.rateLimited': '오늘 받을 수 있는 만큼 받았어요. 나머지는 다음에 열면 이어서 받아요',
   'cloud.unavailable': '채널 정보를 지금은 받을 수 없어요. 통계는 그대로 볼 수 있어요',
   'cloud.saveFailed': '채널 정보를 저장하지 못했어요',
 
-  // ---- onboarding helpers (onboarding.ts) ----
+  // ---- since ----
   'since.now': '방금',
   'since.minutes': '{n}분 전',
   'since.hours': '{n}시간 전',
+
+  // ---- onboarding ----
   'onboarding.tipIos': 'Safari 공유 버튼에서 ‘홈 화면에 추가’를 눌러 두면 다음에 바로 열려요.',
   'onboarding.tipAndroid': 'Chrome 메뉴(⋮)에서 ‘홈 화면에 추가’를 눌러 두면 다음에 바로 열려요.',
 
-  // ---- shorts vs long-form (format-split.ts) ----
+  // ---- format ----
   'format.leanShort': '숏폼을 더 많이 봤어요',
   'format.leanLong': '롱폼을 더 많이 봤어요',
   'format.leanEven': '숏폼과 롱폼을 비슷하게 봤어요',
 
-  // ---- shared UI ----
+  // ---- common ----
   'common.back': '뒤로',
+
+  // ---- ad ----
   'ad.label': '광고',
+
+  // ---- spark ----
   'spark.empty': '지난 {n}개월 동안 시청 기록이 없어요',
   'spark.label':
     '지난 {n}개월 월별 시청: 합계 {total}회, 시청한 달 {active}개, 가장 많은 달 {max}회, 이번 달 {current}회',
   'spark.max': '최대 {n}회/월',
   'spark.thisMonth': '이번 달',
+
+  // ---- split ----
   'split.headline': '{label}에는 {lean}',
   'split.short': '숏폼 {n}회',
   'split.long': '롱폼 {n}회',
@@ -173,14 +187,16 @@ const ko = {
   'split.ratio': '숏폼 비율 {pct}',
   'split.noLengths': '영상 길이를 몰라서 숏폼과 롱폼을 나눌 수 없어요.',
 
-  // ---- App.svelte ----
+  // ---- app ----
   'app.loading': '불러오는 중…',
-  'app.loadingWait': '조금만 기다려주세요!',
+  'app.loadingWait': '조금만 기다려 주세요',
   'app.loadError': '저장된 데이터를 읽지 못했어요: {error}',
 
-  // ---- Timeline.svelte ----
+  // ---- common ----
   'common.shorts': '숏폼',
   'common.longForm': '롱폼',
+
+  // ---- timeline ----
   'timeline.timeLabel':
     '{from}부터 월별 시청 시간(영상 길이 합계). 숏폼 {short}, 롱폼 {long}. 가장 오래 본 달 {peak} {peakTime}.',
   'timeline.empty': '{from}부터 시청 기록이 없어요',
@@ -192,7 +208,7 @@ const ko = {
   'timeline.passionKey': '월 {min}회↑ 마지막 {month}',
   'timeline.noPassion': '월 {min}회 넘게 본 달이 없어요',
 
-  // ---- suggestion buckets (stats.ts) ----
+  // ---- suggest ----
   'suggest.never': '본 적 없음',
   'suggest.stale': '오래 안 봄',
   'suggest.inactive': '채널 활동 중단',
@@ -200,31 +216,32 @@ const ko = {
   'suggest.neutral': '보통',
   'suggest.frequent': '자주 봄',
 
-  // ---- navigation (titles shared by the summary rows and the screens) ----
+  // ---- nav ----
   'nav.insights': '내 시청 통계',
   'nav.result': '결과 보기',
   'nav.home': '홈으로',
   'nav.settings': '설정',
   'nav.privacy': '개인정보와 이용 안내',
 
-  // ---- Summary.svelte ----
+  // ---- summary ----
   'summary.subtitle': '요약',
   'summary.cloudLoading': '썸네일과 영상 길이를 받는 중',
-  'summary.progress': '{done} / {total} 완료',
   'summary.continue': '이어하기',
   'summary.start': '시작하기',
   'summary.importOther': '다른 파일 불러오기',
   'summary.sift': '구독 정리',
-  'summary.siftDesc': '카드를 넘기면서 빠르게 구독 목록을 정리해요',
-  'summary.siftReady': '{n}개 구독이 기다려요',
-  'summary.insightsDesc': '언제, 어떤 채널을 많이 보는지 봐요',
+  'summary.insightsDesc': '언제, 뭘 많이 보는지',
+  'summary.siftQuestion': '진짜 보는 건 몇 개일까요?',
+  'summary.subsUnit': '개 구독',
+  'summary.progressOf': '/ {total} 완료',
+  'summary.soonShort': '곧 열려요',
+  'summary.settingsLabel': '설정 열기',
   'summary.compare': '다른 사람과 비교',
-  'summary.compareDesc': '다른 사람들과 내 시청 패턴을 비교해요',
   'summary.soonTitle': '준비 중이에요',
   'summary.soonNote':
     '다른 사람과 비교는 아직 만들고 있어요. 준비되면 이 타일에서 바로 열 수 있어요.',
 
-  // ---- Card.svelte ----
+  // ---- card ----
   'card.uploadMeta': '조회수 {views}회 · {ago}',
   'card.noHistory': '시청 기록에 이 채널 영상이 한 번도 없어요.',
   'card.leanShort': '숏폼 위주',
@@ -244,12 +261,16 @@ const ko = {
   'card.descLess': '접기',
   'card.watched': '최근 본 영상',
 
-  // ---- CardDetail.svelte ----
+  // ---- common ----
   'common.close': '닫기',
   'common.untitled': '(제목 없음)',
   'common.about': '약 {value}',
   'common.newTab': '(새 탭)',
+
+  // ---- unit ----
   'unit.videos': '{n}개',
+
+  // ---- detail ----
   'detail.recentWatched': '최근 본 영상',
   'detail.noneWatched': '본 영상이 없어요.',
   'detail.facts': '세부 수치',
@@ -263,7 +284,7 @@ const ko = {
   'detail.time365': '시청 시간 (365일)',
   'detail.openChannel': '채널 열기',
 
-  // ---- ChannelInsight.svelte ----
+  // ---- insight ----
   'insight.recommendation': '추천',
   'insight.score': '점수 {score}',
   'insight.scoreLabel': '추천 점수',
@@ -277,10 +298,11 @@ const ko = {
   'insight.uploads': '채널 업로드 (90일 / 1년)',
   'insight.videoCount': '채널 영상 수',
 
-  // ---- Result.svelte ----
+  // ---- common ----
   'common.toSummary': '요약으로',
   'common.cancel': '취소',
-  'result.title': '정리 결과',
+
+  // ---- result ----
   'result.copied': '{n}개 링크를 복사했어요',
   'result.copyFailed': '복사하지 못했어요. 대신 TXT로 저장해 주세요.',
   'result.saved': '파일을 저장했어요',
@@ -289,7 +311,6 @@ const ko = {
   'result.imported': '{applied}개 적용, {ignored}개 무시',
   'result.importFailed': '가져오기에 실패했어요',
   'result.pilesLabel': '구독 취소 {unsub}개, 유지 {keep}개',
-  'result.pileCount': '{n}개',
   'result.remaining': '남은 카드 {n}개',
   'result.continue': '남은 카드 계속하기',
   'result.listTitle': '직접 구독 취소할 채널 {n}개',
@@ -303,6 +324,8 @@ const ko = {
   'result.howTo1': '"다음 채널 열기"를 누르면 YouTube 앱이나 새 탭에서 채널이 열려요.',
   'result.howTo2': '"구독중"을 누르고 "구독 취소"를 고른 다음 이 화면으로 돌아오세요.',
   'result.howTo3': '연 채널은 "열어 봤어요"로 표시되고, 다음 채널로 넘어가요.',
+
+  // ---- manual ----
   'manual.next': '다음 채널 열기',
   'manual.openLabel': '{title} YouTube에서 열기',
   'manual.reopenLabel': '{title} YouTube에서 다시 열기',
@@ -311,6 +334,8 @@ const ko = {
   'manual.allOpened': '모두 열어 봤어요.',
   'manual.allOpenedBulk':
     '모두 열어 봤어요. 할당량이 다시 차면 "구독 취소하기"가 실제로 취소됐는지 확인하고, 빠진 채널은 마저 구독 취소해요.',
+
+  // ---- result ----
   'result.support': '도움이 됐다면 후원하기',
   'result.share': '친구에게 알려 주기',
   'result.shareText':
@@ -324,10 +349,11 @@ const ko = {
   'result.replace': '바꾸기 (기존 삭제)',
   'result.lastNever': '마지막 시청 없음',
 
-  // ---- UnsubscribePanel.svelte ----
+  // ---- common ----
   'common.ok': '확인',
+
+  // ---- unsubPanel ----
   'unsubPanel.resume': '남은 {n}개 이어서 구독 취소하기',
-  'unsubPanel.start': 'YouTube에서 구독 취소하기',
   'unsubPanel.expired': '로그인이 만료됐어요. 다시 눌러 로그인해 주세요.',
   'unsubPanel.forbidden': 'YouTube 권한이 없어요. 다시 로그인하고 권한을 허용해 주세요.',
   'unsubPanel.listFailed': '구독 목록을 받지 못했어요: {error}',
@@ -374,13 +400,22 @@ const ko = {
   'unsubPanel.etaSeconds': '약 {n}초 남았어요',
   'unsubPanel.etaTime': '약 {time} 남았어요',
 
-  // ---- unsub/ (review, run, endings) ----
+  // ---- picks ----
   'picks.title': '구독 취소할 채널 {n}개',
   'picks.hint': '누르면 유지로 바뀌어요.',
-  'picks.view': '보기 방식',
-  'picks.grid': '격자',
-  'picks.list': '목록',
-  'picks.start': '{n}개 구독 취소하기',
+  'picks.startYt': 'YouTube에서 {n}개 구독 취소하기',
+  'picks.note': 'Google 로그인 후 한 번 더 확인해요',
+  'picks.manualOpen': '하나씩 직접 열기',
+  'picks.rowSub': '지난 1년 {n}회',
+
+  // ---- result ----
+  'result.stageTitle': '정리 끝',
+  'result.stageDone': '{n}장 다 넘겼어요',
+  'result.stagePartial': '{n}장 넘겼어요',
+  'result.replay': '다시 보기',
+  'result.fact': '구독 취소할 {n}개, 지난 1년 동안 다 합쳐 {watches}번 봤어요',
+
+  // ---- flow ----
   'flow.label': 'YouTube에서 구독 취소',
   'flow.authTitle': 'Google 계정으로 로그인해 주세요',
   'flow.authBody':
@@ -424,9 +459,13 @@ const ko = {
   'flow.errorHint':
     '아무 채널도 구독 취소하지 않았어요. 잠시 뒤 다시 시도하거나 직접 구독 취소해 주세요.',
 
-  // ---- Deck.svelte ----
+  // ---- decision ----
   'decision.skip': '나중에',
+
+  // ---- common ----
   'common.gotIt': '알겠어요',
+
+  // ---- deck ----
   'deck.autosaved': '자동 저장됨',
   'deck.saveFailed': '저장 실패',
   'deck.announceSaveFailed': '저장하지 못했어요: {title}',
@@ -466,7 +505,10 @@ const ko = {
     '누르면 상세 보기. 오른쪽으로 밀면 유지, 왼쪽은 구독 취소, 위는 나중에. 키보드: 오른쪽 화살표 유지, 왼쪽 화살표 구독 취소, 위쪽 화살표 나중에, Z로 되돌리기, Enter나 I로 상세 보기, 물음표로 단축키 도움말.',
   'deck.keysTitle': '키보드 단축키',
   'deck.replayCoach': '처음 안내 다시 보기',
-  // ---- Insights.svelte ----
+  'deck.milestoneHalf': '반 왔어요',
+  'deck.milestoneLast': '마지막 한 장',
+
+  // ---- insights ----
   'insights.hour': '{h}시',
   'insights.cell': '{day} {hour}: {n}회',
   'insights.monthTip':
@@ -498,14 +540,12 @@ const ko = {
   'insights.yearTime': '1년 시청 시간 (추정)',
   'insights.coverage': '길이를 아는 {pct}만, 영상 길이 합계',
   'insights.when': '언제 보나요',
-  'insights.peak': '가장 많이 보는 요일은 {day}, 시간대는 {hour}예요.',
   'insights.heatLabel': '요일과 시간대별 시청 횟수',
   'insights.less': '적음',
   'insights.more': '많음 ({n}회)',
   'insights.heatHint': '칸을 누르면 횟수가 나와요.',
   'insights.monthly': '달마다',
   'insights.monthlyLabel': '월별 시청 횟수',
-  'insights.max': '최대 {n}회',
   'insights.barHint': '막대를 누르면 자세히 나와요.',
   'insights.asTable': '표로 보기',
   'insights.colMonth': '월',
@@ -519,8 +559,19 @@ const ko = {
   'insights.topVideos': '여러 번 본 영상',
   'insights.times': '{n}번',
   'insights.footnote': '시청 시간은 영상 길이를 더한 추정치예요. 30분 넘게 쉬면 세션을 나눠요.',
+  'insights.peakLine': '{day} {time}에 가장 많이 봐요',
+  'insights.timeMidnight': '밤 {h}시',
+  'insights.timeDawn': '새벽 {h}시',
+  'insights.timeMorning': '오전 {h}시',
+  'insights.timeAfternoon': '오후 {h}시',
+  'insights.timeEvening': '저녁 {h}시',
+  'insights.timeNight': '밤 {h}시',
+  'insights.streakNow': '지금',
+  'insights.unitDaysNow': '{n}일째',
+  'insights.unitHours': '{n}시간',
+  'insights.aboutPrefix': '약',
 
-  // ---- Settings.svelte ----
+  // ---- settings ----
   'settings.back': '돌아가기',
   'settings.sortSuggestion': '구독 취소 가능성 높은 순',
   'settings.sortName': '이름순',
@@ -586,10 +637,14 @@ const ko = {
     '모든 데이터는 이 브라우저(IndexedDB)에만 저장되고 서버로 전송되지 않아요.',
   'settings.wipe': '이 기기의 Subsift 데이터 모두 삭제',
 
-  // ---- Import.svelte (#upload) ----
+  // ---- app ----
   'app.tagline': '유튜브 구독을 스와이프로 정리',
+
+  // ---- common ----
   'common.retry': '다시 시도',
   'common.next': '다음',
+
+  // ---- upload ----
   'upload.stageRead': '파일 읽는 중',
   'upload.stageHistory': '시청 기록 분석 중',
   'upload.stageSubs': '구독 목록 분석 중',
@@ -615,12 +670,14 @@ const ko = {
   'upload.elapsed': '{n}초 경과',
   'upload.slow': '큰 파일은 1분 넘게 걸리기도 해요. 그동안 화면을 켜 두세요.',
   'upload.done': '불러오기 완료',
+  'upload.statWatches': '시청 기록',
+  'upload.statSubs': '구독 채널',
   'upload.doneCounts': '시청 {events}건, 구독 {subs}개',
   'upload.excluded':
     '제외: Music {music} · 광고 {ads} · 시청 외 활동 {nonWatch} · 채널 불명 {unknown}',
   'upload.pickAnother': '다른 파일 고르기',
 
-  // ---- Privacy.svelte ----
+  // ---- privacy ----
   'privacy.linkTerms': 'YouTube 서비스 약관',
   'privacy.linkPolicy': 'Google 개인정보처리방침',
   'privacy.linkPermissions': 'Google 계정 접근 권한 관리',
@@ -645,7 +702,7 @@ const ko = {
   'privacy.yt':
     'Subsift는 YouTube API 서비스를 사용해요. Subsift를 쓰면 YouTube 서비스 약관에 동의하는 것으로 봐요. Subsift는 YouTube나 Google이 만들거나 보증하는 서비스가 아니에요.',
 
-  // ---- onboarding: Welcome.svelte (#welcome) ----
+  // ---- welcome ----
   'welcome.mailTitle': '메일이 왔나요?',
   'welcome.requestedJustNow':
     '방금 테이크아웃 내보내기를 요청했어요. Google 메일에서 ‘파일 다운로드’를 눌러 받은 파일을 골라 주세요.',
@@ -657,20 +714,20 @@ const ko = {
   'welcome.noMailBody':
     '작은 내보내기는 보통 몇 분이면 와요. 스팸함도 한번 확인해 보세요. 메일이 오면 이 화면에서 바로 이어서 할 수 있어요.',
   'welcome.restart': '처음부터 다시 하기',
-  'welcome.title': '안 보는 구독,\n넘기면서 정리해요',
-  'welcome.body':
-    '내 시청 기록으로 채널마다 얼마나 봤는지 보여 드려요. 오른쪽으로 넘기면 유지, 왼쪽으로 넘기면 구독 취소예요.',
-  'welcome.privacy': '시청 기록 파일은 이 기기에서만 열어요. 어디에도 올리지 않아요.',
-  'welcome.haveFile': '이미 테이크아웃 파일이 있어요',
+  'welcome.title': '진짜 보는 건 몇 개일까요?',
+  'welcome.body': '시청 기록으로 채널마다 얼마나 봤는지 알려 드려요.',
+  'welcome.privacy': '시청 기록은 이 기기에서만 열어요',
+  'welcome.haveFile': '파일이 이미 있어요',
+  'welcome.demoReplay': '데모 다시 보기',
 
-  // ---- onboarding: DemoDeck.svelte (made-up channels) ----
+  // ---- demo ----
   'demo.channel1': '주말 요리 연구소',
   'demo.channel2': '옛날 게임 리뷰',
   'demo.channel3': '하루 10분 영어',
   'demo.channel4': '새벽 코딩 라이브',
   'demo.year': '1년 시청',
 
-  // ---- onboarding: Guide.svelte (#guide). `**…**` is bold. ----
+  // ---- guide ----
   'guide.openTitle': 'Google 테이크아웃 열기',
   'guide.chooseTitle': '구독정보와 시청 기록만 고르기',
   'guide.formatTitle': '기록 형식 고르기',
@@ -684,7 +741,6 @@ const ko = {
   'guide.steps': '가이드 단계',
   'guide.stepRole': '단계',
   'guide.stepLabel': '{n}단계: {title}',
-  'guide.step': '{n}단계',
   'guide.openBody':
     'Google 테이크아웃을 열고 YouTube를 볼 때 쓰는 Google 계정으로 로그인하세요. 보통은 이미 로그인되어 있어요.',
   'guide.openButton': '테이크아웃 열기',
@@ -703,7 +759,7 @@ const ko = {
   'guide.prev': '이전 단계',
   'guide.gotFile': '파일 받았어요',
 
-  // ---- onboarding: GuideArt.svelte, mock Takeout screens. Use Google Takeout's own labels. ----
+  // ---- art ----
   'art.newExport': '새 내보내기 만들기',
   'art.selectData': '포함할 데이터 선택',
   'art.youtube': 'YouTube 및 YouTube Music',
@@ -734,6 +790,8 @@ const ko = {
   'art.done': '완료됨',
   'art.download': '다운로드',
   'art.downloaded': '다운로드 완료 · 내 파일 › 다운로드',
+
+  // ---- plan ----
   'plan.title': '어떻게 정리할까요?',
   'plan.presetLabel': '정리 방식',
   'plan.recommended': '추천',
@@ -743,8 +801,8 @@ const ko = {
   'plan.allHint': '구독한 채널을 모두 한 장씩 넘겨요.',
   'plan.customHint': '분류마다 어떻게 할지 골라 주세요.',
   'plan.of': '구독 {n}개 중',
-  'plan.heroSome': '카드 {n}장만 넘기면 돼요',
-  'plan.heroAll': '카드 {n}장을 모두 넘겨요',
+  'plan.heroSome': '{n}장만 넘기면 돼요',
+  'plan.heroAll': '{n}장을 모두 넘겨요',
   'plan.heroNone': '넘길 카드가 없어요',
   'plan.sift': '직접 고르기',
   'plan.siftShort': '직접',
@@ -753,14 +811,13 @@ const ko = {
   'plan.order': '카드 순서',
   'plan.firstCards': '처음 나올 카드',
   'plan.count': '{n}개',
-  'plan.toUnsub': '구독 취소에 넣기',
-  'plan.toKeep': '유지에 넣기',
   'plan.actionFor': "'{name}' 채널을 어떻게 할까요?",
   'plan.criteriaOf': "'{name}' 기준 보기",
-  'plan.reassure':
-    '구독 취소에 넣은 채널은 마지막에 한 번 더 보여 드려요. 실제 취소는 그때 직접 해요.',
+  'plan.reassure': '구독 취소로 넣은 채널은 마지막에 한 번 더 보여 드려요.',
   'plan.start': '카드 {n}장 넘기기',
   'plan.startNone': '결과 보기',
+
+  // ---- crit ----
   'crit.never': '시청 기록에 이 채널 영상이 한 번도 없어요.',
   'crit.stale': '마지막으로 본 지 {days}일이 넘었어요.',
   'crit.inactive':
@@ -778,6 +835,8 @@ const ko = {
   'crit.atMost': '{n}회 이하',
   'crit.uploads': '새 영상',
   'crit.watches': '시청',
+
+  // ---- result ----
   'result.autoNote':
     '{n}개는 정리 방식에 따라 미리 넣었어요. 아니다 싶으면 그 채널을 눌러 유지로 바꾸세요.',
 } as const

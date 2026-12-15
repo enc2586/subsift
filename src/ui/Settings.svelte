@@ -150,20 +150,21 @@
 <main class="screen">
   <Header title={t('nav.settings')} back={onback} backLabel={t('settings.back')} />
 
-  <section class="section" aria-labelledby="h-version">
+  <section class="section enter" style:--i={0} aria-labelledby="h-version">
     <h2 id="h-version" class="sr-only">{t('settings.version')}</h2>
     <ul class="list">
       <li class="about">
         <img class="app-icon" src="/icons/icon-192.png" alt="" width="56" height="56" />
         <span class="text">
           <span class="app-name">Subsift</span>
-          <span class="tnum text-sm leading-snug text-muted-foreground">
+          <span class="tnum about-version">
             {t('settings.currentVersion')}
             <span data-testid="build">{buildLabel(BUILD)}</span>
           </span>
         </span>
         <Button
           class="ml-auto"
+          size="sm"
           variant={update?.kind === 'available' ? 'default' : 'outline'}
           onclick={update?.kind === 'available' ? runUpdate : checkUpdate}
           disabled={updateBusy !== null}
@@ -191,7 +192,7 @@
     </p>
   </section>
 
-  <section class="section">
+  <section class="section enter" style:--i={1}>
     <h2 class="section-title">{t('settings.display')}</h2>
     <ul class="list">
       <li class="themes">
@@ -199,7 +200,7 @@
       </li>
       <li>
         <label>
-          <span class="tile"><Icon name="globe" size={18} /></span>
+          <span class="tile"><Icon name="globe" size={22} /></span>
           <span class="text">{t('settings.language')}</span>
           <NativeSelect bind:value={localePref} onchange={changeLocale} data-testid="language">
             <option value="auto">{t('settings.languageAuto')}</option>
@@ -212,12 +213,12 @@
     </ul>
   </section>
 
-  <section class="section">
+  <section class="section enter" style:--i={2}>
     <h2 class="section-title">{t('settings.deck')}</h2>
     <ul class="list">
       <li>
         <label>
-          <span class="tile"><Icon name="cards" size={18} /></span>
+          <span class="tile"><Icon name="cards" size={22} /></span>
           <span class="text">{t('settings.cardOrder')}</span>
           <NativeSelect bind:value={sortMode} onchange={changeSort} disabled={!loaded}>
             {#each SORTS as [v, k] (v)}<option value={v}>{t(k)}</option>{/each}
@@ -227,7 +228,7 @@
       {#if sortMode === 'random'}
         <li>
           <button class="row-action" type="button" onclick={reshuffle}>
-            <span class="tile"><Icon name="shuffle" size={18} /></span>
+            <span class="tile"><Icon name="shuffle" size={22} /></span>
             <span class="text link">{t('settings.reshuffle')}</span>
           </button>
         </li>
@@ -235,15 +236,16 @@
       {#if canVibrate()}
         <li>
           <label>
-            <span class="tile"><Icon name="vibrate" size={18} /></span>
+            <span class="tile"><Icon name="vibrate" size={22} /></span>
             <span class="text">
               <span id="l-haptics">{t('settings.vibrateOnSwipe')}</span>
-              <span class="text-sm leading-snug text-muted-foreground" id="d-haptics">
+              <span class="hint" id="d-haptics">
                 {t('settings.vibrationNote')}
               </span>
             </span>
             <input
               class="switch"
+              data-press="sm"
               type="checkbox"
               role="switch"
               bind:checked={haptics}
@@ -258,7 +260,7 @@
     </ul>
   </section>
 
-  <section class="section" aria-labelledby="h-thresholds">
+  <section class="section enter" style:--i={3} aria-labelledby="h-thresholds">
     <h2 id="h-thresholds" class="section-title">{t('settings.thresholds')}</h2>
     <ul class="list">
       {#each THRESHOLD_FIELDS as f (f.key)}
@@ -272,7 +274,7 @@
           >
             <span class="text">
               <span>{t(SUGGESTION_KEY[f.group])}</span>
-              <span class="text-sm leading-snug text-muted-foreground tabular-nums">
+              <span class="hint tabular-nums">
                 {t(f.rule, { n: shownValue(thresholds, f) })}
               </span>
             </span>
@@ -283,19 +285,23 @@
     </ul>
     {#if changed}
       <div>
-        <Button variant="outline" onclick={() => saveThresholds({ ...DEFAULT_THRESHOLDS })}>
+        <Button
+          variant="outline"
+          size="sm"
+          onclick={() => saveThresholds({ ...DEFAULT_THRESHOLDS })}
+        >
           {t('settings.defaults')}
         </Button>
       </div>
     {/if}
   </section>
 
-  <section class="section">
+  <section class="section enter" style:--i={4}>
     <h2 class="section-title">{t('settings.privacy')}</h2>
     <ul class="list">
       <li>
         <button class="row-action danger" onclick={wipe}>
-          <span class="tile"><Icon name="trash" size={18} /></span>
+          <span class="tile"><Icon name="trash" size={22} /></span>
           <span class="text">{t('settings.wipe')}</span>
         </button>
       </li>
@@ -324,14 +330,14 @@
   .note {
     padding: 0 var(--space-1);
     font-size: var(--text-sm);
-    line-height: var(--leading-normal);
-    color: var(--muted);
+    line-height: var(--leading-compact);
+    color: var(--ink-3);
   }
   .note:empty {
     display: none;
   }
 
-  /* Rows: optional icon tile, a title with an optional line under it, the control at the end */
+  /* Rows: an icon, a title with an optional line under it, the control at the end */
   .list label {
     display: flex;
     flex-wrap: wrap;
@@ -353,31 +359,15 @@
     gap: var(--space-half);
     min-width: 0;
     padding-block: var(--space-1);
-    line-height: var(--leading-snug);
+    font-weight: 700;
+    line-height: var(--leading-compact);
   }
   .tile {
     display: grid;
     flex: none;
     place-items: center;
-    width: 2rem;
-    height: 2rem;
-    border-radius: var(--radius-sm);
-    background: var(--surface-2);
-    color: var(--fg);
-  }
-  /* Hairlines start after the tile, as in iOS Settings */
-  .list > li:has(.tile) + li:has(.tile) {
-    position: relative;
-    border-top: 0;
-  }
-  .list > li:has(.tile) + li:has(.tile)::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    right: 0;
-    left: 3.75rem;
-    height: 1px;
-    background: var(--border);
+    width: 1.5rem;
+    color: var(--ink-2);
   }
 
   /* App identity row */
@@ -393,67 +383,81 @@
     width: 3.5rem;
     height: 3.5rem;
     border-radius: var(--radius-lg);
-    box-shadow: 0 0 0 1px var(--border);
+    box-shadow: 0 0 0 2px var(--line);
   }
   .app-name {
-    font-size: var(--text-lg);
-    font-weight: 650;
-    letter-spacing: var(--tracking-snug);
+    font-family: var(--font-display);
+    font-size: var(--text-22);
+    font-weight: 400;
+    line-height: var(--leading-snug);
+  }
+  .about-version {
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    line-height: var(--leading-compact);
   }
 
   .list > li.themes {
-    padding-block: var(--space-4) var(--space-4);
+    padding-block: var(--space-4);
   }
 
-  /* Whole-row buttons: the same 52px as the other rows */
+  /* Whole-row buttons: 56px with the li's padding */
   .list .row-action {
     min-height: 32px;
   }
   .link {
-    color: var(--accent);
-    font-weight: 500;
+    color: var(--link);
   }
-  .row-action.danger {
-    color: var(--unsub);
-    font-weight: 550;
-  }
+  .row-action.danger,
   .row-action.danger .tile {
-    color: var(--unsub);
+    color: var(--red-ink);
   }
 
+  .hint {
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    line-height: var(--leading-compact);
+  }
+
+  /* A fat pill: green when on. The knob slides on the `press` spring (set by motion.ts). The
+     lip comes from data-press. */
   .switch {
+    --lip-c: var(--lip);
     appearance: none;
     flex: none;
-    width: 2.75rem;
-    height: 1.625rem;
+    position: relative;
+    width: 3.5rem;
+    height: 2rem;
     border-radius: var(--radius-full);
     background: var(--border-strong);
-    position: relative;
     cursor: pointer;
-    transition: background-color var(--dur) var(--ease-out);
   }
   .switch::after {
     content: '';
     position: absolute;
-    top: 2px;
-    left: 2px;
-    width: calc(1.625rem - 4px);
-    height: calc(1.625rem - 4px);
+    top: var(--space-1);
+    left: var(--space-1);
+    width: 1.5rem;
+    height: 1.5rem;
     border-radius: 50%;
     background: #fff;
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
-    transition: transform var(--dur) var(--ease-out);
+    transition: transform var(--press-dur) var(--press-ease);
   }
   .switch:checked {
-    background: var(--keep);
+    --lip-c: var(--green-lip);
+    background: var(--green);
   }
   .switch:checked::after {
-    transform: translateX(1.125rem);
+    transform: translateX(1.5rem);
   }
-  @media (prefers-reduced-motion: reduce) {
-    .switch,
-    .switch::after {
-      transition: none;
-    }
+  .switch:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .switch:focus-visible {
+    outline: 3px solid var(--blue);
+    outline-offset: 3px;
   }
 </style>

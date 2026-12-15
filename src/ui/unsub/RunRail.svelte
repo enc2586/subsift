@@ -61,7 +61,6 @@
     position: relative;
     height: 5rem;
     overflow: hidden;
-    mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent);
   }
   .rail-strip {
     position: absolute;
@@ -101,15 +100,20 @@
     width: 1.75rem;
     aspect-ratio: 1;
     border-radius: 50%;
-    border: 3px solid var(--surface);
-    /* Done on YouTube is not a decision: neutral, not the keep colour. */
-    background: var(--primary);
-    color: var(--primary-fg);
+    border: 3px solid var(--float);
+    /* Done on YouTube is not a decision: neutral blue, not the keep colour. */
+    background: var(--blue);
+    color: var(--on-color);
     animation: badge-in var(--dur) var(--ease-out) both;
   }
+  .rail :global(.channel-avatar) {
+    box-shadow:
+      0 0 0 3px var(--float),
+      0 0 0 5px var(--line);
+  }
   [data-status='failed'] .rail-badge {
-    background: var(--unsub);
-    color: var(--unsub-fg);
+    background: var(--orange);
+    color: var(--ink);
   }
   @keyframes badge-in {
     from {

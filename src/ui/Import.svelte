@@ -17,6 +17,9 @@
   import type { PlainKey } from '../lib/i18n.svelte'
   import { Button } from '$ui/primitives/button'
   import { Card } from '$ui/primitives/card'
+  import Cherry from './Cherry.svelte'
+  import Roll from './Roll.svelte'
+  import { ease, play } from '../lib/motion'
 
   let {
     hasData = false,
@@ -145,11 +148,18 @@
   }
 
   const pct = $derived(progress?.percent)
+  const fillEase = $derived(ease('fill'))
+  const count = (n: number) => n.toLocaleString()
+
+  /** 체리 hops up when the result appears. */
+  function hopIn(el: HTMLElement) {
+    play(el, [{ transform: 'translateY(1.5rem)' }, { transform: 'none' }], 'hop')
+  }
   const onboarding = $derived(!hasData)
   const back = $derived(hasData ? oncancel : onback)
 </script>
 
-<main class="screen">
+<main class="screen enter">
   <Header
     title={hasData ? t('summary.importOther') : t('upload.title')}
     {back}
@@ -158,7 +168,7 @@
 
   {#if phase === 'idle' || phase === 'error'}
     {#if phase === 'error'}
-      <Card class="block border-unsub p-5" role="alert">
+      <Card class="block border-red p-5" role="alert">
         <div class="body err">
           <strong>{t('upload.failed')}</strong>
           <p>{error}</p>
@@ -224,7 +234,12 @@
       <div class="body">
         <strong>{t(STAGES[progress?.stage ?? 'read'])}…</strong>
         <div class="bar" class:indet={pct == null}>
-          <div style:width={pct != null ? `${Math.min(100, pct)}%` : undefined}></div>
+          <div
+            style:transform={pct != null ? `translateX(${Math.min(100, pct) - 100}%)` : undefined}
+            style:transition={pct != null
+              ? `transform ${fillEase.duration}ms ${fillEase.easing}`
+              : undefined}
+          ></div>
         </div>
         <div class="row muted small tnum">
           <span>
@@ -240,30 +255,40 @@
       </div>
     </Card>
   {:else if result}
-    <Card class="block p-5" aria-live="polite">
-      <div class="body done">
-        <div class="done-head">
-          <span class="done-icon"><Icon name="check" size={20} /></span>
-          <h2>{t('upload.done')}</h2>
+    <div class="done" aria-live="polite">
+      <div class="mascot" {@attach hopIn}><Cherry size={120} face="proud" /></div>
+      <h2 class="font-display text-30 leading-snug">{t('upload.done')}</h2>
+      <dl class="stats">
+        <div>
+          <dd class="font-display text-3xl leading-none">
+            <Roll value={result.eventCount} from={0} format={count} />
+          </dd>
+          <dt>{t('upload.statWatches')}</dt>
         </div>
-        <p class="tnum">
-          {t('upload.doneCounts', { events: result.eventCount, subs: result.subscriptionCount })}
-        </p>
-        <p class="muted small tnum">
-          {t('upload.excluded', {
-            music: result.counts.music,
-            ads: result.counts.ads,
-            nonWatch: result.counts.nonWatch,
-            unknown: result.counts.unknownChannel,
-          })}
-        </p>
-        {#each result.notes as note, i (i)}
-          <p class="muted small">{tm(note)}</p>
-        {/each}
-      </div>
-    </Card>
+        <div>
+          <dd class="font-display text-3xl leading-none">
+            <Roll value={result.subscriptionCount} from={0} format={count} />
+          </dd>
+          <dt>{t('upload.statSubs')}</dt>
+        </div>
+      </dl>
+      <p class="sr-only">
+        {t('upload.doneCounts', { events: result.eventCount, subs: result.subscriptionCount })}
+      </p>
+      <p class="muted small tnum">
+        {t('upload.excluded', {
+          music: result.counts.music,
+          ads: result.counts.ads,
+          nonWatch: result.counts.nonWatch,
+          unknown: result.counts.unknownChannel,
+        })}
+      </p>
+      {#each result.notes as note, i (i)}
+        <p class="muted small">{tm(note)}</p>
+      {/each}
+    </div>
     <div class="flex flex-col gap-2">
-      <Button block onclick={onimported}>{t('common.next')}</Button>
+      <Button block size="lg" onclick={onimported}>{t('common.next')}</Button>
       <Button variant="ghost" block onclick={reset}>{t('upload.pickAnother')}</Button>
     </div>
   {/if}
@@ -281,8 +306,8 @@
     }}
   >
     <div class="modal-inner">
-      <h2 id="music-title" class="text-xl leading-tight">{t('upload.musicTitle')}</h2>
-      <p id="music-note" class="mt-2 text-md text-muted-foreground">{t('upload.musicNote')}</p>
+      <h2 id="music-title" class="font-display text-22 leading-snug">{t('upload.musicTitle')}</h2>
+      <p id="music-note" class="mt-2 text-md text-ink-2">{t('upload.musicNote')}</p>
       <div class="modal-actions">
         <Button
           variant={includeMusic ? 'default' : 'outline'}
@@ -313,54 +338,44 @@
     gap: var(--space-2);
     min-height: 13rem;
     padding: var(--space-6) var(--space-5);
-    border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, var(--border-strong));
+    border: 2px dashed var(--blue);
     border-radius: var(--radius-xl);
-    background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+    background: var(--blue-soft);
     cursor: pointer;
-    transition:
-      border-color var(--dur-fast) ease-out,
-      background-color var(--dur-fast) ease-out,
-      transform var(--dur) var(--ease-out);
   }
-  /* The whole area is the button: it answers the press at once. */
-  .drop:active {
-    transform: scale(0.985);
-    background: color-mix(in srgb, var(--accent) 13%, var(--surface));
-    transition: none;
-  }
-  /* Looks like a button so it reads as something to press; the whole area still takes the tap. */
+  /* Looks like a lip button so it reads as something to press; the whole area takes the tap. */
   .pick {
+    --lip-c: var(--blue-lip);
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
-    min-height: 3rem;
+    min-height: 3.25rem;
     margin-bottom: var(--space-2);
     padding: 0 var(--space-5);
-    border-radius: var(--radius-full);
-    background: var(--accent);
-    color: var(--accent-fg);
+    border-radius: var(--radius-lg);
+    background: var(--blue);
+    color: var(--on-color);
     font-size: var(--text-lg);
-    font-weight: 650;
-    letter-spacing: var(--tracking-snug);
-    box-shadow: var(--shadow);
-    transition: background-color var(--dur-fast) ease-out;
+    font-weight: 800;
+    line-height: var(--leading-compact);
+    box-shadow: var(--shadow-lip);
+    transition:
+      transform var(--press-dur) var(--press-ease),
+      box-shadow var(--press-dur) var(--press-ease);
   }
   .drop:active .pick {
-    background: color-mix(in srgb, var(--accent) 85%, var(--bg));
+    transform: translateY(4px);
+    box-shadow: 0 0 0 var(--lip-c);
+    transition:
+      transform var(--press-down) var(--ease-out),
+      box-shadow var(--press-down) var(--ease-out);
   }
-  .drop.dragging,
+  .drop.dragging {
+    border-style: solid;
+  }
   .drop:focus-within {
-    border-color: var(--accent);
-  }
-  .drop.dragging,
-  .drop:focus-within {
-    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .drop:hover {
-      border-color: var(--accent);
-      background: color-mix(in srgb, var(--accent) 10%, var(--surface));
-    }
+    outline: 3px solid var(--blue);
+    outline-offset: var(--space-1);
   }
   .drop input {
     position: absolute;
@@ -373,7 +388,8 @@
   /* Touch screens can't drag files in: only mention dropping where a mouse can. */
   .fine {
     display: none;
-    font-weight: 550;
+    color: var(--ink-2);
+    font-weight: 700;
   }
   @media (hover: hover) and (pointer: fine) {
     .fine {
@@ -381,13 +397,14 @@
     }
   }
   .hint {
+    color: var(--ink-2);
     font-size: var(--text-base);
     line-height: var(--leading-normal);
     word-break: keep-all;
   }
   .hint b {
     color: var(--fg);
-    font-weight: 600;
+    font-weight: 800;
   }
   .types {
     word-break: keep-all;
@@ -425,8 +442,9 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    min-height: 52px;
+    min-height: 3.5rem;
     padding: var(--space-3) var(--space-4);
+    font-weight: 700;
     cursor: pointer;
     list-style: none;
   }
@@ -434,7 +452,7 @@
     display: none;
   }
   .where summary:active {
-    background: var(--surface-2);
+    background: var(--tint);
   }
   .where :global(.chevron) {
     transition: transform var(--dur) var(--ease-out);
@@ -451,31 +469,35 @@
     line-height: var(--leading-normal);
   }
   .where dt {
-    font-weight: 600;
+    font-weight: 700;
   }
   .where dd {
     margin: 0;
-    color: var(--muted);
+    color: var(--ink-2);
     word-break: keep-all;
   }
 
   .err p {
     margin: var(--space-2) 0 var(--space-4);
   }
+  /* A thick bar like the deck's: blue on tint. Known progress slides in on the fill spring. */
   .bar {
-    height: 4px;
+    height: var(--space-4);
     margin: var(--space-3) 0;
-    border-radius: var(--radius-2xs);
-    background: var(--surface-2);
+    border-radius: var(--radius-full);
+    background: var(--tint);
     overflow: hidden;
   }
   .bar div {
+    width: 100%;
     height: 100%;
-    background: var(--primary);
-    transition: width 0.3s;
+    border-radius: var(--radius-full);
+    background: var(--blue);
+    transform: translateX(-100%);
   }
   .bar.indet div {
     width: 35%;
+    transform: none;
     animation: slide 1.1s ease-in-out infinite alternate;
   }
   @keyframes slide {
@@ -499,26 +521,40 @@
     margin-top: var(--space-2);
   }
 
-  .done-head {
+  .done {
     display: flex;
+    flex-direction: column;
     align-items: center;
     gap: var(--space-3);
+    padding-top: var(--space-4);
+    text-align: center;
   }
-  .done-icon {
+  .mascot {
+    margin-bottom: var(--space-2);
+  }
+  .stats {
     display: grid;
-    place-items: center;
-    width: 2rem;
-    height: 2rem;
-    border-radius: 50%;
-    background: var(--primary);
-    color: var(--primary-fg);
-    animation: pop var(--dur) var(--ease-out);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+    width: 100%;
+    margin: var(--space-2) 0;
   }
-  @keyframes pop {
-    from {
-      opacity: 0;
-      transform: scale(0.9);
-    }
+  .stats div {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--tint);
+  }
+  .stats dd {
+    margin: 0;
+  }
+  .stats dt {
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    line-height: var(--leading-compact);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -528,19 +564,8 @@
       opacity: 0.4;
     }
     .where :global(.chevron),
-    .drop {
+    .pick {
       transition: none;
-    }
-    .drop:active {
-      transform: none;
-    }
-    .done-icon {
-      animation-name: fade;
-    }
-    @keyframes fade {
-      from {
-        opacity: 0;
-      }
     }
   }
 </style>

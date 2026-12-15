@@ -65,7 +65,7 @@
   }}
 >
   <div class="modal-inner">
-    <h2 id="crit-title">
+    <h2 id="crit-title" class="font-display">
       {t(SUGGESTION_KEY[group])}
       <span class="muted tnum">{t('plan.count', { n: count })}</span>
     </h2>
@@ -87,13 +87,12 @@
     display: flex;
     align-items: baseline;
     gap: var(--space-2);
-    font-size: var(--text-xl);
-    letter-spacing: var(--tracking-snug);
-    line-height: var(--leading-tight);
+    font-size: var(--text-22);
+    line-height: var(--leading-snug);
   }
   h2 .muted {
-    font-size: var(--text-base);
-    font-weight: 500;
+    color: var(--ink-3);
+    font-size: var(--text-22);
   }
   .figure {
     margin: var(--space-6) 0 var(--space-4);

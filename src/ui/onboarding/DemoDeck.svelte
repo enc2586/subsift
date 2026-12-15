@@ -1,357 +1,459 @@
 <script lang="ts">
   /**
-   * A looping, decorative miniature of the deck: four made-up channels take turns on top and are
-   * swiped right (유지) or left (구독 취소). Pure CSS keyframes on transform and opacity, so it runs
-   * on the compositor; paused off screen, a still stack with reduced motion.
+   * A miniature deck that shows the swipe once: three made-up channels are thrown right (유지),
+   * left (구독 취소) and right again, with the decision stamp popping as each card leans. It starts
+   * when it scrolls into view and again when pressed. 체리 peeks from behind and reacts. Every
+   * move is a named spring (lib/motion), so under reduced motion the cards fade instead.
    */
+  import { onDestroy, onMount, tick } from 'svelte'
   import Icon from '../Icon.svelte'
-  import { Badge } from '$ui/primitives/badge'
-  import { hueOf } from '../../lib/format'
+  import Cherry from '../Cherry.svelte'
+  import type { CherryFace } from '../Cherry.svelte'
+  import { avatarColor } from '../../lib/format'
   import { t } from '../../lib/i18n.svelte'
   import type { PlainKey } from '../../lib/i18n.svelte'
-  import { pauseWhenHidden, reducedMotion } from './motion.svelte'
+  import { ease, kick, play, reduced } from '../../lib/motion'
 
   interface DemoCard {
     title: PlainKey
     verdict: 'keep' | 'unsub'
     year: number
-    last: () => string
-    total: number
     /** Watches per month, oldest first (a tiny bar chart, like the card's). */
     months: number[]
   }
 
-  /** Made-up channels; a keep and an unsubscribe in turn so the loop alternates sides. */
+  /** Made-up channels; a keep and an unsubscribe in turn so the demo shows both sides. */
   const CARDS: DemoCard[] = [
     {
       title: 'demo.channel1',
       verdict: 'keep',
-      year: 48,
-      last: () => t('time.daysAgo', { n: 3 }),
-      total: 212,
+      year: 128,
       months: [3, 5, 2, 4, 6, 3, 5, 7, 4, 6, 5, 8],
     },
     {
       title: 'demo.channel2',
       verdict: 'unsub',
       year: 0,
-      last: () => t('time.yearsAgo', { n: 2 }),
-      total: 6,
       months: [4, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     },
     {
       title: 'demo.channel3',
       verdict: 'keep',
       year: 31,
-      last: () => t('time.yesterday'),
-      total: 97,
       months: [1, 2, 2, 3, 2, 4, 3, 2, 4, 3, 2, 3],
     },
-    {
-      title: 'demo.channel4',
-      verdict: 'unsub',
-      year: 1,
-      last: () => t('time.monthsAgo', { n: 11 }),
-      total: 2,
-      months: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    },
   ]
-  const CHIP = { keep: 'card.recommendKeep', unsub: 'card.recommendUnsub' } as const
-  const WASH = { keep: 'verdict.keep', unsub: 'verdict.unsub' } as const
+  const REC = { keep: 'card.recommendKeep', unsub: 'card.recommendUnsub' } as const
+  const STAMP = { keep: 'verdict.keep', unsub: 'verdict.unsub' } as const
+  const TILT = { keep: -12, unsub: 12 } as const
+  const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
+
+  /** Card ids from the top of the deck to the back. */
+  let order = $state([0, 1, 2])
+  /** A card that has just gone to the back: it is placed there without gliding. */
+  let jumping = $state<number | null>(null)
+  let peeked = $state(false)
+  let face = $state<CherryFace>('base')
+  let rise = $state(ease('rise'))
+  let stage = $state<HTMLElement>()
+  let peek = $state<HTMLElement>()
+  let cherry = $state<Cherry>()
+  let token = 0
+  let running = false
+  let started = false
+
+  async function throwCard(id: number, mine: number) {
+    const card = stage?.querySelector<HTMLElement>(`[data-id="${id}"] .card`)
+    if (!card || mine !== token) return
+    const stamp = card.querySelector<HTMLElement>('.stamp')
+    const verdict = CARDS[id].verdict
+    const dir = verdict === 'keep' ? 1 : -1
+    const w = card.offsetWidth
+    const lean = `translateX(${dir * w * 0.1}px) rotate(${dir * 4}deg) scale(1.02)`
+    play(card, [{ transform: 'none' }, { transform: lean }], 'back', { fill: 'forwards' })
+    if (stamp) {
+      const base = `rotate(${TILT[verdict]}deg)`
+      play(
+        stamp,
+        [
+          { opacity: 0, transform: `${base} scale(0.8)` },
+          { opacity: 1, transform: `${base} scale(1)` },
+        ],
+        'pop',
+        { fill: 'forwards' },
+      )
+    }
+    await wait(460)
+    if (mine !== token) return
+    if (verdict === 'keep') {
+      face = 'happy'
+      if (peek && !reduced()) {
+        void kick('hop', -10, (v) => peek && (peek.style.transform = `translateY(${v}px)`))
+      }
+    } else void cherry?.wave()
+    const out = play(
+      card,
+      [
+        { transform: lean, opacity: 1 },
+        { transform: `translateX(${dir * w * 1.5}px) rotate(${dir * 18}deg)`, opacity: 0 },
+      ],
+      'fly',
+      { fill: 'forwards' },
+    )
+    await out.finished.catch(() => {})
+    if (mine !== token) return
+    // To the back of the deck. The others glide up on the `rise` spring (the slots' transition).
+    jumping = id
+    order = [...order.slice(1), id]
+    await tick()
+    for (const a of card.getAnimations()) a.cancel()
+    for (const a of stamp?.getAnimations() ?? []) a.cancel()
+    play(card, [{ opacity: 0 }, { opacity: 1 }], 'sheet')
+    requestAnimationFrame(() => requestAnimationFrame(() => (jumping = null)))
+    face = 'base'
+  }
+
+  async function run() {
+    if (running || !stage) return
+    running = true
+    const mine = ++token
+    rise = ease('rise')
+    if (!peeked) await rollIn()
+    await wait(260)
+    // Start from the first channel, whatever order a cut-short run left.
+    if (order[0] !== 0) {
+      jumping = -1
+      order = [0, 1, 2]
+      await tick()
+    }
+    for (const id of [0, 1, 2]) {
+      if (mine !== token) break
+      await throwCard(id, mine)
+      await wait(620)
+    }
+    if (mine === token) face = 'base'
+    running = false
+  }
+
+  /** 체리 climbs from behind the deck on the `hop` spring. */
+  async function rollIn() {
+    if (!peek) return
+    if (reduced()) {
+      peeked = true
+      return
+    }
+    const a = play(
+      peek,
+      [{ transform: 'translateY(4.5rem)' }, { transform: 'translateY(0)' }],
+      'hop',
+      { fill: 'forwards' },
+    )
+    await Promise.race([a.finished.catch(() => {}), wait(500)])
+    peeked = true
+    a.cancel()
+  }
+
+  onMount(() => {
+    if (!stage || typeof IntersectionObserver !== 'function') {
+      void run()
+      return
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (started || !entries.some((e) => e.isIntersecting)) return
+        started = true
+        void run()
+        io.disconnect()
+      },
+      { threshold: 0.6 },
+    )
+    io.observe(stage)
+    return () => io.disconnect()
+  })
+  onDestroy(() => {
+    token++
+  })
 </script>
 
-<div class="demo" aria-hidden="true">
-  <div class="stage" class:still={reducedMotion.current} {@attach pauseWhenHidden}>
-    {#each CARDS as c, i (c.title)}
-      {@const title = t(c.title)}
-      <div class="card" style:--lag={(4 - i) % 4} style:--dir={c.verdict === 'keep' ? 1 : -1}>
-        <div class="head">
-          <span class="avatar channel-avatar" style:--hue={hueOf(c.title)}>{title[0]}</span>
-          <div class="who">
-            <span class="title">{title}</span>
-            <Badge variant={c.verdict}>{t(CHIP[c.verdict])}</Badge>
-          </div>
-        </div>
-        <div class="bars">
-          {#each c.months as m, k (k)}
-            <i style:height="{Math.max(4, (m / 8) * 100)}%" class:zero={m === 0}></i>
-          {/each}
-        </div>
-        <dl class="stats">
-          <div>
-            <dt>{t('demo.year')}</dt>
-            <dd>{t('unit.watches', { n: c.year })}</dd>
-          </div>
-          <div>
-            <dt>{t('tile.last')}</dt>
-            <dd>{c.last()}</dd>
-          </div>
-          <div>
-            <dt>{t('hl.total')}</dt>
-            <dd>{t('unit.watches', { n: c.total })}</dd>
-          </div>
-        </dl>
-        <span class="wash {c.verdict}">
-          <Icon name={c.verdict === 'keep' ? 'check' : 'x'} size={28} />
-          <span>{t(WASH[c.verdict])}</span>
+<div class="demo">
+  <div class="wrap">
+    <div class="peek" class:up={peeked} bind:this={peek}>
+      <Cherry bind:this={cherry} size={92} {face} blinking />
+    </div>
+    <button
+      class="stage"
+      type="button"
+      aria-label={t('welcome.demoReplay')}
+      bind:this={stage}
+      onclick={run}
+      style:--rise-ease={rise.easing}
+      style:--rise-dur="{rise.duration}ms"
+    >
+      {#each CARDS as c, id (c.title)}
+        {@const title = t(c.title)}
+        {@const d = order.indexOf(id)}
+        <span class="slot" class:jump={jumping === id || jumping === -1} data-id={id} style:--d={d}>
+          <span class="card">
+            <span class="top">
+              <span class="channel-avatar avatar" style:--av={avatarColor(c.title)}>
+                {title[0]}
+              </span>
+              <span class="who">
+                <span class="name">{title}</span>
+                <span class="rec {c.verdict}">
+                  <span class="rec-ic">
+                    <Icon name={c.verdict === 'keep' ? 'check' : 'x'} size={14} />
+                  </span>
+                  {t(REC[c.verdict])}
+                </span>
+              </span>
+            </span>
+            <span class="bars">
+              {#each c.months as m, k (k)}
+                <i
+                  style:height={m === 0 ? undefined : `${Math.max(12, (m / 8) * 100)}%`}
+                  class:zero={m === 0}
+                ></i>
+              {/each}
+            </span>
+            <span class="foot">
+              <span class="k">{t('demo.year')}</span>
+              <span class="num">{t('unit.watches', { n: c.year })}</span>
+            </span>
+            <span class="stamp {c.verdict}" aria-hidden="true">{t(STAMP[c.verdict])}</span>
+          </span>
         </span>
-      </div>
-    {/each}
+      {/each}
+    </button>
   </div>
-  <p class="legend small muted">
-    <span><Icon name="arrow-left" size={14} /> {t('verdict.unsub')}</span>
-    <span>{t('verdict.keep')} <Icon name="arrow-right" size={14} /></span>
+  <p class="legend" aria-hidden="true">
+    <span><Icon name="arrow-left" size={18} /> {t('verdict.unsub')}</span>
+    <span>{t('verdict.keep')} <Icon name="arrow-right" size={18} /></span>
   </p>
 </div>
 
 <style>
   .demo {
-    /* Cards fly past the stage; clip here so the page never scrolls sideways. */
-    overflow: clip;
-    margin-inline: calc(-1 * max(1rem, env(safe-area-inset-left)));
-    padding: var(--space-2) max(1rem, env(safe-area-inset-left)) 0;
+    display: grid;
+    justify-items: center;
+    /* Room above for 체리, who sits behind the deck's top edge. */
+    padding-top: var(--space-12);
+    /* A card thrown sideways must not travel across a wide screen. */
+    overflow-x: clip;
+    overflow-clip-margin: 0;
+  }
+  .wrap {
+    position: relative;
+    width: min(100%, 19.5rem);
+  }
+  .peek {
+    position: absolute;
+    top: -3.75rem;
+    right: var(--space-6);
+    z-index: 0;
+    width: 5.75rem;
+    height: 5.75rem;
+    /* Hidden behind the deck until 체리 climbs up. */
+    transform: translateY(4.5rem);
+  }
+  .peek.up {
+    transform: none;
+  }
+  .peek :global(.cherry) {
+    display: block;
+    rotate: 10deg;
   }
   .stage {
-    /* One phase: hold, lift, throw. Four phases make the loop. */
-    --phase: 2.2s;
     position: relative;
-    width: min(100%, 20rem);
-    height: 13rem;
-    margin: 0 auto var(--space-8);
+    z-index: 1;
+    display: block;
+    width: 100%;
+    height: 16.375rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    border-radius: var(--radius-2xl);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .stage:focus-visible {
+    outline: 3px solid var(--blue);
+    outline-offset: var(--space-2);
+  }
+  /* Depth 0 is the top card; deeper ones sit lower and smaller. */
+  .slot {
+    position: absolute;
+    inset: 0 0 var(--space-6);
+    z-index: calc(3 - var(--d));
+    transform: translateY(calc(var(--d) * 0.875rem)) scale(calc(1 - var(--d) * 0.04));
+    transition: transform var(--rise-dur, 0ms) var(--rise-ease, linear);
+  }
+  .slot.jump {
+    transition: none;
   }
   .card {
-    position: absolute;
-    inset: 0;
+    position: relative;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    padding: var(--space-4);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-xl);
-    box-shadow: var(--shadow-lg);
-    overflow: hidden;
-    transform-origin: 50% 100%;
-    animation: deal calc(var(--phase) * 4) linear infinite;
-    /* Card i starts (4 - i) phases into its loop, so card 0 is on top first. */
-    animation-delay: calc(var(--phase) * var(--lag) * -1);
+    height: 100%;
+    padding: var(--space-5);
+    border: 2px solid var(--line);
+    border-radius: var(--radius-2xl);
+    background: var(--float);
+    box-shadow: var(--shadow-float);
+    will-change: transform;
   }
-  .head {
+  .top {
     display: flex;
     align-items: center;
     gap: var(--space-3);
     min-width: 0;
   }
   .avatar {
-    --avatar-size: 2.75rem;
-    --avatar-font: var(--text-lg);
+    --avatar-size: 3.25rem;
   }
   .who {
     display: grid;
-    justify-items: start;
-    gap: var(--space-1);
+    gap: var(--space-half);
     min-width: 0;
   }
-  .title {
-    max-width: 100%;
-    font-size: var(--text-lg);
-    font-weight: 700;
-    letter-spacing: var(--tracking-tight);
-    line-height: var(--leading-tight);
-    white-space: nowrap;
+  .name {
     overflow: hidden;
+    font-family: var(--font-display);
+    font-size: var(--text-22);
+    line-height: var(--leading-snug);
     text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  /* Monthly watches, like the card's chart */
+  .rec {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-size: var(--text-md);
+    font-weight: 700;
+    line-height: var(--leading-compact);
+  }
+  .rec-ic {
+    display: grid;
+    place-items: center;
+    width: 1.375rem;
+    height: 1.375rem;
+    border-radius: 50%;
+  }
+  .rec.keep {
+    color: var(--green-ink);
+  }
+  .rec.keep .rec-ic {
+    background: var(--green-soft);
+  }
+  .rec.unsub {
+    color: var(--red-ink);
+  }
+  .rec.unsub .rec-ic {
+    background: var(--red-soft);
+  }
   .bars {
     display: flex;
     align-items: flex-end;
     gap: var(--space-1);
-    height: 2.25rem;
-    color: var(--accent);
+    height: 3.5rem;
+    margin-top: var(--space-4);
   }
   .bars i {
     flex: 1;
-    border-radius: var(--radius-2xs) var(--radius-2xs) 0 0;
-    background: currentColor;
-    opacity: 0.85;
+    min-width: 0;
+    border-radius: var(--radius-full) var(--radius-full) var(--radius-2xs) var(--radius-2xs);
+    background: var(--blue);
   }
   .bars i.zero {
-    background: var(--border);
-    opacity: 1;
+    height: var(--space-1);
+    border-radius: var(--radius-full);
+    background: var(--line);
   }
-  .stats {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    margin: 0;
-    border-top: 1px solid var(--border);
+  .foot {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-top: auto;
+    padding-top: var(--space-3);
+    border-top: 2px solid var(--line);
+  }
+  .k {
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    line-height: var(--leading-compact);
+  }
+  .num {
+    font-family: var(--font-display);
+    font-size: var(--text-2xl);
+    line-height: var(--leading-none);
     font-variant-numeric: tabular-nums;
   }
-  .stats div {
-    min-width: 0;
-    padding: var(--space-3) 0 0 var(--space-3);
-    border-left: 1px solid var(--border);
-  }
-  .stats div:first-child {
-    padding-left: 0;
-    border-left: 0;
-  }
-  .stats dt {
-    font-size: var(--text-2xs);
-    letter-spacing: var(--tracking-wide);
-    color: var(--muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .stats dd {
-    margin: var(--space-half) 0 0;
-    font-size: var(--text-base);
-    font-weight: 650;
-    letter-spacing: var(--tracking-snug);
-    white-space: nowrap;
-  }
-  /* The decision colour fills the card as it is thrown, as on the real deck. */
-  .wash {
+  /* The decision stamp: Jua, a 4px border, white at 90%. Shown by the lean, not by the CSS. */
+  .stamp {
     position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-2);
-    color: #fff;
-    font-size: var(--text-xl);
-    font-weight: 700;
-    letter-spacing: var(--tracking-tight);
+    top: var(--space-5);
+    padding: var(--space-half) var(--space-3) 0;
+    border: 4px solid currentColor;
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--float) 90%, transparent);
+    font-family: var(--font-display);
+    font-size: var(--text-34);
+    line-height: var(--leading-snug);
+    white-space: nowrap;
     opacity: 0;
-    animation: wash calc(var(--phase) * 4) linear infinite;
-    animation-delay: calc(var(--phase) * var(--lag) * -1);
+    pointer-events: none;
   }
-  .wash.keep {
-    background: var(--keep);
-    color: var(--keep-fg);
+  .stamp.keep {
+    left: var(--space-4);
+    color: var(--green-ink);
+    transform: rotate(-12deg);
   }
-  .wash.unsub {
-    background: var(--unsub);
-    color: var(--unsub-fg);
-  }
-  .wash :global(svg) {
-    stroke-width: 2.25;
+  .stamp.unsub {
+    right: var(--space-4);
+    color: var(--red-ink);
+    transform: rotate(12deg);
   }
   .legend {
     display: flex;
     justify-content: space-between;
-    width: min(100%, 20rem);
-    margin: 0 auto;
+    width: min(100%, 19.5rem);
+    margin-top: var(--space-2);
+    padding: 0 var(--space-2);
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    line-height: var(--leading-compact);
   }
   .legend span {
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
   }
-
-  /*
-   * One card's loop, in quarters (phases). Phase 1: on top, held, lifted toward its side, thrown
-   * off (the others step forward meanwhile). Phases 2-4: hidden at the back, then back, middle,
-   * top again. Positions: top (0), middle (8px down, 95%), back (16px, 90%), hidden (24px, 85%).
-   */
-  @keyframes deal {
-    0% {
-      transform: translate(0, 0) scale(1);
-      z-index: 4;
-      animation-timing-function: linear;
+  /* Tablets: a bigger deck, so it does not look lost in the column. */
+  @media (min-width: 40rem) {
+    .wrap,
+    .legend {
+      width: min(100%, 24rem);
     }
-    11% {
-      transform: translate(0, 0) scale(1);
-      animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+    .stage {
+      height: 20rem;
     }
-    15% {
-      transform: translateX(calc(var(--dir) * 9%)) rotate(calc(var(--dir) * 3deg));
-      animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.6);
-    }
-    22.4% {
-      transform: translateX(calc(var(--dir) * 135%)) rotate(calc(var(--dir) * 18deg));
-      opacity: 1;
-      z-index: 4;
-    }
-    22.5% {
-      transform: translateY(24px) scale(0.85);
-      opacity: 0;
-      z-index: 1;
-    }
-    40% {
-      transform: translateY(24px) scale(0.85);
-      opacity: 0;
-      z-index: 1;
-      animation-timing-function: var(--ease-out);
-    }
-    47.5%,
-    65% {
-      transform: translateY(16px) scale(0.9);
-      opacity: 1;
-      z-index: 2;
-      animation-timing-function: var(--ease-out);
-    }
-    72.5%,
-    90% {
-      transform: translateY(8px) scale(0.95);
-      z-index: 3;
-      animation-timing-function: var(--ease-out);
-    }
-    97.5%,
-    100% {
-      transform: translate(0, 0) scale(1);
-      z-index: 4;
+    .bars {
+      height: 4.5rem;
     }
   }
-  @keyframes wash {
-    0%,
-    11% {
-      opacity: 0;
-    }
-    15% {
-      opacity: 0.35;
-    }
-    19%,
-    22.4% {
-      opacity: 1;
-    }
-    22.5%,
-    100% {
-      opacity: 0;
-    }
-  }
-
   /* Short screens: a shorter card without the chart, so the buttons stay in view. */
   @media (max-height: 700px) {
     .stage {
-      height: 10rem;
-      margin-bottom: var(--space-6);
+      height: 12.5rem;
     }
     .bars {
       display: none;
     }
-  }
-
-  .stage:global([data-paused]) .card,
-  .stage:global([data-paused]) .wash {
-    animation-play-state: paused;
-  }
-
-  /* Reduced motion: a still stack, top card on top. */
-  .still .card,
-  .still .wash {
-    animation: none;
-  }
-  .still .card:nth-child(2) {
-    transform: translateY(8px) scale(0.95);
-    z-index: -1;
-  }
-  .still .card:nth-child(3) {
-    transform: translateY(16px) scale(0.9);
-    z-index: -2;
-  }
-  .still .card:nth-child(4) {
-    opacity: 0;
   }
 </style>

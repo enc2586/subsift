@@ -1,8 +1,6 @@
 <script lang="ts">
-  import { cubicOut } from 'svelte/easing'
-  import { fade, fly } from 'svelte/transition'
-  import type { TransitionConfig } from 'svelte/transition'
-  import { reducedMotion } from './onboarding/motion.svelte'
+  import { fade } from 'svelte/transition'
+  import { play } from '../lib/motion'
 
   let { message, onclear }: { message: string; onclear: () => void } = $props()
 
@@ -12,16 +10,21 @@
     return () => clearTimeout(t)
   })
 
-  /** Rises in from below and leaves the way it came; reduced motion only fades. */
-  function rise(node: Element): TransitionConfig {
-    return reducedMotion.current
-      ? fade(node, { duration: 120 })
-      : fly(node, { y: 12, duration: 220, easing: cubicOut })
+  /** Comes up from below on the `pop` spring (reduced motion: a plain fade). */
+  function arrive(node: Element) {
+    play(
+      node,
+      [
+        { opacity: 0, transform: 'translateY(16px) scale(0.96)' },
+        { opacity: 1, transform: 'none' },
+      ],
+      'pop',
+    )
   }
 </script>
 
 <div class="toast-region" role="status" aria-live="polite">
-  {#if message}<p class="toast" transition:rise>{message}</p>{/if}
+  {#if message}<p class="toast" {@attach arrive} out:fade={{ duration: 120 }}>{message}</p>{/if}
 </div>
 
 <style>
@@ -36,15 +39,18 @@
     pointer-events: none;
     z-index: 50;
   }
+  /* A floating surface: raised, a 2px line, the one blurred shadow (dark: one step lighter). */
   .toast {
     margin: 0;
     max-width: 32rem;
-    padding: var(--space-3) var(--space-4);
-    border-radius: var(--radius-lg);
-    background: var(--primary);
-    color: var(--primary-fg);
+    padding: var(--space-4) var(--space-5);
+    border: 2px solid var(--line);
+    border-radius: var(--radius-xl);
+    background: var(--float);
+    color: var(--ink);
     font-size: var(--text-base);
-    font-weight: 500;
-    box-shadow: var(--shadow-lg);
+    font-weight: 700;
+    line-height: var(--leading-compact);
+    box-shadow: var(--shadow-float);
   }
 </style>

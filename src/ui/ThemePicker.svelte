@@ -1,8 +1,9 @@
 <script lang="ts">
   /**
-   * Theme choice as three small previews (auto · light · dark), like the appearance picker in
-   * iOS and macOS. Each preview pins its own color-scheme, so the same tokens draw it in the
-   * scheme it stands for; "auto" shows light and dark side by side. Arrow keys move the choice.
+   * Theme choice as three pressable preview tiles (auto · light · dark), each with a lip. Each
+   * preview pins its own color-scheme, so the same tokens draw it in the scheme it stands for;
+   * "auto" shows light and dark side by side. The chosen tile has a blue edge and lip. Arrow keys
+   * move the choice.
    */
   import type { Theme } from '../lib/theme'
   import { t } from '../lib/i18n.svelte'
@@ -53,6 +54,7 @@
       aria-checked={v === value}
       tabindex={v === value ? 0 : -1}
       class={['choice', v === value && 'on']}
+      data-press
       onclick={() => onchange(v)}
     >
       <span class={['preview', v !== 'system' && `scheme-pin pv-${v}`]} aria-hidden="true">
@@ -71,28 +73,36 @@
 <style>
   .picker {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 7.5rem));
+    grid-template-columns: repeat(3, minmax(0, 8rem));
     gap: var(--space-3);
   }
   .picker:focus {
     outline: none;
   }
+  /* The tile: white, 2px line, a lip. The chosen one turns blue all round. */
   .choice {
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: stretch;
     gap: var(--space-2);
     min-width: 0;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--muted);
+    padding: var(--space-2) var(--space-2) var(--space-3);
+    border: 2px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    color: var(--ink-2);
     font: inherit;
     cursor: pointer;
     user-select: none;
   }
+  .choice.on {
+    --lip-c: var(--blue-lip);
+    border-color: var(--blue);
+    color: var(--link);
+  }
   .choice:focus-visible {
-    outline: none;
+    outline: 3px solid var(--blue);
+    outline-offset: 3px;
   }
   .preview {
     position: relative;
@@ -101,10 +111,7 @@
     aspect-ratio: 16 / 11;
     border-radius: var(--radius-md);
     overflow: hidden;
-    box-shadow: 0 0 0 1px var(--border);
-    transition:
-      box-shadow var(--dur-fast) ease-out,
-      transform var(--dur) var(--ease-out);
+    box-shadow: 0 0 0 2px var(--line);
   }
   .pv-light {
     color-scheme: light;
@@ -141,20 +148,16 @@
     padding: var(--space-2);
     border-radius: var(--radius-xs);
     background: var(--surface);
-    box-shadow:
-      var(--shadow),
-      0 0 0 1px var(--border);
+    box-shadow: 0 0 0 2px var(--line);
   }
   .mock-line {
     height: 0.25rem;
     border-radius: var(--radius-full);
-    background: var(--fg);
-    opacity: 0.8;
+    background: var(--ink);
   }
   .mock-line.short {
     width: 60%;
-    background: var(--muted);
-    opacity: 0.6;
+    background: var(--ink-3);
   }
   .mock-dots {
     display: flex;
@@ -168,41 +171,12 @@
     background: var(--border-strong);
   }
   .mock-dot + .mock-dot {
-    background: var(--primary);
+    background: var(--blue);
   }
   .name {
     font-size: var(--text-md);
-    font-weight: 550;
-    line-height: var(--leading-snug);
+    font-weight: 700;
+    line-height: var(--leading-compact);
     text-align: center;
-    transition: color var(--dur-fast) ease-out;
-  }
-  .on {
-    color: var(--fg);
-  }
-  .on .preview {
-    box-shadow:
-      0 0 0 2px var(--surface),
-      0 0 0 4px var(--accent);
-  }
-  .choice:focus-visible .preview {
-    box-shadow:
-      0 0 0 2px var(--surface),
-      0 0 0 4px var(--ring);
-  }
-  .on:focus-visible .preview {
-    box-shadow:
-      0 0 0 2px var(--surface),
-      0 0 0 4px var(--accent),
-      0 0 0 7px var(--ring);
-  }
-  .choice:active .preview {
-    transform: scale(0.97);
-    transition: none;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .choice:active .preview {
-      transform: none;
-    }
   }
 </style>

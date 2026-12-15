@@ -142,7 +142,7 @@
     font-family: inherit;
   }
   .axis {
-    stroke: var(--border-strong);
+    stroke: var(--line);
     stroke-width: 2;
     stroke-linecap: round;
   }
@@ -150,7 +150,7 @@
     stroke-dasharray: 2 6;
   }
   .edge {
-    stroke: var(--muted);
+    stroke: var(--ink-3);
     stroke-width: 1.5;
     stroke-dasharray: 3 3;
   }
@@ -160,49 +160,50 @@
     animation: open 520ms var(--ease-out) both;
   }
   .window.hi {
-    fill: color-mix(in srgb, var(--accent) 12%, transparent);
+    fill: var(--blue-soft);
   }
   .window.empty {
-    fill: var(--surface-2);
+    fill: var(--tint);
   }
   .label {
-    fill: var(--muted);
+    fill: var(--ink-3);
     font-size: var(--text-2xs);
     letter-spacing: var(--tracking-wide);
   }
   .label.strong {
-    fill: var(--fg);
-    font-weight: 600;
+    fill: var(--ink);
+    font-weight: 700;
   }
   .note {
-    fill: var(--muted);
+    fill: var(--ink-2);
     font-size: var(--text-xs);
     font-weight: 600;
     animation: fade 400ms 280ms ease-out both;
   }
   .dot {
-    fill: var(--muted);
+    fill: var(--ink-3);
     transform-box: fill-box;
     transform-origin: center;
     animation: pop 420ms calc(120ms + var(--i) * 45ms) var(--ease-out) both;
   }
   .dot.hot {
-    fill: var(--accent);
+    fill: var(--blue);
   }
   .tick {
-    stroke: var(--muted);
+    stroke: var(--ink-3);
     stroke-width: 2;
     stroke-linecap: round;
     animation: fade 300ms calc(80ms + var(--i) * 40ms) ease-out both;
   }
   @keyframes open {
     from {
-      transform: scaleX(0);
+      transform: scaleX(0.6);
+      opacity: 0;
     }
   }
   @keyframes pop {
     from {
-      transform: scale(0);
+      transform: scale(0.5);
       opacity: 0;
     }
   }

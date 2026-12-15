@@ -77,14 +77,16 @@
     novalidate
     onsubmit={(e) => (e.preventDefault(), onsave(draft), onclose())}
   >
-    <h2 id="th-title" class="text-xl leading-tight">{t('settings.sheetTitle', { group })}</h2>
-    <p id="th-measure" class="mt-6 mb-2 text-center text-md text-muted-foreground">
+    <h2 id="th-title" class="font-display text-22 leading-snug">
+      {t('settings.sheetTitle', { group })}
+    </h2>
+    <p id="th-measure" class="mt-6 mb-2 text-center text-md text-ink-3">
       {t(field.measure)}
     </p>
 
     <label class="entry">
       <Input
-        class="h-12 w-32 [appearance:textfield] text-center text-2xl font-semibold tabular-nums [&::-webkit-inner-spin-button]:appearance-none"
+        class="h-14 w-32 [appearance:textfield] text-center font-display text-3xl tabular-nums [&::-webkit-inner-spin-button]:appearance-none"
         type="number"
         inputmode="numeric"
         min={field.lowest}
@@ -94,7 +96,7 @@
         onfocus={(e) => (e.currentTarget as HTMLInputElement).select()}
         onblur={() => (typed = value)}
       />
-      <span class="text-lg text-muted-foreground">{unit}</span>
+      <span class="text-lg font-bold text-ink-2">{unit}</span>
     </label>
 
     <Slider
@@ -123,15 +125,15 @@
     </dl>
 
     <div class="impact" role="status">
-      <span class="text-sm text-muted-foreground">{t('settings.impactLabel', { group })}</span>
-      <span class="impact-count tabular-nums">
+      <span class="text-sm font-semibold text-ink-2">{t('settings.impactLabel', { group })}</span>
+      <span class="impact-count font-display tabular-nums">
         {#if before !== after}
           <span class="was">{before}</span>
           <Icon name="arrow-right" size={20} />
         {/if}
         <span>{t('plan.count', { n: after })}</span>
       </span>
-      <span class="text-sm text-muted-foreground">
+      <span class="text-sm text-ink-3">
         {before === after
           ? t('settings.impactSame')
           : t(after > before ? 'settings.impactMore' : 'settings.impactFewer', {
@@ -182,11 +184,11 @@
     flex: none;
     display: flex;
     padding-top: var(--space-half);
-    color: var(--fg);
+    color: var(--ink);
   }
   .end dd {
     margin: 0;
-    color: var(--muted);
+    color: var(--ink-3);
   }
 
   /* What the change does to the group: a filled card with the count large */
@@ -197,22 +199,20 @@
     margin-top: var(--space-5);
     padding: var(--space-4);
     border-radius: var(--radius-lg);
-    background: var(--surface-2);
+    background: var(--tint);
   }
   .impact-count {
     display: flex;
     align-items: center;
     gap: var(--space-2);
     font-size: var(--text-3xl);
-    line-height: var(--leading-tight);
-    letter-spacing: var(--tracking-tight);
-    font-weight: 700;
+    font-weight: 400;
+    line-height: var(--leading-none);
   }
   .impact-count :global(.icon) {
-    color: var(--muted);
+    color: var(--ink-3);
   }
   .was {
-    color: var(--muted);
-    font-weight: 600;
+    color: var(--ink-3);
   }
 </style>

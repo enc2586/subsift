@@ -16,8 +16,8 @@
     unsubCsv,
     unsubLinksText,
   } from '../lib/export'
+  import { count } from '../lib/format'
   import { errorText, t } from '../lib/i18n.svelte'
-  import Header from './Header.svelte'
   import { Button } from '$ui/primitives/button'
   import { Card } from '$ui/primitives/card'
   import Toast from './Toast.svelte'
@@ -108,6 +108,19 @@
     ),
   )
   const empty = $derived(list.length === 0)
+  /** Watches in the last year, all the channels on the 구독 취소 pile together. */
+  const watches = $derived(list.reduce((sum, ch) => sum + ch.stats.watches365d, 0))
+  /** The fact line keeps its two numbers apart so they can be set in bold. */
+  const NUM = '\uE000'
+  const WATCH = '\uE001'
+  const factParts = $derived(
+    t('result.fact', { n: NUM, watches: WATCH }).split(new RegExp(`(${NUM}|${WATCH})`)),
+  )
+  const swiped = $derived(c.keep + c.unsub + c.skip)
+  const keepers = $derived(
+    deck.channels.filter((ch) => deck.decisionOf(ch.channelId)?.decision === 'keep'),
+  )
+  let stage: ReturnType<typeof Piles> | undefined = $state()
   /** Put in by the sift plan rather than swiped (still undoable here, one by one). */
   const autoCount = $derived(list.filter((c) => deck.decisionOf(c.channelId)?.auto).length)
 
@@ -180,11 +193,45 @@
 </script>
 
 <main class="screen result">
-  <Header title={t('result.title')} back={onback} backLabel={t('common.toSummary')} />
+  <div class="bar material">
+    <Button variant="ghost" size="sm" class="gap-1 pl-2" onclick={onback}>
+      <Icon name="chevron-left" size={20} />{t('common.toSummary')}
+    </Button>
+    <Button variant="ghost" size="sm" class="gap-1 text-ink-2" onclick={() => void stage?.replay()}>
+      <Icon name="replay" size={18} />{t('result.replay')}
+    </Button>
+  </div>
 
   <div class="result-body">
     <div class="result-scene">
-      <Piles keep={c.keep} unsub={c.unsub} remaining={c.remaining} channels={list} {oncontinue} />
+      <header class="head">
+        <h1 class="font-display text-44 leading-tight">{t('result.stageTitle')}</h1>
+        <p>
+          {c.remaining === 0
+            ? t('result.stageDone', { n: c.total })
+            : t('result.stagePartial', { n: swiped })}
+        </p>
+      </header>
+      <Piles
+        bind:this={stage}
+        keep={c.keep}
+        unsub={c.unsub}
+        remaining={c.remaining}
+        red={list}
+        green={keepers}
+        {oncontinue}
+      />
+      <p class="fact">
+        {#if empty}
+          {t('result.empty')}
+        {:else}
+          {#each factParts as part, i (i)}
+            {#if part === NUM}<b class="tnum">{count(list.length)}</b>
+            {:else if part === WATCH}<b class="tnum">{count(watches)}</b>
+            {:else}{part}{/if}
+          {/each}
+        {/if}
+      </p>
     </div>
 
     <div class="result-work">
@@ -227,7 +274,7 @@
     </div>
 
     <section class="section result-tail" aria-label={t('result.tools')}>
-      <ul class="list">
+      <ul class="list tools">
         <li>
           <button class="row-action" type="button" onclick={copy} disabled={empty}>
             <span class="tool-tile"><Icon name="copy" size={16} /></span>
@@ -288,7 +335,7 @@
           </li>
         {/if}
       </ul>
-      {#if importError}<p class="px-1 text-unsub" role="alert">{importError}</p>{/if}
+      {#if importError}<p class="px-1 text-red-ink" role="alert">{importError}</p>{/if}
       {#if pending}
         <Card class="px-5" role="group" aria-label={t('result.importMode')}>
           <p>{t('result.importPrompt', { n: pending.length })}</p>
@@ -311,6 +358,41 @@
 <Toast message={toast} onclear={() => (toast = '')} />
 
 <style>
+  .bar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    /* Full-bleed: the material spans the viewport while the buttons stay on the content edge. */
+    margin: calc(-1 * max(1rem, env(safe-area-inset-top))) calc(50% - 50vw)
+      calc(var(--space-3) * -1);
+    padding: max(0.25rem, env(safe-area-inset-top)) calc(50vw - 50% + 0.5rem) var(--space-1);
+  }
+  .head {
+    margin-top: var(--space-1);
+    text-align: center;
+  }
+  .head p {
+    margin-top: var(--space-2);
+    color: var(--ink-2);
+    font-size: var(--text-base);
+    font-weight: 500;
+    line-height: var(--leading-normal);
+  }
+  .fact {
+    color: var(--ink-2);
+    font-size: var(--text-base);
+    font-weight: 500;
+    line-height: var(--leading-normal);
+    text-align: center;
+    text-wrap: balance;
+  }
+  .fact b {
+    color: var(--ink);
+    font-weight: 800;
+  }
   .steps {
     margin: 0;
     list-style: decimal;
@@ -321,8 +403,13 @@
   .section p {
     margin: 0;
   }
+  .head p,
+  .fact {
+    margin: 0;
+  }
   .result-body,
-  .result-work {
+  .result-work,
+  .result-scene {
     display: flex;
     flex-direction: column;
     gap: var(--space-6);
@@ -331,22 +418,31 @@
   .result-tail {
     margin-top: var(--space-6);
   }
-  /* Settings-style leading tile: neutral, never coloured. */
+  /* A plain tile at the start of a tool row: neutral, never coloured. */
   .tool-tile {
     display: grid;
     flex: none;
     place-items: center;
     width: 2rem;
     height: 2rem;
-    border-radius: var(--radius-sm);
-    background: var(--surface-2);
-    color: var(--fg);
+    border-radius: var(--radius-md);
+    background: var(--tint);
+    color: var(--ink-2);
   }
   .tool-label {
     flex: 1;
     min-width: 0;
   }
-  /* Hairlines start after the tile, as in Settings. */
+  /* The whole row is the press target: the row carries the padding, not the li. */
+  .tools > li {
+    padding: 0;
+  }
+  .tools :global(.row-action) {
+    box-sizing: border-box;
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+  }
+  /* Hairlines start after the tile. */
   .list > li + li {
     position: relative;
     border-top: 0;
@@ -357,8 +453,8 @@
     top: 0;
     right: 0;
     left: 3.75rem;
-    height: 1px;
-    background: var(--border);
+    height: 2px;
+    background: var(--line);
   }
   .file {
     position: relative;
@@ -376,7 +472,7 @@
     outline: 2px solid var(--ring);
     outline-offset: -2px;
   }
-  /* Tablet landscape: the two piles and the tools on the left, the work on the right. */
+  /* Tablet landscape: the stage and the tools on the left, the work on the right. */
   @media (min-width: 1100px) {
     .result {
       max-width: 72rem;

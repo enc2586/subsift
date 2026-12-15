@@ -14,7 +14,6 @@ const RAW_SVG_ALLOWED = new Set([
   'ui/Cherry.svelte',
   'ui/onboarding/GuideArt.svelte',
   'ui/plan/CriteriaArt.svelte',
-  'ui/unsub/UnsubArt.svelte',
 ])
 
 const svelteFiles = readdirSync(SRC, { recursive: true, encoding: 'utf8' }).filter((f) =>

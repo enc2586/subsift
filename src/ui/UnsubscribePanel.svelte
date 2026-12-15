@@ -31,12 +31,11 @@
   import { Button } from '$ui/primitives/button'
   import { cn } from '$lib/utils'
   import Icon from './Icon.svelte'
-  import Segmented from './plan/Segmented.svelte'
   import Avatar from './unsub/Avatar.svelte'
   import Confetti from './unsub/Confetti.svelte'
   import Picks from './unsub/Picks.svelte'
   import RunRail from './unsub/RunRail.svelte'
-  import UnsubArt from './unsub/UnsubArt.svelte'
+  import EndCherry from './unsub/EndCherry.svelte'
   import { reducedMotion } from './onboarding/motion.svelte'
   import {
     AuthError,
@@ -94,7 +93,6 @@
   const PREVIEW = 8
   /** localStorage: when a run last hit quotaExceeded (Unix ms). Holds for that quota day only. */
   const QUOTA_KEY = 'subsift-quota-out'
-  const VIEW_KEY = 'subsift-picks-view'
 
   function readQuotaOut(): boolean {
     try {
@@ -115,23 +113,6 @@
     }
   }
 
-  function readView(): 'grid' | 'list' {
-    try {
-      return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid'
-    } catch {
-      return 'grid'
-    }
-  }
-
-  function setView(v: 'grid' | 'list') {
-    view = v
-    try {
-      localStorage.setItem(VIEW_KEY, v)
-    } catch {
-      // Not remembered; fine.
-    }
-  }
-
   type Phase = 'idle' | 'auth' | 'listing' | 'confirm' | 'running' | 'end' | 'error'
 
   let loaded = $state(false)
@@ -144,7 +125,6 @@
   let progress = $state({ index: 0, total: 0 })
   let cancelling = $state(false)
   let quotaOut = $state(readQuotaOut())
-  let view = $state<'grid' | 'list'>(readView())
   let me = $state.raw<MyChannel | null>(null)
   /** The signed-in account's share left today, and the share per day (from the server). */
   let accountLeft = $state<number | null>(null)
@@ -681,35 +661,6 @@
 
 <section class="section unsub-panel" aria-labelledby="unsub-panel-title">
   {#if !handedOver}
-    {#if picks.length > 0}
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="unsub-panel-title" class="section-title">
-          {t('picks.title', { n: Math.round(shownOpen.current) })}
-        </h2>
-        <Segmented
-          small
-          label={t('picks.view')}
-          value={view}
-          onchange={setView}
-          options={[
-            { value: 'grid', label: t('picks.grid') },
-            { value: 'list', label: t('picks.list') },
-          ]}
-        />
-      </div>
-      <p class="muted small px-1">{t('picks.hint')}</p>
-      <Picks
-        channels={picks}
-        isUnsub={(id) => unsubSet.has(id)}
-        ontoggle={toggle}
-        {view}
-        disabled={busy}
-      />
-    {:else if failedRows.length === 0 && doneRows.length === 0}
-      <h2 id="unsub-panel-title" class="section-title">{t('picks.title', { n: 0 })}</h2>
-      <p class="muted px-1">{t('result.empty')}</p>
-    {/if}
-
     {#if quotaOut && targets.length + failedRows.length > 0}
       <Alert role={undefined}>
         <Icon name="alert" size={16} />
@@ -727,10 +678,11 @@
       </Alert>
     {:else if targets.length > 0}
       {#if possibleToday !== null}
-        <p class="muted small tnum px-1 break-keep">{quotaText(possibleToday, targets.length)}</p>
+        <p class="note tnum break-keep">{quotaText(possibleToday, targets.length)}</p>
       {/if}
       <div class="start-bar" class:material={stuck} class:stuck {@attach watchStuck}>
         <Button
+          variant="unsub"
           block
           size="lg"
           class="tnum"
@@ -740,28 +692,57 @@
         >
           {resuming
             ? t('unsubPanel.resume', { n: Math.round(shownTargets.current) })
-            : t('picks.start', { n: Math.round(shownTargets.current) })}
+            : t('picks.startYt', { n: Math.round(shownTargets.current) })}
         </Button>
       </div>
+      <p class="note">{t('picks.note')}</p>
+      {#if onmanual}
+        <Button variant="outline" block size="lg" onclick={onmanual} disabled={busy}>
+          {t('picks.manualOpen')}
+        </Button>
+      {/if}
     {/if}
     {#if message}
-      <p class="err small px-1" role="status">{message}</p>
+      <p class="err small" role="status">{message}</p>
+    {/if}
+
+    {#if picks.length > 0}
+      <div class="list-head">
+        <h2 id="unsub-panel-title" class="sub-title">
+          {t('picks.title', { n: Math.round(shownOpen.current) })}
+        </h2>
+        <p class="small muted">{t('picks.hint')}</p>
+      </div>
+      <Picks
+        channels={picks}
+        isUnsub={(id) => unsubSet.has(id)}
+        ontoggle={toggle}
+        disabled={busy}
+      />
+    {:else if failedRows.length === 0 && doneRows.length === 0}
+      <h2 id="unsub-panel-title" class="sub-title">{t('picks.title', { n: 0 })}</h2>
+      <p class="muted px-1">{t('result.empty')}</p>
     {/if}
   {/if}
 
   {#if failedRows.length > 0}
-    <div class="flex flex-col gap-2">
-      <h3 class="section-title">{t('unsubPanel.failedTitle', { n: count(failedRows.length) })}</h3>
+    <div class="flex flex-col gap-3">
+      <h3 class="sub-title">{t('unsubPanel.failedTitle', { n: count(failedRows.length) })}</h3>
       <ul class="list">
         {#each failedRows as r (r.channelId)}
           <li animate:flip={listMove} out:scale={listOut}>
-            <Avatar id={r.channelId} title={titleOf(r.channelId)} src={thumbOf(r.channelId)} />
+            <Avatar
+              id={r.channelId}
+              title={titleOf(r.channelId)}
+              src={thumbOf(r.channelId)}
+              size="2.5rem"
+            />
             <span class="name">{titleOf(r.channelId)}</span>
-            <span class="small text-unsub">{r.error ?? t('unsubPanel.failed')}</span>
+            <span class="small text-red-ink">{r.error ?? t('unsubPanel.failed')}</span>
           </li>
         {/each}
       </ul>
-      <div class="flex flex-wrap gap-2">
+      <div class="flex flex-wrap gap-3">
         <Button
           variant="outline"
           onpointerdown={preload}
@@ -794,14 +775,19 @@
       {#if doneOpen}
         <div
           id="unsub-done-list"
-          class="flex flex-col gap-2"
+          class="flex flex-col gap-3"
           transition:slide={{ duration: reducedMotion.current ? 0 : 220, easing: cubicOut }}
         >
           <p class="muted small px-1">{t('unsubPanel.doneHint')}</p>
           <ul class="list">
             {#each doneRows as r (r.channelId)}
               <li animate:flip={listMove} out:scale={listOut}>
-                <Avatar id={r.channelId} title={titleOf(r.channelId)} src={thumbOf(r.channelId)} />
+                <Avatar
+                  id={r.channelId}
+                  title={titleOf(r.channelId)}
+                  src={thumbOf(r.channelId)}
+                  size="2.5rem"
+                />
                 <span class="name">
                   {titleOf(r.channelId)}
                   {#if r.error}<span class="muted small block">{r.error}</span>{/if}
@@ -982,22 +968,22 @@
           {/if}
           <div class="flow-center">
             {#if ending.ending === 'success' && celebrate}
-              <UnsubArt pose="success" />
+              <EndCherry pose="success" />
               <h2>{t('flow.allDoneTitle')}</h2>
               <p class="muted">{t('flow.allDoneBody', { n: doneCount })}</p>
             {:else if ending.ending === 'success'}
-              <UnsubArt pose="success" />
+              <EndCherry pose="success" />
               <h2>{t('flow.successTitle')}</h2>
               <p class="muted">{t('flow.successBody', { n: ending.done })}</p>
             {:else if ending.ending === 'sorry'}
-              <UnsubArt pose="sorry" />
+              <EndCherry pose="sorry" />
               <h2>{t('flow.sorryTitle', { n: ending.left })}</h2>
               <p class="muted">
                 {#if ending.done > 0}{t('flow.sorryDone', { n: ending.done })}{/if}
                 {ending.reason ? t(reasonKey[ending.reason]) : ''}
               </p>
             {:else}
-              <UnsubArt pose="stopped" />
+              <EndCherry pose="stopped" />
               <h2>{t('flow.stoppedTitle')}</h2>
               <p class="muted">{t('flow.stoppedBody', { done: ending.done, left: ending.left })}</p>
             {/if}
@@ -1077,7 +1063,7 @@
         {:else if shownPhase === 'error'}
           {@render closeIcon()}
           <div class="flow-center">
-            <UnsubArt pose="error" />
+            <EndCherry pose="error" />
             <h2>{t('flow.errorTitle')}</h2>
             <p class="muted">{failure}</p>
             <p class="muted small">{t('flow.errorHint')}</p>
@@ -1121,25 +1107,51 @@
     margin: 0;
   }
   /* The start button stays in reach while the picks are longer than the screen. Sticky inside the
-     panel, so it comes to rest under the picks; bottom: -1px lets an observer tell when it is
-     stuck, and only then does it take the material and a hairline. */
+     panel, so it follows the list down; bottom: -1px lets an observer tell when it is stuck, and
+     only then does it take the material and a hairline. */
   .start-bar {
     position: sticky;
     bottom: -1px;
     z-index: 2;
     margin-inline: calc(var(--space-4) * -1);
     padding: var(--space-2) var(--space-4) calc(var(--space-2) + 1px);
-    border-top: 1px solid transparent;
+    border-top: 2px solid transparent;
   }
   .start-bar.stuck {
-    border-top-color: var(--border);
+    border-top-color: var(--line);
     padding-bottom: calc(max(var(--space-2), env(safe-area-inset-bottom)) + 1px);
+  }
+  /* One quiet line next to a button. */
+  .note {
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    line-height: var(--leading-compact);
+    text-align: center;
+  }
+  .sub-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--text-22);
+    font-weight: 400;
+    line-height: var(--leading-snug);
+    text-wrap: balance;
+  }
+  .list-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-half);
+    margin-top: var(--space-3);
+    padding: 0 var(--space-1);
+  }
+  .list-head p {
+    color: var(--ink-3);
   }
   .ok {
     display: flex;
     gap: var(--space-2);
     align-items: flex-start;
-    color: var(--muted);
+    color: var(--ink-2);
     line-height: var(--leading-normal);
   }
   /* Matching the account is a fact, not a decision: neutral check. */
@@ -1149,15 +1161,18 @@
     color: var(--fg);
   }
   .err {
-    color: var(--unsub);
+    padding: 0 var(--space-1);
+    color: var(--red-ink);
   }
   .name {
     overflow-wrap: anywhere;
     flex: 1 1 10rem;
     min-width: 0;
+    font-size: var(--text-base);
+    font-weight: 600;
   }
   .strong {
-    font-weight: 500;
+    font-weight: 700;
   }
   .block {
     display: block;
@@ -1168,7 +1183,8 @@
     gap: var(--space-2);
     min-height: 48px;
     padding: 0 var(--space-1);
-    font-weight: 500;
+    color: var(--ink-2);
+    font-weight: 700;
     text-align: left;
   }
   .done-toggle :global(.done-chevron) {
@@ -1184,6 +1200,12 @@
 
   .flow {
     width: min(30rem, calc(100vw - 2rem));
+  }
+  /* The dialog is one step lighter than the page in dark: the profile ring follows it. */
+  .flow :global(.channel-avatar) {
+    box-shadow:
+      0 0 0 3px var(--float),
+      0 0 0 5px var(--line);
   }
   /* Steps share one grid cell so the old and new one overlap while they crossfade. */
   .flow-clip {
@@ -1201,10 +1223,11 @@
     padding: var(--space-6);
   }
   .flow h2 {
-    font-size: var(--text-xl);
-    font-weight: 700;
-    line-height: var(--leading-tight);
-    letter-spacing: var(--tracking-tight);
+    font-family: var(--font-display);
+    font-size: var(--text-26);
+    font-weight: 400;
+    line-height: var(--leading-snug);
+    text-wrap: balance;
   }
   .flow-center {
     display: flex;
@@ -1223,8 +1246,11 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--tint);
   }
-  /* Overlapping avatars, each ringed in the surface colour, ending in "+n". */
+  /* Overlapping avatars, ending in "+n". */
   .stack {
     display: flex;
     align-items: center;
@@ -1232,14 +1258,13 @@
   }
   .stack > :global(.channel-avatar) {
     margin-left: calc(var(--space-2) * -1);
-    outline: 2px solid var(--surface);
   }
   .stack-more {
     --avatar-size: 2.25rem;
     --avatar-font: var(--text-xs);
-    background: var(--surface-2);
-    color: var(--fg);
-    font-weight: 500;
+    background: var(--tint);
+    color: var(--ink-2);
+    font-weight: 700;
   }
   /* The ending's saved-list panel: a filled tile (as in the threshold sheet) holding the channels
      that went, what the file is for, and its save button. It drops the avatars when narrow. */
@@ -1307,10 +1332,10 @@
     transform: rotate(180deg);
   }
   .count {
-    font-size: var(--text-4xl);
-    font-weight: 700;
+    font-family: var(--font-display);
+    font-size: var(--text-56);
+    font-weight: 400;
     line-height: var(--leading-none);
-    letter-spacing: var(--tracking-tight);
   }
   /* Empty until two channels are done: the line keeps its height so nothing jumps. */
   .eta {
@@ -1320,24 +1345,25 @@
     min-height: 1.5em;
     overflow-wrap: anywhere;
   }
+  /* The deck's progress bar: 16px, blue. */
   .bar {
-    height: 0.375rem;
+    height: 1rem;
     border-radius: var(--radius-full);
-    background: var(--surface-2);
+    background: var(--tint);
     overflow: hidden;
   }
   /* Clipped, not resized: the round end keeps its shape and nothing is laid out again. */
   .bar-fill {
     display: block;
     height: 100%;
-    background: var(--fg);
+    background: var(--blue);
   }
   .spinner {
     width: 1.75rem;
     aspect-ratio: 1;
     border-radius: 50%;
-    border: 2px solid var(--border);
-    border-top-color: var(--fg);
+    border: 3px solid var(--line);
+    border-top-color: var(--blue);
     animation: spin 800ms linear infinite;
     margin-bottom: var(--space-2);
   }

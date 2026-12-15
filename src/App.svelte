@@ -5,6 +5,7 @@
   import { exitFullscreen } from './lib/fullscreen.svelte'
   import type { ImportMeta } from './lib/db'
   import { DeckState } from './lib/deck.svelte'
+  import Cherry from './ui/Cherry.svelte'
   import Deck from './ui/Deck.svelte'
   import Import from './ui/Import.svelte'
   import Guide from './ui/onboarding/Guide.svelte'
@@ -181,11 +182,9 @@
 </script>
 
 {#if screen === 'loading'}
-  <div class="boot" role="status">
-    <div class="brand-mark" aria-hidden="true">
-      <img src="/favicon.svg" alt="" width="56" height="56" />
-      <span>Subsift</span>
-    </div>
+  <div class="boot enter" role="status">
+    <Cherry size={96} face="base" blinking />
+    <p class="font-display text-22 leading-snug">Subsift</p>
     <span class="spinner" aria-hidden="true">
       {#each Array.from({ length: 12 }, (_, i) => i) as i (i)}
         <i style="--i: {i}"></i>
@@ -195,9 +194,12 @@
     <span class="sr-only">{t('app.loading')}</span>
   </div>
 {:else if NO_DATA.includes(screen)}
-  {#if loadError && !deck}<p class="boot text-unsub">
-      {t('app.loadError', { error: loadError })}
-    </p>{/if}
+  {#if loadError && !deck}
+    <div class="boot boot-error enter" role="alert">
+      <Cherry size={96} face="surprised" />
+      <p class="text-red-ink">{t('app.loadError', { error: loadError })}</p>
+    </div>
+  {/if}
   {#if screen === 'welcome'}
     <Welcome
       onguide={() => go('guide')}
@@ -255,43 +257,38 @@
 
 <style>
   .boot {
-    max-width: 44rem;
-    margin: 0 auto;
-    padding: var(--space-16) var(--space-4);
-    font-size: var(--text-base);
-  }
-  .boot:has(.spinner) {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: var(--space-6);
+    gap: var(--space-4);
+    max-width: 44rem;
+    margin: 0 auto;
+    padding: var(--space-16) var(--space-5);
+    font-size: var(--text-base);
+    text-align: center;
+  }
+  .boot:has(.spinner) {
     min-height: 100dvh;
     padding-block: var(--space-8);
   }
-  .brand-mark {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-3);
-    font-size: var(--text-2xl);
-    font-weight: 650;
-    letter-spacing: var(--tracking-tight);
+  .boot p {
+    margin: 0;
   }
-  .brand-mark img {
-    border-radius: var(--radius-md);
+  .boot-error {
+    padding-block: var(--space-10);
   }
   .boot-note {
-    margin: 0;
-    color: var(--muted);
+    color: var(--ink-3);
     font-size: var(--text-base);
+    font-weight: 500;
     text-align: center;
   }
   .spinner {
     position: relative;
     width: 2rem;
     height: 2rem;
-    color: var(--muted);
+    color: var(--blue);
   }
   .spinner i {
     position: absolute;

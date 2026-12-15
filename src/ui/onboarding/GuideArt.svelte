@@ -284,8 +284,9 @@
   .frame {
     position: relative;
     overflow: hidden;
-    border-radius: var(--radius-xl);
-    background: var(--surface-2);
+    border: 2px solid var(--line);
+    border-radius: var(--radius-2xl);
+    background: var(--tint);
   }
   .art {
     display: block;
@@ -304,7 +305,8 @@
     fill: var(--surface);
   }
   .scr {
-    stroke: var(--border);
+    stroke: var(--line);
+    stroke-width: 2;
   }
   .fg {
     fill: var(--fg);
@@ -316,10 +318,11 @@
     fill: var(--accent);
   }
   .ph {
-    fill: var(--surface-2);
+    fill: var(--line);
   }
   .hair {
-    stroke: var(--border);
+    stroke: var(--line);
+    stroke-width: 1.5;
   }
   .avatar {
     fill: var(--border-strong);
@@ -333,7 +336,7 @@
   .chip-btn {
     fill: var(--surface);
     stroke: var(--border-strong);
-    stroke-width: 1.25;
+    stroke-width: 1.5;
   }
   .on rect,
   .radio-on {
@@ -389,7 +392,8 @@
   }
   .dialog {
     fill: var(--surface);
-    stroke: var(--border);
+    stroke: var(--line);
+    stroke-width: 1.5;
   }
   /* Marks drawn around the thing to look at */
   .mark,
@@ -400,7 +404,7 @@
     opacity: 0;
   }
   .mark-box.lit-row {
-    fill: color-mix(in srgb, var(--accent) 7%, transparent);
+    fill: var(--blue-soft);
     stroke-width: 1.25;
     opacity: 1;
   }

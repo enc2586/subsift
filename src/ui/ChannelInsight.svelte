@@ -218,14 +218,15 @@
   }
   h3 {
     margin: 0 0 var(--space-2);
-    font-size: var(--text-sm);
-    font-weight: 600;
-    letter-spacing: var(--tracking-wide);
-    color: var(--muted, GrayText);
+    padding: 0 var(--space-1);
+    font-size: var(--text-md);
+    font-weight: 800;
+    line-height: var(--leading-compact);
+    color: var(--ink-2);
   }
   .note {
     margin: 0 0 var(--space-6);
-    color: var(--muted, GrayText);
+    color: var(--muted);
     font-size: var(--text-sm);
   }
 
@@ -233,8 +234,9 @@
   .verdict,
   .score {
     margin: 0 0 var(--space-6);
-    padding: 0 0 var(--space-4);
-    border-bottom: 1px solid var(--border);
+    padding: var(--space-4) var(--space-5) var(--space-5);
+    border: 2px solid var(--line);
+    border-radius: var(--radius-xl);
   }
   .vhead {
     margin: 0 0 var(--space-3);
@@ -242,11 +244,12 @@
     justify-content: space-between;
     align-items: baseline;
     gap: var(--space-4);
-    font-size: var(--text-lg);
-    letter-spacing: var(--tracking-snug);
+    font-size: var(--text-22);
+    line-height: var(--leading-snug);
   }
   .vhead b {
-    font-weight: 650;
+    font-family: var(--font-display);
+    font-weight: 400;
   }
   .verdict .vhead b {
     display: inline-flex;
@@ -255,25 +258,25 @@
   }
   .verdict .vhead b::before {
     content: '';
-    width: 0.5rem;
-    height: 0.5rem;
+    width: 0.75rem;
+    height: 0.75rem;
     border-radius: 50%;
-    background: var(--skip, #c80);
+    background: var(--yellow);
   }
   .verdict.keep .vhead b::before {
-    background: var(--keep, #1a8f4c);
+    background: var(--green);
   }
   .verdict.unsub .vhead b::before {
-    background: var(--unsub, #d33);
+    background: var(--red);
   }
   .vhead span {
-    color: var(--muted, GrayText);
+    color: var(--muted);
     font-size: var(--text-sm);
     font-weight: 500;
     font-variant-numeric: tabular-nums;
   }
   .score .vhead {
-    font-size: var(--text-base);
+    font-size: var(--text-xl);
     margin-bottom: var(--space-2);
   }
   .score .vhead span {
@@ -300,7 +303,7 @@
     gap: var(--space-half);
     width: 2rem;
     align-self: center;
-    color: var(--muted, GrayText);
+    color: var(--muted);
   }
   .pts i {
     width: 0.375rem;
@@ -309,10 +312,10 @@
     background: currentColor;
   }
   .plus .pts {
-    color: var(--keep, #1a8f4c);
+    color: var(--green-ink);
   }
   .minus .pts {
-    color: var(--unsub, #d33);
+    color: var(--red-ink);
   }
 
   /* Score gauge: unsubscribe | undecided | keep zones, a marker at the score. */
@@ -320,7 +323,7 @@
     position: relative;
     display: flex;
     gap: var(--space-half);
-    height: 0.625rem;
+    height: 0.75rem;
     margin: 0 0 var(--space-4);
   }
   .zone {
@@ -328,30 +331,29 @@
     border-radius: var(--radius-full);
   }
   .zone.unsub {
-    background: color-mix(in srgb, var(--unsub, #d33) 38%, transparent);
+    background: var(--red-soft);
   }
   .zone.skip {
-    background: var(--surface-2);
+    background: var(--yellow-soft);
   }
   .zone.keep {
-    background: color-mix(in srgb, var(--keep, #1a8f4c) 38%, transparent);
+    background: var(--green-soft);
   }
   .marker {
     position: absolute;
     top: 50%;
-    width: 1rem;
-    height: 1rem;
+    width: 1.25rem;
+    height: 1.25rem;
     translate: -50% -50%;
     border-radius: 50%;
-    background: var(--surface, #fff);
-    border: 3px solid var(--skip, #c80);
-    box-shadow: var(--shadow-sm, 0 1px 2px rgb(0 0 0 / 0.2));
+    background: var(--surface);
+    border: 4px solid var(--yellow);
   }
   .keep .marker {
-    border-color: var(--keep, #1a8f4c);
+    border-color: var(--green);
   }
   .unsub .marker {
-    border-color: var(--unsub, #d33);
+    border-color: var(--red);
   }
 
   .watched {
@@ -378,7 +380,7 @@
   }
   .watched time {
     flex: none;
-    color: var(--muted, GrayText);
+    color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
 
@@ -393,27 +395,34 @@
     align-items: baseline;
     gap: var(--space-4);
     padding: var(--space-2) 0;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 2px solid var(--line);
   }
   .facts div:last-child {
     border-bottom: 0;
   }
   .facts dt {
-    color: var(--muted, GrayText);
+    color: var(--muted);
   }
   .facts dd {
     margin: 0;
-    font-weight: 550;
+    font-weight: 700;
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
 
+  .ybar {
+    display: block;
+    height: 0.75rem;
+    border-radius: var(--radius-full);
+    background: var(--tint);
+    overflow: hidden;
+  }
   .fill {
     display: block;
-    height: 4px;
-    border-radius: var(--radius-2xs);
-    background: var(--accent, currentColor);
-    min-width: 1px;
+    height: 100%;
+    border-radius: var(--radius-full);
+    background: var(--blue);
+    min-width: 0.75rem;
   }
   .flow {
     --timeline-height: 5rem;
@@ -426,6 +435,7 @@
     display: grid;
     gap: var(--space-2);
     font-size: var(--text-sm);
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
   .yearly li {
@@ -435,7 +445,8 @@
     gap: var(--space-3);
   }
   .yl {
-    color: var(--muted, GrayText);
+    color: var(--muted);
+    font-weight: 700;
   }
   .yv {
     min-width: 7.5rem;

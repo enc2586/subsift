@@ -9,9 +9,9 @@
   import { dormancyAlert } from '../lib/assess'
   import type { Assessment } from '../lib/assess'
   import type { ChannelReport } from '../lib/types'
-  import { clock, hueOf, initial, pct, ymd } from '../lib/format'
+  import { avatarColor, clock, initial, pct, ymd } from '../lib/format'
   import { l, t } from '../lib/i18n.svelte'
-  import { advance, MOMENTUM, project, releaseVelocity, rubberband, SHEET } from '../lib/spring'
+  import { advance, project, releaseVelocity, rubberband, SPRINGS } from '../lib/spring'
   import type { Sample, SpringParams, SpringState } from '../lib/spring'
   import { SUGGESTION_KEY } from './Card.svelte'
   import ChannelInsight from './ChannelInsight.svelte'
@@ -42,6 +42,8 @@
     remoteImages = false,
     onclose,
   }: Props = $props()
+  /** The sheet rises and leaves on the `sheet` spring (it does not bounce). */
+  const SHEET = SPRINGS.sheet
   const PAGE = 3
   let uploadsShown = $state(PAGE)
   let watchedShown = $state(PAGE)
@@ -61,7 +63,6 @@
   const s = $derived(report.stats)
   const a = $derived(report.activity)
   const dormant = $derived(dormancyAlert(a, l(), !!report.gone))
-  const hue = $derived(hueOf(report.channelId))
   let imgFailed = $state(false)
   let descOpen = $state(false)
   let descBox: HTMLDivElement | undefined = $state()
@@ -286,7 +287,7 @@
       leaving = true
       springTo(height(), Math.max(vy, 0))
     } else {
-      springTo(0, vy, Math.abs(vy) > 300 ? { ...MOMENTUM, response: 0.3 } : SHEET)
+      springTo(0, vy, Math.abs(vy) > 300 ? SPRINGS.back : SHEET)
     }
   }
 
@@ -330,7 +331,7 @@
     onlostpointercapture={onpointercancel}
   >
     {#if asSheet}<span class="grabber" aria-hidden="true"></span>{/if}
-    <div class="channel-avatar" style:--hue={hue} aria-hidden="true">
+    <div class="channel-avatar" style:--av={avatarColor(report.channelId)} aria-hidden="true">
       {#if showImg}
         <img
           src={thumbnailUrl}
@@ -344,13 +345,13 @@
       {/if}
     </div>
     <div class="titles">
-      <h2 id={titleId} bind:this={titleEl} tabindex="-1">{report.title}</h2>
+      <h2 id={titleId} class="font-display" bind:this={titleEl} tabindex="-1">{report.title}</h2>
       <p class="label">{handle ? `${handle} · ` : ''}{t(SUGGESTION_KEY[report.suggestion])}</p>
     </div>
     <Button
       variant="ghost"
       size="icon"
-      class="close rounded-full text-muted-foreground"
+      class="close rounded-full text-ink-2"
       type="button"
       aria-label={t('common.close')}
       onclick={close}
@@ -573,18 +574,18 @@
   }
   .detail::backdrop {
     background: var(--scrim);
-    animation: scrim-in var(--dur) ease-out;
+    animation: scrim-in var(--dur) var(--ease-out);
   }
   /* Bottom sheet: full width up to a reading measure, anchored to the bottom edge. */
   .sheet {
     width: min(720px, 100vw);
     max-height: min(92dvh, 100dvh - 2.5rem);
     margin: auto auto 0;
-    background: var(--surface);
-    border: 1px solid var(--border);
+    background: var(--float);
+    border: 2px solid var(--line);
     border-bottom: 0;
-    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-    box-shadow: var(--shadow-lg);
+    border-radius: var(--radius-3xl) var(--radius-3xl) 0 0;
+    box-shadow: var(--shadow-float);
     will-change: transform;
   }
   .sheet::backdrop {
@@ -593,10 +594,10 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .sheet {
-      animation: scrim-in var(--dur) ease-out;
+      animation: scrim-in var(--dur) var(--ease-out);
     }
     .sheet::backdrop {
-      animation: scrim-in var(--dur) ease-out;
+      animation: scrim-in var(--dur) var(--ease-out);
     }
   }
 
@@ -623,8 +624,8 @@
     top: 0.5rem;
     left: 50%;
     translate: -50% 0;
-    width: 2.25rem;
-    height: 0.3125rem;
+    width: 2.5rem;
+    height: 0.375rem;
     border-radius: var(--radius-full);
     background: var(--border-strong);
   }
@@ -634,10 +635,8 @@
     align-self: center;
   }
   h2 {
-    font-size: var(--text-xl);
+    font-size: var(--text-2xl);
     line-height: var(--leading-tight);
-    letter-spacing: var(--tracking-tight);
-    font-weight: 700;
     overflow-wrap: anywhere;
   }
   h2:focus {
@@ -653,8 +652,9 @@
   }
   .label {
     margin: var(--space-half) 0 0;
-    color: var(--muted);
+    color: var(--ink-3);
     font-size: var(--text-md);
+    font-weight: 600;
   }
 
   .desc-box {
@@ -674,7 +674,7 @@
     margin: 0 0 var(--space-5);
     text-align: start;
     font: inherit;
-    color: var(--muted);
+    color: var(--ink-2);
   }
   button.desc {
     min-height: 3rem;
@@ -706,7 +706,11 @@
   }
 
   h3 {
-    margin: var(--space-8) 0 var(--space-2);
+    margin: var(--space-8) 0 var(--space-3);
+    font-size: var(--text-md);
+    font-weight: 800;
+    line-height: var(--leading-compact);
+    color: var(--ink-2);
   }
 
   /* Details: figures as tiles, the first and last watch as the ends of a line. */
@@ -722,17 +726,18 @@
     gap: var(--space-1);
     padding: var(--space-4);
     border-radius: var(--radius-lg);
-    background: var(--surface-2);
+    background: var(--tint);
   }
   .stat dt {
     font-size: var(--text-sm);
-    color: var(--muted);
+    font-weight: 600;
+    color: var(--ink-3);
   }
   .stat dd {
-    font-size: var(--text-xl);
+    font-family: var(--font-display);
+    font-size: var(--text-2xl);
     line-height: var(--leading-tight);
-    letter-spacing: var(--tracking-tight);
-    font-weight: 700;
+    font-weight: 400;
     text-align: start;
     overflow-wrap: anywhere;
   }
@@ -756,12 +761,13 @@
     flex: 1;
     align-self: center;
     min-width: var(--space-4);
-    height: 1px;
-    background: var(--border-strong);
+    height: 2px;
+    background: var(--line);
   }
   .span small {
     font-size: var(--text-sm);
-    color: var(--muted);
+    font-weight: 600;
+    color: var(--ink-3);
   }
   .span time {
     font-size: var(--text-base);
@@ -786,10 +792,10 @@
     /* Bleeds the press highlight past the content without moving it. */
     margin: calc(var(--space-2) * -1);
     padding: var(--space-2);
-    transition: background-color var(--dur-fast) ease-out;
+    transition: background-color var(--dur-fast) var(--ease-out);
   }
   .uploads a:active {
-    background: var(--surface-2);
+    background: var(--tint);
     transition: none;
   }
   /* Rows added by "더보기" ease in, one after another. */
@@ -818,9 +824,9 @@
     flex: none;
     width: 8.5rem;
     aspect-ratio: 16 / 9;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     overflow: hidden;
-    background: var(--surface-2);
+    background: var(--tint);
   }
   .uploads img {
     width: 100%;
@@ -833,11 +839,11 @@
     right: 0.25rem;
     bottom: 0.25rem;
     padding: 0 var(--space-1);
-    border-radius: var(--radius-2xs);
-    background: rgb(0 0 0 / 0.78);
+    border-radius: var(--radius-xs);
+    background: rgb(10 16 21 / 0.72);
     color: #fff;
     font-size: var(--text-xs);
-    font-weight: 600;
+    font-weight: 700;
     line-height: var(--leading-snug);
   }
   .vtext {
@@ -847,7 +853,7 @@
     gap: var(--space-1);
   }
   .vtitle {
-    font-weight: 600;
+    font-weight: 700;
     font-size: var(--text-base);
     line-height: var(--leading-snug);
     display: -webkit-box;
@@ -862,11 +868,11 @@
     align-items: center;
     gap: var(--space-2);
     font-size: var(--text-sm);
-    color: var(--muted);
+    color: var(--ink-3);
   }
 
   .empty {
-    color: var(--muted);
+    color: var(--ink-3);
     font-size: var(--text-base);
   }
   .insight-wrap {

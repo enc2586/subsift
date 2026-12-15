@@ -14,6 +14,8 @@
 
   /** Shortest visible bar, in pixels, so a quiet month still shows up next to a busy one. */
   const MIN_BAR = 2
+  /** A month with no watches is a small dot this tall, in pixels. */
+  const DOT = 4
 
   const max = $derived(Math.max(0, ...values))
   const total = $derived(values.reduce((a, b) => a + b, 0))
@@ -46,6 +48,7 @@
     >
       {#snippet children({ context })}
         {@const floor = (max * MIN_BAR) / Math.max(1, context.height)}
+        {@const dot = (max * DOT) / Math.max(1, context.height)}
         <Layer role="img" aria-label={label}>
           <Rule y="$bottom" class="spark-base" />
           {#each rows as r (r.i)}
@@ -53,8 +56,12 @@
               <Bar
                 data={r}
                 y={(d: (typeof rows)[number]) => Math.max(d.v, floor)}
+                radius={3}
+                rounded="top"
                 class={r.recent ? 'spark-bar spark-recent' : 'spark-bar'}
               />
+            {:else if max > 0}
+              <Bar data={r} y={() => dot} radius={DOT / 2} rounded="all" class="spark-zero" />
             {/if}
           {/each}
         </Layer>
@@ -71,7 +78,7 @@
 <style>
   .spark {
     margin: 0;
-    color: var(--accent, currentColor);
+    color: var(--blue);
   }
   .spark-plot {
     position: relative;
@@ -84,9 +91,12 @@
   .spark :global(.spark-recent) {
     opacity: 1;
   }
+  .spark :global(.spark-zero) {
+    fill: var(--line);
+  }
   .spark :global(.spark-base) {
-    stroke: var(--border, currentColor);
-    stroke-width: 1px;
+    stroke: var(--line);
+    stroke-width: 2px;
   }
   figcaption {
     display: flex;
@@ -94,7 +104,8 @@
     gap: var(--space-2);
     margin-top: var(--space-1);
     font-size: var(--text-2xs);
-    color: var(--muted, currentColor);
+    font-weight: 600;
+    color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
 </style>

@@ -5,9 +5,10 @@
    * the projected motion points at), the buttons, or the arrow keys. The step is remembered.
    */
   import { onMount } from 'svelte'
-  import { advance, MOVE, releaseVelocity, rubberband } from '../../lib/spring'
-  import type { Sample, SpringState } from '../../lib/spring'
+  import { advance, releaseVelocity, rubberband, SPRINGS } from '../../lib/spring'
+  import type { Sample, SpringParams, SpringState } from '../../lib/spring'
   import { isDrag } from '../../lib/swipe'
+  import { ease } from '../../lib/motion'
   import {
     TAKEOUT_URL,
     deviceGuideSteps,
@@ -49,6 +50,10 @@
   let fadeKey = $state(0)
 
   let spring: SpringState = { position: 0, velocity: 0, target: 0 }
+  /** `back` for settling on the same page (a little overshoot), `fly` for moving on. */
+  let params: SpringParams = SPRINGS.fly
+  /** The bar fills on the `fill` spring; the number of steps done is `index + 1`. */
+  const fillEase = $derived((reducedMotion.current, ease('fill')))
   let raf = 0
   let lastT = 0
 
@@ -60,7 +65,7 @@
   function frame(t: number) {
     const dt = lastT ? (t - lastT) / 1000 : 1 / 60
     lastT = t
-    const r = advance(spring, MOVE, dt)
+    const r = advance(spring, params, dt)
     spring = r.state
     pos = spring.position
     raf = r.done ? 0 : requestAnimationFrame(frame)
@@ -84,6 +89,7 @@
       if (changed) fadeKey++
       return
     }
+    params = changed ? SPRINGS.fly : SPRINGS.back
     spring = { position: pos, velocity, target }
     lastT = 0
     raf = requestAnimationFrame(frame)
@@ -228,16 +234,19 @@
 </script>
 
 <main class="guide">
-  <div class="top">
-    <button class="back" type="button" onclick={onback}>
+  <div class="top enter">
+    <Button variant="ghost" size="sm" class="-ml-1 pr-4 pl-2" type="button" onclick={onback}>
       <Icon name="chevron-left" />
       {t('guide.home')}
-    </button>
-    <button class="skip" type="button" onclick={onupload}>{t('guide.haveFile')}</button>
+    </Button>
+    <Button variant="ghost" size="sm" class="px-3" type="button" onclick={onupload}>
+      {t('guide.haveFile')}
+    </Button>
   </div>
 
   <div
-    class="steps"
+    class="steps enter"
+    style:--i="1"
     role="progressbar"
     aria-label={t('guide.progress')}
     aria-valuemin={1}
@@ -245,17 +254,25 @@
     aria-valuenow={index + 1}
     aria-valuetext={t('guide.progressText', { total: steps.length, n: index + 1 })}
   >
-    {#each steps as s, i (s)}
-      <span class:done={i <= index}></span>
-    {/each}
+    <span class="meter">
+      <span
+        class="fill"
+        style:transform="translateX({-(1 - (index + 1) / steps.length) * 100}%)"
+        style:transition="transform {fillEase.duration}ms {fillEase.easing}"
+      ></span>
+    </span>
+    <span class="count font-display text-xl leading-none" aria-hidden="true">
+      {index + 1} / {steps.length}
+    </span>
   </div>
 
   <div
-    class="viewport"
+    class="viewport enter"
     role="group"
     aria-roledescription={t('guide.slide')}
     aria-label={t('guide.steps')}
     class:dragging
+    style:--i="2"
     {@attach measure}
     {onpointerdown}
     {onpointermove}
@@ -277,10 +294,7 @@
             <div class="page-body" class:fade-in={current && reducedMotion.current}>
               <GuideArt step={s} playing={current && !reducedMotion.current} />
               <div class="text">
-                <p class="eyebrow">
-                  <span>{t('guide.step', { n: i + 1 })}</span>
-                </p>
-                <h1>{t(TITLES[s])}</h1>
+                <h1 class="font-display text-30 leading-snug">{t(TITLES[s])}</h1>
                 {#if s === 'open'}
                   <p>{t('guide.openBody')}</p>
                   <Button
@@ -316,7 +330,7 @@
     </div>
   </div>
 
-  <nav class="nav material" aria-label={t('guide.nav')}>
+  <nav class="nav material enter" style:--i="3" aria-label={t('guide.nav')}>
     <Button
       variant="outline"
       size="icon"
@@ -355,7 +369,7 @@
 
 <style>
   .guide {
-    max-width: 52rem;
+    max-width: 35rem;
     min-height: 100dvh;
     margin: 0 auto;
     display: flex;
@@ -367,57 +381,45 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
-    padding: var(--space-1) max(0.5rem, env(safe-area-inset-right)) 0
-      max(0.5rem, env(safe-area-inset-left));
+    padding: var(--space-1) max(1.25rem, env(safe-area-inset-right)) 0
+      max(1.25rem, env(safe-area-inset-left));
   }
-  .back,
-  .skip {
-    display: inline-flex;
-    align-items: center;
-    min-height: 48px;
-    border-radius: var(--radius-md);
-    color: var(--accent);
-    font-weight: 500;
-  }
-  .back {
-    gap: var(--space-half);
-    padding: 0 var(--space-3) 0 var(--space-1);
-    font-size: var(--text-base);
-  }
-  .skip {
-    padding: 0 var(--space-3);
-    font-size: var(--text-base);
-  }
-  .back:active,
-  .skip:active {
-    opacity: 0.55;
-  }
-
+  /* The HUD bar of the deck: 16px thick, blue, a light stripe along the top. */
   .steps {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: var(--space-1);
-    padding: var(--space-1) max(1rem, env(safe-area-inset-right)) 0
-      max(1rem, env(safe-area-inset-left));
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) max(1.25rem, env(safe-area-inset-right)) 0
+      max(1.25rem, env(safe-area-inset-left));
   }
-  .steps span {
+  .meter {
     position: relative;
-    height: 3px;
-    border-radius: var(--radius-2xs);
-    background: var(--border);
+    flex: 1;
+    height: var(--space-4);
+    border-radius: var(--radius-full);
+    background: var(--tint);
     overflow: hidden;
   }
-  .steps span::after {
-    content: '';
+  .fill {
     position: absolute;
     inset: 0;
-    background: var(--primary);
-    transform: scaleX(0);
-    transform-origin: left;
-    transition: transform var(--dur) var(--ease-out);
+    border-radius: var(--radius-full);
+    background: var(--blue);
+    will-change: transform;
   }
-  .steps span.done::after {
-    transform: scaleX(1);
+  .fill::after {
+    content: '';
+    position: absolute;
+    inset: var(--space-1) var(--space-2) auto;
+    height: 30%;
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--float) 35%, transparent);
+  }
+  .count {
+    min-width: 3rem;
+    color: var(--ink);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
   }
 
   .viewport {
@@ -438,12 +440,12 @@
   .page {
     flex: 0 0 100%;
     min-width: 0;
-    padding: var(--space-4) max(1rem, env(safe-area-inset-right)) var(--space-6)
-      max(1rem, env(safe-area-inset-left));
+    padding: var(--space-5) max(1.25rem, env(safe-area-inset-right)) var(--space-6)
+      max(1.25rem, env(safe-area-inset-left));
   }
   .page-body {
     display: grid;
-    gap: var(--space-5);
+    gap: var(--space-6);
     align-items: start;
   }
   .text {
@@ -454,49 +456,41 @@
   }
   .text p {
     font-size: var(--text-base);
-    line-height: var(--leading-relaxed);
+    line-height: var(--leading-normal);
     overflow-wrap: break-word;
     word-break: keep-all;
   }
   .text p.small {
+    color: var(--ink-3);
     font-size: var(--text-md);
-    line-height: var(--leading-normal);
+    line-height: var(--leading-compact);
   }
   .text b {
-    font-weight: 650;
+    font-weight: 800;
   }
   /* A Takeout label as the outlined chip it appears in there */
   .chip {
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
-    padding: 0 var(--space-2) 0 var(--space-2);
-    border: 1px solid var(--border-strong);
+    padding: 0 var(--space-2);
+    border: 2px solid var(--line);
     border-radius: var(--radius-full);
-    color: var(--accent);
+    color: var(--link);
     font-size: var(--text-md);
-    font-weight: 550;
+    font-weight: 700;
     line-height: 1.5rem;
     white-space: nowrap;
   }
-  .text .eyebrow {
-    font-size: var(--text-sm);
-    font-weight: 600;
-    letter-spacing: var(--tracking-wide);
-    color: var(--accent);
-    line-height: var(--leading-snug);
-    margin-bottom: calc(var(--space-2) * -1);
-  }
-  h1 {
-    font-size: var(--text-2xl);
-    word-break: keep-all;
-  }
 
   /* Two columns where the screen is wide, or short (phones held sideways). */
-  @media (min-width: 40rem), (orientation: landscape) and (max-height: 520px) {
+  @media (min-width: 60rem), (orientation: landscape) and (max-height: 520px) {
+    .guide {
+      max-width: 52rem;
+    }
     .page-body {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      gap: var(--space-6);
+      gap: var(--space-8);
       align-items: center;
     }
   }
@@ -520,9 +514,9 @@
     z-index: 5;
     display: flex;
     gap: var(--space-3);
-    padding: var(--space-3) max(1rem, env(safe-area-inset-right))
-      max(0.75rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
-    border-top: 1px solid var(--border);
+    padding: var(--space-3) max(1.25rem, env(safe-area-inset-right))
+      max(0.75rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
+    border-top: 2px solid var(--line);
   }
   .fade-in {
     animation: fade-in var(--dur) ease-out;
@@ -530,11 +524,6 @@
   @keyframes fade-in {
     from {
       opacity: 0;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .steps span::after {
-      transition: none;
     }
   }
 </style>

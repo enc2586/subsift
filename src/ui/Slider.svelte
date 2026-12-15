@@ -1,6 +1,7 @@
 <script lang="ts">
   /**
-   * A thick slider in the style of iOS Control Center: the bar fills as the value grows. Dragging
+   * A thick pill slider: the blue bar fills as the value grows and ends in a white knob with a lip
+   * (it sinks while held). Dragging
    * moves the value relative to where the finger went down, so touching it alone changes nothing.
    * Past either end the bar stretches with rubber-band resistance and springs back on release.
    * A mark above the bar points at one value (the default); tapping its label returns to it.
@@ -39,6 +40,8 @@
   const SLOP = 4
   /** The value sticks to the mark within this many px. */
   const MAGNET = 8
+  /** The knob's width in px: it travels the track minus this, so it stays under the finger. */
+  const KNOB = 40
   /** At most one pulse per this many ms, so a fast drag does not turn into a buzz. */
   const PULSE_GAP = 45
 
@@ -77,7 +80,7 @@
   function down(e: PointerEvent) {
     if (e.button !== 0 || !track) return
     cancelAnimationFrame(raf)
-    width = track.getBoundingClientRect().width || 1
+    width = Math.max(1, track.getBoundingClientRect().width - KNOB - 4)
     drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, p0: pos(value), live: false }
     pressed = true
     track.setPointerCapture(e.pointerId)
@@ -194,6 +197,8 @@
 <style>
   .slider-box {
     position: relative;
+    /* The knob is 2.5rem wide; its centre travels from 1.25rem in to 1.25rem from the end. */
+    --knob: 2.5rem;
   }
 
   /* The label is centred over the pointer, which is exactly over the value; only near an end does
@@ -205,14 +210,18 @@
   .mark-label {
     position: absolute;
     top: 0;
-    left: clamp(var(--label-half), var(--m) * 100%, 100% - var(--label-half));
+    left: clamp(
+      var(--label-half),
+      calc(var(--knob) / 2 + var(--m) * (100% - var(--knob))),
+      100% - var(--label-half)
+    );
     translate: -50% 0;
     padding-inline: var(--space-1);
     font-size: var(--text-sm);
     line-height: var(--leading-snug);
-    font-weight: 550;
+    font-weight: 700;
     white-space: nowrap;
-    color: var(--accent);
+    color: var(--link);
   }
   /* 48px hit area */
   .mark-label::after {
@@ -224,49 +233,69 @@
     opacity: 0.6;
   }
   .mark-label.at-mark {
-    color: var(--muted);
+    color: var(--ink-3);
   }
   .mark-pointer {
     position: absolute;
     bottom: var(--space-1);
-    left: calc(var(--m) * 100%);
+    left: calc(var(--knob) / 2 + var(--m) * (100% - var(--knob)));
     width: 0.625rem;
     height: 0.375rem;
     translate: -50% 0;
-    background: var(--muted);
+    background: var(--ink-3);
     clip-path: polygon(0 0, 100% 0, 50% 100%);
   }
 
   .track {
     position: relative;
-    height: 2.75rem;
-    overflow: hidden;
-    border-radius: var(--radius-xl);
-    background: var(--surface-2);
-    box-shadow: inset 0 0 0 1px var(--border);
+    height: 3rem;
+    border: 2px solid var(--line);
+    border-radius: var(--radius-full);
+    background: var(--tint);
     cursor: grab;
     touch-action: pan-y;
     user-select: none;
     transition: transform var(--dur) var(--ease-out);
   }
-  /* Grows a little the moment it is touched, as in Control Center */
-  .track.pressed {
-    transform: scaleY(1.08);
-    cursor: grabbing;
-    transition: none;
-  }
   .track:focus-visible {
+    outline: 3px solid var(--blue);
     outline-offset: 3px;
   }
+  /* The bar always covers the knob, so it never looks empty */
   .fill {
-    width: calc(var(--p) * 100%);
-    height: 100%;
-    background: var(--accent);
+    position: absolute;
+    inset: calc(var(--space-half) * -1);
+    width: calc(var(--knob) + 4px + var(--p) * (100% - var(--knob)));
+    right: auto;
+    border-radius: var(--radius-full);
+    background: var(--blue);
+  }
+  .fill::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: var(--space-half);
+    margin-block: auto;
+    width: calc(var(--knob) - 4px);
+    height: calc(var(--knob) - 4px);
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 3px 0 var(--blue-lip);
+    transition:
+      transform var(--press-dur) var(--press-ease),
+      box-shadow var(--press-dur) var(--press-ease);
+  }
+  /* Held: the knob sinks into its lip */
+  .track.pressed .fill::after {
+    transform: translateY(3px);
+    box-shadow: 0 0 0 var(--blue-lip);
+    transition:
+      transform var(--press-down) var(--ease-out),
+      box-shadow var(--press-down) var(--ease-out);
   }
   @media (prefers-reduced-motion: reduce) {
-    .track,
-    .track.pressed {
-      transform: none;
+    .track {
       transition: none;
     }
   }

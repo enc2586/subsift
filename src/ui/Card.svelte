@@ -14,13 +14,13 @@
 
 <script lang="ts">
   import Icon from './Icon.svelte'
-  import { Badge, type BadgeVariant } from '$ui/primitives/badge'
+  import { Badge } from '$ui/primitives/badge'
   import { SvelteSet } from 'svelte/reactivity'
   import type { UploadedVideo } from '../lib/analysis'
   import { dormancyAlert, RECOMMEND_KEY } from '../lib/assess'
   import type { Assessment } from '../lib/assess'
   import type { ChannelReport } from '../lib/types'
-  import { clock, hueOf, initial } from '../lib/format'
+  import { avatarColor, clock, initial } from '../lib/format'
   import { l, t } from '../lib/i18n.svelte'
   import { formatLean } from '../lib/format-split'
   import Sparkline from './Sparkline.svelte'
@@ -82,7 +82,6 @@
   const s = $derived(report.stats)
   /** The channel itself stopped uploading (or has nothing left): said before any number. */
   const dormant = $derived(dormancyAlert(report.activity, l(), !!report.gone || missing))
-  const hue = $derived(hueOf(report.channelId))
   let imgFailed = $state(false)
   const showImg = $derived(!!thumbnailUrl && !imgFailed)
   /**
@@ -155,7 +154,9 @@
     for (const child of el.children) ro.observe(child)
     return () => ro.disconnect()
   }
-  const TONE: Record<string, BadgeVariant> = {
+  /** The recommendation line: a status icon and coloured text (red for unsubscribe, green for keep). */
+  type Rec = 'keep' | 'unsub' | 'hold'
+  const REC_OF: Record<string, Rec> = {
     keep: 'keep',
     unsub: 'unsub',
     never: 'unsub',
@@ -163,6 +164,11 @@
     inactive: 'unsub',
     frequent: 'keep',
   }
+  const REC_ICON = { keep: 'check', unsub: 'x', hold: 'clock' } as const
+  const rec = $derived<Rec>(REC_OF[assessment?.verdict ?? report.suggestion] ?? 'hold')
+  const recText = $derived(
+    assessment ? t(RECOMMEND_KEY[assessment.verdict]) : t(SUGGESTION_KEY[report.suggestion]),
+  )
 </script>
 
 <article
@@ -173,7 +179,11 @@
   {@attach watchOverflow}
 >
   <header>
-    <div class="avatar channel-avatar" style:--hue={hue} aria-hidden="true">
+    <div
+      class="avatar channel-avatar"
+      style:--av={avatarColor(report.channelId)}
+      aria-hidden="true"
+    >
       {#if showImg}
         <img
           src={thumbnailUrl}
@@ -188,34 +198,29 @@
       {/if}
     </div>
     <div class="head">
-      <h2 class="title" title={report.title}>{report.title}</h2>
-      <p class="byline">
-        {#if assessment}
-          <Badge variant={TONE[assessment.verdict]} class="verdict relative ml-4 flex-none">
-            {t(RECOMMEND_KEY[assessment.verdict])}
-          </Badge>
-          <span class="part">{t(SUGGESTION_KEY[report.suggestion])}</span>
-        {:else}
-          <Badge variant={TONE[report.suggestion]} class="suggestion relative ml-4 flex-none">
-            {t(SUGGESTION_KEY[report.suggestion])}
-          </Badge>
-        {/if}
-        {#if handle}<span class="part handle" title={handle}><span>{handle}</span></span>{/if}
-        {#if subscriberCount !== undefined}
-          <span class="part subs">
-            {#if t('card.subscribersSr')}<span class="sr-only">
-                {t('card.subscribersSr')}
-              </span>{/if}{t('card.subscribers', { n: l().compact(subscriberCount) })}
-          </span>
-        {/if}
+      <h2 class="title font-display" title={report.title}>{report.title}</h2>
+      <p class="rec {rec}">
+        <span class="rec-ic"><Icon name={REC_ICON[rec]} size={14} /></span>
+        {recText}
       </p>
     </div>
   </header>
 
+  <p class="meta">
+    {#if assessment}<span class="part">{t(SUGGESTION_KEY[report.suggestion])}</span>{/if}
+    {#if handle}<span class="part handle" title={handle}><span>{handle}</span></span>{/if}
+    {#if subscriberCount !== undefined}
+      <span class="part subs">
+        {#if t('card.subscribersSr')}<span class="sr-only">
+            {t('card.subscribersSr')}
+          </span>{/if}{t('card.subscribers', { n: l().compact(subscriberCount) })}
+      </span>
+    {/if}
+  </p>
+
   {#if dormant}
-    <!-- A band across the whole card, edge to edge, rather than a box inside it. -->
     <p class="dormant" role="note">
-      <Icon name="alert" size={14} />
+      <Icon name="alert" size={16} />
       <span>{dormant}</span>
     </p>
   {/if}
@@ -225,7 +230,7 @@
       <div class={h.tone} data-key={h.key}>
         <dt>
           {#if h.tone !== 'neutral'}
-            <Icon name={h.tone === 'good' ? 'plus' : 'minus'} size={12} class="sign" />
+            <Icon name={h.tone === 'good' ? 'plus' : 'minus'} size={14} class="sign" />
             <span class="sr-only">
               {h.tone === 'good' ? t('card.reasonKeep') : t('card.reasonUnsub')}
             </span>
@@ -329,15 +334,15 @@
     height: 100%;
     display: flex;
     flex-direction: column;
-    --pad: clamp(1.25rem, 5cqw, 1.75rem);
-    --gap: clamp(1rem, 3.5cqh, 1.5rem);
+    --pad: var(--space-5);
+    --gap: var(--space-4);
     gap: var(--gap);
     padding: var(--pad);
-    background: var(--surface);
+    background: var(--raised);
     color: var(--fg);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-xl);
-    box-shadow: var(--shadow-lg);
+    border: 2px solid var(--line);
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--shadow-float);
     overflow: hidden;
     container: card / size;
     user-select: none;
@@ -348,12 +353,13 @@
   .card > * {
     flex-shrink: 0;
   }
+  /* Taller content than the card (phones): the bottom edge fades out instead of being cut. */
   .card.clipped::after {
     content: '';
     position: absolute;
     inset: auto 0 0 0;
     height: 4.5rem;
-    background: linear-gradient(to bottom, transparent, var(--surface) 90%);
+    background: linear-gradient(to bottom, transparent, var(--raised) 90%);
     pointer-events: none;
   }
 
@@ -362,21 +368,21 @@
     gap: var(--space-4);
     align-items: center;
   }
-  /* Letter avatar: muted, low-saturation hue per channel. */
   .avatar {
-    --avatar-size: clamp(3rem, 13cqw, 4.25rem);
-    --avatar-font: clamp(1.25rem, 5.5cqw, 1.75rem);
+    --avatar-size: 4rem;
+    --avatar-font: var(--text-2xl);
+    margin: var(--space-1);
+    font-family: var(--font-display);
+    font-weight: 400;
   }
   .head {
     min-width: 0;
     display: grid;
-    gap: var(--space-2);
+    gap: var(--space-1);
   }
   .title {
-    font-size: clamp(1.25rem, 5.25cqw, 1.625rem);
+    font-size: var(--text-26);
     line-height: var(--leading-tight);
-    letter-spacing: var(--tracking-tight);
-    font-weight: 700;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -384,59 +390,85 @@
     overflow: hidden;
     overflow-wrap: anywhere;
   }
-  /* One line whatever the handle's length, so the header never grows and the content below it
-     never shifts: the handle shrinks and ends in an ellipsis, the other parts keep their size. */
-  .byline {
+  /* Recommendation: a status circle on a soft fill, then coloured text (a status, not a button). */
+  .rec {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-md);
+    font-weight: 800;
+    line-height: var(--leading-compact);
+    color: var(--ink-2);
+  }
+  .rec-ic {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 1.375rem;
+    height: 1.375rem;
+    border-radius: 50%;
+    background: var(--tint);
+  }
+  .rec.unsub {
+    color: var(--red-ink);
+  }
+  .rec.unsub .rec-ic {
+    background: var(--red-soft);
+  }
+  .rec.keep {
+    color: var(--green-ink);
+  }
+  .rec.keep .rec-ic {
+    background: var(--green-soft);
+  }
+  /* Where the numbers come from: one line whatever the handle's length (it shrinks to an ellipsis). */
+  .meta {
     display: flex;
     align-items: center;
     min-width: 0;
+    margin-top: calc(var(--space-1) * -1);
     white-space: nowrap;
-    /* Every item is indented by the separator's room; the first one is pulled back out. */
-    margin-left: calc(var(--space-4) * -1);
-    clip-path: inset(0 0 0 0.875rem);
     font-size: var(--text-sm);
-    letter-spacing: var(--tracking-wide);
-    color: var(--muted);
+    line-height: var(--leading-compact);
+    color: var(--ink-3);
   }
-  .byline > * {
-    position: relative;
+  .meta:empty {
+    display: none;
+  }
+  .part {
     flex: none;
-    margin-left: var(--space-4);
   }
-  /* Plain text parts separated by a middle dot (none before the first one after the badge). */
   .part + .part::before {
     content: '·';
-    position: absolute;
-    right: 100%;
-    width: 0.875rem;
+    display: inline-block;
+    width: 1.25rem;
     text-align: center;
   }
-  .byline > .handle {
+  .meta > .handle {
+    display: flex;
     flex: 0 1 auto;
     min-width: 0;
   }
   /* Inner span clips, so the separator dot outside the handle stays visible. */
   .handle > span {
     display: block;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  /* The channel stopped uploading: a thin band through the card, past its padding to both edges,
-     sitting closer to the header than the usual gap. */
+  /* The channel stopped uploading: said before any number, on a soft red tile. */
   .dormant {
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    margin: calc(var(--gap) * -0.5) calc(var(--pad) * -1);
-    padding: var(--space-2) var(--pad);
-    border-block: 1px solid color-mix(in srgb, var(--unsub) 28%, transparent);
-    background: color-mix(in srgb, var(--unsub) 9%, var(--surface));
-    color: color-mix(in srgb, var(--unsub) 88%, var(--fg));
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--red-soft);
+    color: var(--red-ink);
     font-size: var(--text-sm);
-    font-weight: 600;
+    font-weight: 700;
     line-height: var(--leading-snug);
-    letter-spacing: var(--tracking-wide);
   }
   .dormant :global(svg) {
     flex: none;
@@ -448,54 +480,34 @@
     white-space: nowrap;
   }
 
-  /* Numbers: a grid separated by hairlines, no boxes. The value's colour is the decision it
-     speaks for (green keep, red unsubscribe); the sign beside the label says the same without
-     colour. */
+  /* Numbers: tint tiles, Jua values. A bad value is red-ink; the sign beside the label says the
+     same without colour. */
   .tiles {
     margin: 0;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    border-block: 1px solid var(--border);
+    gap: var(--space-2);
     font-variant-numeric: tabular-nums;
   }
   .tiles div {
     min-width: 0;
-    padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
-    border-top: 1px solid var(--border);
-    border-left: 1px solid var(--border);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--tint);
   }
-  .tiles div:nth-child(odd) {
-    padding-left: 0;
-    border-left: 0;
-  }
-  .tiles div:nth-child(-n + 2) {
-    border-top: 0;
-  }
-  /* Wide cards with six tiles: three columns. Rows are always full (4 tiles stay 2 x 2). */
-  @container card (min-width: 381px) {
+  @container card (min-width: 441px) {
     .tiles.six {
       grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .tiles.six div {
-      padding-left: var(--space-4);
-      border-left: 1px solid var(--border);
-      border-top: 1px solid var(--border);
-    }
-    .tiles.six div:nth-child(3n + 1) {
-      padding-left: 0;
-      border-left: 0;
-    }
-    .tiles.six div:nth-child(-n + 3) {
-      border-top: 0;
     }
   }
   .tiles dt {
     display: flex;
     align-items: center;
     gap: var(--space-1);
-    font-size: var(--text-xs);
-    letter-spacing: var(--tracking-wide);
-    color: var(--muted);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    line-height: var(--leading-compact);
+    color: var(--ink-3);
   }
   .tiles .label {
     min-width: 0;
@@ -507,33 +519,38 @@
     flex: none;
   }
   .tiles .good dt :global(.sign) {
-    color: var(--keep);
+    color: var(--green-ink);
   }
   .tiles .bad dt :global(.sign) {
-    color: var(--unsub);
-  }
-  /* A little toward the text colour, so the value reads well on both themes. */
-  .tiles .good dd:not(.sub) {
-    color: color-mix(in srgb, var(--keep) 82%, var(--fg));
-  }
-  .tiles .bad dd:not(.sub) {
-    color: color-mix(in srgb, var(--unsub) 82%, var(--fg));
+    color: var(--red-ink);
   }
   .tiles dd {
-    margin: var(--space-half) 0 0;
-    font-size: clamp(1rem, 4cqw, 1.1875rem);
-    font-weight: 650;
-    letter-spacing: var(--tracking-snug);
+    margin: var(--space-1) 0 0;
+    font-family: var(--font-display);
+    font-size: var(--text-3xl);
+    line-height: var(--leading-none);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  @container card (max-width: 400px) {
+    .tiles dd {
+      font-size: var(--text-2xl);
+    }
+  }
+  .tiles .good dd:not(.sub) {
+    color: var(--green-ink);
+  }
+  .tiles .bad dd:not(.sub) {
+    color: var(--red-ink);
+  }
   .tiles dd.sub {
-    margin: 0;
+    margin: var(--space-1) 0 0;
+    font-family: var(--font-sans);
     font-size: var(--text-xs);
-    font-weight: 400;
-    letter-spacing: var(--tracking-wide);
-    color: var(--muted);
+    font-weight: 500;
+    line-height: var(--leading-compact);
+    color: var(--ink-3);
   }
 
   .formats {
@@ -546,7 +563,7 @@
     font-variant-numeric: tabular-nums;
   }
   .formats span {
-    color: var(--muted);
+    color: var(--ink-3);
   }
 
   /* The chart takes the room the card has left, and is never shorter than its own parts (a legend
@@ -573,10 +590,10 @@
   }
   .videos h3 {
     margin: 0 0 var(--space-2);
-    font-size: var(--text-xs);
-    font-weight: 500;
-    letter-spacing: var(--tracking-wide);
-    color: var(--muted);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    line-height: var(--leading-compact);
+    color: var(--ink-3);
   }
   .videos ul {
     list-style: none;
@@ -587,23 +604,22 @@
     grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
     grid-template-rows: auto;
     grid-auto-rows: 0;
-    column-gap: var(--space-3);
+    column-gap: var(--space-2);
     overflow: hidden;
   }
   /* What I watched is a glance, not a list to read: smaller tiles, one line of title. */
   .watched ul {
     grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
-    column-gap: var(--space-2);
   }
   .videos li {
     min-width: 0;
   }
   .thumb {
     position: relative;
-    aspect-ratio: 16 / 9;
-    border-radius: var(--radius-sm);
+    aspect-ratio: 16 / 10;
+    border-radius: var(--radius-md);
     overflow: hidden;
-    background: var(--surface-2);
+    background: var(--tint);
   }
   .thumb img {
     width: 100%;
@@ -614,21 +630,21 @@
   }
   .len {
     position: absolute;
-    right: 0.25rem;
-    bottom: 0.25rem;
+    right: var(--space-1);
+    bottom: var(--space-1);
     padding: 0 var(--space-1);
-    border-radius: var(--radius-2xs);
-    background: rgb(0 0 0 / 0.78);
+    border-radius: var(--radius-xs);
+    background: rgb(10 16 21 / 0.72);
     color: #fff;
     font-size: var(--text-xs);
-    font-weight: 600;
+    font-weight: 700;
     line-height: var(--leading-snug);
     font-variant-numeric: tabular-nums;
   }
   .vtitle {
     margin: var(--space-2) 0 0;
     font-size: var(--text-sm);
-    font-weight: 600;
+    font-weight: 700;
     line-height: var(--leading-snug);
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -644,7 +660,7 @@
   .vmeta {
     margin: var(--space-half) 0 0;
     font-size: var(--text-xs);
-    color: var(--muted);
+    color: var(--ink-3);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -683,7 +699,7 @@
   }
   @container card (max-height: 300px) {
     .formats,
-    .part {
+    .meta {
       display: none;
     }
   }

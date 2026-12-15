@@ -5,7 +5,7 @@
 import type { Catalog } from './core'
 
 const en = {
-  // ---- time & units (shared formatters) ----
+  // ---- time ----
   'time.today': 'today',
   'time.yesterday': 'yesterday',
   'time.daysAgo': { one: '{n} day ago', other: '{n} days ago' },
@@ -17,16 +17,18 @@ const en = {
   'time.hoursShort': '{n} hr',
   'time.hoursMinutes': '{h} hr {m} min',
   'time.underMinute': 'under 1 min',
+
+  // ---- unit ----
   'unit.watches': { one: '{n} watch', other: '{n} watches' },
   'unit.days': { one: '{n} day', other: '{n} days' },
   'unit.channels': { one: '{n} channel', other: '{n} channels' },
 
-  // ---- verdicts ----
+  // ---- verdict ----
   'verdict.keep': 'Keep',
   'verdict.unsub': 'Unsubscribe',
   'verdict.hold': 'Undecided',
 
-  // ---- recommendation reasons (assess.ts) ----
+  // ---- assess ----
   'assess.noWatches': 'No videos from this channel in your history',
   'assess.gone': 'Not found on YouTube. It may have been deleted or terminated',
   'assess.lastWatched': 'Last watched {ago}',
@@ -59,7 +61,7 @@ const en = {
   'assess.dormantNoVideos': 'No videos, or all of them deleted',
   'assess.dormantLastUpload': 'Last upload {ago}',
 
-  // ---- card stat tiles ----
+  // ---- tile ----
   'tile.90d': 'Last 90 days',
   'tile.365d': 'Past year',
   'tile.last': 'Last watched',
@@ -68,6 +70,8 @@ const en = {
   'tile.never': 'Never',
   'tile.noUploads': 'No uploads',
   'tile.uploaded': 'Uploaded {ago}',
+
+  // ---- hl ----
   'hl.never': 'Watch history',
   'hl.neverSub': 'Never watched',
   'hl.trend': 'vs. a year ago',
@@ -99,9 +103,11 @@ const en = {
   'hl.year': 'Past year',
   'hl.total': 'All time',
 
-  // ---- reading Takeout files (archive.ts, parse-files.ts) ----
+  // ---- archive ----
   'archive.truncated': 'The archive is damaged or was cut off.',
   'archive.unknownFormat': 'Unsupported archive format. Use .zip, .tgz or .tar.',
+
+  // ---- parse ----
   'parse.fileError': '{name}: {reason}',
   'parse.fileCorrupt': '{name}: The archive is damaged or was cut off. ({detail})',
   'parse.gzipRetry': '{name}: The browser’s gzip decoder failed, so it was read another way.',
@@ -118,7 +124,7 @@ const en = {
   'common.networkErrorDetail': 'Network error: {detail}',
   'common.withDetail': '{message} ({detail})',
 
-  // ---- decisions file import (export.ts) ----
+  // ---- import ----
   'import.notJson': 'This isn’t a JSON file.',
   'import.notSubsift': 'This isn’t a decisions file exported from Subsift.',
   'import.badVersion': 'This file version isn’t supported.',
@@ -128,13 +134,13 @@ const en = {
   'import.badDecision': 'Decision #{n} has an invalid value.',
   'import.badTime': 'Decision #{n} has an invalid time.',
 
-  // ---- Google sign-in (auth.ts) ----
+  // ---- auth ----
   'auth.noClientId': 'Unsubscribing on YouTube from here isn’t available right now.',
   'auth.accessDenied': 'YouTube access wasn’t granted, so Subsift can’t unsubscribe for you.',
   'auth.scopeMissing': 'The YouTube permission wasn’t checked. Sign in again and allow it.',
   'auth.failed': 'Google sign-in failed.',
 
-  // ---- bulk unsubscribe runner (unsub-queue.ts) ----
+  // ---- unsub ----
   'unsub.notSubscribed': 'Already unsubscribed',
   'unsub.quotaStop': {
     one: 'Today’s quota is used up with {n} channel left. Continue tomorrow (after midnight Pacific time).',
@@ -157,39 +163,44 @@ const en = {
   },
   'unsub.retriesFailed': '{message}; failed after {n} tries',
   'unsub.doneWithFailures': 'Unsubscribed from {done}; {failed} failed.',
-  'unsub.done': {
-    one: 'Unsubscribed from {n} channel.',
-    other: 'Unsubscribed from {n} channels.',
-  },
+  'unsub.done': { one: 'Unsubscribed from {n} channel.', other: 'Unsubscribed from {n} channels.' },
 
-  // ---- hosted channel lookups (cloud.ts, cloud-sync) ----
+  // ---- cloud ----
   'cloud.quota': 'Today’s lookup limit is reached. The rest will load tomorrow',
   'cloud.rateLimited': "That's all for today. The rest loads next time you open Subsift.",
   'cloud.unavailable': 'Channel details aren’t available right now. Your stats still work',
   'cloud.saveFailed': 'Couldn’t save channel details',
 
-  // ---- onboarding helpers (onboarding.ts) ----
+  // ---- since ----
   'since.now': 'just now',
   'since.minutes': '{n} min ago',
   'since.hours': { one: '{n} hour ago', other: '{n} hours ago' },
+
+  // ---- onboarding ----
   'onboarding.tipIos':
     'Tip: tap Share in Safari, then “Add to Home Screen”, to open it in one tap next time.',
   'onboarding.tipAndroid':
     'Tip: in the Chrome menu (⋮), tap “Add to Home screen” to open it in one tap next time.',
 
-  // ---- shorts vs long-form (format-split.ts) ----
+  // ---- format ----
   'format.leanShort': 'mostly Shorts',
   'format.leanLong': 'mostly long-form videos',
   'format.leanEven': 'Shorts and long-form about equally',
 
-  // ---- shared UI ----
+  // ---- common ----
   'common.back': 'Back',
+
+  // ---- ad ----
   'ad.label': 'Ad',
+
+  // ---- spark ----
   'spark.empty': 'No watches in the last {n} months',
   'spark.label':
     'Monthly watches over the last {n} months: {total} in total, {active} months with any, busiest month {max}, this month {current}',
   'spark.max': 'Max {n}/mo',
   'spark.thisMonth': 'This month',
+
+  // ---- split ----
   'split.headline': '{label}: {lean}',
   'split.short': 'Shorts {n}',
   'split.long': 'Long-form {n}',
@@ -197,14 +208,16 @@ const en = {
   'split.ratio': 'Shorts share {pct}',
   'split.noLengths': 'Video lengths are unknown, so Shorts and long-form can’t be told apart.',
 
-  // ---- App.svelte ----
+  // ---- app ----
   'app.loading': 'Loading…',
-  'app.loadingWait': 'Just a moment, please!',
+  'app.loadingWait': 'Just a moment, please',
   'app.loadError': 'Couldn’t read the saved data: {error}',
 
-  // ---- Timeline.svelte ----
+  // ---- common ----
   'common.shorts': 'Shorts',
   'common.longForm': 'Long-form',
+
+  // ---- timeline ----
   'timeline.timeLabel':
     'Monthly watch time (sum of video lengths) since {from}. Shorts {short}, long-form {long}. Longest month {peak}, {peakTime}.',
   'timeline.empty': 'No watches since {from}',
@@ -219,7 +232,7 @@ const en = {
   'timeline.passionKey': '{min}+/mo, last {month}',
   'timeline.noPassion': 'No month with more than {min} watches',
 
-  // ---- suggestion buckets (stats.ts) ----
+  // ---- suggest ----
   'suggest.never': 'Never watched',
   'suggest.stale': 'Not lately',
   'suggest.inactive': 'Channel inactive',
@@ -227,31 +240,32 @@ const en = {
   'suggest.neutral': 'Sometimes',
   'suggest.frequent': 'Often',
 
-  // ---- navigation (titles shared by the summary rows and the screens) ----
+  // ---- nav ----
   'nav.insights': 'My watch stats',
   'nav.result': 'Results',
   'nav.home': 'Home',
   'nav.settings': 'Settings',
   'nav.privacy': 'Privacy and terms',
 
-  // ---- Summary.svelte ----
+  // ---- summary ----
   'summary.subtitle': 'Overview',
   'summary.cloudLoading': 'Loading thumbnails and video lengths',
-  'summary.progress': '{done} / {total} done',
   'summary.continue': 'Continue',
   'summary.start': 'Start',
   'summary.importOther': 'Import another file',
   'summary.sift': 'Subscription cleanup',
-  'summary.siftDesc': 'Swipe through cards to tidy up your subscriptions fast',
-  'summary.siftReady': { one: '{n} subscription to go', other: '{n} subscriptions to go' },
-  'summary.insightsDesc': 'When you watch and which channels you watch most',
+  'summary.insightsDesc': 'When and what you watch most',
+  'summary.siftQuestion': 'How many do you really watch?',
+  'summary.subsUnit': 'subscriptions',
+  'summary.progressOf': '/ {total} done',
+  'summary.soonShort': 'Opens soon',
+  'summary.settingsLabel': 'Open settings',
   'summary.compare': 'Compare with others',
-  'summary.compareDesc': 'See how your watch pattern compares with other people’s',
   'summary.soonTitle': 'Coming soon',
   'summary.soonNote':
     "Comparing with others is still being built. Once it's ready, it opens right from this tile.",
 
-  // ---- Card.svelte ----
+  // ---- card ----
   'card.uploadMeta': '{views} views · {ago}',
   'card.noHistory': 'Your watch history has no videos from this channel.',
   'card.leanShort': 'Mostly Shorts',
@@ -271,12 +285,16 @@ const en = {
   'card.descLess': 'Show less',
   'card.watched': 'Recently watched',
 
-  // ---- CardDetail.svelte ----
+  // ---- common ----
   'common.close': 'Close',
   'common.untitled': '(untitled)',
   'common.about': '~{value}',
   'common.newTab': '(opens in a new tab)',
+
+  // ---- unit ----
   'unit.videos': { one: '{n} video', other: '{n} videos' },
+
+  // ---- detail ----
   'detail.recentWatched': 'Recently watched',
   'detail.noneWatched': 'No videos watched.',
   'detail.facts': 'Details',
@@ -290,7 +308,7 @@ const en = {
   'detail.time365': 'Watch time (365 days)',
   'detail.openChannel': 'Open channel',
 
-  // ---- ChannelInsight.svelte ----
+  // ---- insight ----
   'insight.recommendation': 'Recommendation',
   'insight.score': 'Score {score}',
   'insight.scoreLabel': 'Recommendation score',
@@ -304,10 +322,11 @@ const en = {
   'insight.uploads': 'Channel uploads (90 days / 1 yr)',
   'insight.videoCount': 'Videos on the channel',
 
-  // ---- Result.svelte ----
+  // ---- common ----
   'common.toSummary': 'Overview',
   'common.cancel': 'Cancel',
-  'result.title': 'Results',
+
+  // ---- result ----
   'result.copied': { one: 'Copied {n} link', other: 'Copied {n} links' },
   'result.copyFailed': 'Couldn’t copy. Save it as TXT instead.',
   'result.saved': 'File saved',
@@ -316,7 +335,6 @@ const en = {
   'result.imported': '{applied} applied, {ignored} ignored',
   'result.importFailed': 'Import failed',
   'result.pilesLabel': '{unsub} to unsubscribe, {keep} to keep',
-  'result.pileCount': { one: '{n} channel', other: '{n} channels' },
   'result.remaining': { one: '{n} card left', other: '{n} cards left' },
   'result.continue': 'Continue with the rest',
   'result.listTitle': {
@@ -333,6 +351,8 @@ const en = {
   'result.howTo1': 'Tap “Open next channel”; it opens in the YouTube app or a new tab.',
   'result.howTo2': 'Tap “Subscribed”, choose “Unsubscribe”, then come back here.',
   'result.howTo3': 'Opened channels are marked “Opened” and the button moves on to the next one.',
+
+  // ---- manual ----
   'manual.next': 'Open next channel',
   'manual.openLabel': 'Open {title} on YouTube',
   'manual.reopenLabel': 'Open {title} on YouTube again',
@@ -341,6 +361,8 @@ const en = {
   'manual.allOpened': 'All opened.',
   'manual.allOpenedBulk':
     'All opened. Once quota is back, “Unsubscribe” checks which ones really went and finishes the rest.',
+
+  // ---- result ----
   'result.support': 'Support Subsift',
   'result.share': 'Tell a friend',
   'result.shareText':
@@ -357,10 +379,11 @@ const en = {
   'result.replace': 'Replace (delete existing)',
   'result.lastNever': 'No watches on record',
 
-  // ---- UnsubscribePanel.svelte ----
+  // ---- common ----
   'common.ok': 'OK',
+
+  // ---- unsubPanel ----
   'unsubPanel.resume': 'Unsubscribe from the remaining {n}',
-  'unsubPanel.start': 'Unsubscribe on YouTube',
   'unsubPanel.expired': 'Your sign-in expired. Tap again to sign in.',
   'unsubPanel.forbidden': 'No YouTube permission. Sign in again and allow access.',
   'unsubPanel.listFailed': 'Couldn’t get your subscriptions: {error}',
@@ -419,13 +442,22 @@ const en = {
   'unsubPanel.etaSeconds': 'About {n} sec left',
   'unsubPanel.etaTime': 'About {time} left',
 
-  // ---- unsub/ (review, run, endings) ----
+  // ---- picks ----
   'picks.title': { one: '{n} channel to unsubscribe', other: '{n} channels to unsubscribe' },
   'picks.hint': 'Tap a channel to keep it instead.',
-  'picks.view': 'View',
-  'picks.grid': 'Grid',
-  'picks.list': 'List',
-  'picks.start': { one: 'Unsubscribe from {n} channel', other: 'Unsubscribe from {n} channels' },
+  'picks.startYt': { one: 'Unsubscribe {n} on YouTube', other: 'Unsubscribe {n} on YouTube' },
+  'picks.note': 'You sign in with Google, then confirm once more',
+  'picks.manualOpen': 'Open them one by one',
+  'picks.rowSub': { one: '{n} watch in the past year', other: '{n} watches in the past year' },
+
+  // ---- result ----
+  'result.stageTitle': 'All sorted',
+  'result.stageDone': { one: '{n} card, all swiped', other: 'All {n} cards swiped' },
+  'result.stagePartial': { one: '{n} card swiped', other: '{n} cards swiped' },
+  'result.replay': 'Replay',
+  'result.fact': '{n} to unsubscribe, watched {watches} times in the past year combined',
+
+  // ---- flow ----
   'flow.label': 'Unsubscribe on YouTube',
   'flow.authTitle': 'Sign in with Google',
   'flow.authBody':
@@ -488,9 +520,13 @@ const en = {
   'flow.errorHint':
     'Nothing was unsubscribed. Try again in a moment, or unsubscribe on YouTube yourself.',
 
-  // ---- Deck.svelte ----
+  // ---- decision ----
   'decision.skip': 'Later',
+
+  // ---- common ----
   'common.gotIt': 'Got it',
+
+  // ---- deck ----
   'deck.autosaved': 'Saved',
   'deck.saveFailed': 'Couldn’t save',
   'deck.announceSaveFailed': 'Couldn’t save: {title}',
@@ -530,7 +566,10 @@ const en = {
     'Tap for details. Swipe right to keep, left to unsubscribe, up to decide later. Keyboard: right arrow keeps, left arrow unsubscribes, up arrow is later, Z undoes, Enter or I opens details, question mark shows the shortcuts.',
   'deck.keysTitle': 'Keyboard shortcuts',
   'deck.replayCoach': 'Show the intro again',
-  // ---- Insights.svelte ----
+  'deck.milestoneHalf': 'Halfway there',
+  'deck.milestoneLast': 'Last card',
+
+  // ---- insights ----
   'insights.hour': '{h}:00',
   'insights.cell': { one: '{day} {hour}: {n} watch', other: '{day} {hour}: {n} watches' },
   'insights.monthTip':
@@ -562,14 +601,12 @@ const en = {
   'insights.yearTime': 'Watch time, past year (est.)',
   'insights.coverage': 'Sum of known lengths ({pct} of videos)',
   'insights.when': 'When you watch',
-  'insights.peak': 'You watch most on {day}s, around {hour}.',
   'insights.heatLabel': 'Watches by weekday and hour',
   'insights.less': 'Less',
   'insights.more': 'More ({n})',
   'insights.heatHint': 'Tap a cell to see the count.',
   'insights.monthly': 'Month by month',
   'insights.monthlyLabel': 'Watches per month',
-  'insights.max': 'Max {n}',
   'insights.barHint': 'Tap a bar for details.',
   'insights.asTable': 'Show as table',
   'insights.colMonth': 'Month',
@@ -584,8 +621,19 @@ const en = {
   'insights.times': { one: '{n} time', other: '{n} times' },
   'insights.footnote':
     'Watch time is an estimate from video lengths. A break of over 30 minutes starts a new session.',
+  'insights.peakLine': 'You watch the most on {day} at {time}',
+  'insights.timeMidnight': '{h} AM',
+  'insights.timeDawn': '{h} AM',
+  'insights.timeMorning': '{h} AM',
+  'insights.timeAfternoon': '{h} PM',
+  'insights.timeEvening': '{h} PM',
+  'insights.timeNight': '{h} PM',
+  'insights.streakNow': 'Right now',
+  'insights.unitDaysNow': { one: '{n} day', other: '{n} days' },
+  'insights.unitHours': { one: '{n} hour', other: '{n} hours' },
+  'insights.aboutPrefix': 'about',
 
-  // ---- Settings.svelte ----
+  // ---- settings ----
   'settings.back': 'Back',
   'settings.sortSuggestion': 'Unsubscribe first',
   'settings.sortName': 'Name',
@@ -651,10 +699,14 @@ const en = {
     'All data is stored only in this browser (IndexedDB) and never sent to a server.',
   'settings.wipe': 'Delete all Subsift data on this device',
 
-  // ---- Import.svelte (#upload) ----
+  // ---- app ----
   'app.tagline': 'Sort your YouTube subscriptions with a swipe',
+
+  // ---- common ----
   'common.retry': 'Try again',
   'common.next': 'Next',
+
+  // ---- upload ----
   'upload.stageRead': 'Reading the file',
   'upload.stageHistory': 'Analyzing watch history',
   'upload.stageSubs': 'Analyzing subscriptions',
@@ -680,12 +732,14 @@ const en = {
   'upload.elapsed': '{n}s elapsed',
   'upload.slow': 'Large files can take over a minute. Keep the screen on meanwhile.',
   'upload.done': 'Import complete',
+  'upload.statWatches': 'Watches',
+  'upload.statSubs': 'Subscriptions',
   'upload.doneCounts': '{events} watches, {subs} subscriptions',
   'upload.excluded':
     'Excluded: Music {music} · ads {ads} · non-watch activity {nonWatch} · unknown channel {unknown}',
   'upload.pickAnother': 'Choose another file',
 
-  // ---- Privacy.svelte ----
+  // ---- privacy ----
   'privacy.linkTerms': 'YouTube Terms of Service',
   'privacy.linkPolicy': 'Google Privacy Policy',
   'privacy.linkPermissions': 'Manage Google account access',
@@ -710,7 +764,7 @@ const en = {
   'privacy.yt':
     'Subsift uses YouTube API Services. By using Subsift, you agree to be bound by the YouTube Terms of Service. Subsift is not made or endorsed by YouTube or Google.',
 
-  // ---- onboarding: Welcome.svelte (#welcome) ----
+  // ---- welcome ----
   'welcome.mailTitle': 'Got the email?',
   'welcome.requestedJustNow':
     'You just requested your Takeout export. In Google’s email, tap “Download your files”, then choose the file you get.',
@@ -722,21 +776,20 @@ const en = {
   'welcome.noMailBody':
     'Small exports usually arrive within minutes. Check your spam folder too. When the email arrives, you can pick up right here.',
   'welcome.restart': 'Start over',
-  'welcome.title': 'Swipe away the\nsubscriptions you never watch',
-  'welcome.body':
-    'Your watch history shows how much you actually watch each channel. Swipe right to keep, left to unsubscribe.',
-  'welcome.privacy':
-    'Your watch history file is opened only on this device. It isn’t uploaded anywhere.',
-  'welcome.haveFile': 'I already have a Takeout file',
+  'welcome.title': 'How many do you really watch?',
+  'welcome.body': 'Your watch history shows how much you watched each channel.',
+  'welcome.privacy': 'Your watch history opens only on this device',
+  'welcome.haveFile': 'I already have the file',
+  'welcome.demoReplay': 'Replay the demo',
 
-  // ---- onboarding: DemoDeck.svelte (made-up channels) ----
+  // ---- demo ----
   'demo.channel1': 'Weekend Kitchen Lab',
   'demo.channel2': 'Retro Game Reviews',
   'demo.channel3': 'Spanish in 10 Minutes',
   'demo.channel4': 'Late Night Coding Live',
   'demo.year': 'Past year',
 
-  // ---- onboarding: Guide.svelte (#guide). `**…**` is bold. Quoted labels are Google Takeout's own. ----
+  // ---- guide ----
   'guide.openTitle': 'Open Google Takeout',
   'guide.chooseTitle': 'Pick only subscriptions and history',
   'guide.formatTitle': 'Choose the history format',
@@ -750,7 +803,6 @@ const en = {
   'guide.steps': 'Guide steps',
   'guide.stepRole': 'step',
   'guide.stepLabel': 'Step {n}: {title}',
-  'guide.step': 'Step {n}',
   'guide.openBody':
     'Open Google Takeout and sign in with the Google account you use for YouTube. You’re usually signed in already.',
   'guide.openButton': 'Open Takeout',
@@ -770,7 +822,7 @@ const en = {
   'guide.prev': 'Previous step',
   'guide.gotFile': 'I got the file',
 
-  // ---- onboarding: GuideArt.svelte, mock Takeout screens. Use Google Takeout's own labels. ----
+  // ---- art ----
   'art.newExport': 'Create a new export',
   'art.selectData': 'Select data to include',
   'art.youtube': 'YouTube and YouTube Music',
@@ -801,6 +853,8 @@ const en = {
   'art.done': 'Complete',
   'art.download': 'Download',
   'art.downloaded': 'Downloaded · Files › Downloads',
+
+  // ---- plan ----
   'plan.title': 'How should we sort?',
   'plan.presetLabel': 'Sorting',
   'plan.recommended': 'Suggested',
@@ -820,14 +874,13 @@ const en = {
   'plan.order': 'Card order',
   'plan.firstCards': 'First up',
   'plan.count': '{n}',
-  'plan.toUnsub': 'Unsubscribe',
-  'plan.toKeep': 'Keep',
   'plan.actionFor': 'What to do with “{name}”',
   'plan.criteriaOf': 'How “{name}” is decided',
-  'plan.reassure':
-    'You’ll see every channel marked Unsubscribe again at the end, and unsubscribe there yourself.',
+  'plan.reassure': 'Channels you mark Unsubscribe show up once more at the end.',
   'plan.start': { one: 'Swipe {n} card', other: 'Swipe {n} cards' },
   'plan.startNone': 'See result',
+
+  // ---- crit ----
   'crit.never': 'Not a single video from this channel in your watch history.',
   'crit.stale': 'Last watched more than {days} days ago.',
   'crit.inactive':
@@ -845,6 +898,8 @@ const en = {
   'crit.atMost': '≤ {n}',
   'crit.uploads': 'Uploads',
   'crit.watches': 'Watches',
+
+  // ---- result ----
   'result.autoNote': {
     one: '{n} channel was added by your sorting choice. Tap a channel to keep it instead.',
     other: '{n} channels were added by your sorting choice. Tap a channel to keep it instead.',

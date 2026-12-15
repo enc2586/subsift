@@ -54,8 +54,10 @@
     margin: var(--space-6) auto 0;
   }
   .label {
-    font-size: var(--text-2xs);
-    letter-spacing: var(--tracking-wider);
+    padding: 0 var(--space-1);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: var(--tracking-wide);
   }
   iframe {
     display: block;
@@ -63,8 +65,8 @@
     max-width: var(--w);
     height: var(--h);
     border: 0;
-    border-radius: var(--radius-sm);
-    background: var(--surface-2);
+    border-radius: var(--radius-lg);
+    background: var(--tint);
     color-scheme: normal;
   }
 </style>

@@ -29,6 +29,8 @@
   const GAP = 0.2
   /** Shortest visible bar, in pixels, so a quiet month still shows up next to a busy one. */
   const MIN_BAR = 2
+  /** A month with no watches is a small dot this tall, in pixels. */
+  const DOT = 4
   /** Rounded bar tops: --radius-2xs, as docs/DESIGN.md "차트" asks. */
   const RADIUS = 3
   /*
@@ -190,6 +192,7 @@
       {#snippet children({ context })}
         {@const floor = (top * MIN_BAR) / Math.max(1, context.height)}
         {@const lift = (v: number) => (v > 0 ? Math.max(v, floor) : 0)}
+        {@const dot = (top * DOT) / Math.max(1, context.height)}
         {@const step = (context.xScale as ScaleBand<number>).step()}
         <Layer role="img" aria-label={label}>
           {#each years as y (y.i)}
@@ -201,7 +204,11 @@
           {/if}
           <Rule y="$bottom" class="tl-base" />
           {#each rows as r (r.i)}
-            {#if r.v > 0}
+            {#if r.v <= 0}
+              {#if top > 0}
+                <Bar data={r} y={() => dot} radius={DOT / 2} rounded="all" class="tl-zero" />
+              {/if}
+            {:else}
               {#if time}
                 {@const h = lift(r.v)}
                 {@const hs = (r.short / r.v) * h}
@@ -352,55 +359,58 @@
     transform: translateX(-50%);
     font-size: var(--text-2xs);
     line-height: var(--leading-none);
-    font-weight: 600;
+    font-weight: 800;
     white-space: nowrap;
-    color: var(--accent-fg);
+    color: var(--on-color);
   }
   .timeline :global(.tl-month.hidden) {
     visibility: hidden;
   }
   .timeline :global(.tl-bar) {
-    fill: var(--muted, GrayText);
-    opacity: 0.35;
+    fill: var(--blue);
+    opacity: 0.45;
   }
   .timeline :global(.tl-hot) {
-    fill: var(--accent, currentColor);
-    opacity: 0.55;
+    fill: var(--blue);
+    opacity: 0.75;
   }
   .timeline :global(.tl-peak) {
-    fill: var(--accent, currentColor);
+    fill: var(--blue);
     opacity: 1;
   }
+  .timeline :global(.tl-zero) {
+    fill: var(--line);
+  }
   .timeline :global(.tl-short) {
-    fill: var(--short, currentColor);
+    fill: var(--orange);
   }
   .timeline :global(.tl-long) {
-    fill: var(--long, currentColor);
+    fill: var(--blue);
   }
   .timeline :global(.tl-tick) {
-    stroke: var(--border, rgb(128 128 128 / 0.3));
-    stroke-width: 1px;
+    stroke: var(--line);
+    stroke-width: 2px;
     opacity: 0.6;
   }
   .timeline :global(.tl-base) {
-    stroke: var(--border, rgb(128 128 128 / 0.4));
-    stroke-width: 1px;
+    stroke: var(--line);
+    stroke-width: 2px;
   }
   .timeline :global(.tl-guide) {
-    stroke: var(--muted, GrayText);
+    stroke: var(--muted);
     stroke-width: 1px;
     stroke-dasharray: 3 3;
     opacity: 0.7;
   }
   .timeline :global(.tl-year) {
     font-size: var(--text-2xs);
-    fill: var(--muted, GrayText);
+    fill: var(--muted);
     font-variant-numeric: tabular-nums;
   }
   .timeline :global(.tl-scale) {
     font-size: var(--text-2xs);
     line-height: var(--leading-none);
-    color: var(--muted, GrayText);
+    color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
   .timeline :global(.tl-scale span) {
@@ -409,7 +419,7 @@
     white-space: nowrap;
     padding: 0 var(--space-1);
     border-radius: var(--radius-2xs);
-    background: color-mix(in srgb, var(--surface, Canvas) 80%, transparent);
+    background: color-mix(in srgb, var(--surface) 80%, transparent);
   }
   .timeline :global(.tl-scale .top) {
     top: 0;
@@ -423,7 +433,8 @@
     gap: var(--space-half) var(--space-4);
     margin-top: var(--space-half);
     font-size: var(--text-xs);
-    color: var(--muted, GrayText);
+    font-weight: 600;
+    color: var(--muted);
   }
   figcaption span {
     display: inline-flex;
@@ -435,15 +446,15 @@
     width: 0.6rem;
     height: 0.6rem;
     border-radius: var(--radius-2xs);
-    background: var(--accent, currentColor);
+    background: var(--blue);
   }
   .key.hot {
-    opacity: 0.55;
+    opacity: 0.75;
   }
   .key.short {
-    background: var(--short, currentColor);
+    background: var(--orange);
   }
   .key.long {
-    background: var(--long, currentColor);
+    background: var(--blue);
   }
 </style>
