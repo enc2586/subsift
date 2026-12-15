@@ -40,7 +40,7 @@
     onstatus?: (msg: string) => void
     /** Channels the user unsubscribed by hand on YouTube: left out of every run. */
     manualDone?: ReadonlySet<string>
-    /** Shows the manual steps (the way out once the API quota is gone). */
+    /** Shows the manual steps: the way out once the quota is gone or the API could not do some. */
     onmanual?: () => void
   } = $props()
 
@@ -384,6 +384,11 @@
         >
           {t('unsubPanel.retry', { n: failedRows.length })}
         </Button>
+        {#if onmanual}
+          <Button variant="ghost" onclick={onmanual} disabled={busy}>
+            {t('unsubPanel.manual')}
+          </Button>
+        {/if}
       </div>
     </div>
   {/if}

@@ -68,8 +68,12 @@
   }
   const support = $derived(/^https:\/\//.test(supportUrl) ? supportUrl : '')
 
-  /** Bulk mode: the manual steps are shown once the panel asks for them (quota used up). */
+  /**
+   * Bulk mode: the API goes first. The manual steps (and each row's "취소했어요") appear only once
+   * the panel asks for them: quota used up, or channels the API could not unsubscribe.
+   */
   let manualHelp = $state(false)
+  const manualMode = $derived(!bulkUnsubscribe || manualHelp)
   let howToHeading: HTMLElement | undefined = $state()
   async function showManual() {
     manualHelp = true
@@ -199,7 +203,11 @@
     {/if}
   </section>
 
-  {#if (!bulkUnsubscribe || manualHelp) && !empty}
+  {#if bulkUnsubscribe}
+    <UnsubscribePanel {deck} manualDone={manual} onmanual={() => void showManual()} />
+  {/if}
+
+  {#if manualMode && !empty}
     <section class="section">
       <h2 class="section-title" tabindex="-1" bind:this={howToHeading}>{t('result.howTo')}</h2>
       <ol class="steps muted">
@@ -283,15 +291,17 @@
                     {t('detail.openChannel')}
                   </Button>
                 {/if}
-                <Button
-                  variant="secondary"
-                  class="gap-2 px-3 text-md aria-pressed:border-keep/45 aria-pressed:text-keep"
-                  aria-pressed={manual.has(ch.channelId)}
-                  onclick={() => void toggleManual(ch.channelId)}
-                >
-                  {#if manual.has(ch.channelId)}<Icon name="check" size={16} />{/if}
-                  {t('result.markDone')}
-                </Button>
+                {#if manualMode || manual.has(ch.channelId)}
+                  <Button
+                    variant="secondary"
+                    class="gap-2 px-3 text-md aria-pressed:border-keep/45 aria-pressed:text-keep"
+                    aria-pressed={manual.has(ch.channelId)}
+                    onclick={() => void toggleManual(ch.channelId)}
+                  >
+                    {#if manual.has(ch.channelId)}<Icon name="check" size={16} />{/if}
+                    {t('result.markDone')}
+                  </Button>
+                {/if}
                 {#if !manual.has(ch.channelId)}
                   <Button
                     variant="ghost"
@@ -321,10 +331,6 @@
       </Button>
     </div>
   </section>
-
-  {#if bulkUnsubscribe}
-    <UnsubscribePanel {deck} manualDone={manual} onmanual={() => void showManual()} />
-  {/if}
 
   <section class="section">
     <h2 class="section-title">{t('result.backup')}</h2>
