@@ -81,3 +81,8 @@ export function hueOf(id: string): number {
   }
   return (h >>> 0) % 360
 }
+
+/** One of the eight profile colours (--av-0 … --av-7) for a channel, as a CSS value for `--av`. */
+export function avatarColor(id: string): string {
+  return `var(--av-${hueOf(id) % 8})`
+}

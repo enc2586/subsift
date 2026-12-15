@@ -8,9 +8,10 @@ import { describe, expect, it } from 'vitest'
 
 const SRC = new URL('../src/', import.meta.url).pathname
 
-/** Not charts: the icon set and illustrations that show no real data. */
+/** Not charts: the icon set, the mascot and illustrations that show no real data. */
 const RAW_SVG_ALLOWED = new Set([
   'ui/Icon.svelte',
+  'ui/Cherry.svelte',
   'ui/onboarding/GuideArt.svelte',
   'ui/plan/CriteriaArt.svelte',
   'ui/unsub/UnsubArt.svelte',

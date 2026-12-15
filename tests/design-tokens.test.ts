@@ -80,7 +80,7 @@ describe('design tokens in <style> blocks', () => {
   it('line-height uses --leading-* (a fixed length is allowed to match an icon or bar)', () => {
     const bad = declarations(/^line-height$/).filter(
       (h) =>
-        !/^var\(--leading-(none|tight|snug|normal|relaxed)\)$/.test(h.value) &&
+        !/^var\(--leading-(none|tight|snug|compact|normal|relaxed)\)$/.test(h.value) &&
         !/rem$/.test(h.value),
     )
     expect(fmt(bad)).toEqual([])
@@ -96,7 +96,7 @@ describe('design tokens in <style> blocks', () => {
   it('border-radius uses --radius-*, 50% (circle) or 0', () => {
     const bad = declarations(/^border(-[a-z]+)*-radius$/).filter((h) =>
       topLevel(h.value).some(
-        (v) => !/^(0|50%|inherit|var\(--radius-(2xs|xs|sm|md|lg|xl|full)\))$/.test(v),
+        (v) => !/^(0|50%|inherit|var\(--radius-(2xs|xs|sm|md|lg|xl|2xl|3xl|full)\))$/.test(v),
       ),
     )
     expect(fmt(bad)).toEqual([])
@@ -104,7 +104,7 @@ describe('design tokens in <style> blocks', () => {
 
   it('padding, margin and gap use --space-* (or 0, auto, %, viewport units, computed)', () => {
     const SPACE =
-      /^(0|auto|revert)$|^-?\d+(\.\d+)?(%|vw|vh|dvh|svh|cqw)$|^var\(--space-(half|1|2|3|4|5|6|8|12|16)\)$/
+      /^(0|auto|revert)$|^-?\d+(\.\d+)?(%|vw|vh|dvh|svh|cqw)$|^var\(--space-(half|1|2|3|4|5|6|8|10|12|16)\)$/
     const COMPUTED_LEN = /^(calc|clamp|min|max|env|var)\(/
     // A one-off that has no step: the deck's top inset clears the fixed header and bar.
     const ALLOWED = new Set(['ui/Deck.svelte: padding-top: 5rem'])
@@ -135,8 +135,8 @@ describe('design tokens in Tailwind classes', () => {
 
   it('has no spacing steps off the 4px grid (p-3.5, gap-7 …)', () => {
     const OFF =
-      /(?<![\w-])((?:[a-z-]+:)*-?(?:p[xytblr]?|m[xytblr]?|gap(?:-[xy])?|space-[xy])-(?:\d+\.5|7|9|10|11|14))(?![\w.-])/g
-    // mt-0.5 style nudges are the 2px step; 10 and 14 stay off the scale too.
+      /(?<![\w-])((?:[a-z-]+:)*-?(?:p[xytblr]?|m[xytblr]?|gap(?:-[xy])?|space-[xy])-(?:\d+\.5|7|9|11|14))(?![\w.-])/g
+    // mt-0.5 style nudges are the 2px step; 14 stays off the scale too.
     const bad: string[] = []
     for (const file of files) {
       const text = readFileSync(file, 'utf8').replace(/<style[\s\S]*?<\/style>/g, '')

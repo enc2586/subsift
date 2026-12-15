@@ -1,17 +1,17 @@
 /*
- * Design foundation. Neutral (zinc) palette and component anatomy after shadcn/ui, motion and
- * type after Apple's HIG. See docs/DESIGN.md.
+ * Design foundation: A안 "말랑 아케이드" (docs/DESIGN.md). White screens, saturated primaries, a
+ * 4px lip under everything you can press, Jua for display type and Pretendard for the rest.
  *
  * One token set serves both ways of styling:
- * - Tailwind utilities (`bg-card`, `rounded-lg`, `shadow-lg`) come from the @theme blocks below,
- *   which point at the tokens. The default palette, radii and shadows are removed, so a utility
- *   can only use a token (`bg-red-500` does not exist).
+ * - Tailwind utilities (`bg-card`, `rounded-lg`, `text-green-ink`) come from the @theme blocks
+ *   below, which point at the tokens. The default palette, radii and shadows are removed, so a
+ *   utility can only use a token (`bg-red-500` does not exist).
  * - Svelte <style> blocks use the same tokens as CSS variables (`var(--surface)`).
  * Components do not invent colors, radii or shadows of their own.
  *
  * Layers: tokens and element defaults are in `base`, so utilities override them. Controls are
- * the primitives in src/ui/primitives (shadcn-svelte); the few shared layout classes at the
- * bottom (.screen, .list, .modal-surface …) are unlayered.
+ * the primitives in src/ui/primitives; the few shared layout classes at the bottom (.screen,
+ * .list, .modal-surface …) are unlayered.
  */
 @import 'tailwindcss';
 
@@ -41,28 +41,39 @@
   --font-sans:
     'Pretendard Variable', Pretendard, system-ui, -apple-system, 'Noto Sans KR',
     'Apple SD Gothic Neo', sans-serif;
+  /* Jua has one weight (400): hierarchy comes from size and colour. Titles and numbers only. */
+  --font-display: 'Jua', 'Pretendard Variable', Pretendard, system-ui, sans-serif;
 
-  /* Type scale. Every font-size is one of these; see docs/DESIGN.md "스케일". */
-  --text-2xs: 0.6875rem; /* 11 chart ticks, axis labels */
-  --text-xs: 0.75rem; /* 12 captions, badges */
-  --text-sm: 0.8125rem; /* 13 secondary text, meta lines */
-  --text-md: 0.875rem; /* 14 dense body, form labels */
-  --text-base: 0.9375rem; /* 15 body */
-  --text-lg: 1.0625rem; /* 17 list titles, card names, h2 */
-  --text-xl: 1.25rem; /* 20 section and sheet titles */
+  /* Type scale. Every font-size is one of these; see docs/DESIGN.md "스케일". The named steps
+     are Pretendard text, the numbered ones (px) are Jua display sizes. */
+  --text-2xs: 0.75rem; /* 12 chart ticks, badges */
+  --text-xs: 0.8125rem; /* 13 captions, the smallest text */
+  --text-sm: 0.875rem; /* 14 small text, tile labels */
+  --text-md: 0.9375rem; /* 15 labels, small buttons */
+  --text-base: 1.0625rem; /* 17 body */
+  --text-lg: 1.125rem; /* 18 buttons */
+  --text-xl: 1.25rem; /* 20 hud counts, deck stat labels */
+  --text-22: 1.375rem; /* 22 subtitle */
   --text-2xl: 1.5rem; /* 24 */
-  --text-3xl: 1.75rem; /* 28 h1, big numbers */
-  --text-4xl: 2rem; /* 32 hero */
+  --text-26: 1.625rem; /* 26 card name */
+  --text-3xl: 1.75rem; /* 28 stat values */
+  --text-30: 1.875rem; /* 30 screen title */
+  --text-34: 2.125rem; /* 34 stamps, plan headline */
+  --text-40: 2.5rem; /* 40 first screen title */
+  --text-44: 2.75rem; /* 44 stage clear */
+  --text-56: 3.5rem; /* 56 tablet first screen title, streak */
+  --text-64: 4rem; /* 64 big number */
   --leading-none: 1; /* icons, single glyphs, big numbers */
-  --leading-tight: 1.15; /* headings and large text */
+  --leading-tight: 1.15; /* display type */
   --leading-snug: 1.3; /* titles, short wrapped text */
-  --leading-normal: 1.5; /* body */
+  --leading-compact: 1.4; /* labels, buttons, small text */
+  --leading-normal: 1.55; /* body */
   --leading-relaxed: 1.6; /* long explanations */
   --tracking-tight: -0.025em; /* large headings */
-  --tracking-snug: -0.01em; /* titles and buttons */
+  --tracking-snug: -0.01em; /* display type */
   --tracking-normal: 0;
   --tracking-wide: 0.01em; /* small text */
-  --tracking-wider: 0.02em; /* small caps-like labels */
+  --tracking-wider: 0.02em; /* small labels */
 
   /* Spacing: a 4px grid (--space-N = N × 0.25rem) for padding, margin and gap. --space-half
      (2px) is only for optical nudges. Tailwind's p-N / gap-N use the same steps. */
@@ -74,33 +85,34 @@
   --space-5: 1.25rem;
   --space-6: 1.5rem;
   --space-8: 2rem;
+  --space-10: 2.5rem;
   --space-12: 3rem;
   --space-16: 4rem;
 
-  /* 2xs bars, ticks, chart ends · xs badge · sm input · md button · lg card/panel ·
-     xl dialog/sheet · full pill. Circles use 50%. */
+  /* 2xs heat cells, bars · xs 6 · sm 8 · md 12 small controls · lg 16 buttons, choices · xl 20
+     cards, tiles · 2xl 24 deck card · 3xl 28 sheets · full pills and toggles. Circles use 50%. */
   --radius-2xs: 3px;
   --radius-xs: 6px;
   --radius-sm: 8px;
-  --radius-md: 10px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
+  --radius-3xl: 28px;
   --radius-full: 9999px;
 
-  --shadow-xs: 0 1px 2px light-dark(rgb(0 0 0 / 0.04), rgb(0 0 0 / 0.3));
-  --shadow-sm: var(--shadow-xs);
-  --shadow-lg:
-    0 1px 2px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.4)),
-    0 12px 32px -8px light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.6));
-  --shadow-md: var(--shadow-lg);
-  /* A raised side panel: cast to its left, onto what slides underneath */
-  --shadow-side:
-    -2px 0 6px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.4)),
-    -16px 0 40px -8px light-dark(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.7));
+  /* The lip (box-shadow, in the lip colour) and the one blurred shadow, for floating things. */
+  --shadow-lip: 0 4px 0 var(--lip-c, var(--lip));
+  --shadow-lip-sm: 0 3px 0 var(--lip-c, var(--lip));
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow-lg: var(--shadow-float);
+  --shadow-md: var(--shadow-float);
+  --shadow-side: var(--shadow-float);
 
-  /* Non-gesture transitions. Gesture-driven motion uses springs (src/lib/spring.ts). */
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  /* On-screen movement in looping illustrations (home bento) */
+  /* Non-spring transitions: screens coming in and the instant press-down. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  /* On-screen back-and-forth (the sieve shaking) */
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --default-transition-duration: 220ms;
   --default-transition-timing-function: var(--ease-out);
@@ -113,36 +125,71 @@
   --color-foreground: var(--fg);
   --color-card: var(--surface);
   --color-card-foreground: var(--fg);
-  --color-popover: var(--surface);
+  --color-popover: var(--float);
   --color-popover-foreground: var(--fg);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-fg);
-  --color-secondary: var(--surface-2);
+  --color-secondary: var(--tint);
   --color-secondary-foreground: var(--fg);
-  --color-muted: var(--surface-2);
+  --color-muted: var(--tint);
   --color-muted-foreground: var(--muted);
   /* shadcn's accent is the hover/selected surface, not a hue. Subsift's blue is `highlight`. */
-  --color-accent: var(--surface-2);
+  --color-accent: var(--tint);
   --color-accent-foreground: var(--fg);
-  --color-destructive: var(--unsub);
-  --color-destructive-foreground: var(--destructive-fg);
-  --color-border: var(--border);
+  --color-destructive: var(--red);
+  --color-destructive-foreground: var(--on-color);
+  --color-border: var(--line);
   --color-input: var(--border-strong);
-  --color-ring: var(--accent);
+  --color-ring: var(--blue);
 
   --color-surface: var(--surface);
-  --color-surface-2: var(--surface-2);
+  --color-surface-2: var(--tint);
+  --color-tint: var(--tint);
+  --color-line: var(--line);
+  --color-lip: var(--lip);
+  --color-raised: var(--raised);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
   --color-border-strong: var(--border-strong);
-  --color-highlight: var(--accent);
-  --color-highlight-foreground: var(--accent-fg);
-  --color-keep: var(--keep);
-  --color-keep-foreground: var(--keep-fg);
-  --color-unsub: var(--unsub);
-  --color-unsub-foreground: var(--unsub-fg);
-  --color-skip: var(--skip);
+  --color-on-color: var(--on-color);
+  --color-highlight: var(--blue);
+  --color-highlight-foreground: var(--on-color);
+  --color-link: var(--link);
+
+  --color-blue: var(--blue);
+  --color-blue-lip: var(--blue-lip);
+  --color-blue-soft: var(--blue-soft);
+  --color-green: var(--green);
+  --color-green-lip: var(--green-lip);
+  --color-green-soft: var(--green-soft);
+  --color-green-ink: var(--green-ink);
+  --color-red: var(--red);
+  --color-red-lip: var(--red-lip);
+  --color-red-soft: var(--red-soft);
+  --color-red-ink: var(--red-ink);
+  --color-yellow: var(--yellow);
+  --color-yellow-lip: var(--yellow-lip);
+  --color-yellow-soft: var(--yellow-soft);
+  --color-yellow-ink: var(--yellow-ink);
+  --color-grape: var(--grape);
+  --color-grape-lip: var(--grape-lip);
+  --color-grape-soft: var(--grape-soft);
+  --color-orange: var(--orange);
+  --color-orange-lip: var(--orange-lip);
+  --color-orange-soft: var(--orange-soft);
+
+  /* Decisions: keep = green, unsub = red, skip (나중에) = yellow. `-ink` is the text colour. */
+  --color-keep: var(--green);
+  --color-keep-foreground: var(--on-color);
+  --color-keep-ink: var(--green-ink);
+  --color-unsub: var(--red);
+  --color-unsub-foreground: var(--on-color);
+  --color-unsub-ink: var(--red-ink);
+  --color-skip: var(--yellow);
   --color-skip-foreground: var(--skip-fg);
-  --color-short: var(--short);
-  --color-long: var(--long);
+  --color-skip-ink: var(--yellow-ink);
+  --color-short: var(--orange);
+  --color-long: var(--blue);
   --color-scrim: var(--scrim);
   --color-material: var(--material);
 }
@@ -152,67 +199,124 @@
     color-scheme: light dark;
     font-family: var(--font-sans);
     font-size: 100%;
+    font-weight: 500;
     line-height: var(--leading-normal);
-    font-feature-settings: 'ss06';
+    font-synthesis: none;
   }
   /* The colours are declared again on .scheme-pin, an element that sets its own color-scheme (the
      theme previews). The build rewrites light-dark() into variables that resolve where the token is
      declared, so an inherited token would keep the page's scheme. */
   :root,
   .scheme-pin {
-    /* Surfaces. light-dark() follows color-scheme: the system, or the theme set in 설정 (theme.ts). */
-    --bg: light-dark(#fafafa, #09090b);
-    --surface: light-dark(#ffffff, #141416);
-    --surface-2: light-dark(#f4f4f5, #1f1f23);
-    --fg: light-dark(#09090b, #fafafa);
-    --muted: light-dark(#71717a, #a1a1aa);
-    --border: light-dark(#e4e4e7, #27272a);
-    --border-strong: light-dark(#d4d4d8, #3f3f46);
+    /* Surfaces and ink. light-dark() follows color-scheme: the system, or the theme set in 설정. */
+    --bg: light-dark(#ffffff, #121a21);
+    --surface: var(--bg);
+    --tint: light-dark(#f4f6f9, #1a242d);
+    --line: light-dark(#e3e8ef, #2a3641);
+    --lip: light-dark(#d3dae3, #0a1015);
+    --ink: light-dark(#1b2430, #eef3f7);
+    --ink-2: light-dark(#4d5866, #b3bec9);
+    --ink-3: light-dark(#687282, #8a96a3);
+    --fg: var(--ink);
+    /* Secondary and meta text (4.5:1) */
+    --muted: var(--ink-3);
+    --border: var(--line);
+    --border-strong: light-dark(#cbd3dd, #3a4754);
+    /* Things that float: the deck card, popovers, toasts. Dark has no shadow, so they sit one
+       step lighter than the page. */
+    --raised: light-dark(#ffffff, #222e39);
+    --float: var(--raised);
+    --shadow-float: light-dark(0 12px 32px rgb(27 36 48 / 0.1), none);
 
-    /* Primary action (shadcn default: near-black). Accent is for links, focus and charts. */
-    --primary: light-dark(#18181b, #fafafa);
-    --primary-fg: light-dark(#fafafa, #18181b);
-    --accent: light-dark(#2563eb, #5b8def);
-    --accent-fg: light-dark(#ffffff, #0b0f19);
-    --ring: color-mix(in srgb, var(--accent) 55%, transparent);
+    --blue: light-dark(#1a87e6, #3aa8ff);
+    --blue-lip: light-dark(#1268b8, #1c79c2);
+    --blue-soft: light-dark(#e3f1fd, #17324a);
+    --green: light-dark(#20a345, #3fd068);
+    --green-lip: light-dark(#178035, #24963f);
+    --green-soft: light-dark(#e4f6e9, #173a24);
+    --green-ink: light-dark(#198038, #5edb80);
+    --red: light-dark(#eb3f3f, #ff6467);
+    --red-lip: light-dark(#c22c2c, #c9383b);
+    --red-soft: light-dark(#fde7e7, #3d1e21);
+    --red-ink: light-dark(#cf2e2e, #ff8587);
+    --yellow: light-dark(#ffc329, #ffcc40);
+    --yellow-lip: light-dark(#e0a100, #c99a14);
+    --yellow-soft: light-dark(#fff4d1, #3a3016);
+    /* Yellow text on white is 1.6:1, so words (the 나중에 stamp) use this darker ink. */
+    --yellow-ink: light-dark(#8f6700, #ffd666);
+    --grape: light-dark(#9457f5, #b48cff);
+    --grape-lip: light-dark(#7438d6, #8357e0);
+    --grape-soft: light-dark(#f1e9fe, #2c2347);
+    --orange: light-dark(#ff9a1f, #ffaa45);
+    --orange-lip: light-dark(#e07b00, #d07a10);
+    --orange-soft: light-dark(#ffefd9, #3b2a14);
 
-    /* Video formats: chips and charts */
-    --short: light-dark(#c2410c, #fb923c);
-    --long: var(--accent);
-
-    /* Decisions */
-    --keep: light-dark(#16a34a, #22c55e);
-    --unsub: light-dark(#dc2626, #f05252);
-    --skip: light-dark(#f59e0b, #fbbf24);
-    /* Icons and text on a filled decision colour */
-    --keep-fg: light-dark(#ffffff, #09090b);
-    --unsub-fg: light-dark(#ffffff, #09090b);
-    /* White is too faint on amber. */
+    /* Text and icons on a colour-filled button (dark colours are bright, so the text is dark) */
+    --on-color: light-dark(#ffffff, #08131d);
     --skip-fg: #231a05;
-    /* Text on a filled destructive button */
-    --destructive-fg: #fff;
+    /* Text buttons and links: blue-lip passes 4.5:1 on white */
+    --link: light-dark(#1268b8, #3aa8ff);
 
-    /* Home bento tiles (Summary.svelte): a tint per feature and an ink for its illustration. Tiles
-       you can press carry a stronger tint than the one that is coming soon. Only the home tiles
-       use these. */
-    --tile-sift: light-dark(#ffdcd6, #3a1714);
-    --tile-sift-ink: light-dark(#e5484d, #ff6b61);
-    --tile-insights: light-dark(#d9e6ff, #13213f);
-    --tile-insights-ink: var(--accent);
-    --tile-compare: light-dark(#f3efff, #19142b);
-    --tile-compare-ink: light-dark(#7c5cf0, #a48cff);
+    /* Primary action = blue. --accent is the focus and chart colour. */
+    --primary: var(--blue);
+    --primary-fg: var(--on-color);
+    --accent: var(--blue);
+    --accent-fg: var(--on-color);
+    --ring: color-mix(in srgb, var(--blue) 55%, transparent);
+
+    /* Home tiles (Summary.svelte) and their lips */
+    --tile-sift: var(--blue-soft);
+    --tile-sift-ink: var(--blue);
+    --tile-sift-line: light-dark(#bfe0fb, #24496b);
+    --tile-sift-lip: light-dark(#a9d3f7, #0b1f31);
+    --tile-insights: var(--grape-soft);
+    --tile-insights-ink: var(--grape);
+    --tile-insights-line: light-dark(#dccbfb, #3e3366);
+    --tile-insights-lip: light-dark(#cdb5f8, #18122c);
+    --tile-compare: var(--orange-soft);
+    --tile-compare-ink: var(--orange);
+    --tile-compare-line: light-dark(#ffd9a8, #574020);
+    --tile-compare-lip: light-dark(#f2c28c, #2b1d0b);
+
+    /* Heatmap, five steps of grape */
+    --heat-0: light-dark(#f1e9fe, #2c2347);
+    --heat-1: light-dark(#dcc8fc, #43356e);
+    --heat-2: light-dark(#c3a2fa, #6450a3);
+    --heat-3: light-dark(#a97bf7, #8a6cd6);
+    --heat-4: light-dark(#9457f5, #b48cff);
+
+    /* Channel profile colours. The decision colours (green, red) are not used here. */
+    --av-0: #6c7cf5;
+    --av-1: #f0864a;
+    --av-2: #2bb3a3;
+    --av-3: #c766d6;
+    --av-4: #e8a317;
+    --av-5: #5aa9e6;
+    --av-6: #e5739b;
+    --av-7: #7e8a9a;
+
+    /* The mascot's own colours */
+    --mesh-dot: light-dark(#b5d9f8, #2b5a82);
+    --cheek: #ff9aa8;
 
     /* Material for floating chrome (backdrop-filter layers) */
-    --material: light-dark(rgb(250 250 250 / 0.8), rgb(9 9 11 / 0.75));
-    --scrim: light-dark(rgb(9 9 11 / 0.4), rgb(0 0 0 / 0.6));
+    --material: light-dark(rgb(255 255 255 / 0.85), rgb(18 26 33 / 0.8));
+    --scrim: light-dark(rgb(27 36 48 / 0.4), rgb(0 0 0 / 0.6));
   }
   :root {
-    /* Short name for the theme shadow, used in <style> blocks */
-    --shadow: var(--shadow-xs);
-
-    /* Non-gesture transitions */
+    /* Short names used in <style> blocks */
+    --shadow: none;
     --dur-fast: 120ms;
     --dur: 220ms;
+
+    /* The lip. Anything with data-press (Button, tiles, choices) casts it and sinks into it. The
+       spring easings are replaced at start-up (src/lib/motion.ts) by CSS linear() samples of the
+       `press` and `sheet` springs; these are the fallbacks. */
+    --press-ease: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --press-dur: 320ms;
+    --sheet-ease: cubic-bezier(0.23, 1, 0.32, 1);
+    --sheet-dur: 300ms;
+    --press-down: 70ms;
   }
   /* A theme chosen in 설정 overrides the system one (src/lib/theme.ts sets data-theme). */
   :root[data-theme='light'] {
@@ -229,17 +333,17 @@
   @media (prefers-contrast: more) {
     :root,
     .scheme-pin {
-      --muted: color-mix(in srgb, var(--fg) 75%, var(--bg));
-      --border: color-mix(in srgb, var(--fg) 45%, var(--bg));
-      --border-strong: var(--border);
+      --muted: var(--ink-2);
+      --line: color-mix(in srgb, var(--ink) 45%, var(--bg));
+      --border-strong: var(--line);
     }
   }
 
-  /* Hairlines default to the border token (shadcn), so `border-b` alone is enough. */
+  /* Hairlines default to the line token (shadcn), so `border-b` alone is enough. */
   *,
   *::before,
   *::after {
-    border-color: var(--border);
+    border-color: var(--line);
   }
 
   *,
@@ -258,12 +362,13 @@
     color: var(--fg);
     -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;
+    word-break: keep-all;
   }
   #app {
     min-height: 100dvh;
   }
   a {
-    color: var(--accent);
+    color: var(--link);
     text-decoration: underline;
     text-underline-offset: 0.2em;
   }
@@ -282,35 +387,39 @@
     touch-action: manipulation;
   }
   :focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
+    outline: 3px solid var(--blue);
+    outline-offset: 3px;
   }
 
-  /* ---- Type: tracking and leading are size-specific ---- */
+  /* ---- Type: Jua for titles, Pretendard for the rest ---- */
   h1,
   h2,
   h3 {
     margin: 0;
-    font-weight: 650;
+    font-weight: 500;
   }
   h1 {
-    font-size: var(--text-3xl);
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: var(--text-30);
     line-height: var(--leading-tight);
-    letter-spacing: var(--tracking-tight);
-    font-weight: 700;
+    text-wrap: balance;
   }
   h2 {
-    font-size: var(--text-lg);
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: var(--text-22);
     line-height: var(--leading-snug);
-    letter-spacing: var(--tracking-snug);
+    text-wrap: balance;
   }
   h3 {
     font-size: var(--text-base);
     line-height: var(--leading-snug);
-    letter-spacing: var(--tracking-snug);
+    font-weight: 800;
   }
   p {
     margin: 0;
+    text-wrap: pretty;
   }
 
   /* Preflight resets these browser defaults; the existing screens were laid out with them.
@@ -333,31 +442,72 @@
     color: revert;
   }
   input[type='checkbox'] {
-    accent-color: var(--primary);
+    accent-color: var(--blue);
     width: 1.25rem;
     height: 1.25rem;
   }
 }
 
-/* ---- Shared classes (unlayered). Buttons, badges, cards, alerts and inputs are primitives
+/* ---- The lip (unlayered). Anything you can press carries `data-press`: Button sets it, tiles
+   and choices add it themselves. The lip is a box-shadow in --lip-c; pressing sinks the face by
+   the lip's height and the shadow shrinks to nothing. Letting go springs back (`press`).
+   src/lib/press.ts toggles .is-down (pointer and Enter/Space) and .is-armed (a drag has reached
+   a decision line: sinks 2px). ---- */
+[data-press] {
+  --lip-h: 4px;
+  --lip-c: var(--lip);
+  box-shadow: 0 var(--lip-h) 0 var(--lip-c);
+  transition:
+    transform var(--press-dur) var(--press-ease),
+    box-shadow var(--press-dur) var(--press-ease);
+}
+[data-press='sm'] {
+  --lip-h: 3px;
+}
+[data-press].is-down {
+  transform: translateY(var(--lip-h));
+  box-shadow: 0 0 0 var(--lip-c);
+  transition:
+    transform var(--press-down) var(--ease-out),
+    box-shadow var(--press-down) var(--ease-out);
+}
+[data-press].is-armed {
+  transform: translateY(2px);
+  box-shadow: 0 calc(var(--lip-h) - 2px) 0 var(--lip-c);
+  transition:
+    transform var(--press-down) var(--ease-out),
+    box-shadow var(--press-down) var(--ease-out);
+}
+[data-press][aria-disabled='true'],
+[data-press]:disabled {
+  transform: none;
+}
+
+/* ---- Shared classes. Buttons, badges, cards, alerts and inputs are primitives
    (src/ui/primitives); these are the layout pieces shadcn has no counterpart for. ---- */
 .muted {
   color: var(--muted);
 }
 .small {
   font-size: var(--text-sm);
+  line-height: var(--leading-compact);
   letter-spacing: var(--tracking-wide);
 }
 .tnum {
   font-variant-numeric: tabular-nums;
 }
+/* Display type (Jua). Add a size: `font-display text-30`. Titles balance their lines. */
+.font-display {
+  font-weight: 400;
+  text-wrap: balance;
+}
 
 /* ---- Layout ---- */
 .screen {
-  max-width: 44rem;
+  max-width: 35rem;
   margin: 0 auto;
-  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
-    max(2rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  padding: max(1.25rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right))
+    max(2rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
@@ -368,14 +518,28 @@
   gap: var(--space-3);
 }
 .section-title {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--muted);
-  letter-spacing: var(--tracking-wide);
+  font-size: var(--text-md);
+  font-weight: 800;
+  line-height: var(--leading-compact);
+  color: var(--ink-2);
   padding: 0 var(--space-1);
 }
 
-/* Inset grouped list (iOS Settings). Rows are separated by hairlines, not boxes. */
+/* A screen comes in from 8px below, fading, 220ms. Items inside stagger 40ms apart (--i, at most
+   six): `class="enter" style:--i={n}`. */
+.enter {
+  animation: enter var(--dur) var(--ease-out) both;
+  animation-delay: calc(min(var(--i, 0), 5) * 40ms);
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* Channel profile: a letter on one of the eight profile colours, a white ring and a line. `--av`
+   is `var(--av-N)` (avatarColor() in lib/format). */
 .channel-avatar {
   flex: none;
   width: var(--avatar-size, 3rem);
@@ -384,11 +548,13 @@
   display: grid;
   place-items: center;
   overflow: hidden;
-  /* --hue comes from the channel (hueOf) */
-  background: light-dark(hsl(var(--hue) 22% 56%), hsl(var(--hue) 16% 34%));
-  color: light-dark(#fff, hsl(var(--hue) 20% 92%));
+  background: var(--av, var(--av-7));
+  color: #fff;
+  box-shadow:
+    0 0 0 3px var(--bg),
+    0 0 0 5px var(--line);
   font-size: var(--avatar-font, var(--text-xl));
-  font-weight: 600;
+  font-weight: 800;
   line-height: var(--leading-none);
 }
 .channel-avatar img {
@@ -397,13 +563,15 @@
   object-fit: cover;
   pointer-events: none;
 }
+
+/* A white group with a 2px line. Reading only: no lip. */
 .list {
   list-style: none;
   margin: 0;
   padding: 0;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border: 2px solid var(--line);
+  border-radius: var(--radius-xl);
   overflow: hidden;
 }
 .list > li,
@@ -411,12 +579,12 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 52px;
+  min-height: 56px;
   padding: var(--space-3) var(--space-4);
 }
 .list > li + li,
 .list > .row-item + .row-item {
-  border-top: 1px solid var(--border);
+  border-top: 2px solid var(--line);
 }
 /* A whole row that is a button or link (navigation rows) */
 .list .row-action {
@@ -424,17 +592,18 @@
   align-items: center;
   gap: var(--space-3);
   width: 100%;
-  min-height: 52px;
+  min-height: 56px;
   margin: calc(var(--space-3) * -1) calc(var(--space-4) * -1);
   padding: var(--space-3) var(--space-4);
   box-sizing: content-box;
   text-align: left;
   color: inherit;
   text-decoration: none;
+  font-weight: 700;
   transition: background-color var(--dur-fast) var(--ease-out);
 }
 .list .row-action:active {
-  background: var(--surface-2);
+  background: var(--tint);
   transition: none;
 }
 .list .row-action:disabled {
@@ -443,7 +612,7 @@
 }
 .chevron {
   margin-left: auto;
-  color: var(--muted);
+  color: var(--ink-3);
   flex: none;
 }
 
@@ -455,17 +624,18 @@
   animation: scrim-in var(--dur) var(--ease-out);
 }
 .modal-surface {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-lg);
-  animation: surface-in var(--dur) var(--ease-out);
+  background: var(--float);
+  border: 2px solid var(--line);
+  border-radius: var(--radius-3xl);
+  box-shadow: var(--shadow-float);
+  animation: surface-in var(--sheet-dur) var(--sheet-ease);
 }
 /* A centred dialog: narrow, scrolls inside, backdrop in the scrim tone. Pair with .modal-surface;
    .modal-inner pads the content and .modal-actions right-aligns its buttons.
-   It enters and leaves the same way (fade + a slight scale toward its transform-origin, which a
-   caller may set to the pressed button). `display` and `overlay` transition discretely so the
-   exit plays after close(); browsers without that simply close at once. */
+   It enters on the `sheet` spring (fade + a slight scale toward its transform-origin, which a
+   caller may set to the pressed button) and leaves with a short fade. `display` and `overlay`
+   transition discretely so the exit plays after close(); browsers without that simply close at
+   once. */
 .modal-dialog {
   width: min(26rem, calc(100vw - 2rem));
   max-height: calc(100dvh - 2rem);
@@ -485,7 +655,7 @@
   transform: none;
   transition:
     opacity var(--dur) var(--ease-out),
-    transform var(--dur) var(--ease-out),
+    transform var(--sheet-dur) var(--sheet-ease),
     overlay var(--dur) allow-discrete,
     display var(--dur) allow-discrete;
 }
@@ -520,7 +690,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: var(--space-2);
+  gap: var(--space-3);
   margin-top: var(--space-6);
 }
 @keyframes scrim-in {
@@ -542,11 +712,17 @@
   backdrop-filter: blur(20px) saturate(180%);
 }
 
+/* Less motion: the springs are already swapped for `sheet` (src/lib/motion.ts); presses still sink
+   (that is feedback, not travel), screens and dialogs only fade. */
 @media (prefers-reduced-motion: reduce) {
+  @keyframes enter {
+    from {
+      opacity: 0;
+    }
+  }
   .modal-surface {
     animation-name: scrim-in;
   }
-  /* Dialogs only fade. */
   .modal-dialog,
   .modal-dialog[open] {
     transform: none;

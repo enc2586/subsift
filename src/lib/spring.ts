@@ -32,6 +32,34 @@ export const MOMENTUM: SpringParams = { dampingRatio: 0.8, response: 0.4 }
 /** Sheets and drawers. */
 export const SHEET: SpringParams = { dampingRatio: 1, response: 0.3 }
 
+/**
+ * The motion vocabulary of A안 (docs/DESIGN.md "움직임"). Components pick a preset by name and
+ * never write their own damping or response. Under reduced motion `springFor` (lib/motion.ts)
+ * swaps the bouncy ones for SHEET.
+ */
+export const SPRINGS = {
+  /** Letting go of a button: the lip comes back and overshoots a little. */
+  press: { dampingRatio: 0.5, response: 0.32 },
+  /** A stamp, a number chip, a toast arriving. */
+  pop: { dampingRatio: 0.45, response: 0.38 },
+  /** A deck card finding its place again. */
+  back: { dampingRatio: 0.6, response: 0.42 },
+  /** A deck card leaving, carrying the release velocity. */
+  fly: { dampingRatio: 1, response: 0.32 },
+  /** The next card coming up. */
+  rise: { dampingRatio: 0.7, response: 0.42 },
+  /** The mascot jumping, profiles landing on a tray. */
+  hop: { dampingRatio: 0.4, response: 0.45 },
+  /** Progress and ratio bars. */
+  fill: { dampingRatio: 0.8, response: 0.5 },
+  /** Sheets and dialogs. Does not bounce. */
+  sheet: { dampingRatio: 1, response: 0.3 },
+  /** Numbers counting up. */
+  count: { dampingRatio: 0.85, response: 0.6 },
+} as const satisfies Record<string, SpringParams>
+
+export type SpringName = keyof typeof SPRINGS
+
 /** Settled when both are within these (px and px/s). */
 export const POSITION_EPSILON = 0.5
 export const VELOCITY_EPSILON = 5
