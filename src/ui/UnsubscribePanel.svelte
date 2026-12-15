@@ -509,18 +509,20 @@
         {#each doneRows as r (r.channelId)}
           <li>
             <Avatar id={r.channelId} title={titleOf(r.channelId)} src={thumbOf(r.channelId)} />
-            <span class="name">
+            <span class="name done-name">
               {titleOf(r.channelId)}
               {#if r.error}<span class="muted small block">{r.error}</span>{/if}
             </span>
             <Button
               variant="secondary"
-              class="px-3 text-md"
+              class="shrink-0 px-3 text-md"
               href={channelUrl(r.channelId)}
               target="_blank"
               rel="noopener noreferrer"
+              aria-label={t('result.openToResubscribeLabel', { name: titleOf(r.channelId) })}
             >
               {t('result.openToResubscribe')}
+              <Icon name="external" size={16} />
             </Button>
           </li>
         {/each}
@@ -745,6 +747,10 @@
     overflow-wrap: anywhere;
     flex: 1 1 10rem;
     min-width: 0;
+  }
+  /* Keep '다시 구독' on the name's row on phones; long names wrap instead. */
+  .done-name {
+    flex-basis: 0;
   }
   .strong {
     font-weight: 600;
