@@ -4,12 +4,9 @@ import { CSP_DIRECTIVES, CSP_HEADER, CSP_META } from '../build/csp.ts'
 
 describe('CSP', () => {
   it('matches SPEC "개인정보 제약 2"', () => {
-    expect(CSP_DIRECTIVES['connect-src']).toEqual([
-      "'self'",
-      'https://www.googleapis.com',
-      'https://oauth2.googleapis.com',
-    ])
-    expect(CSP_DIRECTIVES['script-src']).toEqual(["'self'", 'https://accounts.google.com'])
+    // Lookups and bulk unsubscribe go through our server; sign-in is a page navigation.
+    expect(CSP_DIRECTIVES['connect-src']).toEqual(["'self'"])
+    expect(CSP_DIRECTIVES['script-src']).toEqual(["'self'"])
     expect(CSP_DIRECTIVES['img-src']).toEqual([
       "'self'",
       'data:',

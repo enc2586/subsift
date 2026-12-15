@@ -120,9 +120,6 @@ const ko = {
 
   // ---- Google sign-in (auth.ts) ----
   'auth.noClientId': '지금은 YouTube에서 바로 구독 취소할 수 없어요.',
-  'auth.loadFailed': 'Google 로그인 스크립트를 불러오지 못했어요. 네트워크를 확인해 주세요.',
-  'auth.popupClosed': '로그인 창이 닫혔어요. 다시 시도해 주세요.',
-  'auth.popupBlocked': '로그인 창을 열지 못했어요. 팝업 차단을 해제하고 다시 눌러 주세요.',
   'auth.accessDenied': 'YouTube 권한을 허용하지 않아 구독 취소할 수 없어요.',
   'auth.scopeMissing': 'YouTube 관리 권한에 체크하지 않았어요. 다시 로그인해 권한을 허용해 주세요.',
   'auth.failed': 'Google 로그인에 실패했어요.',
@@ -131,6 +128,8 @@ const ko = {
   'unsub.notSubscribed': '이미 구독 중이 아니에요',
   'unsub.quotaStop':
     '오늘 할당량을 다 써서 {n}개가 남았어요. 내일(태평양 시간 자정 이후) 이어서 하세요.',
+  'unsub.limitStop':
+    '이 계정으로 오늘 구독 취소할 수 있는 만큼 다 해서 {n}개가 남았어요. 내일(태평양 시간 자정 이후) 이어서 하세요.',
   'unsub.authStop':
     '로그인이 만료됐어요. 남은 채널은 대기 중으로 두었으니 다시 로그인해 이어서 하세요.',
   'unsub.rateLimited': '요청이 너무 많아 실패했어요 ({status})',
@@ -361,6 +360,7 @@ const ko = {
   'unsubPanel.quotaHow': '계산 방법',
   'unsubPanel.quota':
     '이번에 쓰는 할당량은 약 {quota} units예요(목록 조회 {list} + 구독 취소 {deletes}개 × {cost}). 기본 할당량은 하루 {daily} units예요.',
+  'unsubPanel.accountLimit': '한 계정은 하루에 {n}개까지 구독 취소할 수 있어요.',
   'unsubPanel.irreversible': 'YouTube에서 실제로 구독 취소되며 이 앱에서 되돌릴 수 없어요.',
   'unsubPanel.quotaOutTitle': '오늘 쓸 수 있는 YouTube 할당량을 다 썼어요',
   'unsubPanel.quotaOutBody':
@@ -405,6 +405,8 @@ const ko = {
   'flow.sorryDone': '{n}개는 구독 취소했어요.',
   'flow.reasonQuota':
     '오늘 쓸 수 있는 YouTube 할당량을 다 썼어요. 남은 채널은 YouTube에서 직접 구독 취소해 주세요.',
+  'flow.reasonLimit':
+    '이 계정으로 오늘 구독 취소할 수 있는 만큼 다 했어요. 남은 채널은 내일 이어서 하거나 YouTube에서 직접 구독 취소해 주세요.',
   'flow.reasonAuth': '로그인이 만료됐어요. 다시 시도하거나 YouTube에서 직접 구독 취소해 주세요.',
   'flow.reasonErrors':
     'YouTube가 일부 요청을 받아 주지 않았어요. 다시 시도하거나 YouTube에서 직접 구독 취소해 주세요.',
@@ -633,7 +635,7 @@ const ko = {
     '과도한 요청을 막으려고 접속 IP를 변형한 값을 서버 메모리에 잠시 두고 디스크나 로그에는 남기지 않아요.',
   'privacy.googleTitle': 'Google 로그인 (선택)',
   'privacy.google':
-    '"구독 취소"를 앱 안에서 한 번에 하려면 Google 계정으로 로그인해야 해요. 이때 받는 권한은 내 구독 목록을 읽고 내가 고른 채널의 구독을 취소하는 데에만 써요. 로그인 정보(액세스 토큰)는 이 탭의 메모리에만 두고 저장하지 않아요. 구독 취소는 확인 창에서 직접 승인해야만 실행돼요. 남은 할당량을 미리 알려 주려고, 구독 취소에 쓴 할당량 숫자만 서버에 보내요. 어떤 채널인지, 어떤 계정인지는 보내지 않아요.',
+    '"구독 취소"를 앱 안에서 한 번에 하려면 Google 계정으로 로그인해야 해요. 로그인하면 Google이 서버에 권한(액세스 토큰)을 주고, 서버가 내 구독 목록을 읽고 내가 고른 채널의 구독을 취소해요. 그 밖에는 쓰지 않아요. 토큰과 구독 목록은 서버 메모리에만 두고 디스크나 로그에는 남기지 않으며, 구독 취소가 끝나거나 화면을 떠나면 토큰을 폐기해요. 이 기기에는 로그인 상태를 알리는 쿠키만 남아요. 구독 취소는 확인 창에서 직접 승인해야만 실행돼요. 한 계정이 하루에 쓸 수 있는 양을 지키려고, 계정의 채널 ID를 변형한 값과 그날 구독 취소한 개수만 서버에 하루 동안 저장해요.',
   'privacy.googleLimitedUse':
     'Subsift가 Google API에서 받은 정보를 쓰고 다른 앱으로 넘기는 방식은 제한적 사용(Limited Use) 요구사항을 포함한 Google API 서비스 사용자 데이터 정책을 따라요.',
   'privacy.adsTitle': '광고',

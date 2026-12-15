@@ -36,7 +36,11 @@ function open(): Store {
 }
 
 const store = open()
-const purge = () => store.purge(Date.now() - MAX_AGE_MS, pacificDay(Date.now() - MAX_AGE_MS))
+const purge = () => {
+  store.purge(Date.now() - MAX_AGE_MS, pacificDay(Date.now() - MAX_AGE_MS))
+  // Per-account unsubscribe counts matter for the current Pacific day only.
+  store.purgeAccounts(pacificDay(Date.now()))
+}
 purge()
 const purgeTimer = setInterval(purge, PURGE_EVERY_MS)
 purgeTimer.unref()

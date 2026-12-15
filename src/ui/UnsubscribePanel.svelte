@@ -6,12 +6,16 @@
    * button, which sticks to the bottom of the screen while the list is longer than it. The run
    * itself happens in a modal: Google sign-in (with the which-account hint) → the account
    * check (is this the Takeout's account?) → confirm → progress → an ending. When channels are
-   * left (quota, errors, expired sign-in) the ending apologises and hands them to the manual
-   * steps (`onmanual`). subscriptions.delete is called only after 확인 in that modal.
+   * left (quota, the account's daily share, errors, expired sign-in) the ending apologises and
+   * hands them to the manual steps (`onmanual`). Unsubscribe requests go out only after 확인.
+   *
+   * Sign-in leaves the page: the server sends the browser to Google and back to this screen
+   * (lib/auth.ts), and the modal picks up at the subscription check. The server holds the token
+   * and makes every YouTube call; the panel signs out after each run.
    *
    * Before a run the panel says how many channels today's quota still covers (the server's
-   * estimate, api/v1/quota; the app reports what each run spends), the progress step shows the
-   * time left, and the run that clears every pick ends in a burst of confetti.
+   * estimate, api/v1/quota, and the account's daily share once signed in), the progress step
+   * shows the time left, and the run that clears every pick ends in a burst of confetti.
    *
    * Motion: the modal grows from the pressed button and leaves the same way (app.css), its height
    * follows each step on a spring while the steps crossfade, and the counts and the progress bar
@@ -34,12 +38,18 @@
   import RunRail from './unsub/RunRail.svelte'
   import UnsubArt from './unsub/UnsubArt.svelte'
   import { reducedMotion } from './onboarding/motion.svelte'
-  import { AuthError, loadGis, requestAccessToken, revoke } from '../lib/auth'
-  import type { AccessToken } from '../lib/auth'
+  import {
+    AuthError,
+    getAccount,
+    signInError,
+    signOut,
+    signOutOnLeave,
+    startSignIn,
+    takeSignInReturn,
+  } from '../lib/auth'
   import { channelInfo } from '../lib/channel-info.svelte'
-  import { getQuota, reportQuota } from '../lib/cloud'
-  import type { QuotaStatus } from '../lib/cloud-api'
-  import { getSettings } from '../lib/db'
+  import { getQuota } from '../lib/cloud'
+  import type { MyChannel, QuotaStatus } from '../lib/cloud-api'
   import type { UnsubQueueItem } from '../lib/db'
   import type { DeckState } from '../lib/deck.svelte'
   import { normalizeUrl, exportFileName, unsubDoneText } from '../lib/export'
@@ -48,13 +58,7 @@
   import { SpringValue } from '../lib/spring-value.svelte'
   import { count } from '../lib/format'
   import { errorText, l, t } from '../lib/i18n.svelte'
-  import {
-    channelsPossible,
-    createQuotaReporter,
-    etaSeconds,
-    etaView,
-    setupUnits,
-  } from '../lib/unsub-estimate'
+  import { channelsPossible, etaSeconds, etaView } from '../lib/unsub-estimate'
   import { checkAccount, endingOf } from '../lib/unsub-flow'
   import type { AccountCheck, EndingView } from '../lib/unsub-flow'
   import {
@@ -71,11 +75,9 @@
     DAILY_QUOTA,
     DELETE_COST,
     estimateQuota,
-    getMyChannel,
     listMySubscriptions,
     YouTubeApiError,
   } from '../lib/youtube-oauth'
-  import type { MyChannel } from '../lib/youtube-oauth'
 
   let {
     deck,
@@ -132,7 +134,6 @@
 
   type Phase = 'idle' | 'auth' | 'listing' | 'confirm' | 'running' | 'end' | 'error'
 
-  let clientId = $state('')
   let loaded = $state(false)
   let phase = $state<Phase>('idle')
   let rows = $state.raw(new Map<string, UnsubQueueItem>())
@@ -145,6 +146,9 @@
   let quotaOut = $state(readQuotaOut())
   let view = $state<'grid' | 'list'>(readView())
   let me = $state.raw<MyChannel | null>(null)
+  /** The signed-in account's share left today, and the share per day (from the server). */
+  let accountLeft = $state<number | null>(null)
+  let accountPerDay = $state(0)
   let check = $state.raw<AccountCheck | null>(null)
   let ending = $state.raw<EndingView | null>(null)
   let failure = $state('')
@@ -171,9 +175,9 @@
 
   let dialog: HTMLDialogElement | undefined = $state()
   let controller: AbortController | null = null
-  /** In memory only; revoked after every run. */
-  let token: AccessToken | null = null
-  let subs: Map<string, string> | null = null
+  /** A server session exists (this page came back from sign-in); ended after every run. */
+  let signedIn = false
+  let subs: Set<string> | null = null
 
   const byId = $derived(new Map(deck.channels.map((c) => [c.channelId, c])))
   /** Channels opened by hand from the manual list stay in: a run checks them for free. */
@@ -222,10 +226,16 @@
 
   onMount(() => {
     void (async () => {
-      const [s] = await Promise.all([getSettings(), refresh()])
-      clientId = s.oauthClientId.trim()
+      await refresh()
       loaded = true
-      if (clientId) await refreshQuota()
+      // Back from Google's page: carry on where start() left off.
+      const back = takeSignInReturn()
+      if (back) {
+        const err = signInError(back.result)
+        if (err) fail(err)
+        else void signedInContinue(back.intent.retry)
+      }
+      await refreshQuota()
     })()
   })
 
@@ -234,17 +244,19 @@
     if (q) quotaStatus = q
   }
 
-  /** Units this tab spent, sent to the server in batches (counts only). */
-  const reporter = createQuotaReporter((units, exhausted) => {
-    void reportQuota({ units, exhausted }).then((q) => {
-      if (q) quotaStatus = q
-    })
+  onDestroy(() => {
+    controller?.abort()
+    void endSession()
   })
 
-  onDestroy(() => {
-    reporter.flush()
-    controller?.abort()
-    void dropToken()
+  // Back from Google's page with the browser's back button: the page comes out of the bfcache with
+  // the "sign in" step still open.
+  $effect(() => {
+    const onshow = (e: PageTransitionEvent) => {
+      if (e.persisted && phase === 'auth') phase = 'idle'
+    }
+    window.addEventListener('pageshow', onshow)
+    return () => window.removeEventListener('pageshow', onshow)
   })
 
   /** Where the pointer last went down on a button that opens the modal (its transform-origin). */
@@ -272,20 +284,17 @@
     }
   })
 
-  async function dropToken() {
-    const tok = token
-    token = null
+  /** Signs out at the server (which revokes the token at Google). */
+  async function endSession() {
     subs = null
-    if (tok) await revoke(tok.token)
+    if (!signedIn) return
+    signedIn = false
+    await signOut()
   }
 
-  /**
-   * Starts loading GIS a little before the click lands, to stay inside the user gesture, and
-   * remembers where the press was so the modal grows from there.
-   */
+  /** Remembers where the press was so the modal grows from there. */
   function preload(e?: PointerEvent) {
     if (e) pressedAt = { x: e.clientX, y: e.clientY }
-    if (clientId) void loadGis().catch(() => undefined)
   }
 
   function toggle(id: string) {
@@ -300,9 +309,8 @@
 
   /** Plan, check and ending stay until the next start() so the closing modal keeps its content. */
   function closeFlow() {
-    reporter.flush()
     phase = 'idle'
-    void dropToken()
+    void endSession()
   }
 
   function handOver() {
@@ -312,20 +320,23 @@
 
   /** Errors before anything was unsubscribed. */
   function fail(err: unknown) {
-    void dropToken()
+    void endSession()
     if (err instanceof AuthError) {
-      // The user closed or refused the Google window, or can fix it themselves: say so inline.
-      if (err.reason !== 'load_failed' && err.reason !== 'failed') {
+      // The user refused on Google's page, or can fix it themselves: say so inline.
+      if (err.reason !== 'failed') {
         phase = 'idle'
         message = errorText(err)
         return
       }
     }
-    if (err instanceof YouTubeApiError && err.reason === 'quotaExceeded') {
-      setQuotaOut(true)
-      reporter.flush(true)
+    if (
+      err instanceof YouTubeApiError &&
+      (err.reason === 'quotaExceeded' || err.reason === 'accountLimit')
+    ) {
+      const quota = err.reason === 'quotaExceeded'
+      if (quota) setQuotaOut(true)
       const n = plan?.ids.length ?? targets.length
-      ending = { ending: 'sorry', done: 0, left: n, reason: 'quota' }
+      ending = { ending: 'sorry', done: 0, left: n, reason: quota ? 'quota' : 'limit' }
       phase = 'end'
       return
     }
@@ -341,8 +352,8 @@
   }
 
   /**
-   * Click handler: sign in (always with Google's account chooser) → list subscriptions → confirm.
-   * No await before requestAccessToken other than GIS loading: the popup needs the click.
+   * Click handler: leaves for Google's sign-in (always with the account chooser). The page comes
+   * back to this screen, and onMount carries on with signedInContinue().
    */
   async function start(retry: boolean) {
     if (phase !== 'idle' && phase !== 'confirm' && phase !== 'end' && phase !== 'error') return
@@ -356,29 +367,33 @@
     saveState = 'idle'
     shareState = 'idle'
     lastRetry = retry
-    if (!clientId) {
-      message = t('auth.noClientId')
-      return
-    }
-    void dropToken()
+    await endSession()
+    phase = 'auth'
+    // Let the modal show "sign in with Google" before the page goes.
+    await tick()
+    startSignIn({ retry })
+  }
+
+  /** Back from sign-in: list the account's subscriptions → check the account → confirm. */
+  async function signedInContinue(retry: boolean) {
+    lastRetry = retry
+    signedIn = true
+    signOutOnLeave()
     try {
-      phase = 'auth'
-      token = await requestAccessToken(clientId, { prompt: 'select_account' })
       phase = 'listing'
       void refreshQuota()
       const ids = retry ? [...failedIds] : [...targets]
-      const [list, mine] = await Promise.all([
-        listMySubscriptions(token.token),
-        getMyChannel(token.token).catch(() => null),
-      ])
+      const [account, list] = await Promise.all([getAccount(), listMySubscriptions()])
+      if (!account.signedIn) throw new YouTubeApiError('authError', 401)
       if (ids.length === 0) {
         closeFlow()
         message = t('unsubPanel.nothing')
         return
       }
-      reporter.add(setupUnits(list.size))
       subs = list
-      me = mine
+      me = account.channel ?? null
+      accountLeft = account.leftToday ?? null
+      accountPerDay = account.perDay
       check = checkAccount(
         deck.channels.map((c) => c.channelId),
         list,
@@ -396,9 +411,8 @@
     await run(plan.ids, plan.retry, subs)
   }
 
-  async function run(ids: string[], retry: boolean, subsMap: Map<string, string>) {
-    const tok = token
-    if (!tok) return
+  async function run(ids: string[], retry: boolean, subscribed: Set<string>) {
+    if (!signedIn) return
     phase = 'running'
     working = null
     await prepareQueue(unsubIds)
@@ -414,11 +428,9 @@
     let result: RunResult | null = null
     try {
       result = await runQueue({
-        token: tok.token,
-        subsMap,
+        subscribed,
         ids,
         signal: controller.signal,
-        onCall: () => reporter.add(DELETE_COST),
         onProgress: (row, ph) => {
           if (ph === 'working') {
             working = row.channelId
@@ -439,9 +451,9 @@
     } finally {
       controller = null
       working = null
-      reporter.flush(result?.outcome === 'quota')
-      await dropToken()
+      await endSession()
       await refresh()
+      void refreshQuota()
     }
     if (!result) {
       phase = 'error'
@@ -521,6 +533,13 @@
     }
     return t('unsubPanel.todayLeft', { n: possible })
   }
+  /** At the confirm step: the project's quota and the account's share, whichever is smaller. */
+  const confirmPossible = $derived.by(() => {
+    if (!plan) return null
+    const project = quotaStatus ? channelsPossible(quotaStatus.unitsLeft, plan.subsCount) : null
+    if (accountLeft === null) return project
+    return project === null ? accountLeft : Math.min(project, accountLeft)
+  })
   /** Before sign-in the Takeout's subscription count stands in for the account's. */
   const possibleToday = $derived(
     quotaStatus ? channelsPossible(quotaStatus.unitsLeft, deck.channels.length) : null,
@@ -556,6 +575,7 @@
   )
   const reasonKey = {
     quota: 'flow.reasonQuota',
+    limit: 'flow.reasonLimit',
     auth: 'flow.reasonAuth',
     errors: 'flow.reasonErrors',
   } as const
@@ -716,7 +736,7 @@
           class="tnum"
           onpointerdown={preload}
           onclick={() => void start(false)}
-          disabled={!loaded || !clientId || busy}
+          disabled={!loaded || busy}
         >
           {resuming
             ? t('unsubPanel.resume', { n: Math.round(shownTargets.current) })
@@ -746,7 +766,7 @@
           variant="outline"
           onpointerdown={preload}
           onclick={() => void start(true)}
-          disabled={busy || !clientId || quotaOut}
+          disabled={busy || quotaOut}
         >
           {t('unsubPanel.retry', { n: failedRows.length })}
         </Button>
@@ -870,11 +890,8 @@
           </div>
           <div>
             <p class="muted small tnum break-keep">
-              {quotaStatus
-                ? quotaText(
-                    channelsPossible(quotaStatus.unitsLeft, plan.subsCount),
-                    plan.ids.length,
-                  )
+              {confirmPossible !== null
+                ? quotaText(confirmPossible, plan.ids.length)
                 : t('unsubPanel.quotaLine', { perDay })}
             </p>
             <details class="quota-how">
@@ -891,6 +908,9 @@
                   daily: quotaStatus?.dailyUnits ?? DAILY_QUOTA,
                 })}
               </p>
+              {#if accountPerDay > 0}
+                <p class="muted small">{t('unsubPanel.accountLimit', { n: accountPerDay })}</p>
+              {/if}
             </details>
           </div>
           <p class="small">{t('unsubPanel.irreversible')}</p>
@@ -1038,7 +1058,7 @@
               </Button>
             {/if}
             {#if ending.ending === 'sorry'}
-              {#if ending.reason !== 'quota'}
+              {#if ending.reason !== 'quota' && ending.reason !== 'limit'}
                 <Button
                   variant="outline"
                   onpointerdown={preload}

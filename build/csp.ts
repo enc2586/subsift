@@ -8,10 +8,10 @@
 
 export const CSP_DIRECTIVES: Record<string, string[]> = {
   'default-src': ["'self'"],
-  // GIS token client is loaded on demand from accounts.google.com (M5).
-  'script-src': ["'self'", 'https://accounts.google.com'],
-  // Google APIs only. 'self' also covers the Vite dev server's HMR WebSocket (CSP3).
-  'connect-src': ["'self'", 'https://www.googleapis.com', 'https://oauth2.googleapis.com'],
+  'script-src': ["'self'"],
+  // Our own server only: lookups and bulk unsubscribe both go through it, and Google sign-in is
+  // a page navigation, not a request. 'self' also covers the Vite dev server's HMR WebSocket.
+  'connect-src': ["'self'"],
   // Channel avatars (yt3.ggpht.com, *.googleusercontent.com) and video thumbnails (i.ytimg.com).
   'img-src': [
     "'self'",

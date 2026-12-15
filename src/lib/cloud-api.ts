@@ -2,10 +2,14 @@
  * Contract between the hosted Subsift server (cloud/) and the browser app.
  *
  * The hosted app is for anyone with a phone and a Takeout file: no clone, no API key. The Takeout
- * is parsed in the browser (src/workers/) and never uploaded. The server only answers questions
- * about public YouTube data: channel details and video lengths, looked up by ID with the
- * operator's API key and cached for everyone. Requests carry IDs only, never watch times, titles
- * or the history itself, and the server does not log request bodies.
+ * is parsed in the browser (src/workers/) and never uploaded. The server answers questions about
+ * public YouTube data: channel details and video lengths, looked up by ID with the operator's API
+ * key and cached for everyone. Requests carry IDs only, never watch times, titles or the history
+ * itself, and the server does not log request bodies.
+ *
+ * Bulk unsubscribe also goes through the server: Google sign-in is a server-side code flow, the
+ * access token stays in the server's memory, and the browser holds only a session cookie. That is
+ * what lets the server cap each account's daily unsubscribes and count the project's quota.
  *
  * Paths are relative so the app also works from a sub-folder.
  */
@@ -20,11 +24,23 @@ export const CLOUD_PATHS = {
   channels: 'api/v1/channels',
   /** POST VideosRequest → VideosResponse */
   videos: 'api/v1/videos',
-  /**
-   * GET → QuotaStatus. POST QuotaReport → QuotaStatus: the app reports what a bulk-unsubscribe
-   * run spent, since those calls go from the browser straight to Google.
-   */
+  /** GET → QuotaStatus */
   quota: 'api/v1/quota',
+  /**
+   * GET, as a page navigation: Google's consent page, then `signInCallback`, then back to the
+   * app's result screen with `?signin=` (SignInResult).
+   */
+  signIn: 'api/v1/auth/start',
+  /** GET: where Google sends the browser back. Not called by the app. */
+  signInCallback: 'api/v1/auth/callback',
+  /** POST → { ok: true }. Ends the session and revokes the token at Google. */
+  signOut: 'api/v1/auth/signout',
+  /** GET → UnsubAccount */
+  account: 'api/v1/unsub/account',
+  /** POST (empty body) → SubscriptionsResponse. Lists the account's subscriptions. */
+  subscriptions: 'api/v1/unsub/subscriptions',
+  /** POST UnsubscribeRequest → UnsubscribeResponse */
+  unsubscribe: 'api/v1/unsub/delete',
   /** GET → { ok: true } (load balancer health check) */
   health: 'api/v1/health',
 } as const
@@ -108,33 +124,100 @@ export interface CloudConfig {
   version: typeof CLOUD_API_VERSION
   /** False when the server has no YouTube API key: the app works, without thumbnails/lengths. */
   enrichment: boolean
-  /** OAuth client for bulk unsubscribe (GIS token client). Empty = the feature is hidden. */
-  oauthClientId: string
+  /** Bulk unsubscribe is set up (OAuth client and secret). False = the feature is hidden. */
+  bulkUnsubscribe: boolean
   ads: AdsConfig
   /** Operator's tip/support page (https:), shown after the result. Empty = hidden. Optional for older servers. */
   supportUrl?: string
 }
 
 /**
- * What is left of the operator's YouTube quota today, estimated by the server. Bulk unsubscribe
- * runs on the same project as the lookups, but its calls go from the browser to Google, so the
- * server knows about them only from the app's reports (QuotaReport). An estimate, never a promise.
+ * What is left of the operator's YouTube quota today, estimated by the server: the project's
+ * quota minus what lookups and bulk unsubscribe spent. An estimate, never a promise.
  */
 export interface QuotaStatus {
   version: typeof CLOUD_API_VERSION
-  /** Units left today (Pacific day); 0 once anyone saw YouTube say the quota is gone. */
+  /** Units left today (Pacific day); 0 once YouTube said the quota is gone. */
   unitsLeft: number
   /** The project's daily quota the estimate starts from. */
   dailyUnits: number
 }
 
-/** POST api/v1/quota. Counts only: no IDs, nothing about the account. */
-export interface QuotaReport {
-  /** Units a run spent since its last report (list pages + 50 per delete call). */
-  units: number
-  /** YouTube answered quotaExceeded. */
-  exhausted?: boolean
+/** Query parameter the sign-in callback adds to the app's URL. */
+export const SIGN_IN_PARAM = 'signin'
+
+/**
+ * How sign-in went: ok; denied (the user refused); scope (YouTube access left unchecked);
+ * failed (anything else).
+ */
+export type SignInResult = 'ok' | 'denied' | 'scope' | 'failed'
+
+export interface MyChannel {
+  id: string
+  title: string
+  /** https only, or '' (shown as a letter avatar). */
+  thumbnailUrl: string
 }
 
-/** The largest `units` one report may carry. */
-export const MAX_QUOTA_REPORT = 10_000
+/** GET api/v1/unsub/account */
+export interface UnsubAccount {
+  version: typeof CLOUD_API_VERSION
+  signedIn: boolean
+  /** The YouTube channel the session acts for; null when the account has none. */
+  channel?: MyChannel | null
+  /** When the sign-in ends (Unix ms). */
+  expiresAt?: number
+  /** Channels this account may still unsubscribe today (signed in only). */
+  leftToday?: number
+  /** Channels one account may unsubscribe per Pacific day. */
+  perDay: number
+}
+
+export interface SubscriptionsResponse {
+  version: typeof CLOUD_API_VERSION
+  /** Channels the account subscribes to. */
+  channelIds: string[]
+}
+
+export interface UnsubscribeRequest {
+  channelId: string
+}
+
+/**
+ * Why an unsubscribe-flow request failed.
+ * - auth: no session, or Google no longer accepts its token: sign in again
+ * - quota: the project's quota is gone for today
+ * - account_limit: this account used its share for today
+ * - rate_limited / backend: YouTube or the server is busy; try again shortly
+ * - forbidden: YouTube refused (`reason` has its code)
+ * - not_listed: list the subscriptions first
+ * - bad_request: malformed request
+ */
+export type UnsubErrorCode =
+  | 'auth'
+  | 'quota'
+  | 'account_limit'
+  | 'rate_limited'
+  | 'backend'
+  | 'forbidden'
+  | 'not_listed'
+  | 'bad_request'
+
+/** Body of every unsubscribe-flow error, with a 4xx/5xx status. */
+export interface UnsubError {
+  version: typeof CLOUD_API_VERSION
+  error: UnsubErrorCode
+  /** YouTube's reason code, for `forbidden`. */
+  reason?: string
+}
+
+export interface UnsubscribeResponse {
+  version: typeof CLOUD_API_VERSION
+  /** done: unsubscribed now; not_subscribed: the account does not subscribe (any more). */
+  result: 'done' | 'not_subscribed'
+  /** Channels this account may still unsubscribe today. */
+  leftToday: number
+}
+
+/** subscriptions.delete costs 50 units; subscriptions.list 1 per page of 50. */
+export const DELETE_COST = 50

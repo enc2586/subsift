@@ -20,7 +20,6 @@ import type {
   ChannelsResponse,
   CloudConfig,
   CloudErrorCode,
-  QuotaReport,
   QuotaStatus,
   VideosResponse,
 } from './cloud-api'
@@ -69,7 +68,7 @@ export async function getCloudConfig(
     return {
       version: CLOUD_API_VERSION,
       enrichment: j.enrichment === true,
-      oauthClientId: typeof j.oauthClientId === 'string' ? j.oauthClientId : '',
+      bulkUnsubscribe: j.bulkUnsubscribe === true,
       ads: parseAds(j.ads),
       ...(typeof j.supportUrl === 'string' && /^https:\/\//.test(j.supportUrl)
         ? { supportUrl: j.supportUrl }
@@ -309,22 +308,9 @@ export function cloudErrorMessage(code: CloudErrorCode): Msg {
 }
 
 /** Today's quota estimate (api/v1/quota), or null when the server has none or is unreachable. */
-export async function getQuota(
-  fetchFn: FetchFn = fetch,
-  report?: QuotaReport,
-): Promise<QuotaStatus | null> {
+export async function getQuota(fetchFn: FetchFn = fetch): Promise<QuotaStatus | null> {
   try {
-    const res = await fetchFn(
-      CLOUD_PATHS.quota,
-      report
-        ? {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify(report),
-            keepalive: true,
-          }
-        : { cache: 'no-store' },
-    )
+    const res = await fetchFn(CLOUD_PATHS.quota, { cache: 'no-store' })
     if (!res.ok) return null
     const j: unknown = await res.json()
     if (!isObj(j) || j.version !== CLOUD_API_VERSION) return null
@@ -334,9 +320,4 @@ export async function getQuota(
   } catch {
     return null
   }
-}
-
-/** Tells the server what a bulk-unsubscribe run spent; answers the new estimate. */
-export function reportQuota(report: QuotaReport, fetchFn: FetchFn = fetch) {
-  return getQuota(fetchFn, report)
 }

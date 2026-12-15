@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { checkAccount, endingOf } from '../src/lib/unsub-flow'
 import type { RunResult } from '../src/lib/unsub-queue'
-import { getMyChannel } from '../src/lib/youtube-oauth'
-import type { FetchFn } from '../src/lib/youtube-oauth'
+import {
+  captureSignInResult,
+  getAccount,
+  signInError,
+  startSignIn,
+  takeSignInReturn,
+} from '../src/lib/auth'
+import type { FetchFn } from '../src/lib/auth'
 
-const subs = (...ids: string[]) => new Map(ids.map((id) => [id, `sub-${id}`]))
+const subs = (...ids: string[]) => new Set(ids)
 const range = (n: number, p = 'UC') => Array.from({ length: n }, (_, i) => `${p}${i}`)
 
 describe('checkAccount', () => {
@@ -40,7 +46,6 @@ const run = (r: Partial<RunResult>): RunResult => ({
   done: 0,
   failed: 0,
   remaining: 0,
-  calls: 0,
   message: '',
   ...r,
 })
@@ -66,6 +71,11 @@ describe('endingOf', () => {
       left: 4,
       reason: 'quota',
     })
+    expect(endingOf(run({ outcome: 'limit', done: 1, remaining: 2 }))).toMatchObject({
+      ending: 'sorry',
+      left: 2,
+      reason: 'limit',
+    })
     expect(endingOf(run({ outcome: 'auth', remaining: 4 }))).toMatchObject({
       ending: 'sorry',
       done: 0,
@@ -78,39 +88,91 @@ describe('endingOf', () => {
   })
 })
 
-describe('getMyChannel', () => {
-  it('reads the title and thumbnail of the signed-in channel', async () => {
-    let url = ''
-    const fetchFn: FetchFn = (u) => {
-      url = u
-      return Promise.resolve(
-        new Response(
-          JSON.stringify({
-            items: [
-              {
-                id: 'UCme',
-                snippet: {
-                  title: 'Test Channel',
-                  thumbnails: { default: { url: 'https://yt3.ggpht.com/test=s88' } },
-                },
-              },
-            ],
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
-        ),
-      )
-    }
-    const me = await getMyChannel('test-token', fetchFn)
-    expect(url).toContain('mine=true')
-    expect(me).toEqual({
-      id: 'UCme',
-      title: 'Test Channel',
-      thumbnailUrl: 'https://yt3.ggpht.com/test=s88',
-    })
+/** A Storage in memory. */
+function memoryStorage(): Storage {
+  const m = new Map<string, string>()
+  return {
+    get length() {
+      return m.size
+    },
+    clear: () => m.clear(),
+    getItem: (k) => m.get(k) ?? null,
+    key: (i) => [...m.keys()][i] ?? null,
+    removeItem: (k) => void m.delete(k),
+    setItem: (k, v) => void m.set(k, v),
+  }
+}
+
+function fakeLocation(url: string) {
+  const u = new URL(url)
+  let replaced = ''
+  const loc = { search: u.search, pathname: u.pathname, hash: u.hash } as Location
+  const hist = {
+    state: null,
+    replaceState: (_s: unknown, _t: string, to: string) => (replaced = to),
+  }
+  return { loc, hist: hist as unknown as History, replaced: () => replaced }
+}
+
+describe('sign-in round trip', () => {
+  it('remembers the retry across the trip and drops ?signin= from the address', () => {
+    const storage = memoryStorage()
+    let went = ''
+    startSignIn({ retry: true }, storage, (url) => (went = url))
+    expect(went).toBe('api/v1/auth/start')
+
+    const back = fakeLocation('https://app.example/?signin=ok&x=1#result')
+    captureSignInResult(back.loc, back.hist)
+    expect(back.replaced()).toBe('/?x=1#result')
+    expect(takeSignInReturn(storage)).toEqual({ result: 'ok', intent: { retry: true } })
+    // Consumed: a reload is not another return.
+    expect(takeSignInReturn(storage)).toBeNull()
   })
 
-  it('is null for an account without a YouTube channel', async () => {
-    const fetchFn: FetchFn = () => Promise.resolve(new Response('{"items":[]}', { status: 200 }))
-    expect(await getMyChannel('test-token', fetchFn)).toBeNull()
+  it('ignores a return without an intent, and an intent older than 15 minutes', () => {
+    const storage = memoryStorage()
+    const back = fakeLocation('https://app.example/?signin=ok#result')
+    captureSignInResult(back.loc, back.hist)
+    expect(takeSignInReturn(storage)).toBeNull()
+
+    startSignIn({ retry: false }, storage, () => {})
+    captureSignInResult(back.loc, back.hist)
+    expect(takeSignInReturn(storage, Date.now() + 16 * 60_000)).toBeNull()
+  })
+
+  it('reads unknown results as failed and maps them to errors', () => {
+    const storage = memoryStorage()
+    startSignIn({ retry: false }, storage, () => {})
+    const back = fakeLocation('https://app.example/?signin=%3Cx%3E#result')
+    captureSignInResult(back.loc, back.hist)
+    expect(takeSignInReturn(storage)?.result).toBe('failed')
+    expect(signInError('ok')).toBeNull()
+    expect(signInError('denied')?.reason).toBe('access_denied')
+    expect(signInError('scope')?.reason).toBe('scope_missing')
+    expect(signInError('failed')?.reason).toBe('failed')
+  })
+
+  it('getAccount reads the session and fails on anything that is not our server', async () => {
+    const answer =
+      (body: unknown, status = 200): FetchFn =>
+      () =>
+        Promise.resolve(new Response(JSON.stringify(body), { status }))
+    expect(
+      await getAccount(
+        answer({
+          version: 1,
+          signedIn: true,
+          perDay: 100,
+          leftToday: 40,
+          channel: { id: 'UCme', title: 'Test', thumbnailUrl: '' },
+        }),
+      ),
+    ).toMatchObject({ signedIn: true, leftToday: 40, perDay: 100, channel: { id: 'UCme' } })
+    expect(await getAccount(answer({ version: 1, signedIn: false, perDay: 100 }))).toEqual({
+      version: 1,
+      signedIn: false,
+      perDay: 100,
+    })
+    await expect(getAccount(answer('<html>', 502))).rejects.toMatchObject({ reason: 'failed' })
   })
 })

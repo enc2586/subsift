@@ -130,9 +130,6 @@ const en = {
 
   // ---- Google sign-in (auth.ts) ----
   'auth.noClientId': 'Unsubscribing on YouTube from here isn’t available right now.',
-  'auth.loadFailed': 'Couldn’t load Google sign-in. Check your connection.',
-  'auth.popupClosed': 'The sign-in window was closed. Try again.',
-  'auth.popupBlocked': 'Couldn’t open the sign-in window. Allow pop-ups and try again.',
   'auth.accessDenied': 'YouTube access wasn’t granted, so Subsift can’t unsubscribe for you.',
   'auth.scopeMissing': 'The YouTube permission wasn’t checked. Sign in again and allow it.',
   'auth.failed': 'Google sign-in failed.',
@@ -143,6 +140,11 @@ const en = {
     one: 'Today’s quota is used up with {n} channel left. Continue tomorrow (after midnight Pacific time).',
     other:
       'Today’s quota is used up with {n} channels left. Continue tomorrow (after midnight Pacific time).',
+  },
+  'unsub.limitStop': {
+    one: 'This account has done all it can unsubscribe today, with {n} channel left. Continue tomorrow (after midnight Pacific time).',
+    other:
+      'This account has done all it can unsubscribe today, with {n} channels left. Continue tomorrow (after midnight Pacific time).',
   },
   'unsub.authStop':
     'Your sign-in expired. The remaining channels are still queued; sign in again to continue.',
@@ -392,6 +394,10 @@ const en = {
   'unsubPanel.more': '+{n}',
   'unsubPanel.quotaLine': 'You can do about {perDay} today. Anything past that continues tomorrow.',
   'unsubPanel.quotaHow': 'How this is counted',
+  'unsubPanel.accountLimit': {
+    one: 'One account can unsubscribe from up to {n} channel a day.',
+    other: 'One account can unsubscribe from up to {n} channels a day.',
+  },
   'unsubPanel.quota':
     'This run uses about {quota} units ({list} for the list + {deletes} unsubscribes × {cost}). The default quota is {daily} units a day.',
   'unsubPanel.irreversible':
@@ -454,6 +460,8 @@ const en = {
   'flow.sorryDone': { one: '{n} was unsubscribed.', other: '{n} were unsubscribed.' },
   'flow.reasonQuota':
     "Today's YouTube quota is used up. Please unsubscribe from the rest on YouTube yourself.",
+  'flow.reasonLimit':
+    'This account has done all it can unsubscribe today. Continue tomorrow, or unsubscribe from the rest on YouTube yourself.',
   'flow.reasonAuth': 'Your sign-in expired. Try again, or unsubscribe on YouTube yourself.',
   'flow.reasonErrors':
     "YouTube didn't accept some requests. Try again, or unsubscribe on YouTube yourself.",
@@ -692,7 +700,7 @@ const en = {
     'To prevent abuse, a transformed version of your IP address is kept briefly in server memory, never on disk or in logs.',
   'privacy.googleTitle': 'Google sign-in (optional)',
   'privacy.google':
-    'To unsubscribe in bulk from inside the app, you sign in with Google. The permission is used only to read your subscriptions and unsubscribe from the channels you picked. The sign-in token stays in this tab’s memory and is never stored. Nothing is unsubscribed until you approve it in the confirmation dialog. To show how much quota is left, the app sends the server only the number of quota units a run used, never which channels or which account.',
+    'To unsubscribe in bulk from inside the app, you sign in with Google. Google then gives the server a permission (an access token), and the server uses it only to read your subscriptions and unsubscribe from the channels you picked. The token and your subscription list stay in the server’s memory, never on disk or in logs, and the token is revoked when the run ends or you leave the screen. This device keeps only a cookie that says you are signed in. Nothing is unsubscribed until you approve it in the confirmation dialog. To hold each account to its daily share, the server stores a transformed version of the account’s channel ID and how many channels it unsubscribed that day, for one day.',
   'privacy.googleLimitedUse':
     'Subsift’s use and transfer of information received from Google APIs to any other app will adhere to the Google API Services User Data Policy, including the Limited Use requirements.',
   'privacy.adsTitle': 'Ads',

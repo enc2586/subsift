@@ -9,11 +9,12 @@
    │
    ├─ 채널 ID·영상 ID만 ──▶ cloud/ 서버 ──▶ YouTube Data API (운영자 키)
    │                          └─ SQLite 캐시 (공개 데이터만, 모두가 함께 씀)
-   ├─ 구독 취소 ──▶ Google API (사용자의 OAuth 토큰, 서버를 거치지 않는다)
+   ├─ 구독 취소(채널 ID, 세션 쿠키) ──▶ cloud/ 서버 ──▶ YouTube Data API (사용자의 OAuth 토큰, 서버 메모리에만)
    └─ 광고(선택) ──▶ 별도 원본의 iframe
 ```
 
 - 서버가 받는 것은 ID 목록뿐이다. 시청 시각, 제목, 기록 파일은 오지 않는다. 다만 **ID 목록만으로도 어떤 채널을 구독하고 어떤 영상을 봤는지 알 수 있으므로** 개인정보 처리방침에 적는다.
+- 일괄 구독 취소를 쓰면 서버가 Google 로그인(code flow)을 맡는다. 액세스 토큰, 그 계정의 구독 목록, 취소할 채널 ID는 서버 메모리에만 있고 실행이 끝나면 토큰을 철회한다. 디스크에는 계정 채널 ID의 HMAC과 그날 취소한 개수만 하루 동안 둔다([OAUTH.md](OAUTH.md)). 이것도 처리방침에 적는다.
 - 로그는 API 요청마다 한 줄(메서드, 경로, 상태, 걸린 시간, ID 개수)이다. ID, IP, 본문은 남기지 않는다. YouTube 오류는 종류와 이유 코드만 남긴다.
 - 클라이언트별 제한은 IP를 프로세스마다 새로 만드는 비밀값으로 HMAC한 값을 메모리에만 둔다. 재시작하면 사라진다. (IPv6는 /64 단위로 묶는다.)
 - **앞단의 로그는 서버가 통제하지 못한다.** 리버스 프록시나 호스팅의 접근 로그에는 IP가 남을 수 있으니 설정을 확인한다.
@@ -36,7 +37,8 @@ Node 24 이상이 필요하다. 빌드 단계 없이 TypeScript를 바로 실행
 | --- | --- | --- |
 | `PORT` / `HOST` | `8787` / `127.0.0.1` | 듣는 주소. 컨테이너에서는 `0.0.0.0` (Dockerfile에 설정됨) |
 | `YT_API_KEY` | 없음 | YouTube Data API 키. 없으면 상세 정보만 꺼지고 앱은 동작한다. 브라우저로 보내지 않는다 |
-| `OAUTH_CLIENT_ID` | 없음 | 일괄 구독 취소용 OAuth 클라이언트 ID. 없으면 기능을 숨긴다 |
+| `OAUTH_CLIENT_ID` / `OAUTH_CLIENT_SECRET` | 없음 | 일괄 구독 취소용 OAuth 웹 클라이언트. 둘 다 있어야 켜지고, 보안 비밀은 브라우저로 보내지 않는다([OAUTH.md](OAUTH.md)) |
+| `UNSUB_PER_DAY` | `100` | Google 계정 하나가 하루(태평양 시간)에 구독 취소할 수 있는 채널 수 |
 | `SUPPORT_URL` | 없음 | 결과 화면의 후원 링크(`https:`만). 없으면 숨긴다 |
 | `DATA_DIR` | `./data` | SQLite 파일(`cloud.sqlite`) 위치. 쓰기 권한이 필요하다 |
 | `DIST_DIR` | `dist` | 빌드한 앱 |
@@ -74,13 +76,14 @@ YouTube Data API 기본 할당량은 **프로젝트당 하루 10,000 units**이�
 | 최근 업로드 (`playlistItems.list`) | 채널 1개당 1 |
 | 최근 업로드의 길이·조회수 (`videos.list`) | 채널 약 8개당 1 |
 | 시청한 영상 길이 (`videos.list`) | 영상 50개당 1 |
-| 구독 목록 조회 / 구독 취소 (사용자 OAuth) | 1 / **50** |
+| 로그인한 계정 확인 / 구독 목록 조회 / 구독 취소 (사용자 OAuth) | 1 / 50개당 1 / **50** |
 
 - 구독 300개, 시청한 영상 1만 개인 사용자가 처음 오면 약 `6 + 300 + 36 + 200 = 540` units이다. 캐시에 없는 사용자는 **하루 16명 정도**면 9,000을 다 쓴다. 인기 채널과 영상은 캐시가 겹쳐 점점 늘어난다.
 - 다 쓰면 캐시에 있는 것만 답하고 `error: "quota"`를 돌려준다. 앱은 길이·활동 정보 없이 계속 동작한다.
 - **구독 취소도 같은 프로젝트의 할당량을 쓴다.** 채널 100개 취소가 5,000 units이다. 취소 기능을 켜면 `DAILY_QUOTA`를 낮춰 몫을 남기거나, 공개하기 전에 [할당량 증설](https://support.google.com/youtube/contact/yt_api_form)을 신청한다. 할당량을 늘리려고 프로젝트를 나누는 것은 YouTube API 정책 위반이다.
 - `CLIENT_DAILY_UNITS`와 분당 제한은 IP 단위다. 통신사 NAT처럼 여러 사람이 한 IP를 쓰면 몫을 함께 쓰므로, 휴대폰 사용자가 많으면 값을 올린다.
-- 구독 취소 요청은 브라우저가 Google로 바로 보내므로 서버는 그 사용량을 모른다. 그래서 앱이 실행마다 쓴 units 숫자만 `POST api/v1/quota`로 알리고(채널·계정 정보 없음, 10건마다 한 번과 실행이 끝날 때), 서버는 `PROJECT_QUOTA − 조회에 쓴 양 − 알려 온 양`을 `GET api/v1/quota`로 내려준다. Google이 `quotaExceeded`를 돌려주면(조회든 구독 취소든) 그날은 0으로 본다. 앱은 이 값으로 구독 취소 전에 오늘 처리할 수 있는 채널 수를 보여 준다. 추정일 뿐이라 실행을 막지는 않는다.
+- 구독 취소도 서버가 부르므로 서버가 쓴 양을 직접 센다. `GET api/v1/quota`는 `PROJECT_QUOTA − 조회에 쓴 양 − 구독 취소에 쓴 양`이다. Google이 `quotaExceeded`를 돌려주면(조회든 구독 취소든) 그날은 0으로 본다. 서버는 남은 양이 50 units보다 적으면 구독 취소를 더 보내지 않고, 계정마다 `UNSUB_PER_DAY`개에서 멈춘다. 앱은 이 값으로 구독 취소 전에 오늘 처리할 수 있는 채널 수를 보여 준다.
+- 클라이언트 ID는 공개된 값이라 누군가 OAuth 주소를 직접 만들어 받은 토큰으로 서버를 거치지 않고 할당량을 쓸 수는 있다. Cloud Console의 `subscriptions.delete` 호출 수가 서버의 `unsub_quota`보다 많으면 그런 사용이 있다는 뜻이다([OAUTH.md](OAUTH.md) "남는 위험").
 - 서버는 **한 대만** 띄운다. 할당량 장부와 캐시가 로컬 SQLite에 있어서 여러 대면 각자 9,000까지 쓰려고 한다.
 
 ## 배포
@@ -158,7 +161,7 @@ gcloud run deploy subsift --source . --region asia-northeast3 \
 
 ```bash
 curl https://subsift.example.com/api/v1/health     # {"ok":true}
-curl https://subsift.example.com/api/v1/config     # enrichment, oauthClientId, ads
+curl https://subsift.example.com/api/v1/config     # enrichment, bulkUnsubscribe, ads
 ```
 
 ## Google Cloud 설정
@@ -173,12 +176,12 @@ curl https://subsift.example.com/api/v1/config     # enrichment, oauthClientId, 
 ### OAuth 클라이언트 (일괄 구독 취소)
 
 1. **OAuth 동의 화면**: 사용자 유형 *외부*, 앱 이름, 지원 메일, 홈페이지, 개인정보 처리방침 URL, 승인된 도메인을 채운다.
-2. **OAuth 클라이언트 ID → 웹 애플리케이션**. **승인된 JavaScript 원본**에 `PUBLIC_ORIGIN`을 넣는다. 리디렉션 URI와 클라이언트 보안 비밀은 쓰지 않는다.
+2. **OAuth 클라이언트 ID → 웹 애플리케이션**. **승인된 리디렉션 URI**에 `PUBLIC_ORIGIN/api/v1/auth/callback`을 넣는다. **승인된 JavaScript 원본은 비워 둔다**(브라우저가 토큰을 직접 받지 못하게). 클라이언트 ID와 보안 비밀을 `OAUTH_CLIENT_ID`·`OAUTH_CLIENT_SECRET`에 넣는다(보안 비밀은 `fly secrets set` 같은 비밀 저장소에).
 3. 앱이 요청하는 `https://www.googleapis.com/auth/youtube`는 **민감한 범위**다. 확인(verification)을 받기 전에는 "확인하지 않은 앱" 경고가 나오고 **사용자 100명**까지만 쓸 수 있다. 그보다 많이 받으려면 Google 확인을 신청한다(개인정보 처리방침, 범위를 쓰는 이유, 시연 영상이 필요하고 몇 주 걸릴 수 있다).
 
 ### 공개하기 전에
 
-- 개인정보 처리방침에 다음을 적는다: 기록 파일은 업로드하지 않음, 서버로 가는 것(채널·영상 ID), YouTube API Services 사용, [Google 개인정보처리방침](https://policies.google.com/privacy) 링크, 권한 철회 방법([Google 계정](https://myaccount.google.com/permissions)).
+- 개인정보 처리방침에 다음을 적는다: 기록 파일은 업로드하지 않음, 서버로 가는 것(채널·영상 ID), 일괄 구독 취소 때 서버가 메모리에서 다루는 것(액세스 토큰, 구독 목록)과 하루 동안 저장하는 것(계정 채널 ID의 HMAC, 취소 개수), YouTube API Services 사용, [Google 개인정보처리방침](https://policies.google.com/privacy) 링크, 권한 철회 방법([Google 계정](https://myaccount.google.com/permissions)).
 - 이용약관에 [YouTube 서비스 약관](https://www.youtube.com/t/terms)에 동의한다는 내용을 넣는다(API 서비스 정책 요구 사항).
 
 ## 광고 프레임 (선택)

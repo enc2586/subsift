@@ -50,7 +50,10 @@ export interface ImportMeta {
 }
 
 export interface Settings {
-  /** Bulk unsubscribe: set in Settings, or by the hosted config (CloudConfig.oauthClientId). */
+  /**
+   * Unused since sign-in moved to the server (the server holds the OAuth client). Kept so older
+   * stored settings keep their shape.
+   */
   oauthClientId: string
   includeMusic: boolean
   thresholds: Thresholds

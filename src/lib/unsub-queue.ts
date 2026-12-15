@@ -139,7 +139,12 @@ export function quotaStopMessage(remaining: number, l: I18n = activeI18n()): str
 
 export const authStopMessage = (l: I18n = activeI18n()): string => l.t('unsub.authStop')
 
-export type RunOutcome = 'completed' | 'quota' | 'auth' | 'aborted'
+export function limitStopMessage(remaining: number, l: I18n = activeI18n()): string {
+  return l.t('unsub.limitStop', { n: remaining })
+}
+
+/** quota: the project's quota is gone; limit: this account's share for today is. */
+export type RunOutcome = 'completed' | 'quota' | 'limit' | 'auth' | 'aborted'
 
 export interface RunResult {
   outcome: RunOutcome
@@ -147,21 +152,16 @@ export interface RunResult {
   failed: number
   /** Rows of this run that were not processed (still pending/failed as before). */
   remaining: number
-  /** subscriptions.delete calls YouTube counted (each 50 units; quotaExceeded ones cost nothing). */
-  calls: number
   message: string
 }
 
 export interface RunOptions {
-  token: string
-  /** channelId → subscriptionId from listMySubscriptions(). */
-  subsMap: Map<string, string>
+  /** The account's subscriptions from listMySubscriptions(). */
+  subscribed: ReadonlySet<string>
   /** Exactly the channels the user confirmed, in order. Done rows are skipped. */
   ids: string[]
   /** Called when a row starts (`working`) and after each persisted change (`saved`). */
   onProgress?: (row: UnsubQueueItem, phase: 'working' | 'saved') => void
-  /** After each subscriptions.delete call that used quota (retries included). */
-  onCall?: () => void
   /** Abort = cancel: stops after the current request. */
   signal?: AbortSignal
   fetchFn?: FetchFn
@@ -197,24 +197,20 @@ function errorText(err: unknown): string {
 }
 
 /**
- * Runs `ids` sequentially. Transient errors are retried with exponential backoff (up to
- * MAX_ATTEMPTS attempts, then failed). 401 or quotaExceeded stop the run immediately and leave
- * the current and later rows untouched (pending). A channel missing from `subsMap`, or a 404,
- * counts as done with the note '이미 구독 중이 아니에요'.
+ * Runs `ids` sequentially through the server. Transient errors are retried with exponential
+ * backoff (up to MAX_ATTEMPTS attempts, then failed). A lost sign-in, the project's quota or the
+ * account's daily share stop the run immediately and leave the current and later rows untouched
+ * (pending). A channel the account does not subscribe to counts as done with the note
+ * '이미 구독 중이 아니에요'.
  */
 export async function runQueue(opts: RunOptions): Promise<RunResult> {
-  const { token, subsMap, ids, onProgress, signal } = opts
+  const { subscribed, ids, onProgress, signal } = opts
   const sleep = opts.sleep ?? defaultSleep
   const backoff = opts.backoffMs ?? 1000
   const db = await getDb()
   let done = 0
   let failed = 0
   let processed = 0
-  let calls = 0
-  const counted = () => {
-    calls++
-    opts.onCall?.()
-  }
 
   const save = async (row: UnsubQueueItem) => {
     await putRow(row)
@@ -225,7 +221,6 @@ export async function runQueue(opts: RunOptions): Promise<RunResult> {
     done,
     failed,
     remaining: ids.length - processed,
-    calls,
     message,
   })
 
@@ -240,8 +235,7 @@ export async function runQueue(opts: RunOptions): Promise<RunResult> {
     }
     onProgress?.(row, 'working')
 
-    const subscriptionId = subsMap.get(id)
-    if (!subscriptionId) {
+    if (!subscribed.has(id)) {
       await save({
         channelId: id,
         status: 'done',
@@ -257,27 +251,22 @@ export async function runQueue(opts: RunOptions): Promise<RunResult> {
     for (;;) {
       attempt++
       try {
-        await deleteSubscription(token, subscriptionId, opts.fetchFn)
-        counted()
-        await save({ channelId: id, subscriptionId, status: 'done', updatedAt: Date.now() })
+        const result = await deleteSubscription(id, opts.fetchFn)
+        await save({
+          channelId: id,
+          status: 'done',
+          ...(result === 'not_subscribed' ? { error: notSubscribed() } : {}),
+          updatedAt: Date.now(),
+        })
         done++
         break
       } catch (err) {
         if (!(err instanceof YouTubeApiError)) throw err
-        if (err.reason !== 'quotaExceeded' && err.reason !== 'networkError') counted()
-        if (err.reason === 'subscriptionNotFound') {
-          await save({
-            channelId: id,
-            subscriptionId,
-            status: 'done',
-            error: notSubscribed(),
-            updatedAt: Date.now(),
-          })
-          done++
-          break
-        }
         if (err.reason === 'quotaExceeded') {
           return stop('quota', quotaStopMessage(ids.length - processed))
+        }
+        if (err.reason === 'accountLimit') {
+          return stop('limit', limitStopMessage(ids.length - processed))
         }
         if (err.reason === 'authError') return stop('auth', authStopMessage())
         if (err.transient && attempt < MAX_ATTEMPTS) {
@@ -290,7 +279,6 @@ export async function runQueue(opts: RunOptions): Promise<RunResult> {
         const msg = errorText(err)
         await save({
           channelId: id,
-          subscriptionId,
           status: 'failed',
           error: err.transient
             ? activeI18n().t('unsub.retriesFailed', { message: msg, n: MAX_ATTEMPTS })

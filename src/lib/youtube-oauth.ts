@@ -1,28 +1,28 @@
 /**
- * YouTube Data API v3 calls that need the user's OAuth token (M5).
- * Only subscription/channel IDs and the bearer token leave the device.
+ * Bulk-unsubscribe calls, through the server (cloud/unsub.ts), which holds the user's OAuth token
+ * and calls YouTube. The browser sends channel IDs only; its session cookie says whose account.
  */
 
+import { CLOUD_API_VERSION, CLOUD_PATHS, DELETE_COST } from './cloud-api'
+import type { SubscriptionsResponse, UnsubError, UnsubscribeResponse } from './cloud-api'
 import { activeI18n } from './i18n/core'
 
-const API = 'https://www.googleapis.com/youtube/v3/subscriptions'
-/** 200 pages × 50 = 10,000 subscriptions; YouTube caps subscriptions far below that. */
-const MAX_PAGES = 200
+export { DELETE_COST }
 
 export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>
 
 const defaultFetch: FetchFn = (input, init) => globalThis.fetch(input, init)
 
 export type YouTubeErrorReason =
-  /** Daily quota used up (403 quotaExceeded / dailyLimitExceeded). Stop; resume tomorrow. */
+  /** The project's daily quota is used up. Stop; resume tomorrow. */
   | 'quotaExceeded'
-  /** Per-minute/user rate limit (403/429). Transient. */
+  /** This account used its share for today. Stop; resume tomorrow. */
+  | 'accountLimit'
+  /** Too many requests (YouTube or the server). Transient. */
   | 'rateLimitExceeded'
-  /** 401: token expired or revoked. Log in again. */
+  /** The sign-in ended (expired, revoked, server restarted). Sign in again. */
   | 'authError'
-  /** 404: the subscription no longer exists = already unsubscribed. */
-  | 'subscriptionNotFound'
-  /** 5xx / backendError. Transient. */
+  /** YouTube or the server failed. Transient. */
   | 'backendError'
   /** fetch() itself failed (offline, DNS…). Transient. */
   | 'networkError'
@@ -38,7 +38,7 @@ const TRANSIENT: ReadonlySet<YouTubeErrorReason> = new Set([
 export class YouTubeApiError extends Error {
   readonly reason: YouTubeErrorReason
   readonly status: number
-  /** `error.errors[0].reason` from the API body, if any. */
+  /** YouTube's reason code, when the server passed one on (forbidden). */
   readonly apiReason: string | undefined
   constructor(reason: YouTubeErrorReason, status: number, apiReason?: string, message?: string) {
     super(message ?? `YouTube API ${reason} (${status}${apiReason ? `, ${apiReason}` : ''})`)
@@ -52,57 +52,45 @@ export class YouTubeApiError extends Error {
   }
 }
 
-interface ApiErrorBody {
-  error?: {
-    code?: number
-    message?: string
-    status?: string
-    errors?: { reason?: string; message?: string }[]
-  }
-}
-
-export function classify(status: number, apiReason?: string): YouTubeErrorReason {
-  if (apiReason === 'quotaExceeded' || apiReason === 'dailyLimitExceeded') return 'quotaExceeded'
-  if (apiReason === 'rateLimitExceeded' || apiReason === 'userRateLimitExceeded') {
-    return 'rateLimitExceeded'
-  }
-  if (status === 401) return 'authError'
-  if (status === 404) return 'subscriptionNotFound'
-  if (status === 429) return 'rateLimitExceeded'
-  if (status >= 500 || apiReason === 'backendError') return 'backendError'
-  return 'other'
+const REASONS: Record<UnsubError['error'], YouTubeErrorReason> = {
+  auth: 'authError',
+  quota: 'quotaExceeded',
+  account_limit: 'accountLimit',
+  rate_limited: 'rateLimitExceeded',
+  backend: 'backendError',
+  forbidden: 'other',
+  not_listed: 'authError',
+  bad_request: 'other',
 }
 
 async function toError(res: Response): Promise<YouTubeApiError> {
-  let body: ApiErrorBody = {}
+  let body: Partial<UnsubError> = {}
   try {
-    body = (await res.json()) as ApiErrorBody
+    body = (await res.json()) as Partial<UnsubError>
   } catch {
-    // Non-JSON error body: classify by status only.
+    // Not our JSON (a proxy's error page): classify by status.
   }
-  const apiReason = body.error?.errors?.[0]?.reason
-  const msg = body.error?.message
-  return new YouTubeApiError(
-    classify(res.status, apiReason),
-    res.status,
-    apiReason,
-    msg ? `${msg} (${res.status})` : undefined,
-  )
+  const code = body.error
+  if (code && code in REASONS) return new YouTubeApiError(REASONS[code], res.status, body.reason)
+  if (res.status === 401) return new YouTubeApiError('authError', res.status)
+  if (res.status === 429) return new YouTubeApiError('rateLimitExceeded', res.status)
+  if (res.status >= 500) return new YouTubeApiError('backendError', res.status)
+  return new YouTubeApiError('other', res.status)
 }
 
-async function call(
+async function post(
   fetchFn: FetchFn,
-  url: string,
-  init: RequestInit,
+  path: string,
+  body: unknown,
   signal?: AbortSignal,
-): Promise<Response> {
+): Promise<unknown> {
   let res: Response
   try {
-    res = await fetchFn(url, {
-      ...init,
+    res = await fetchFn(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
       signal,
-      credentials: 'omit',
-      referrerPolicy: 'no-referrer',
     })
   } catch (err) {
     if (signal?.aborted) throw err
@@ -116,106 +104,41 @@ async function call(
     )
   }
   if (!res.ok) throw await toError(res)
-  return res
+  const j = (await res.json().catch(() => null)) as { version?: unknown } | null
+  if (!j || j.version !== CLOUD_API_VERSION) throw new YouTubeApiError('backendError', res.status)
+  return j
 }
 
-interface SubscriptionListResponse {
-  nextPageToken?: string
-  items?: { id?: string; snippet?: { resourceId?: { channelId?: string } } }[]
-}
-
-/**
- * All of the user's subscriptions as channelId → subscriptionId.
- * `subscriptions.list?part=snippet&mine=true&maxResults=50`, paginated; 1 quota unit per page.
- */
+/** The signed-in account's subscriptions (channel IDs). The server keeps the subscription IDs. */
 export async function listMySubscriptions(
-  token: string,
   fetchFn: FetchFn = defaultFetch,
   signal?: AbortSignal,
-): Promise<Map<string, string>> {
-  const map = new Map<string, string>()
-  let pageToken: string | undefined
-  for (let page = 0; page < MAX_PAGES; page++) {
-    const q = new URLSearchParams({ part: 'snippet', mine: 'true', maxResults: '50' })
-    if (pageToken) q.set('pageToken', pageToken)
-    const res = await call(
-      fetchFn,
-      `${API}?${q}`,
-      { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } },
-      signal,
-    )
-    const data = (await res.json()) as SubscriptionListResponse
-    for (const it of data.items ?? []) {
-      const ch = it.snippet?.resourceId?.channelId
-      if (it.id && ch) map.set(ch, it.id)
-    }
-    pageToken = data.nextPageToken
-    if (!pageToken) break
-  }
-  return map
-}
-
-export interface MyChannel {
-  id: string
-  title: string
-  /** https only, or '' (shown as a letter avatar). */
-  thumbnailUrl: string
-}
-
-interface ChannelListResponse {
-  items?: {
-    id?: string
-    snippet?: { title?: string; thumbnails?: Record<string, { url?: string } | undefined> }
-  }[]
+): Promise<Set<string>> {
+  const j = (await post(fetchFn, CLOUD_PATHS.subscriptions, {}, signal)) as SubscriptionsResponse
+  return new Set(Array.isArray(j.channelIds) ? j.channelIds : [])
 }
 
 /**
- * The YouTube channel the token acts for (`channels?part=snippet&mine=true`, 1 unit), shown so
- * the user can see which account they picked. Null when the account has no channel.
+ * Unsubscribes the signed-in account from a channel. `not_subscribed`: it was not (any more).
+ * Costs 50 units when YouTube is called.
  */
-export async function getMyChannel(
-  token: string,
-  fetchFn: FetchFn = defaultFetch,
-  signal?: AbortSignal,
-): Promise<MyChannel | null> {
-  const q = new URLSearchParams({ part: 'snippet', mine: 'true', maxResults: '1' })
-  const res = await call(
-    fetchFn,
-    `https://www.googleapis.com/youtube/v3/channels?${q}`,
-    { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } },
-    signal,
-  )
-  const it = ((await res.json()) as ChannelListResponse).items?.[0]
-  if (!it?.id) return null
-  const th = it.snippet?.thumbnails
-  const url = th?.default?.url ?? th?.medium?.url ?? ''
-  return {
-    id: it.id,
-    title: it.snippet?.title ?? '',
-    thumbnailUrl: /^https:\/\//.test(url) ? url : '',
-  }
-}
-
-/** `subscriptions.delete?id=…` (subscription ID, not channel ID); 50 quota units. */
 export async function deleteSubscription(
-  token: string,
-  subscriptionId: string,
+  channelId: string,
   fetchFn: FetchFn = defaultFetch,
   signal?: AbortSignal,
-): Promise<void> {
-  const q = new URLSearchParams({ id: subscriptionId })
-  await call(
+): Promise<UnsubscribeResponse['result']> {
+  const j = (await post(
     fetchFn,
-    `${API}?${q}`,
-    { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } },
+    CLOUD_PATHS.unsubscribe,
+    { channelId },
     signal,
-  )
+  )) as Partial<UnsubscribeResponse>
+  return j.result === 'not_subscribed' ? 'not_subscribed' : 'done'
 }
 
 /** Units for one run: list pages + 50 per delete. */
 export function estimateQuota(subscriptionCount: number, deletes: number): number {
-  return Math.max(1, Math.ceil(subscriptionCount / 50)) + 50 * deletes
+  return Math.max(1, Math.ceil(subscriptionCount / 50)) + DELETE_COST * deletes
 }
 
 export const DAILY_QUOTA = 10_000
-export const DELETE_COST = 50

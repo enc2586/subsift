@@ -39,7 +39,7 @@ docker build -t subsift .        # 컨테이너
 git clone <this repo> && cd subsift
 npm install                              # git pre-commit 안전장치도 같이 설치됩니다
 npm run build
-cp cloud/env.example cloud/.env          # YT_API_KEY, OAUTH_CLIENT_ID를 여기에 (선택). PORT=4180으로
+cp cloud/env.example cloud/.env          # YT_API_KEY, OAUTH_CLIENT_ID·SECRET을 여기에 (선택). PORT=4180으로
 node --env-file=cloud/.env cloud/main.ts # → http://127.0.0.1:4180
 ```
 

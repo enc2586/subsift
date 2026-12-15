@@ -16,7 +16,6 @@ import {
 import type { RunOptions } from '../src/lib/unsub-queue'
 import {
   YouTubeApiError,
-  classify,
   deleteSubscription,
   estimateQuota,
   listMySubscriptions,
@@ -24,20 +23,21 @@ import {
 import type { FetchFn } from '../src/lib/youtube-oauth'
 import { ch } from './channel-fixture'
 
-const TOKEN = 'fake-access-token-for-tests'
-
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), {
     status,
     headers: { 'Content-Type': 'application/json' },
   })
-const apiError = (status: number, reason: string) =>
-  json(status, { error: { code: status, message: reason, errors: [{ reason }] } })
+/** What our server (cloud/unsub.ts) answers. */
+const ok = (result: 'done' | 'not_subscribed' = 'done') =>
+  json(200, { version: 1, result, leftToday: 50 })
+const apiError = (status: number, error: string, reason?: string) =>
+  json(status, { version: 1, error, ...(reason ? { reason } : {}) })
 
 interface Call {
-  url: URL
+  path: string
   method: string
-  auth: string | null
+  body: unknown
 }
 
 /** fetch mock: `handler` gets each call; all calls are recorded. */
@@ -45,9 +45,9 @@ function mockFetch(handler: (c: Call, n: number) => Response | Promise<Response>
   const calls: Call[] = []
   const fn: FetchFn = async (input, init) => {
     const c: Call = {
-      url: new URL(input),
+      path: input,
       method: init?.method ?? 'GET',
-      auth: new Headers(init?.headers).get('Authorization'),
+      body: init?.body ? JSON.parse(String(init.body)) : undefined,
     }
     calls.push(c)
     return handler(c, calls.length)
@@ -55,7 +55,7 @@ function mockFetch(handler: (c: Call, n: number) => Response | Promise<Response>
   return { fn, calls }
 }
 
-const deletes = (calls: Call[]) => calls.filter((c) => c.method === 'DELETE')
+const channelOf = (c: Call) => (c.body as { channelId?: string } | undefined)?.channelId
 const noSleep = () => Promise.resolve()
 
 function meta(n: number): ImportMeta {
@@ -79,66 +79,35 @@ beforeEach(async () => {
   await clearAll()
 })
 
-describe('youtube-oauth', () => {
-  it('listMySubscriptions follows pageToken and maps channelId → subscriptionId', async () => {
-    const pages: Record<string, unknown> = {
-      '': {
-        nextPageToken: 'P2',
-        items: [
-          { id: 's-a', snippet: { resourceId: { channelId: 'UCa' } } },
-          { id: 's-b', snippet: { resourceId: { channelId: 'UCb' } } },
-        ],
-      },
-      P2: {
-        nextPageToken: 'P3',
-        items: [{ id: 's-c', snippet: { resourceId: { channelId: 'UCc' } } }, { id: 'broken' }],
-      },
-      P3: { items: [{ id: 's-d', snippet: { resourceId: { channelId: 'UCd' } } }] },
-    }
-    const { fn, calls } = mockFetch((c) =>
-      json(200, pages[c.url.searchParams.get('pageToken') ?? '']),
-    )
-    const map = await listMySubscriptions(TOKEN, fn)
-    expect([...map]).toEqual([
-      ['UCa', 's-a'],
-      ['UCb', 's-b'],
-      ['UCc', 's-c'],
-      ['UCd', 's-d'],
-    ])
-    expect(calls).toHaveLength(3)
-    for (const c of calls) {
-      expect(c.url.origin + c.url.pathname).toBe(
-        'https://www.googleapis.com/youtube/v3/subscriptions',
-      )
-      expect(c.url.searchParams.get('part')).toBe('snippet')
-      expect(c.url.searchParams.get('mine')).toBe('true')
-      expect(c.url.searchParams.get('maxResults')).toBe('50')
-      expect(c.auth).toBe(`Bearer ${TOKEN}`)
-    }
-    expect(calls.map((c) => c.url.searchParams.get('pageToken'))).toEqual([null, 'P2', 'P3'])
+describe('youtube-oauth (through the server)', () => {
+  it('listMySubscriptions posts to the server and answers the channel ids', async () => {
+    const { fn, calls } = mockFetch(() => json(200, { version: 1, channelIds: ['UCa', 'UCb'] }))
+    expect([...(await listMySubscriptions(fn))]).toEqual(['UCa', 'UCb'])
+    expect(calls).toEqual([{ path: 'api/v1/unsub/subscriptions', method: 'POST', body: {} }])
   })
 
-  it('deleteSubscription sends DELETE with the subscription id only', async () => {
-    const { fn, calls } = mockFetch(() => new Response(null, { status: 204 }))
-    await deleteSubscription(TOKEN, 'sub-1', fn)
-    expect(calls).toHaveLength(1)
-    expect(calls[0]?.method).toBe('DELETE')
-    expect([...calls[0]!.url.searchParams]).toEqual([['id', 'sub-1']])
+  it('deleteSubscription sends the channel id only', async () => {
+    const { fn, calls } = mockFetch(() => ok())
+    expect(await deleteSubscription('UCa', fn)).toBe('done')
+    expect(calls).toEqual([
+      { path: 'api/v1/unsub/delete', method: 'POST', body: { channelId: 'UCa' } },
+    ])
+    expect(await deleteSubscription('UCa', mockFetch(() => ok('not_subscribed')).fn)).toBe(
+      'not_subscribed',
+    )
   })
 
   it.each([
-    [403, 'quotaExceeded', 'quotaExceeded', false],
-    [403, 'dailyLimitExceeded', 'quotaExceeded', false],
-    [403, 'rateLimitExceeded', 'rateLimitExceeded', true],
-    [429, 'userRateLimitExceeded', 'rateLimitExceeded', true],
-    [401, 'authError', 'authError', false],
-    [404, 'subscriptionNotFound', 'subscriptionNotFound', false],
-    [500, 'backendError', 'backendError', true],
-    [503, 'whatever', 'backendError', true],
+    [503, 'quota', 'quotaExceeded', false],
+    [429, 'account_limit', 'accountLimit', false],
+    [429, 'rate_limited', 'rateLimitExceeded', true],
+    [401, 'auth', 'authError', false],
+    [409, 'not_listed', 'authError', false],
+    [502, 'backend', 'backendError', true],
     [403, 'forbidden', 'other', false],
-  ] as const)('delete %i %s → %s (transient %s)', async (status, apiReason, reason, transient) => {
-    const { fn } = mockFetch(() => apiError(status, apiReason))
-    const err = await deleteSubscription(TOKEN, 's', fn).catch((e: unknown) => e)
+  ] as const)('delete %i %s → %s (transient %s)', async (status, code, reason, transient) => {
+    const { fn } = mockFetch(() => apiError(status, code, 'subscriptionForbidden'))
+    const err = await deleteSubscription('UCa', fn).catch((e: unknown) => e)
     expect(err).toBeInstanceOf(YouTubeApiError)
     const e = err as YouTubeApiError
     expect(e.reason).toBe(reason)
@@ -147,14 +116,12 @@ describe('youtube-oauth', () => {
   })
 
   it('classifies non-JSON bodies and network failures', async () => {
-    expect(classify(502)).toBe('backendError')
-    expect(classify(401)).toBe('authError')
     const { fn } = mockFetch(() => new Response('<html>', { status: 502 }))
-    await expect(deleteSubscription(TOKEN, 's', fn)).rejects.toMatchObject({
-      reason: 'backendError',
-    })
+    await expect(deleteSubscription('UCa', fn)).rejects.toMatchObject({ reason: 'backendError' })
+    const gone = mockFetch(() => new Response('<html>', { status: 401 }))
+    await expect(deleteSubscription('UCa', gone.fn)).rejects.toMatchObject({ reason: 'authError' })
     const offline: FetchFn = () => Promise.reject(new TypeError('Failed to fetch'))
-    await expect(deleteSubscription(TOKEN, 's', offline)).rejects.toMatchObject({
+    await expect(deleteSubscription('UCa', offline)).rejects.toMatchObject({
       reason: 'networkError',
       transient: true,
     })
@@ -189,41 +156,36 @@ describe('prepareQueue', () => {
 })
 
 describe('runQueue', () => {
-  const subs = new Map([
-    ['a', 'sub-a'],
-    ['b', 'sub-b'],
-    ['c', 'sub-c'],
-  ])
+  const subscribed = new Set(['a', 'b', 'c'])
   const run = (o: Partial<RunOptions> & Pick<RunOptions, 'fetchFn' | 'ids'>) =>
-    runQueue({ token: TOKEN, subsMap: subs, sleep: noSleep, ...o })
+    runQueue({ subscribed, sleep: noSleep, ...o })
 
-  it('deletes sequentially in the given order and marks rows done', async () => {
+  it('unsubscribes sequentially in the given order and marks rows done', async () => {
     await prepareQueue(['a', 'b', 'c'])
-    const { fn, calls } = mockFetch(() => new Response(null, { status: 204 }))
+    const { fn, calls } = mockFetch(() => ok())
     const seen: string[] = []
     const res = await run({
       fetchFn: fn,
       ids: ['c', 'a', 'b'],
       onProgress: (r, ph) => seen.push(`${ph}:${r.channelId}:${r.status}`),
     })
-    expect(res).toMatchObject({ outcome: 'completed', done: 3, failed: 0, remaining: 0, calls: 3 })
-    expect(calls.map((c) => c.url.searchParams.get('id'))).toEqual(['sub-c', 'sub-a', 'sub-b'])
+    expect(res).toMatchObject({ outcome: 'completed', done: 3, failed: 0, remaining: 0 })
+    expect(calls.map(channelOf)).toEqual(['c', 'a', 'b'])
     expect(seen.slice(0, 2)).toEqual(['working:c:pending', 'saved:c:done'])
     const rows = await getQueue()
-    expect(rows.every((r) => r.status === 'done' && r.updatedAt)).toBe(true)
-    expect(rows.find((r) => r.channelId === 'a')?.subscriptionId).toBe('sub-a')
+    expect(rows.every((r) => r.status === 'done' && r.updatedAt && !r.error)).toBe(true)
     // A second run skips done rows: no requests.
-    const again = mockFetch(() => new Response(null, { status: 204 }))
+    const again = mockFetch(() => ok())
     await run({ fetchFn: again.fn, ids: ['a', 'b', 'c'] })
     expect(again.calls).toHaveLength(0)
   })
 
-  it('404 and channels missing from the subscription map count as done with a note', async () => {
+  it('not subscribed (by the list or by the server) counts as done with a note', async () => {
     await prepareQueue(['a', 'zz'])
-    const { fn, calls } = mockFetch(() => apiError(404, 'subscriptionNotFound'))
+    const { fn, calls } = mockFetch(() => ok('not_subscribed'))
     const res = await run({ fetchFn: fn, ids: ['a', 'zz'] })
     expect(res).toMatchObject({ outcome: 'completed', done: 2, failed: 0 })
-    expect(calls).toHaveLength(1) // zz is not subscribed: no request at all
+    expect(calls).toHaveLength(1) // zz is not in the list: no request at all
     const rows = new Map((await getQueue()).map((r) => [r.channelId, r]))
     expect(rows.get('a')).toMatchObject({ status: 'done', error: NOTE_NOT_SUBSCRIBED })
     expect(rows.get('zz')).toMatchObject({ status: 'done', error: NOTE_NOT_SUBSCRIBED })
@@ -232,11 +194,7 @@ describe('runQueue', () => {
   it('retries transient errors with exponential backoff, then succeeds', async () => {
     await prepareQueue(['a'])
     const { fn, calls } = mockFetch((_, n) =>
-      n === 1
-        ? apiError(503, 'backendError')
-        : n === 2
-          ? apiError(429, 'rateLimitExceeded')
-          : new Response(null, { status: 204 }),
+      n === 1 ? apiError(502, 'backend') : n === 2 ? apiError(429, 'rate_limited') : ok(),
     )
     const waits: number[] = []
     const res = await run({
@@ -248,7 +206,7 @@ describe('runQueue', () => {
         return Promise.resolve()
       },
     })
-    expect(res).toMatchObject({ outcome: 'completed', calls: 3 }) // retries cost quota too
+    expect(res).toMatchObject({ outcome: 'completed' })
     expect(calls).toHaveLength(3)
     expect(waits).toEqual([100, 200])
     expect(await statusOf()).toEqual({ a: 'done' })
@@ -256,28 +214,21 @@ describe('runQueue', () => {
 
   it('marks a row failed after 3 transient failures and continues', async () => {
     await prepareQueue(['a', 'b'])
-    const { fn, calls } = mockFetch((c) =>
-      c.url.searchParams.get('id') === 'sub-a'
-        ? apiError(500, 'backendError')
-        : new Response(null, { status: 204 }),
-    )
+    const { fn, calls } = mockFetch((c) => (channelOf(c) === 'a' ? apiError(502, 'backend') : ok()))
     const res = await run({ fetchFn: fn, ids: ['a', 'b'] })
     expect(res).toMatchObject({ outcome: 'completed', done: 1, failed: 1 })
-    expect(deletes(calls).filter((c) => c.url.searchParams.get('id') === 'sub-a')).toHaveLength(3)
+    expect(calls.filter((c) => channelOf(c) === 'a')).toHaveLength(3)
     const a = (await getQueue()).find((r) => r.channelId === 'a') as UnsubQueueItem
     expect(a.status).toBe('failed')
     expect(a.error).toMatch(/3번 시도/)
     expect(await statusOf()).toEqual({ a: 'failed', b: 'done' })
   })
 
-  it('quotaExceeded stops immediately, leaves the rest pending, and resumes next run', async () => {
+  it('the quota stops immediately, leaves the rest pending, and resumes next run', async () => {
     await prepareQueue(['a', 'b', 'c'])
-    const first = mockFetch((_, n) =>
-      n === 2 ? apiError(403, 'quotaExceeded') : new Response(null, { status: 204 }),
-    )
+    const first = mockFetch((_, n) => (n === 2 ? apiError(503, 'quota') : ok()))
     const res = await run({ fetchFn: first.fn, ids: ['a', 'b', 'c'] })
-    // The refused call is not counted: quotaExceeded costs nothing.
-    expect(res).toMatchObject({ outcome: 'quota', done: 1, remaining: 2, calls: 1 })
+    expect(res).toMatchObject({ outcome: 'quota', done: 1, remaining: 2 })
     expect(res.message).toBe(
       '오늘 할당량을 다 써서 2개가 남았어요. 내일(태평양 시간 자정 이후) 이어서 하세요.',
     )
@@ -288,16 +239,26 @@ describe('runQueue', () => {
     await prepareQueue(['a', 'b', 'c'])
     const ids = orderedIds(await getQueue(), ['a', 'b', 'c'])
     expect(ids).toEqual(['b', 'c'])
-    const second = mockFetch(() => new Response(null, { status: 204 }))
+    const second = mockFetch(() => ok())
     const res2 = await run({ fetchFn: second.fn, ids })
     expect(res2).toMatchObject({ outcome: 'completed', done: 2 })
-    expect(second.calls.map((c) => c.url.searchParams.get('id'))).toEqual(['sub-b', 'sub-c'])
+    expect(second.calls.map(channelOf)).toEqual(['b', 'c'])
     expect(await statusOf()).toEqual({ a: 'done', b: 'done', c: 'done' })
   })
 
-  it('401 stops the run and keeps rows pending', async () => {
+  it("the account's daily share stops the run with its own outcome", async () => {
     await prepareQueue(['a', 'b'])
-    const { fn, calls } = mockFetch(() => apiError(401, 'authError'))
+    const { fn, calls } = mockFetch(() => apiError(429, 'account_limit'))
+    const res = await run({ fetchFn: fn, ids: ['a', 'b'] })
+    expect(res).toMatchObject({ outcome: 'limit', done: 0, remaining: 2 })
+    expect(res.message).toMatch(/이 계정으로 오늘/)
+    expect(calls).toHaveLength(1)
+    expect(await statusOf()).toEqual({ a: 'pending', b: 'pending' })
+  })
+
+  it('a lost sign-in stops the run and keeps rows pending', async () => {
+    await prepareQueue(['a', 'b'])
+    const { fn, calls } = mockFetch(() => apiError(401, 'auth'))
     const res = await run({ fetchFn: fn, ids: ['a', 'b'] })
     expect(res).toMatchObject({ outcome: 'auth', done: 0, remaining: 2 })
     expect(calls).toHaveLength(1)
@@ -309,7 +270,7 @@ describe('runQueue', () => {
     const ctl = new AbortController()
     const { fn, calls } = mockFetch(() => {
       ctl.abort() // user presses 중단 while the first request is in flight
-      return new Response(null, { status: 204 })
+      return ok()
     })
     const res = await run({ fetchFn: fn, ids: ['a', 'b', 'c'], signal: ctl.signal })
     expect(res).toMatchObject({ outcome: 'aborted', done: 1, remaining: 2 })
@@ -319,10 +280,10 @@ describe('runQueue', () => {
 
   it('a failed row is retried after resetFailed', async () => {
     await prepareQueue(['a'])
-    await run({ fetchFn: mockFetch(() => apiError(403, 'forbidden')).fn, ids: ['a'] })
+    await run({ fetchFn: mockFetch(() => apiError(403, 'forbidden', 'x')).fn, ids: ['a'] })
     expect(await statusOf()).toEqual({ a: 'failed' })
     await resetFailed(['a'])
-    await run({ fetchFn: mockFetch(() => new Response(null, { status: 204 })).fn, ids: ['a'] })
+    await run({ fetchFn: mockFetch(() => ok()).fn, ids: ['a'] })
     expect(await statusOf()).toEqual({ a: 'done' })
   })
 })
@@ -343,10 +304,9 @@ describe('DeckState with unsubscribed channels', () => {
     await deck.decide('unsub') // c
     await prepareQueue(['a', 'c'])
     await runQueue({
-      token: TOKEN,
-      subsMap: new Map([['c', 'sub-c']]),
+      subscribed: new Set(['c']),
       ids: ['c'],
-      fetchFn: () => Promise.resolve(new Response(null, { status: 204 })),
+      fetchFn: () => Promise.resolve(ok()),
     })
     const reloaded = await DeckState.load()
     if (!reloaded) throw new Error('no deck')

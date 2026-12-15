@@ -1,4 +1,6 @@
-// SQLite cache of public YouTube data and the quota ledger. No client data is ever stored here.
+// SQLite cache of public YouTube data and the quota ledgers. No client data is stored here: the
+// per-account unsubscribe count is keyed by an HMAC of the account's channel id, kept for a day.
+import { randomBytes } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import type { CachedChannel } from './channel-cache.ts'
 
@@ -24,6 +26,14 @@ export interface Store {
   addUnsubUnits(day: string, n: number): void
   /** YouTube said the project's quota is gone for the day (seen by a lookup or a run). */
   markOut(day: string): void
+  /** Unsubscribe calls an account (opaque key) made on a day. */
+  accountDeletes(day: string, account: string): number
+  /** Adds `n` (may be negative: a refund) to an account's count for the day. */
+  addAccountDeletes(day: string, account: string, n: number): void
+  /** Deletes account counts of days before `beforeDay`. */
+  purgeAccounts(beforeDay: string): void
+  /** A random 32-byte secret made once per database (e.g. the account key's HMAC key). */
+  secret(name: string): Buffer
   /** Deletes data fetched before `before` and ledger rows of days before `beforeDay`. */
   purge(before: number, beforeDay: string): void
   close(): void
@@ -47,6 +57,13 @@ export function openStore(file: string): Store {
     ) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS unsub_quota (
       day TEXT PRIMARY KEY, units INTEGER NOT NULL, out INTEGER NOT NULL DEFAULT 0
+    ) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS unsub_accounts (
+      day TEXT NOT NULL, account TEXT NOT NULL, deletes INTEGER NOT NULL,
+      PRIMARY KEY (day, account)
+    ) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS secrets (
+      name TEXT PRIMARY KEY, value BLOB NOT NULL
     ) WITHOUT ROWID;
     CREATE INDEX IF NOT EXISTS channels_age ON channels (fetched_at);
     CREATE INDEX IF NOT EXISTS videos_age ON videos (fetched_at);
@@ -80,6 +97,14 @@ export function openStore(file: string): Store {
     'INSERT INTO unsub_quota (day, units, out) VALUES (?, 0, 1) ' +
       'ON CONFLICT (day) DO UPDATE SET out = 1',
   )
+  const getAccount = db.prepare('SELECT deletes FROM unsub_accounts WHERE day = ? AND account = ?')
+  const addAccount = db.prepare(
+    'INSERT INTO unsub_accounts (day, account, deletes) VALUES (?1, ?2, max(0, ?3)) ' +
+      'ON CONFLICT (day, account) DO UPDATE SET deletes = max(0, deletes + ?3)',
+  )
+  const purgeAccounts = db.prepare('DELETE FROM unsub_accounts WHERE day < ?')
+  const getSecret = db.prepare('SELECT value FROM secrets WHERE name = ?')
+  const putSecret = db.prepare('INSERT OR IGNORE INTO secrets (name, value) VALUES (?, ?)')
   const purgeUnsub = db.prepare('DELETE FROM unsub_quota WHERE day < ?')
   const purgeChannels = db.prepare('DELETE FROM channels WHERE fetched_at < ?')
   const purgeVideos = db.prepare('DELETE FROM videos WHERE fetched_at < ?')
@@ -123,6 +148,20 @@ export function openStore(file: string): Store {
     },
     markOut(day) {
       markOut.run(day)
+    },
+    accountDeletes(day, account) {
+      return (getAccount.get(day, account) as { deletes: number } | undefined)?.deletes ?? 0
+    },
+    addAccountDeletes(day, account, n) {
+      addAccount.run(day, account, n)
+    },
+    purgeAccounts(beforeDay) {
+      purgeAccounts.run(beforeDay)
+    },
+    secret(name) {
+      putSecret.run(name, randomBytes(32))
+      const row = getSecret.get(name) as { value: Uint8Array }
+      return Buffer.from(row.value)
     },
     purge(before, beforeDay) {
       purgeChannels.run(before)

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { channelInfo } from './lib/channel-info.svelte'
-  import { getSettings, loadImport, putSettings } from './lib/db'
+  import { loadImport } from './lib/db'
   import { exitFullscreen } from './lib/fullscreen.svelte'
   import type { ImportMeta } from './lib/db'
   import { DeckState } from './lib/deck.svelte'
@@ -62,17 +62,6 @@
       void reload()
     }
   })
-
-  /**
-   * The hosted server's OAuth client (bulk unsubscribe), stored in the settings where the
-   * unsubscribe panel reads it.
-   */
-  async function applyCloudClientId(id: string) {
-    const clientId = id.trim()
-    if (!clientId) return
-    const s = await getSettings()
-    if (s.oauthClientId.trim() !== clientId) await putSettings({ ...s, oauthClientId: clientId })
-  }
 
   /** Screens reachable via the URL hash (back button). */
   const HASHED: Screen[] = [...NO_DATA, 'summary', 'plan', 'deck', 'result', 'settings', 'insights']
@@ -140,10 +129,7 @@
           channelInfo.load(),
         ]).then(([h, c]) => [h, c] as const)
         cloud = hosted
-        if (cloud) {
-          ads.config = cloud.ads
-          await applyCloudClientId(cloud.oauthClientId)
-        }
+        if (cloud) ads.config = cloud.ads
         const hash = location.hash.slice(1)
         // Always land on a valid screen: a deck needs data, otherwise the onboarding.
         const target: Screen = !has
@@ -258,7 +244,7 @@
     onback={() => go('summary')}
     oncontinue={() => go('deck')}
     onsettings={openSettings}
-    bulkUnsubscribe={!!cloud?.oauthClientId.trim()}
+    bulkUnsubscribe={!!cloud?.bulkUnsubscribe}
     supportUrl={cloud?.supportUrl ?? ''}
   />
 {:else if screen === 'insights' && deck && meta}

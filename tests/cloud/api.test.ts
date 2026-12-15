@@ -18,14 +18,19 @@ const spent = (s: Setup) => s.store.units(pacificDay(s.clock.now))
 
 describe('config and health', () => {
   it('reports what the server offers, without the key', async () => {
-    const s = setup({ OAUTH_CLIENT_ID: 'test-client.apps.googleusercontent.com' })
+    const s = setup({
+      OAUTH_CLIENT_ID: 'test-client.apps.googleusercontent.com',
+      OAUTH_CLIENT_SECRET: 'test-secret',
+    })
     const res = await s.app.request('/api/v1/config')
     const raw = await res.text()
     expect(raw).not.toContain('test-key')
+    expect(raw).not.toContain('test-client')
+    expect(raw).not.toContain('test-secret')
     expect(JSON.parse(raw) as CloudConfig).toEqual({
       version: 1,
       enrichment: true,
-      oauthClientId: 'test-client.apps.googleusercontent.com',
+      bulkUnsubscribe: true,
       ads: {
         enabled: false,
         provider: 'none',
@@ -337,48 +342,37 @@ describe('support link', () => {
 })
 
 describe('unsubscribe quota estimate', () => {
-  const quota = async (s: Setup, report?: unknown, headers: Record<string, string> = {}) => {
-    const res = report
-      ? await s.app.request('/api/v1/quota', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...headers },
-          body: JSON.stringify(report),
-        })
-      : await s.app.request('/api/v1/quota')
-    return { status: res.status, body: (await res.json()) as Record<string, unknown> }
+  const quota = async (s: Setup) => {
+    const res = await s.app.request('/api/v1/quota')
+    return (await res.json()) as Record<string, unknown>
   }
 
-  it('starts from the project quota minus what lookups spent', async () => {
+  it('starts from the project quota minus what lookups and unsubscribe spent', async () => {
     const s = setup({ PROJECT_QUOTA: '10000' })
-    expect((await quota(s)).body).toEqual({ version: 1, unitsLeft: 10_000, dailyUnits: 10_000 })
+    expect(await quota(s)).toEqual({ version: 1, unitsLeft: 10_000, dailyUnits: 10_000 })
     await channels(s, [channelId(1)])
-    expect((await quota(s)).body.unitsLeft).toBe(10_000 - spent(s))
-  })
-
-  it('subtracts reported runs and resets the next Pacific day', async () => {
-    const s = setup()
-    expect((await quota(s, { units: 1004 })).body.unitsLeft).toBe(8996)
-    expect((await quota(s, { units: 50 })).body.unitsLeft).toBe(8946)
+    expect((await quota(s)).unitsLeft).toBe(10_000 - spent(s))
+    s.store.addUnsubUnits(pacificDay(s.clock.now), 50)
+    expect((await quota(s)).unitsLeft).toBe(10_000 - spent(s) - 50)
     s.clock.now += DAY
-    expect((await quota(s)).body.unitsLeft).toBe(10_000)
+    expect((await quota(s)).unitsLeft).toBe(10_000)
   })
 
-  it('reads zero once YouTube said the quota is gone, from a run or a lookup', async () => {
-    const s = setup()
-    expect((await quota(s, { units: 0, exhausted: true })).body.unitsLeft).toBe(0)
+  it('reads zero once YouTube said the quota is gone', async () => {
     const t = setup()
     t.api.fail = { endpoint: '*', status: 403, reason: 'quotaExceeded' }
     await channels(t, [channelId(1)])
-    expect((await quota(t)).body.unitsLeft).toBe(0)
+    expect((await quota(t)).unitsLeft).toBe(0)
   })
 
-  it('rejects bad reports and other sites', async () => {
+  it('no longer takes reports from the app', async () => {
     const s = setup()
-    for (const units of [-1, 1.5, '50', 10_001, null]) {
-      expect((await quota(s, { units })).status).toBe(400)
-    }
-    const other = await quota(s, { units: 50 }, { Origin: 'https://evil.example' })
-    expect(other.status).toBe(403)
-    expect((await quota(s)).body.unitsLeft).toBe(10_000)
+    const res = await s.app.request('/api/v1/quota', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ units: 10_000, exhausted: true }),
+    })
+    expect(res.status).toBe(404)
+    expect((await quota(s)).unitsLeft).toBe(10_000)
   })
 })

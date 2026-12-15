@@ -35,7 +35,7 @@ export const MATCH_RATIO = 0.3
  */
 export function checkAccount(
   takeoutIds: Iterable<string>,
-  subs: ReadonlyMap<string, string>,
+  subs: ReadonlySet<string>,
   targetIds: readonly string[],
 ): AccountCheck {
   const ids = new Set(takeoutIds)
@@ -69,13 +69,14 @@ export interface EndingView {
   /** Not unsubscribed by this run: failed plus never reached. */
   left: number
   /** Why some were left (drives the apology text and whether retrying makes sense). */
-  reason: 'quota' | 'auth' | 'errors' | null
+  reason: 'quota' | 'limit' | 'auth' | 'errors' | null
 }
 
 export function endingOf(r: RunResult): EndingView {
   const left = r.failed + r.remaining
   if (r.outcome === 'aborted') return { ending: 'stopped', done: r.done, left, reason: null }
   if (left === 0) return { ending: 'success', done: r.done, left: 0, reason: null }
-  const reason = r.outcome === 'quota' ? 'quota' : r.outcome === 'auth' ? 'auth' : 'errors'
+  const reason =
+    r.outcome === 'quota' || r.outcome === 'limit' || r.outcome === 'auth' ? r.outcome : 'errors'
   return { ending: 'sorry', done: r.done, left, reason }
 }

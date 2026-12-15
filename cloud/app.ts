@@ -1,5 +1,6 @@
-// The hosted server: the built app, the public-data API (src/lib/cloud-api.ts) and, on its own
-// host, the ad frame. Request bodies, ids and client addresses are never logged or stored.
+// The hosted server: the built app, the public-data API (src/lib/cloud-api.ts), bulk unsubscribe
+// (unsub.ts) and, on its own host, the ad frame. Request bodies, ids and client addresses are
+// never logged or stored.
 import { getConnInfo } from '@hono/node-server/conninfo'
 import { Hono } from 'hono'
 import type { Context } from 'hono'
@@ -11,7 +12,6 @@ import {
   CLOUD_API_VERSION,
   CLOUD_PATHS,
   MAX_CHANNEL_IDS,
-  MAX_QUOTA_REPORT,
   MAX_VIDEO_IDS,
   VIDEO_ID_RE,
 } from '../src/lib/cloud-api.ts'
@@ -32,6 +32,7 @@ import { createLookup } from './lookup.ts'
 import type { Spend } from './lookup.ts'
 import { serveStatic } from './static.ts'
 import type { Store } from './store.ts'
+import { mountUnsub } from './unsub.ts'
 
 const MAX_BODY_BYTES = 16 * 1024
 
@@ -171,9 +172,18 @@ export function createApp(deps: AppDeps): Hono<Env> {
 
   // One line per API request. Health checks are left out: they would bury everything else.
   const logged = new Set<string>(
-    [CLOUD_PATHS.config, CLOUD_PATHS.channels, CLOUD_PATHS.videos, CLOUD_PATHS.quota].map(
-      (p) => `/${p}`,
-    ),
+    [
+      CLOUD_PATHS.config,
+      CLOUD_PATHS.channels,
+      CLOUD_PATHS.videos,
+      CLOUD_PATHS.quota,
+      CLOUD_PATHS.signIn,
+      CLOUD_PATHS.signInCallback,
+      CLOUD_PATHS.signOut,
+      CLOUD_PATHS.account,
+      CLOUD_PATHS.subscriptions,
+      CLOUD_PATHS.unsubscribe,
+    ].map((p) => `/${p}`),
   )
   app.use('/api/*', async (c, next) => {
     const start = performance.now()
@@ -191,7 +201,7 @@ export function createApp(deps: AppDeps): Hono<Env> {
     const body: CloudConfig = {
       version: CLOUD_API_VERSION,
       enrichment,
-      oauthClientId: config.oauthClientId,
+      bulkUnsubscribe: !!config.oauthClientId && !!config.oauthClientSecret,
       ads,
       ...(config.supportUrl ? { supportUrl: config.supportUrl } : {}),
     }
@@ -211,43 +221,41 @@ export function createApp(deps: AppDeps): Hono<Env> {
     return next()
   }
 
-  /** The project's quota minus what lookups spent and what unsubscribe runs reported. */
-  const quotaStatus = (): QuotaStatus => {
+  /** The project's quota minus what lookups and bulk unsubscribe spent today. */
+  const unitsLeft = (): number => {
     const day = pacificDay(now())
     const unsub = store.unsubUnits(day)
-    const left = config.projectQuota - store.units(day) - unsub.units
-    return {
-      version: CLOUD_API_VERSION,
-      unitsLeft: unsub.out ? 0 : Math.max(0, left),
-      dailyUnits: config.projectQuota,
-    }
+    if (unsub.out) return 0
+    return Math.max(0, config.projectQuota - store.units(day) - unsub.units)
   }
 
-  app.get(`/${CLOUD_PATHS.quota}`, (c) => c.json(quotaStatus()))
-  // Reports only move an estimate the app shows; they never gate a lookup or a run.
-  app.post(`/${CLOUD_PATHS.quota}`, sameOrigin, limit, async (c) => {
-    const wait = limits.request(limits.key(clientIp(c)))
-    if (wait) {
-      c.header('Retry-After', String(wait))
-      return c.json({ error: 'rate_limited' }, 429)
+  app.get(`/${CLOUD_PATHS.quota}`, (c) => {
+    const body: QuotaStatus = {
+      version: CLOUD_API_VERSION,
+      unitsLeft: unitsLeft(),
+      dailyUnits: config.projectQuota,
     }
-    const body = (await c.req.json().catch(() => null)) as {
-      units?: unknown
-      exhausted?: unknown
-    } | null
-    const units = body?.units
-    if (
-      typeof units !== 'number' ||
-      !Number.isSafeInteger(units) ||
-      units < 0 ||
-      units > MAX_QUOTA_REPORT
-    ) {
-      return c.json({ error: 'bad_request' }, 400)
-    }
-    const day = pacificDay(now())
-    if (units > 0) store.addUnsubUnits(day, units)
-    if (body?.exhausted === true) store.markOut(day)
-    return c.json(quotaStatus())
+    return c.json(body)
+  })
+
+  /** The app's origin as the browser sees it. */
+  const appOrigin = (c: Context): string => {
+    if (config.publicOrigin) return config.publicOrigin
+    const host = requestHost(c)
+    const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host)
+    return `${local ? 'http' : 'https'}://${host}`
+  }
+
+  mountUnsub(app, {
+    config,
+    store,
+    fetch: deps.fetch ?? fetch,
+    now,
+    log,
+    unitsLeft,
+    origin: appOrigin,
+    throttle: (c) => limits.request(limits.key(clientIp(c))),
+    sameOrigin,
   })
 
   /** The checks both lookups share; `run` gets the valid, distinct ids. */

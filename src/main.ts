@@ -3,12 +3,16 @@ import { mount } from 'svelte'
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import './app.css'
 import App from './App.svelte'
+import { captureSignInResult } from './lib/auth'
 import { applyTheme, getTheme } from './lib/theme'
 import { initLocale } from './lib/i18n.svelte'
 
 // Before mounting, so the first frame already has the chosen theme and language. Korean is in
 // the bundle; another language is one small chunk (precached by the service worker).
 applyTheme(getTheme())
+// Back from Google sign-in (?signin=…): read it before the app routes by hash, and drop it from
+// the address so a reload does not repeat it.
+captureSignInResult()
 await initLocale()
 
 const app = mount(App, {

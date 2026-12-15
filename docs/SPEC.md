@@ -100,7 +100,7 @@ Takeout에서 "YouTube 및 YouTube Music"만 고른다. 기록(history) 형식�
 
 기본 할당량은 하루 10,000 units라서 취소는 하루 약 190건까지다 ([quota](https://developers.google.com/youtube/v3/determine_quota_cost)). 상세 분석은 구독 채널의 영상만 받는다. 구독 500개, 그 채널들에서 본 영상 5만 개라면 약 10 + 500 + 60 + 1,000 = 1,570 units로 하루 안에 끝난다. 서버는 하루 사용량을 `DAILY_QUOTA`(기본 9,000) 아래로 지키고, 넘으면 다음 날(태평양 시간 기준) 이어서 받는다. 결과는 캐시해서 다시 받지 않는다(채널 정보는 7일마다 갱신).
 
-API 키와 OAuth 클라이언트는 서버를 띄우는 사람의 GCP 프로젝트에서 만들고, `cloud/` 서버의 환경 변수(`YT_API_KEY`, `OAUTH_CLIENT_ID`)에 넣는다.
+API 키와 OAuth 클라이언트는 서버를 띄우는 사람의 GCP 프로젝트에서 만들고, `cloud/` 서버의 환경 변수(`YT_API_KEY`, `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`)에 넣는다. 계정 하나는 하루 `UNSUB_PER_DAY`개(기본 100)까지 취소할 수 있다.
 
 ## 채널별 통계 정의
 
@@ -199,7 +199,7 @@ API 키와 OAuth 클라이언트는 서버를 띄우는 사람의 GCP 프로젝�
 - Vite + TypeScript. UI는 Svelte를 권장한다 (작고 빠름). React를 쓰려면 바꿔도 된다.
 - zip 해제: `fflate`. 저장: IndexedDB (`idb` 또는 `idb-keyval`).
 - 스와이프: Pointer Events로 직접 구현한다 (제스처 라이브러리 없이).
-- OAuth: Google Identity Services의 token client(브라우저 전용, 액세스 토큰만). 리프레시 토큰은 받지 않는다.
+- OAuth: 서버 쪽 authorization code flow(PKCE, 클라이언트 보안 비밀은 서버에만). 액세스 토큰은 서버 메모리에만 두고 브라우저는 세션 쿠키만 받는다. 리프레시 토큰은 받지 않는다. (2026-12에 브라우저 GIS token client에서 바꿨다: 서버가 계정별 상한과 할당량을 지키려고.)
 - 서버: `cloud/`(Hono, SQLite). TypeScript는 Node의 타입 스트리핑으로 바로 실행한다.
 - 테스트: Vitest(파서·통계·`cloud/`). 브라우저 e2e는 두지 않는다(2026-12-14에 없앴다). 화면은 스크린샷과 검토용 서버로 사람이 확인한다.
 
@@ -210,7 +210,7 @@ API 키와 OAuth 클라이언트는 서버를 띄우는 사람의 GCP 프로젝�
 3. 결과를 IndexedDB에 저장하고 원본 파일은 메모리에서 버린다.
 4. 서버에 채널·영상 ID를 보내 썸네일·구독자 수·영상 길이·채널 활동을 받아 캐시한다(서버에 API 키가 있을 때).
 5. 카드 덱에서 결정이 생길 때마다 바로 저장한다.
-6. 실제 취소: OAuth 토큰 → `subscriptions.list`로 채널 ID → 구독 ID 매핑 → `subscriptions.delete`를 순서대로 호출하고, 결과를 큐에 기록한다.
+6. 실제 취소: Google 로그인(서버로 갔다 돌아옴) → 서버가 `subscriptions.list`로 채널 ID → 구독 ID 매핑을 세션에 둠 → 앱이 채널 ID를 하나씩 보내고 서버가 `subscriptions.delete`를 호출한다. 앱은 결과를 큐에 기록한다.
 
 `cloud/`의 조회 흐름(상세는 [HOSTING.md](HOSTING.md)):
 
@@ -241,24 +241,24 @@ src/
   lib/takeout.ts            # 파싱 규칙 (순수 함수)
   lib/stats.ts              # ChannelStats 계산 (순수 함수)
   lib/db.ts                 # IndexedDB 래퍼
-  lib/youtube-oauth.ts      # subscriptions.list/delete
-  lib/auth.ts               # GIS token client
+  lib/youtube-oauth.ts      # 구독 목록·취소 (서버 api/v1/unsub/*)
+  lib/auth.ts               # 서버 로그인으로 오가기, 세션
   ui/Import.svelte, Summary.svelte, Deck.svelte, Card.svelte, Result.svelte, Settings.svelte
 tests/fixtures/             # 가짜 Takeout 샘플 (실제 기록 금지)
 ```
 
 ### 배포 메모
 
-OAuth의 JavaScript origin은 `http://localhost` 또는 HTTPS 주소여야 한다. 홈서버에서 쓰려면 Tailscale MagicDNS 이름에 `tailscale cert`로 HTTPS를 붙이고 그 주소를 GCP OAuth 클라이언트에 등록한다. OAuth 앱은 testing 모드로 두고 본인 계정만 테스트 사용자로 넣는다.
+OAuth의 리디렉션 URI는 `http://localhost` 또는 HTTPS 주소여야 한다. 홈서버에서 쓰려면 Tailscale MagicDNS 이름에 HTTPS를 붙이고(`tailscale serve`) 그 주소의 `/api/v1/auth/callback`을 GCP OAuth 클라이언트에 등록한다([OAUTH.md](OAUTH.md)). OAuth 앱은 testing 모드로 두고 본인 계정만 테스트 사용자로 넣는다.
 
 ## 개인정보 제약
 
-시청 기록은 어떤 경우에도 내 기기 밖으로 나가지 않는다. 공개 서비스에서 내 기기란 내 브라우저다. 개인용으로 `cloud/`를 내 Mac에서 띄울 때는 내 Mac과, 내 tailnet으로 접속하는 내 브라우저다. 앱이 보내는 요청은 같은 출처의 서버(`api/v1/*`, 채널 ID·영상 ID만)와 Google API뿐이고, Google API에도 채널 ID·영상 ID·구독 ID와 키·토큰만 담긴다.
+시청 기록은 어떤 경우에도 내 기기 밖으로 나가지 않는다. 공개 서비스에서 내 기기란 내 브라우저다. 개인용으로 `cloud/`를 내 Mac에서 띄울 때는 내 Mac과, 내 tailnet으로 접속하는 내 브라우저다. 앱이 보내는 요청은 같은 출처의 서버(`api/v1/*`, 채널 ID·영상 ID만)뿐이다. 서버가 Google API로 보내는 것도 채널 ID·영상 ID·구독 ID와 키·토큰뿐이다. Google 로그인은 요청이 아니라 페이지 이동이다.
 
 1. **외부 전송 금지:** 분석 도구, 에러 리포팅(Sentry 등), 폰트·아이콘 CDN을 쓰지 않는다. 모든 의존성은 번들에 포함한다.
-2. **CSP:** `connect-src`는 `'self'`, `https://www.googleapis.com`, `https://oauth2.googleapis.com`만 허용한다. `script-src`는 `'self'`와 GIS 스크립트(`https://accounts.google.com`)만 허용한다. 이미지는 `'self'`, `https://yt3.ggpht.com`, `https://*.googleusercontent.com`(채널 썸네일), `https://i.ytimg.com`(영상 썸네일), `data:`.
+2. **CSP:** `connect-src`와 `script-src`는 `'self'`만 허용한다. 이미지는 `'self'`, `https://yt3.ggpht.com`, `https://*.googleusercontent.com`(채널 썸네일), `https://i.ytimg.com`(영상 썸네일), `data:`.
 3. **최소 권한:** 통계와 썸네일은 서버의 API 키만 쓴다. OAuth는 사용자가 "YouTube에서 구독 취소하기"를 누를 때만 요청하고, 범위는 `https://www.googleapis.com/auth/youtube` 하나다.
-4. **토큰:** 액세스 토큰은 메모리에만 두고 IndexedDB·localStorage에 저장하지 않는다. 취소가 끝나면 `google.accounts.oauth2.revoke`로 철회한다.
+4. **토큰:** 액세스 토큰은 서버 메모리에만 두고 디스크·로그·브라우저에 남기지 않는다. 취소가 끝나거나 화면을 떠나면 서버가 Google에서 철회한다.
 5. **확인 없는 쓰기 금지:** `subscriptions.delete`는 확인 대화상자에서 개수를 보여주고 사용자가 승인한 뒤에만 호출한다. 자동 실행이나 백그라운드 실행은 없다.
 6. **삭제 기능:** 설정에 "이 기기의 Subsift 데이터 모두 삭제" 버튼을 둔다 (IndexedDB 전체 삭제).
 7. **키 보관:** API 키는 `cloud/` 서버의 환경 변수(`cloud/.env`, git 제외)에만 둔다. 저장소나 빌드 결과물에 넣지 않고 브라우저로 보내지도 않는다(OAuth 클라이언트 ID는 공개 값이라 `api/v1/config`로 내려 준다).
@@ -277,7 +277,7 @@ OAuth의 JavaScript origin은 `http://localhost` 또는 HTTPS 주소여야 한�
 3. **M2 카드 덱:** 불러오기·요약·카드 덱 화면, 스와이프·버튼·키보드, 되돌리기, IndexedDB 저장과 이어하기.
 4. **M3 결과와 내보내기:** 정리 결과 화면, 링크 목록·CSV·결정 JSON 내보내기와 가져오기, 설정(기준값, Music 포함, 데이터 삭제).
 5. **M4 썸네일:** 설정에 API 키 입력, `channels.list` 50개 단위 조회와 캐시, 키가 없으면 글자 아바타. (2026-12-13에 키 입력을 없애고 서버 조회로 바꿨다.)
-6. **M5 OAuth 일괄 취소:** GIS token client, 구독 ID 매핑, 확인 대화상자, 순차 삭제와 재시도, 할당량 초과(`quotaExceeded`) 시 대기 후 다음 날 이어하기, 토큰 철회.
+6. **M5 OAuth 일괄 취소:** GIS token client(2026-12에 서버 쪽 code flow와 계정별 하루 상한으로 바꿨다), 구독 ID 매핑, 확인 대화상자, 순차 삭제와 재시도, 할당량 초과(`quotaExceeded`) 시 대기 후 다음 날 이어하기, 토큰 철회.
 7. **M6 마무리:** CSP 헤더, PWA(홈 화면 추가, 오프라인), README(Takeout 받는 법, GCP 키 만드는 법, 홈서버 배포).
 8. **M7 로컬 분석 서버와 상세 분석 (2026-12-13에 로컬 서버를 없애고 `cloud/`로 합쳤다):** 폴더 감시와 자동 분석, `private/config.json`, 서버 API, 영상 길이·채널 활동 보강과 캐시·할당량 관리, 앱의 자동 불러오기·새 분석 배너, 시청 시간·채널 활동 표시와 "채널 활동 중단" 제안.
 
@@ -312,11 +312,12 @@ OAuth의 JavaScript origin은 `http://localhost` 또는 HTTPS 주소여야 한�
 - [ ] 썸네일 조회는 채널 50개당 요청 1번이다.
 - [ ] 확인 대화상자에서 취소하면 `subscriptions.delete`가 한 번도 호출되지 않는다 (네트워크 로그로 확인).
 - [ ] 할당량 초과 시 남은 채널이 `pending`으로 남고, 다음 실행에서 이어진다.
-- [ ] 새로고침 후 액세스 토큰이 어디에도 남아 있지 않다.
+- [ ] 브라우저(저장소, 메모리, URL)에 액세스 토큰이 한 번도 들어오지 않는다. 서버 로그에도 없다.
+- [ ] 한 계정이 하루 `UNSUB_PER_DAY`개를 넘으면 서버가 더 보내지 않고, 남은 채널은 `pending`으로 남는다.
 
 ### 개인정보 (M6)
 
-- [ ] 파일을 불러와 덱을 끝까지 넘기는 동안 네트워크 요청이 같은 출처(self)와 googleapis.com 외에는 없다.
+- [ ] 파일을 불러와 덱을 끝까지 넘기는 동안 네트워크 요청이 같은 출처(self)와 썸네일 이미지 외에는 없다.
 - [ ] "데이터 모두 삭제" 후 IndexedDB가 비어 있다.
 - [ ] 저장소에 실제 시청 기록, API 키, 클라이언트 ID가 없다.
 

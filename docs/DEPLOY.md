@@ -31,12 +31,13 @@ DATA_DIR=./private/cloud
 DIST_DIR=dist
 YT_API_KEY=발급받은_키
 OAUTH_CLIENT_ID=내-클라이언트-ID.apps.googleusercontent.com
+OAUTH_CLIENT_SECRET=발급받은_보안_비밀
 ```
 
 - `HOST`는 `127.0.0.1`로 둔다. 다른 기기는 아래 `tailscale serve`로만 접속한다.
 - `DATA_DIR`은 SQLite 캐시(`cloud.sqlite`)가 생기는 곳이다. `private/` 안에 두면 git에서 제외된다.
 - `YT_API_KEY`가 없으면 앱은 동작하지만 썸네일·영상 길이·채널 활동이 빠진다. 키 만드는 법은 [README](../README.md#youtube-api-키-만들기-선택)에 있다. **HTTP 리퍼러 제한은 걸지 마라**(서버가 호출하므로 리퍼러가 없다). API 제한을 *YouTube Data API v3*로 둔다.
-- `OAUTH_CLIENT_ID`는 일괄 구독 취소를 쓸 때만 넣는다. 앱이 서버에서 받아 쓴다. [OAUTH.md](OAUTH.md)
+- `OAUTH_CLIENT_ID`와 `OAUTH_CLIENT_SECRET`은 일괄 구독 취소를 쓸 때만 둘 다 넣는다. 로그인과 구독 취소는 서버가 하고, 보안 비밀은 브라우저로 가지 않는다. [OAUTH.md](OAUTH.md)
 
 ### A-2. 실행
 
@@ -101,7 +102,7 @@ launchctl unload ~/Library/LaunchAgents/local.subsift.cloud.plist   # 끄기
 CSP 값(`index.html`의 meta CSP와 같은 정책에 헤더에서만 되는 `frame-ancestors`를 더한 것, `node build/print-csp.ts` 출력과 같다):
 
 ```
-Content-Security-Policy: "default-src 'self'; script-src 'self' https://accounts.google.com; connect-src 'self' https://www.googleapis.com https://oauth2.googleapis.com; img-src 'self' data: https://yt3.ggpht.com https://*.googleusercontent.com https://i.ytimg.com; style-src 'self' 'unsafe-inline'; font-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'"
+Content-Security-Policy: "default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data: https://yt3.ggpht.com https://*.googleusercontent.com https://i.ytimg.com; style-src 'self' 'unsafe-inline'; font-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'"
 ```
 
 
@@ -113,30 +114,30 @@ Content-Security-Policy: "default-src 'self'; script-src 'self' https://accounts
 
 데이터(IndexedDB)는 **원본(origin) 단위**로 저장된다. 주소나 포트가 바뀌면 다른 저장소가 되므로, 바꾸기 전에 정리 결과 화면에서 **결정 JSON 내보내기**로 백업한다.
 
-## C. OAuth 원본 등록
+## C. OAuth 리디렉션 URI 등록
 
-일괄 취소를 쓰려면 배포 주소를 GCP 콘솔의 OAuth 클라이언트에 등록하고, 클라이언트 ID를 `cloud/.env`의 `OAUTH_CLIENT_ID`에 넣어야 합니다. 자세한 절차와 오류 대처는 [docs/OAUTH.md](OAUTH.md)에 있습니다. 요약:
+일괄 취소를 쓰려면 앱 주소의 로그인 콜백을 GCP 콘솔의 OAuth 클라이언트에 **승인된 리디렉션 URI**로 등록하고, 클라이언트 ID와 보안 비밀을 `cloud/.env`의 `OAUTH_CLIENT_ID`·`OAUTH_CLIENT_SECRET`에 넣어야 합니다. 자세한 절차와 오류 대처는 [docs/OAUTH.md](OAUTH.md)에 있습니다. 요약:
 
-| 배포 방식       | 승인된 JavaScript 원본 (OAuth)      |
-| --------------- | ----------------------------------- |
-| 개발 서버       | `http://localhost:5173`             |
-| Mac에서 직접    | `http://localhost:4180` (`cloud/`의 `PORT`) |
-| Tailscale HTTPS | `https://내기기.tailnet이름.ts.net` (`serve`가 443이 아니면 `:8443`처럼 포트까지) |
+| 여는 주소       | 승인된 리디렉션 URI                                   |
+| --------------- | ----------------------------------------------------- |
+| Mac에서 직접    | `http://localhost:4180/api/v1/auth/callback` (`cloud/`의 `PORT`) |
+| Tailscale HTTPS | `https://내기기.tailnet이름.ts.net:8443/api/v1/auth/callback` (`serve`가 443이 아니면 포트까지) |
 
-- 원본에는 경로와 끝의 `/`를 넣지 않습니다. 443이 아닌 포트를 쓰면 포트까지 넣습니다.
-- 하위 폴더(`https://host/subsift/`)에 올려도 원본은 `https://host`입니다.
-- 원본을 바꾸면 반영까지 몇 분 걸릴 수 있습니다. `origin_mismatch`가 나면 주소창의 원본과 등록값을 비교하세요.
+- 주소창의 원본(포트 포함) 뒤에 `/api/v1/auth/callback`을 붙인 값과 정확히 같아야 합니다. 다르면 Google이 `redirect_uri_mismatch`를 보여 줍니다.
+- 승인된 JavaScript 원본은 등록하지 않습니다. 브라우저가 Google 토큰을 직접 받지 못하게 하려는 것입니다.
+- 서버는 `PUBLIC_ORIGIN`이 있으면 그 값으로, 없으면 요청의 `Host`로 주소를 만듭니다(`localhost`·`127.0.0.1`만 `http`, 나머지는 `https`).
+- Vite 개발 서버(`npm run dev`)에서는 일괄 취소를 쓸 수 없습니다. `cloud/` 서버로 엽니다.
 
 ## D. 배포 후 확인
 
 1. 주소를 열고 Chrome 개발자 도구(또는 데스크톱에서 원격 디버깅) **Console**에 `Content Security Policy` 오류가 없는지 봅니다.
 2. **Application → Manifest**에 아이콘과 이름이 보이고, **Service workers**에 `sw.js`가 activated 상태인지 봅니다.
 3. **Network**를 **Offline**으로 바꾸고 새로고침해도 불러오기 화면이 뜨는지 봅니다.
-4. Takeout을 넣고 덱을 넘기는 동안 **Network** 탭에 내 주소 외의 요청이 없는지 봅니다. (OAuth를 쓰면 `accounts.google.com`, `www.googleapis.com`과 썸네일 이미지 서버가 더 보일 수 있습니다.)
+4. Takeout을 넣고 덱을 넘기는 동안 **Network** 탭에 내 주소 외의 요청이 없는지 봅니다. (썸네일 이미지 서버는 더 보일 수 있습니다. Google 로그인은 요청이 아니라 페이지 이동이라 `accounts.google.com`으로 잠깐 넘어갔다 돌아옵니다.)
 
 ## 오프라인 캐시가 담는 것
 
 service worker(`sw.js`)는 **앱 셸만** 캐시합니다: `index.html`, `assets/`의 JS·CSS·Worker, `manifest.webmanifest`, 아이콘, `favicon.svg`.
 
-- 다른 출처의 요청(`www.googleapis.com`, `oauth2.googleapis.com`, `accounts.google.com`, 썸네일 이미지)은 service worker가 **가로채지도 캐시하지도 않습니다.** 브라우저가 평소대로 처리합니다.
+- 다른 출처의 요청(썸네일 이미지)은 service worker가 **가로채지도 캐시하지도 않습니다.** 브라우저가 평소대로 처리합니다.
 - 시청 기록, 통계, 결정은 캐시가 아니라 IndexedDB에 있고, 설정의 **이 기기의 Subsift 데이터 모두 삭제**로 지워집니다. 앱 셸 캐시에는 개인 데이터가 없습니다. 캐시까지 지우려면 Chrome **사이트 설정 → 데이터 삭제**를 쓰세요.

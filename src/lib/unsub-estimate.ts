@@ -1,7 +1,6 @@
 /**
- * Estimates around a bulk-unsubscribe run: how many channels today's quota still covers, how long
- * the rest of a run will take, and the usage the app reports back to the server (cloud.ts
- * `reportQuota`). Pure: no DOM, no IndexedDB, no clock of its own.
+ * Estimates around a bulk-unsubscribe run: how many channels today's quota still covers and how
+ * long the rest of a run will take. Pure: no DOM, no IndexedDB, no clock of its own.
  */
 import { DELETE_COST } from './youtube-oauth'
 
@@ -51,28 +50,4 @@ export function etaView(sec: number): EtaView {
   if (sec < 10) return { kind: 'soon' }
   if (sec < 60) return { kind: 'seconds', n: Math.ceil(sec / 10) * 10 }
   return { kind: 'time', sec: Math.ceil(sec / 60) * 60 }
-}
-
-/**
- * Collects the units a run spends and sends them in batches, so the server's estimate stays
- * close for everyone without a request per channel. `send` failures are ignored by the caller.
- */
-export function createQuotaReporter(
-  send: (units: number, exhausted: boolean) => void,
-  flushAt = 10 * DELETE_COST,
-) {
-  let pending = 0
-  return {
-    add(units: number) {
-      pending += units
-      if (pending >= flushAt) this.flush()
-    },
-    /** Sends what is pending (and the exhaustion, if YouTube said so). */
-    flush(exhausted = false) {
-      if (pending === 0 && !exhausted) return
-      const units = pending
-      pending = 0
-      send(units, exhausted)
-    },
-  }
 }

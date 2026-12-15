@@ -7,7 +7,16 @@ import type { AdPlacement, AdSlotConfig, AdsConfig } from '../src/lib/cloud-api.
 export interface AppConfig {
   /** YouTube Data API key. Empty = enrichment off. Never sent to the browser. */
   apiKey: string
+  /**
+   * OAuth web client for bulk unsubscribe (server-side code flow). Both empty = the feature is
+   * hidden. Never sent to the browser except the id inside Google's consent URL.
+   */
   oauthClientId: string
+  oauthClientSecret: string
+  /** Channels one Google account may unsubscribe per Pacific day. */
+  unsubPerDay: number
+  /** Made-up YouTube and Google sign-in (YT_FAKE=1): sign-in skips Google's page. */
+  fake: boolean
   /** https: tip/support page shown in the app; empty = none. */
   supportUrl: string
   /** Quota units the whole server may spend per Pacific day. */
@@ -160,7 +169,10 @@ export function loadConfig(env: Env): { config: ServerEnvConfig; warnings: strin
     app: {
       // Fake mode never talks to YouTube, so a real key is never used there.
       apiKey: fake ? 'fake' : (env.YT_API_KEY?.trim() ?? ''),
-      oauthClientId: env.OAUTH_CLIENT_ID?.trim() ?? '',
+      oauthClientId: fake ? 'fake' : (env.OAUTH_CLIENT_ID?.trim() ?? ''),
+      oauthClientSecret: fake ? 'fake' : (env.OAUTH_CLIENT_SECRET?.trim() ?? ''),
+      unsubPerDay: integer(env, 'UNSUB_PER_DAY', 100, warnings),
+      fake,
       supportUrl: httpsUrl(env, 'SUPPORT_URL', warnings),
       dailyQuota: integer(env, 'DAILY_QUOTA', 9000, warnings),
       projectQuota: integer(env, 'PROJECT_QUOTA', 10_000, warnings),
@@ -175,5 +187,10 @@ export function loadConfig(env: Env): { config: ServerEnvConfig; warnings: strin
     },
   }
   if (!config.app.apiKey) warnings.push('YT_API_KEY is not set: enrichment is off')
+  if (!!config.app.oauthClientId !== !!config.app.oauthClientSecret) {
+    warnings.push('OAUTH_CLIENT_ID and OAUTH_CLIENT_SECRET go together: bulk unsubscribe is off')
+    config.app.oauthClientId = ''
+    config.app.oauthClientSecret = ''
+  }
   return { config, warnings }
 }
