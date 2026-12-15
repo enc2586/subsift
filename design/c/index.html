@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>C안 · 통통 블록</title>
+    <link rel="stylesheet" href="../shared/board.css" />
+    <link rel="stylesheet" href="./board.css" />
+    <script type="module" src="./board.js"></script>
+  </head>
+  <body>
+    <main class="board">
+      <header class="board-head">
+        <div>
+          <h1>C안 · 통통 블록</h1>
+          <p>
+            큼직한 색면과 굵은 숫자. 결정할 때마다 카드가 작은 블록이 되어 통에 떨어지고, 결과는 두
+            개의 탑으로 남아요.
+          </p>
+        </div>
+        <div class="board-controls">
+          <button type="button" data-theme-set="light" aria-pressed="true">라이트</button>
+          <button type="button" data-theme-set="dark" aria-pressed="false">다크</button>
+          <button type="button" data-replay>움직임 다시 보기</button>
+        </div>
+      </header>
+
+      <section class="screens">
+        <figure class="phone" id="s-welcome">
+          <div class="phone-frame c-frame"><div class="screen" data-screen="welcome"></div></div>
+          <figcaption class="phone-label">첫 화면 · 카드를 누르면 다시 시연해요</figcaption>
+        </figure>
+        <figure class="phone" id="s-home">
+          <div class="phone-frame c-frame"><div class="screen" data-screen="home"></div></div>
+          <figcaption class="phone-label">홈 · 타일을 누르면 색면이 넓어져요</figcaption>
+        </figure>
+        <figure class="phone" id="s-plan">
+          <div class="phone-frame c-frame"><div class="screen" data-screen="plan"></div></div>
+          <figcaption class="phone-label">정리 방식 · 분류의 선택을 바꿔 보세요</figcaption>
+        </figure>
+        <figure class="phone" id="s-deck">
+          <div class="phone-frame c-frame"><div class="screen" data-screen="deck"></div></div>
+          <figcaption class="phone-label">카드 덱 · 끌거나 버튼, ← → ↑ Z</figcaption>
+        </figure>
+        <figure class="phone tall" id="s-result">
+          <div class="phone-frame c-frame"><div class="screen" data-screen="result"></div></div>
+          <figcaption class="phone-label">정리 결과 · 목록을 누르면 탑이 바뀌어요</figcaption>
+        </figure>
+        <figure class="phone tall" id="s-insights">
+          <div class="phone-frame c-frame"><div class="screen" data-screen="insights"></div></div>
+          <figcaption class="phone-label">내 시청 통계</figcaption>
+        </figure>
+      </section>
+
+      <h2 class="board-section">부품</h2>
+      <section class="parts" id="parts"></section>
+    </main>
+  </body>
+</html>
