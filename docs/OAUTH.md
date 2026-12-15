@@ -1,6 +1,6 @@
 # YouTube 일괄 구독 취소 설정 (OAuth)
 
-정리 결과 화면의 "YouTube에서 구독 취소하기"는 **본인 GCP 프로젝트의 OAuth 클라이언트**로 동작합니다. 서버는 없고, 브라우저가 Google에 직접 요청합니다. 한 번만 설정하면 됩니다.
+정리 결과 화면의 "YouTube에서 구독 취소하기"는 `cloud/` 서버 운영자의 GCP 프로젝트에 만든 **OAuth 클라이언트**로 동작합니다. 클라이언트 ID는 서버 환경 변수 `OAUTH_CLIENT_ID`에 두고, 앱이 `api/v1/config`로 받아 씁니다. 토큰을 받고 구독을 취소하는 요청은 서버를 거치지 않고 브라우저가 Google에 직접 보냅니다. 한 번만 설정하면 됩니다.
 
 ## 1. GCP 프로젝트와 API
 
@@ -21,9 +21,10 @@
 2. 애플리케이션 유형: **웹 애플리케이션**.
 3. **승인된 JavaScript 원본**에 앱을 여는 주소를 그대로 넣습니다 (경로 없이, 끝에 `/` 없이).
    - 개발: `http://localhost:5173`
-   - 태블릿 등 다른 기기: **HTTPS 주소만** 됩니다. Google은 `http://192.168.x.x` 같은 LAN IP의 http 원본을 허용하지 않습니다 (`http://localhost`만 예외). 홈서버라면 Tailscale MagicDNS 이름에 `tailscale cert`로 인증서를 받아 `https://내기기.tailnet이름.ts.net` 같은 주소로 띄우고, 그 주소를 등록합니다.
+   - Mac에서 `cloud/`를 직접 열 때: `http://localhost:4180` (`cloud/.env`의 `PORT`)
+   - 태블릿 등 다른 기기: **HTTPS 주소만** 됩니다. Google은 `http://192.168.x.x` 같은 LAN IP의 http 원본을 허용하지 않습니다 (`http://localhost`만 예외). 개인용은 `tailscale serve`가 주는 `https://내기기.tailnet이름.ts.net:8443` 같은 주소를 포트까지 등록합니다([DEPLOY.md](DEPLOY.md) A절). 공개 서비스는 `PUBLIC_ORIGIN`과 같은 주소를 등록합니다.
 4. 승인된 리디렉션 URI는 비워 둡니다 (팝업 방식 token client라 필요 없음). 클라이언트 보안 비밀번호(secret)도 쓰지 않습니다.
-5. 만들어진 **클라이언트 ID**(`….apps.googleusercontent.com`)를 복사해 Subsift **설정 → OAuth 클라이언트 ID**에 붙여 넣습니다.
+5. 만들어진 **클라이언트 ID**(`….apps.googleusercontent.com`)를 `cloud/.env`의 `OAUTH_CLIENT_ID=`에 넣고 서버를 다시 시작합니다. `curl http://127.0.0.1:4180/api/v1/config`의 `oauthClientId`에 값이 보이면 됩니다. 비워 두면 앱에 일괄 취소 버튼이 나오지 않습니다.
 
 원본을 바꾸면 반영까지 몇 분 걸릴 수 있습니다. `origin_mismatch` 오류가 나면 주소창의 원본과 등록한 값이 정확히 같은지(포트 포함) 확인하세요.
 

@@ -12,7 +12,6 @@ Subsift는 내 유튜브 시청 기록(watch history)으로 구독 채널마다 
 
 - **공개 서비스:** 운영자가 `cloud/`를 호스팅에 올린다. 배포는 [HOSTING.md](HOSTING.md).
 - **개인용:** 저장소 주인은 같은 `cloud/`를 Mac에서 `127.0.0.1:4180`으로 띄우고 `tailscale serve`로 태블릿에 연다. 배포는 [DEPLOY.md](DEPLOY.md).
-- **정적 호스팅:** 서버 없이 `dist/`만 올려도 동작하지만 썸네일, 영상 길이, 채널 활동은 없다.
 
 2026-12-13에 로컬 분석 서버(`server/`, `private/inbox/` 자동 분석)와 앱 설정의 API 키 입력을 없앴다. 아래 M4·M7의 해당 내용은 그때까지의 기록이다.
 
@@ -194,7 +193,6 @@ API 키와 OAuth 클라이언트는 서버를 띄우는 사람의 GCP 프로젝�
 브라우저 앱(static SPA)과, 앱과 조회 API를 함께 내려주는 `cloud/` 서버(Hono, SQLite)로 이루어진다.
 
 - 서버: `cloud/`가 `dist/`와 `api/v1/*`를 내려준다. 개인용은 내 Mac에서 `127.0.0.1:4180`에 띄우고 `tailscale serve`로 tailnet 안에서만 HTTPS로 연다. 공개 서비스는 [HOSTING.md](HOSTING.md).
-- 서버 없이: 빌드 결과물만 아무 정적 서버(nginx, `tailscale serve <폴더>`, Termux)에 올린다. 조회 API가 없으면 상세 정보 없이 동작한다.
 
 ### 기술 선택
 
