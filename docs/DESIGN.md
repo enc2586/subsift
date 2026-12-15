@@ -134,7 +134,7 @@ Tailwind v4와 shadcn-svelte를 쓴다. `src/app.css`의 `@theme`이 위 토큰�
 - **표식**: 막대는 `Bar`(쌓을 때는 `y={[시작, 끝]}`), 칸은 `Rect`, 기준선·눈금·안내선은 `Rule`, 눈금 글자는 `Axis`(`tickMarks={false}`). 표식마다 처리기가 필요하면 `{#each}`로 직접 돌린다. 아주 작은 값도 보이게 하려면 접근자에서 최소 높이(2px에 해당하는 값)로 올린다(`Sparkline.svelte`의 `MIN_BAR`).
 - **모양**: 표식에 `class`를 주고 컴포넌트 `<style>`에서 `.감싸개 :global(.class)`로 칠한다. 색은 토큰(`--accent`, `--short`·`--long`, `--muted`, `--border`, `--surface-2`)만 쓰고 `fill="#…"` 같은 색 값을 넘기지 않는다. 눈금 글자는 `tickLabelProps={{ class }}`로 `--text-2xs`·`--muted`에 맞춘다(LayerChart 기본 10px를 덮는다). 반경은 CSS `rx: var(--radius-2xs)`로 주고, `Bar`의 `radius` 숫자를 써야 할 때는 `3`(= `--radius-2xs`)만 쓴다. 클래스 이름은 Tailwind 유틸리티와 겹치지 않게 접두어를 붙인다(`tl-`, `ins-`, `spark-`).
 - **누르기**: 가는 막대는 누르기 어렵다. 위에 투명한 전체 높이 막대를 하나 더 두고 거기에 `onpointerenter`·`onclick`을 단다(`Insights.svelte` 월별 막대). 고른 값은 차트 아래 `aria-live` 글자로 보여 준다. 차트 위에 떠 있는 툴팁은 쓰지 않는다(터치에서 손가락에 가린다).
-- **예외**(LayerChart를 쓰지 않는 것): 한 값의 비율만 보여 주는 막대(순위의 `.meter`, `FormatSplit`의 숏폼·롱폼 비율, 정리 방식의 비율 막대, 진행 막대)는 CSS 너비로 둔다. 실제 데이터가 아닌 설명 그림(`onboarding/GuideArt`, `plan/CriteriaArt`, 홈 타일 그림)과 아이콘(`Icon.svelte`)은 차트가 아니다. 허용 목록을 늘릴 때는 이 목록과 테스트를 같이 고친다.
+- **예외**(LayerChart를 쓰지 않는 것): 한 값의 비율만 보여 주는 막대(순위의 `.meter`, `FormatSplit`의 숏폼·롱폼 비율, 정리 방식의 비율 막대, 진행 막대)는 CSS 너비로 둔다. 실제 데이터가 아닌 설명 그림(`onboarding/GuideArt`, `plan/CriteriaArt`, `unsub/UnsubArt`, 홈 타일 그림)과 아이콘(`Icon.svelte`)은 차트가 아니다. 허용 목록을 늘릴 때는 이 목록과 테스트를 같이 고친다.
 
 ## 홈 bento
 
@@ -157,7 +157,7 @@ Tailwind v4와 shadcn-svelte를 쓴다. `src/app.css`의 `@theme`이 위 토큰�
 3. 모든 것을 그림자 진 둥근 카드에 담기, 카드 안의 카드, 라벨·값·부연 세 줄짜리 타일을 격자로 늘어놓기(홈 bento는 기능 입구라 예외, 위 "홈 bento")
 4. 알약 모양(999px) 버튼, 같은 무게의 버튼을 세로로 여러 개 쌓기. 주 동작은 하나만 `Button`(default), 나머지는 리스트 행이나 보조 버튼으로.
 5. 배지·칩을 두세 개씩 붙이기. 한 곳에 하나.
-6. 그라데이션, 빛나는 효과, 색 그림자. 예외는 하나: 고정 높이 카드에서 내용이 넘칠 때 아래 모서리를 면 색으로 흐리는 것(`Card.svelte`), 흐르는 아바타 띠의 양 끝을 마스크로 흐리는 것(`AvatarRail.svelte`)
+6. 그라데이션, 빛나는 효과, 색 그림자. 예외는 하나: 고정 높이 카드에서 내용이 넘칠 때 아래 모서리를 면 색으로 흐리는 것(`Card.svelte`), 흐르는 아바타 띠의 양 끝을 마스크로 흐리는 것(`AvatarRail.svelte`, 일괄 구독 취소 진행의 `unsub/RunRail.svelte`)
 7. 굳이 없어도 되는 설명 문장, "자세히 보기 · " 같은 머리말, 같은 안내 반복
 8. 채도 높은 무지개 아바타. 글자 아바타는 채도를 낮춘다.
 9. 숫자마다 의미 색 칠하기. 색은 행동과 직접 이어질 때만. 예외: 덱 카드의 통계 칸은 유지 근거면 초록, 구독 취소 근거면 빨강으로 값을 칠하고 라벨 옆에 +/− 기호를 함께 둔다(색에만 기대지 않기). 중립인 칸은 칠하지 않는다.

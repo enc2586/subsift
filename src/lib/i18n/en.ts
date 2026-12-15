@@ -394,6 +394,53 @@ const en = {
   },
   'unsubPanel.manual': 'Unsubscribe myself',
 
+  // ---- unsub/ (review, run, endings) ----
+  'picks.title': { one: '{n} channel to unsubscribe', other: '{n} channels to unsubscribe' },
+  'picks.hint': 'Tap to keep a channel instead. Tap again to put it back.',
+  'picks.view': 'View',
+  'picks.grid': 'Grid',
+  'picks.list': 'List',
+  'picks.start': { one: 'Unsubscribe from {n} channel', other: 'Unsubscribe from {n} channels' },
+  'picks.accountHint':
+    'Sign in with the Google account you exported the Takeout from. If it has several YouTube channels, pick the one you sorted.',
+  'flow.label': 'Unsubscribe on YouTube',
+  'flow.authTitle': 'Sign in with Google',
+  'flow.authBody': 'Pick the account you exported the Takeout from and allow YouTube access.',
+  'flow.signedInAs': 'Signed in as',
+  'flow.noChannel': 'Account without a YouTube channel',
+  'flow.match': '{overlap} of your {takeout} exported subscriptions are on this account.',
+  'flow.mismatchTitle': 'This looks like another account',
+  'flow.mismatchBody':
+    'Only {overlap} of your {takeout} exported subscriptions are on this account. Sign in again with the account you exported the Takeout from.',
+  'flow.emptyTitle': 'This account has no subscriptions',
+  'flow.emptyBody':
+    'Check that it is the account you exported the Takeout from, then sign in again.',
+  'flow.switchAccount': 'Use another account',
+  'flow.confirm': { one: 'Unsubscribe {n}', other: 'Unsubscribe {n}' },
+  'flow.runningTitle': 'Unsubscribing',
+  'flow.keepOpen': 'Keep this screen open until it finishes.',
+  'flow.successTitle': 'All done',
+  'flow.successBody': {
+    one: 'Unsubscribed from {n} channel on YouTube.',
+    other: 'Unsubscribed from {n} channels on YouTube.',
+  },
+  'flow.sorryTitle': {
+    one: "Sorry, {n} channel couldn't be unsubscribed",
+    other: "Sorry, {n} channels couldn't be unsubscribed",
+  },
+  'flow.sorryDone': { one: '{n} was unsubscribed.', other: '{n} were unsubscribed.' },
+  'flow.reasonQuota':
+    "Today's YouTube quota is used up. Please unsubscribe from the rest on YouTube yourself.",
+  'flow.reasonAuth': 'Your sign-in expired. Try again, or unsubscribe on YouTube yourself.',
+  'flow.reasonErrors':
+    "YouTube didn't accept some requests. Try again, or unsubscribe on YouTube yourself.",
+  'flow.continueManual': 'Continue by hand',
+  'flow.stoppedTitle': 'Stopped',
+  'flow.stoppedBody': 'Unsubscribed {done}, {left} left.',
+  'flow.errorTitle': "Couldn't reach YouTube",
+  'flow.errorHint':
+    'Nothing was unsubscribed. Try again in a moment, or unsubscribe on YouTube yourself.',
+
   // ---- Deck.svelte ----
   'decision.skip': 'Later',
   'common.gotIt': 'Got it',

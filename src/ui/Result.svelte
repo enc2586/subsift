@@ -69,8 +69,9 @@
   const support = $derived(/^https:\/\//.test(supportUrl) ? supportUrl : '')
 
   /**
-   * Bulk mode: the API goes first. The manual steps (and each row's "취소했어요") appear only once
-   * the panel asks for them: quota used up, or channels the API could not unsubscribe.
+   * Bulk mode: the API goes first (the panel's review). The manual steps and the list with
+   * "취소했어요" replace it only when the panel hands over: quota used up, or channels the API
+   * could not unsubscribe.
    */
   let manualHelp = $state(false)
   const manualMode = $derived(!bulkUnsubscribe || manualHelp)
@@ -85,12 +86,16 @@
 
   const c = $derived(deck.counts)
   const list = $derived(deck.unsubscribed)
+  /** Bulk mode hands over only what the API left; done channels are in the panel's done list. */
+  const manualList = $derived(
+    bulkUnsubscribe ? list.filter((c) => !deck.isUnsubscribed(c.channelId)) : list,
+  )
   const empty = $derived(list.length === 0)
   /** Put in by the sift plan rather than swiped (still undoable here, one by one). */
   const autoCount = $derived(list.filter((c) => deck.decisionOf(c.channelId)?.auto).length)
   /** Unsubscribed through the API or marked by hand. */
   const doneCount = $derived(
-    list.filter((ch) => manual.has(ch.channelId) || deck.isUnsubscribed(ch.channelId)).length,
+    manualList.filter((ch) => manual.has(ch.channelId) || deck.isUnsubscribed(ch.channelId)).length,
   )
 
   let toast = $state('')
@@ -175,6 +180,15 @@
   }
 </script>
 
+{#snippet panel()}
+  <UnsubscribePanel
+    {deck}
+    manualDone={manual}
+    handedOver={manualHelp}
+    onmanual={() => void showManual()}
+  />
+{/snippet}
+
 <main class="screen">
   <Header title={t('result.title')} back={onback} backLabel={t('common.toSummary')} />
 
@@ -203,11 +217,11 @@
     {/if}
   </section>
 
-  {#if bulkUnsubscribe}
-    <UnsubscribePanel {deck} manualDone={manual} onmanual={() => void showManual()} />
+  {#if bulkUnsubscribe && !manualHelp}
+    {@render panel()}
   {/if}
 
-  {#if manualMode && !empty}
+  {#if manualMode && manualList.length > 0}
     <section class="section">
       <h2 class="section-title" tabindex="-1" bind:this={howToHeading}>{t('result.howTo')}</h2>
       <ol class="steps muted">
@@ -218,80 +232,84 @@
     </section>
   {/if}
 
-  <section class="section">
-    <h2 class="section-title list-head">
-      <span>{t('result.listTitle', { n: count(list.length) })}</span>
-      {#if manual.size > 0 && doneCount > 0}
-        <span class="tnum">
-          {t('result.manualProgress', { done: doneCount, total: list.length })}
-        </span>
-      {/if}
-    </h2>
-    {#if empty}
-      <p class="muted pad">{t('result.empty')}</p>
-    {:else}
-      {#if autoCount > 0}
-        <p class="muted small pad">{t('result.autoNote', { n: autoCount })}</p>
-      {/if}
-      <ul class="list rows">
-        {#each list as ch (ch.channelId)}
-          {@const url = safeUrl(ch.url)}
-          {@const thumb = channelInfo.get(ch.channelId)?.thumbnailUrl}
-          <li>
-            <div class="avatar channel-avatar" style:--hue={hueOf(ch.channelId)} aria-hidden="true">
-              {#if thumb && !failed.has(ch.channelId)}
-                <img
-                  src={thumb}
-                  alt=""
-                  loading="lazy"
-                  referrerpolicy="no-referrer"
-                  onerror={() => failed.add(ch.channelId)}
-                />
-              {:else}
-                {initial(ch.title)}
-              {/if}
-            </div>
-            <div class="info">
-              <p class="title">{ch.title}</p>
-              <p class="meta small">
-                <Badge>{t(SUGGESTION_KEY[ch.suggestion])}</Badge>
-                <!-- "본 적 없음" already says it; only a real date adds anything. -->
-                {#if ch.stats.lastWatchedAt !== null}
-                  <span class="muted">
-                    {t('assess.lastWatched', { ago: l().relative(ch.stats.lastWatchedAt, now) })}
-                  </span>
-                {:else if ch.suggestion !== 'never'}
-                  <span class="muted">{t('result.lastNever')}</span>
+  {#if manualMode}
+    <section class="section">
+      <h2 class="section-title list-head">
+        <span>{t('result.listTitle', { n: count(manualList.length) })}</span>
+        {#if manual.size > 0 && doneCount > 0}
+          <span class="tnum">
+            {t('result.manualProgress', { done: doneCount, total: manualList.length })}
+          </span>
+        {/if}
+      </h2>
+      {#if manualList.length === 0}
+        <p class="muted pad">{t('result.empty')}</p>
+      {:else}
+        {#if autoCount > 0}
+          <p class="muted small pad">{t('result.autoNote', { n: autoCount })}</p>
+        {/if}
+        <ul class="list rows">
+          {#each manualList as ch (ch.channelId)}
+            {@const url = safeUrl(ch.url)}
+            {@const thumb = channelInfo.get(ch.channelId)?.thumbnailUrl}
+            <li>
+              <div
+                class="avatar channel-avatar"
+                style:--hue={hueOf(ch.channelId)}
+                aria-hidden="true"
+              >
+                {#if thumb && !failed.has(ch.channelId)}
+                  <img
+                    src={thumb}
+                    alt=""
+                    loading="lazy"
+                    referrerpolicy="no-referrer"
+                    onerror={() => failed.add(ch.channelId)}
+                  />
+                {:else}
+                  {initial(ch.title)}
                 {/if}
-              </p>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              {#if deck.isUnsubscribed(ch.channelId)}
-                <span class="done-note small">{t('result.unsubscribedOnYt')}</span>
-                {#if url}
-                  <Button
-                    variant="secondary"
-                    class="px-3 text-md"
-                    href={url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {t('result.openToResubscribe')}
-                  </Button>
-                {/if}
-              {:else}
-                {#if url}
-                  <Button
-                    variant="secondary"
-                    class="px-3 text-md"
-                    href={url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {t('detail.openChannel')}
-                  </Button>
-                {/if}
-                {#if manualMode || manual.has(ch.channelId)}
+              </div>
+              <div class="info">
+                <p class="title">{ch.title}</p>
+                <p class="meta small">
+                  <Badge>{t(SUGGESTION_KEY[ch.suggestion])}</Badge>
+                  <!-- "본 적 없음" already says it; only a real date adds anything. -->
+                  {#if ch.stats.lastWatchedAt !== null}
+                    <span class="muted">
+                      {t('assess.lastWatched', { ago: l().relative(ch.stats.lastWatchedAt, now) })}
+                    </span>
+                  {:else if ch.suggestion !== 'never'}
+                    <span class="muted">{t('result.lastNever')}</span>
+                  {/if}
+                </p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                {#if deck.isUnsubscribed(ch.channelId)}
+                  <span class="done-note small">{t('result.unsubscribedOnYt')}</span>
+                  {#if url}
+                    <Button
+                      variant="secondary"
+                      class="px-3 text-md"
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {t('result.openToResubscribe')}
+                    </Button>
+                  {/if}
+                {:else}
+                  {#if url}
+                    <Button
+                      variant="secondary"
+                      class="px-3 text-md"
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {t('detail.openChannel')}
+                    </Button>
+                  {/if}
                   <Button
                     variant="secondary"
                     class="gap-2 px-3 text-md aria-pressed:border-keep/45 aria-pressed:text-keep"
@@ -301,23 +319,27 @@
                     {#if manual.has(ch.channelId)}<Icon name="check" size={16} />{/if}
                     {t('result.markDone')}
                   </Button>
+                  {#if !manual.has(ch.channelId)}
+                    <Button
+                      variant="ghost"
+                      class="px-3 text-md text-muted-foreground"
+                      onclick={() => void deck.setDecision(ch.channelId, null)}
+                    >
+                      {t('result.undoDecision')}
+                    </Button>
+                  {/if}
                 {/if}
-                {#if !manual.has(ch.channelId)}
-                  <Button
-                    variant="ghost"
-                    class="px-3 text-md text-muted-foreground"
-                    onclick={() => void deck.setDecision(ch.channelId, null)}
-                  >
-                    {t('result.undoDecision')}
-                  </Button>
-                {/if}
-              {/if}
-            </div>
-          </li>
-        {/each}
-      </ul>
-    {/if}
-  </section>
+              </div>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </section>
+  {/if}
+
+  {#if bulkUnsubscribe && manualHelp}
+    {@render panel()}
+  {/if}
 
   <section class="section">
     <h2 class="section-title">{t('result.exportLinks')}</h2>

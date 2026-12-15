@@ -360,6 +360,46 @@ const ko = {
     '남은 {n}개는 내일 이어서 하거나, 지금 YouTube에서 직접 구독 취소할 수 있어요. 직접 취소하면 할당량을 쓰지 않아요.',
   'unsubPanel.manual': '직접 구독 취소하기',
 
+  // ---- unsub/ (review, run, endings) ----
+  'picks.title': '구독 취소할 채널 {n}개',
+  'picks.hint': '누르면 유지로 바뀌고, 다시 누르면 구독 취소로 돌아와요.',
+  'picks.view': '보기 방식',
+  'picks.grid': '격자',
+  'picks.list': '목록',
+  'picks.start': '{n}개 구독 취소하기',
+  'picks.accountHint':
+    'Takeout을 받은 Google 계정으로 로그인하세요. 그 계정에 YouTube 채널이 여러 개면 정리하려는 채널을 고르세요.',
+  'flow.label': 'YouTube에서 구독 취소',
+  'flow.authTitle': 'Google 계정으로 로그인해 주세요',
+  'flow.authBody': 'Takeout을 받은 계정을 고르고 YouTube 권한을 허용해 주세요.',
+  'flow.signedInAs': '로그인한 채널',
+  'flow.noChannel': 'YouTube 채널이 없는 계정',
+  'flow.match': '내보낸 구독 {takeout}개 중 {overlap}개가 이 계정에 있어요.',
+  'flow.mismatchTitle': '다른 계정 같아요',
+  'flow.mismatchBody':
+    '내보낸 구독 {takeout}개 중 {overlap}개만 이 계정에 있어요. Takeout을 받은 계정으로 다시 로그인해 주세요.',
+  'flow.emptyTitle': '이 계정에는 구독이 없어요',
+  'flow.emptyBody': 'Takeout을 받은 계정이 맞는지 확인하고 다시 로그인해 주세요.',
+  'flow.switchAccount': '다른 계정으로 로그인',
+  'flow.confirm': '{n}개 구독 취소',
+  'flow.runningTitle': '구독 취소하는 중',
+  'flow.keepOpen': '끝날 때까지 이 화면을 열어 두세요.',
+  'flow.successTitle': '구독 취소를 마쳤어요',
+  'flow.successBody': '{n}개 채널을 YouTube에서 구독 취소했어요.',
+  'flow.sorryTitle': '죄송해요, {n}개는 취소하지 못했어요',
+  'flow.sorryDone': '{n}개는 구독 취소했어요.',
+  'flow.reasonQuota':
+    '오늘 쓸 수 있는 YouTube 할당량을 다 썼어요. 남은 채널은 YouTube에서 직접 취소해 주세요.',
+  'flow.reasonAuth': '로그인이 만료됐어요. 다시 시도하거나 YouTube에서 직접 취소해 주세요.',
+  'flow.reasonErrors':
+    'YouTube가 일부 요청을 받아 주지 않았어요. 다시 시도하거나 YouTube에서 직접 취소해 주세요.',
+  'flow.continueManual': '직접 이어서 취소하기',
+  'flow.stoppedTitle': '멈췄어요',
+  'flow.stoppedBody': '{done}개를 구독 취소했고 {left}개가 남았어요.',
+  'flow.errorTitle': 'YouTube에 연결하지 못했어요',
+  'flow.errorHint':
+    '아무 채널도 구독 취소하지 않았어요. 잠시 뒤 다시 시도하거나 직접 취소해 주세요.',
+
   // ---- Deck.svelte ----
   'decision.skip': '나중에',
   'common.gotIt': '알겠어요',

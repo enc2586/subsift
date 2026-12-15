@@ -155,6 +155,47 @@ export async function listMySubscriptions(
   return map
 }
 
+export interface MyChannel {
+  id: string
+  title: string
+  /** https only, or '' (shown as a letter avatar). */
+  thumbnailUrl: string
+}
+
+interface ChannelListResponse {
+  items?: {
+    id?: string
+    snippet?: { title?: string; thumbnails?: Record<string, { url?: string } | undefined> }
+  }[]
+}
+
+/**
+ * The YouTube channel the token acts for (`channels?part=snippet&mine=true`, 1 unit), shown so
+ * the user can see which account they picked. Null when the account has no channel.
+ */
+export async function getMyChannel(
+  token: string,
+  fetchFn: FetchFn = defaultFetch,
+  signal?: AbortSignal,
+): Promise<MyChannel | null> {
+  const q = new URLSearchParams({ part: 'snippet', mine: 'true', maxResults: '1' })
+  const res = await call(
+    fetchFn,
+    `https://www.googleapis.com/youtube/v3/channels?${q}`,
+    { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } },
+    signal,
+  )
+  const it = ((await res.json()) as ChannelListResponse).items?.[0]
+  if (!it?.id) return null
+  const th = it.snippet?.thumbnails
+  const url = th?.default?.url ?? th?.medium?.url ?? ''
+  return {
+    id: it.id,
+    title: it.snippet?.title ?? '',
+    thumbnailUrl: /^https:\/\//.test(url) ? url : '',
+  }
+}
+
 /** `subscriptions.delete?id=…` (subscription ID, not channel ID); 50 quota units. */
 export async function deleteSubscription(
   token: string,

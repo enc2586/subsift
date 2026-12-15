@@ -144,7 +144,11 @@ function hookUnload(): void {
  * Must run from a user gesture: if GIS is not loaded yet it is loaded first, which normally
  * still fits inside the browser's transient-activation window.
  */
-export async function requestAccessToken(clientId: string): Promise<AccessToken> {
+export async function requestAccessToken(
+  clientId: string,
+  /** 'select_account' shows Google's account chooser even when one account is signed in. */
+  opts: { prompt?: 'select_account' } = {},
+): Promise<AccessToken> {
   const id = clientId.trim()
   if (!id) throw new AuthError('no_client_id')
   const oauth2 = gis() ?? (await loadGis())
@@ -189,7 +193,7 @@ export async function requestAccessToken(clientId: string): Promise<AccessToken>
       reject(new AuthError('failed', err instanceof Error ? err.message : undefined))
       return
     }
-    client.requestAccessToken()
+    client.requestAccessToken(opts.prompt ? { prompt: opts.prompt } : undefined)
   })
 }
 
