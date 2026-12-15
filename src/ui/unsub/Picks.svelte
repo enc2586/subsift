@@ -2,12 +2,21 @@
   /**
    * Review before the bulk run: every channel picked for unsubscribing, as a grid of avatars or a
    * list. Tapping one flips it between 구독 취소 and 유지 (a real decision change); flipped ones
-   * stay in place so they can be flipped back.
+   * stay in place so they can be flipped back. 구독 취소 is the default here, so it stays neutral;
+   * only 유지 is marked (the keep mark and a dimmed face).
    */
+  import { onMount } from 'svelte'
+  import { flip } from 'svelte/animate'
+  import { cubicOut } from 'svelte/easing'
+  import { fade } from 'svelte/transition'
   import { channelInfo } from '../../lib/channel-info.svelte'
+  import { getSettings } from '../../lib/db'
+  import { buzz } from '../../lib/haptics'
   import { t } from '../../lib/i18n.svelte'
   import type { ChannelReport } from '../../lib/types'
   import Icon from '../Icon.svelte'
+  import { reducedMotion } from '../onboarding/motion.svelte'
+  import { leave } from '../result/motion'
   import Avatar from './Avatar.svelte'
 
   let {
@@ -23,6 +32,16 @@
     view: 'grid' | 'list'
     disabled?: boolean
   } = $props()
+
+  let haptics = false
+  onMount(() => {
+    void getSettings().then((s) => (haptics = s.haptics))
+  })
+  function toggle(id: string) {
+    if (haptics) buzz()
+    ontoggle(id)
+  }
+  const move = $derived({ duration: reducedMotion.current ? 0 : 220, easing: cubicOut })
 </script>
 
 {#snippet avatar(ch: ChannelReport, size: string)}
@@ -36,9 +55,13 @@
 {/snippet}
 
 {#snippet state(on: boolean)}
-  <span class="pick-state small" class:on>
-    <Icon name={on ? 'minus' : 'check'} size={14} />
-    {on ? t('verdict.unsub') : t('verdict.keep')}
+  <span class="pick-state small">
+    {#key on}
+      <span class="pick-mark" class:keep={!on} transition:fade={{ duration: 120 }}>
+        <Icon name={on ? 'x' : 'check'} size={16} />
+        {on ? t('verdict.unsub') : t('verdict.keep')}
+      </span>
+    {/key}
   </span>
 {/snippet}
 
@@ -46,14 +69,14 @@
   <ul class="picks-grid">
     {#each channels as ch (ch.channelId)}
       {@const on = isUnsub(ch.channelId)}
-      <li>
+      <li animate:flip={move} out:leave>
         <button
           type="button"
           class="pick-tile"
           class:kept={!on}
           aria-pressed={on}
           {disabled}
-          onclick={() => ontoggle(ch.channelId)}
+          onclick={() => toggle(ch.channelId)}
         >
           {@render avatar(ch, '3.5rem')}
           <span class="pick-name">{ch.title}</span>
@@ -66,17 +89,17 @@
   <ul class="list">
     {#each channels as ch (ch.channelId)}
       {@const on = isUnsub(ch.channelId)}
-      <li class="pick-li">
+      <li class="pick-li" animate:flip={move} out:leave>
         <button
           type="button"
           class="row-action pick-row"
           class:kept={!on}
           aria-pressed={on}
           {disabled}
-          onclick={() => ontoggle(ch.channelId)}
+          onclick={() => toggle(ch.channelId)}
         >
           {@render avatar(ch, '2.5rem')}
-          <span class="pick-name grow">{ch.title}</span>
+          <span class="pick-name pick-fill">{ch.title}</span>
           {@render state(on)}
         </button>
       </li>
@@ -115,9 +138,6 @@
     background: var(--surface-2);
     transition: none;
   }
-  .pick-tile.kept {
-    background: var(--surface-2);
-  }
   :global(.pick-avatar) {
     --avatar-font: var(--text-lg);
     transition: opacity var(--dur) var(--ease-out);
@@ -127,39 +147,47 @@
   }
   .pick-name {
     font-size: var(--text-md);
-    font-weight: 600;
+    font-weight: 500;
     line-height: var(--leading-snug);
+    word-break: keep-all;
     overflow-wrap: anywhere;
+    text-wrap: balance;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
+  /* Two lines held open, so every tile's state sits on the same line. */
   .pick-tile .pick-name {
+    min-height: calc(2lh);
     text-align: center;
   }
-  .kept .pick-name {
-    color: var(--muted);
-  }
-  .grow {
+  .pick-fill {
     flex: 1;
     min-width: 0;
     text-align: left;
   }
+  /* The old and new mark crossfade in one cell. */
   .pick-state {
+    display: grid;
+    flex: none;
+    margin-top: auto;
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .pick-mark {
+    grid-area: 1 / 1;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: var(--space-1);
+  }
+  .pick-row .pick-mark {
+    justify-content: flex-end;
+  }
+  .pick-mark.keep {
     color: var(--keep);
-    font-weight: 600;
-    flex: none;
-  }
-  .pick-state.on {
-    color: var(--unsub);
-  }
-  .small {
-    font-size: var(--text-sm);
   }
   .list > .pick-li {
     padding-block: var(--space-2);

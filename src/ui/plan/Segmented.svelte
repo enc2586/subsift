@@ -117,13 +117,13 @@
     color: var(--muted);
     font: inherit;
     font-size: var(--text-base);
-    font-weight: 550;
+    font-weight: 500;
     letter-spacing: var(--tracking-snug);
     overflow-wrap: anywhere;
     line-height: var(--leading-tight);
     cursor: pointer;
     user-select: none;
-    transition: color var(--dur-fast) ease-out;
+    transition: color var(--dur-fast) var(--ease-out);
   }
   .opt.on {
     color: var(--fg);

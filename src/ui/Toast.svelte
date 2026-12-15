@@ -1,4 +1,9 @@
 <script lang="ts">
+  import { cubicOut } from 'svelte/easing'
+  import { fade, fly } from 'svelte/transition'
+  import type { TransitionConfig } from 'svelte/transition'
+  import { reducedMotion } from './onboarding/motion.svelte'
+
   let { message, onclear }: { message: string; onclear: () => void } = $props()
 
   $effect(() => {
@@ -6,10 +11,17 @@
     const t = setTimeout(onclear, 5000)
     return () => clearTimeout(t)
   })
+
+  /** Rises in from below and leaves the way it came; reduced motion only fades. */
+  function rise(node: Element): TransitionConfig {
+    return reducedMotion.current
+      ? fade(node, { duration: 120 })
+      : fly(node, { y: 12, duration: 220, easing: cubicOut })
+  }
 </script>
 
 <div class="toast-region" role="status" aria-live="polite">
-  {#if message}<p class="toast">{message}</p>{/if}
+  {#if message}<p class="toast" transition:rise>{message}</p>{/if}
 </div>
 
 <style>
@@ -32,24 +44,7 @@
     background: var(--primary);
     color: var(--primary-fg);
     font-size: var(--text-base);
-    font-weight: 550;
+    font-weight: 500;
     box-shadow: var(--shadow-lg);
-    animation: toast-in var(--dur) var(--ease-out);
-  }
-  @keyframes toast-in {
-    from {
-      opacity: 0;
-      transform: translateY(0.75rem);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .toast {
-      animation-name: toast-fade;
-    }
-    @keyframes toast-fade {
-      from {
-        opacity: 0;
-      }
-    }
   }
 </style>

@@ -7,12 +7,19 @@
    * Tapping a channel flips it between 구독 취소 and 유지, like the review grid.
    */
   import { Button } from '$ui/primitives/button'
+  import { onMount } from 'svelte'
+  import { flip } from 'svelte/animate'
+  import { cubicOut } from 'svelte/easing'
+  import { fade } from 'svelte/transition'
   import { channelInfo } from '../../lib/channel-info.svelte'
   import { normalizeUrl } from '../../lib/export'
-  import { count } from '../../lib/format'
+  import { getSettings } from '../../lib/db'
+  import { buzz } from '../../lib/haptics'
   import { t } from '../../lib/i18n.svelte'
   import type { ChannelReport } from '../../lib/types'
   import Icon from '../Icon.svelte'
+  import { reducedMotion } from '../onboarding/motion.svelte'
+  import { leave } from '../result/motion'
   import Avatar from './Avatar.svelte'
 
   let {
@@ -47,11 +54,21 @@
   const todo = $derived(channels.filter((c) => isUnsub(c.channelId)))
   const openedCount = $derived(todo.filter((c) => opened.has(c.channelId)).length)
   const next = $derived(todo.find((c) => !opened.has(c.channelId)) ?? null)
+
+  let haptics = false
+  onMount(() => {
+    void getSettings().then((s) => (haptics = s.haptics))
+  })
+  function toggle(id: string) {
+    if (haptics) buzz()
+    ontoggle(id)
+  }
+  const move = $derived({ duration: reducedMotion.current ? 0 : 220, easing: cubicOut })
 </script>
 
 <div class="flex flex-col gap-3">
   <h2 class="section-title list-head">
-    <span>{t('result.listTitle', { n: count(todo.length) })}</span>
+    <span>{t('result.listTitle', { n: todo.length })}</span>
     {#if openedCount > 0}
       <span class="tnum">{t('manual.progress', { done: openedCount, total: todo.length })}</span>
     {/if}
@@ -67,17 +84,17 @@
       rel="noopener noreferrer"
       onclick={() => onopen(next.channelId)}
     >
-      {t('manual.next', { n: todo.length - openedCount })}
+      {t('manual.next')}
       <Icon name="external" size={16} />
     </Button>
   {:else if todo.length > 0}
-    <p class="note small">
+    <p class="note small px-1">
       <Icon name="check" size={16} />
       <span>{bulk ? t('manual.allOpenedBulk') : t('manual.allOpened')}</span>
     </p>
   {/if}
 
-  <p class="muted small pad">
+  <p class="muted small px-1">
     {t('picks.hint')}
     {#if autoCount > 0}{t('result.autoNote', { n: autoCount })}{/if}
   </p>
@@ -86,13 +103,8 @@
     {#each channels as ch (ch.channelId)}
       {@const on = isUnsub(ch.channelId)}
       {@const seen = opened.has(ch.channelId)}
-      <li class="m-row" class:kept={!on}>
-        <button
-          type="button"
-          class="m-pick"
-          aria-pressed={on}
-          onclick={() => ontoggle(ch.channelId)}
-        >
+      <li class="m-row" class:kept={!on} animate:flip={move} out:leave>
+        <button type="button" class="m-pick" aria-pressed={on} onclick={() => toggle(ch.channelId)}>
           <Avatar
             id={ch.channelId}
             title={ch.title}
@@ -101,15 +113,19 @@
           />
           <span class="m-info">
             <span class="m-title">{ch.title}</span>
-            {#if !on}
-              <span class="m-state keep"><Icon name="check" size={14} />{t('verdict.keep')}</span>
-            {:else if seen}
-              <span class="m-state seen">
-                <Icon name="circle-check" size={14} />{t('manual.opened')}
-              </span>
-            {:else}
-              <span class="m-state unsub"><Icon name="minus" size={14} />{t('verdict.unsub')}</span>
-            {/if}
+            <span class="m-state">
+              {#key !on ? 'keep' : seen ? 'seen' : 'unsub'}
+                <span class="m-mark" class:keep={!on} transition:fade={{ duration: 120 }}>
+                  {#if !on}
+                    <Icon name="check" size={16} />{t('verdict.keep')}
+                  {:else if seen}
+                    <Icon name="circle-check" size={16} />{t('manual.opened')}
+                  {:else}
+                    <Icon name="x" size={16} />{t('verdict.unsub')}
+                  {/if}
+                </span>
+              {/key}
+            </span>
           </span>
         </button>
         {#if on}
@@ -123,7 +139,7 @@
             aria-label={t(seen ? 'manual.reopenLabel' : 'manual.openLabel', { title: ch.title })}
             onclick={() => onopen(ch.channelId)}
           >
-            <Icon name="external" size={18} />
+            <Icon name="external" size={16} />
           </Button>
         {/if}
       </li>
@@ -137,12 +153,6 @@
     justify-content: space-between;
     gap: var(--space-3);
   }
-  .small {
-    font-size: var(--text-sm);
-  }
-  .pad {
-    padding: 0 var(--space-1);
-  }
   p {
     margin: 0;
   }
@@ -150,9 +160,7 @@
     display: flex;
     gap: var(--space-2);
     align-items: flex-start;
-    color: var(--keep);
     line-height: var(--leading-normal);
-    padding: 0 var(--space-1);
   }
   .note :global(svg) {
     flex: none;
@@ -173,7 +181,7 @@
     border-radius: var(--radius-md);
     color: inherit;
     text-align: left;
-    transition: background-color var(--dur-fast) ease-out;
+    transition: background-color var(--dur-fast) var(--ease-out);
   }
   .m-pick:active {
     background: var(--surface-2);
@@ -193,27 +201,27 @@
     min-width: 0;
   }
   .m-title {
-    font-weight: 600;
+    font-weight: 500;
+    word-break: keep-all;
     overflow-wrap: anywhere;
   }
-  .kept .m-title {
-    color: var(--muted);
-  }
+  /* 구독 취소 is the default here, so it stays neutral; only 유지 is marked. Old and new mark
+     crossfade in one cell. */
   .m-state {
+    display: grid;
+    justify-items: start;
+    color: var(--muted);
+    font-size: var(--text-sm);
+    font-weight: 500;
+  }
+  .m-mark {
+    grid-area: 1 / 1;
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
-    font-size: var(--text-sm);
-    font-weight: 600;
   }
-  .m-state.unsub {
-    color: var(--unsub);
-  }
-  .m-state.keep {
+  .m-mark.keep {
     color: var(--keep);
-  }
-  .m-state.seen {
-    color: var(--muted);
   }
   @media (prefers-reduced-motion: reduce) {
     :global(.m-avatar) {

@@ -3,9 +3,11 @@
    * The ending illustrations of the bulk-unsubscribe run: a small card character (the deck's
    * card) that hops with a check when everything went through, bows with a drop of sweat when
    * some channels are left for the user, and holds an unplugged cable when YouTube could not be
-   * reached. Decorative (aria-hidden), plays once on mount; reduced motion shows the last frame.
+   * reached, and comes to a calm stop beside a pause mark when the user stopped the run. The
+   * success mark is neutral: finishing on YouTube is not a keep decision. Decorative
+   * (aria-hidden), plays once on mount; reduced motion shows the last frame.
    */
-  let { pose }: { pose: 'success' | 'sorry' | 'error' } = $props()
+  let { pose }: { pose: 'success' | 'sorry' | 'error' | 'stopped' } = $props()
 </script>
 
 <svg class="art pose-{pose}" viewBox="0 0 200 150" aria-hidden="true" focusable="false">
@@ -49,6 +51,16 @@
           <path d="M71 96 Q84 114 98 110" />
           <path d="M129 96 Q116 114 102 110" />
         </g>
+      {:else if pose === 'stopped'}
+        <g class="face">
+          <circle class="dot" cx="88" cy="84" r="2.5" />
+          <circle class="dot" cx="112" cy="84" r="2.5" />
+          <path d="M94 99 L106 99" />
+        </g>
+        <g class="arms">
+          <path d="M70 96 L65 116" />
+          <path d="M130 96 L135 116" />
+        </g>
       {:else}
         <g class="face">
           <path d="M82 76 L93 73" />
@@ -69,6 +81,12 @@
     <g class="badge">
       <circle cx="148" cy="44" r="16" />
       <path class="check" d="M140 44 L146 50 L156 38" pathLength="1" />
+    </g>
+  {:else if pose === 'stopped'}
+    <g class="badge pause">
+      <circle cx="148" cy="44" r="16" />
+      <line x1="143" y1="37" x2="143" y2="51" />
+      <line x1="153" y1="37" x2="153" y2="51" />
     </g>
   {:else if pose === 'error'}
     <g class="plug">
@@ -118,12 +136,22 @@
   .plug rect {
     fill: var(--surface);
   }
+  /* Neutral marks: done and paused are not decisions, so no keep green. */
   .badge circle {
-    fill: var(--keep);
+    fill: var(--primary);
     stroke: none;
   }
   .badge .check {
-    stroke: var(--keep-fg);
+    stroke: var(--primary-fg);
+    stroke-width: 3;
+  }
+  .pause circle {
+    fill: var(--surface-2);
+    stroke: var(--border-strong);
+    stroke-width: 2;
+  }
+  .pause line {
+    stroke: var(--fg);
     stroke-width: 3;
   }
   .who,
@@ -173,7 +201,7 @@
     }
     60% {
       opacity: 1;
-      transform: scale(1.12);
+      transform: scale(1.04);
     }
     100% {
       transform: none;
@@ -244,6 +272,27 @@
     100% {
       opacity: 1;
       transform: none;
+    }
+  }
+
+  /* stopped: slides in a little, comes to rest without overshoot, then the pause mark fades in. */
+  .pose-stopped .who {
+    transform-origin: 100px 138px;
+    animation: halt 700ms var(--ease-out) both;
+  }
+  .pose-stopped .pause {
+    transform-origin: 148px 44px;
+    animation: settle 360ms var(--ease-out) 420ms both;
+  }
+  @keyframes halt {
+    from {
+      transform: translateX(-12px);
+    }
+  }
+  @keyframes settle {
+    from {
+      opacity: 0;
+      transform: scale(0.85);
     }
   }
 

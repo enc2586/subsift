@@ -6,6 +6,8 @@
   import { getSettings, putSettings } from '../lib/db'
   import type { DecisionRecord } from '../lib/db'
   import { onMount, tick } from 'svelte'
+  import { cubicOut } from 'svelte/easing'
+  import { slide } from 'svelte/transition'
   import type { DeckState } from '../lib/deck.svelte'
   import {
     decisionsToJson,
@@ -14,15 +16,15 @@
     unsubCsv,
     unsubLinksText,
   } from '../lib/export'
-  import { count } from '../lib/format'
   import { errorText, t } from '../lib/i18n.svelte'
   import Header from './Header.svelte'
-  import { Button, buttonVariants } from '$ui/primitives/button'
+  import { Button } from '$ui/primitives/button'
   import { Card } from '$ui/primitives/card'
-  import { cn } from '$lib/utils'
   import Toast from './Toast.svelte'
   import UnsubscribePanel from './UnsubscribePanel.svelte'
   import ManualList from './unsub/ManualList.svelte'
+  import { reducedMotion } from './onboarding/motion.svelte'
+  import Piles from './result/Piles.svelte'
 
   let {
     deck,
@@ -80,11 +82,15 @@
   let manualHelp = $state(false)
   const manualMode = $derived(!bulkUnsubscribe || manualHelp)
   let howToHeading: HTMLElement | undefined = $state()
+  /** Sections keep their order: the manual part opens in place under the panel. */
+  const open = $derived({ duration: reducedMotion.current ? 0 : 220, easing: cubicOut })
   async function showManual() {
     manualHelp = true
     await tick()
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-    howToHeading?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
+    howToHeading?.scrollIntoView({
+      block: 'start',
+      behavior: reducedMotion.current ? 'auto' : 'smooth',
+    })
     howToHeading?.focus({ preventScroll: true })
   }
 
@@ -179,150 +185,133 @@
   }
 </script>
 
-{#snippet panel()}
-  <UnsubscribePanel {deck} handedOver={manualHelp} onmanual={() => void showManual()} />
-{/snippet}
-
-<main class="screen">
+<main class="screen result">
   <Header title={t('result.title')} back={onback} backLabel={t('common.toSummary')} />
 
-  <section class="section">
-    <h2 class="section-title">
-      {c.remaining === 0 ? t('result.allDone') : t('result.soFar')}
-    </h2>
-    <dl class="stats">
-      <div>
-        <dt><span class="dot keep" aria-hidden="true"></span>{t('verdict.keep')}</dt>
-        <dd class="tnum">{count(c.keep)}</dd>
-      </div>
-      <div>
-        <dt><span class="dot unsub" aria-hidden="true"></span>{t('verdict.unsub')}</dt>
-        <dd class="tnum">{count(c.unsub)}</dd>
-      </div>
-      <div>
-        <dt><span class="dot skip" aria-hidden="true"></span>{t('result.remaining')}</dt>
-        <dd class="tnum">{count(c.remaining)}</dd>
-      </div>
-    </dl>
-    {#if c.remaining > 0}
-      <Button block onclick={oncontinue}>
-        {t('result.continue')}
-      </Button>
-    {/if}
-  </section>
+  <div class="result-body">
+    <div class="result-scene">
+      <Piles keep={c.keep} unsub={c.unsub} remaining={c.remaining} channels={list} {oncontinue} />
+    </div>
 
-  {#if bulkUnsubscribe && !manualHelp}
-    {@render panel()}
-  {/if}
-
-  {#if manualMode && manualList.length > 0}
-    <section class="section">
-      <h2 class="section-title" tabindex="-1" bind:this={howToHeading}>{t('result.howTo')}</h2>
-      <ol class="steps muted">
-        <li>{t('result.howTo1')}</li>
-        <li>{t('result.howTo2')}</li>
-        <li>{t('result.howTo3')}</li>
-      </ol>
-    </section>
-  {/if}
-
-  {#if manualMode}
-    <section class="section">
-      {#if manualList.length === 0}
-        <h2 class="section-title">{t('result.listTitle', { n: 0 })}</h2>
-        <p class="muted pad">{t('result.empty')}</p>
-      {:else}
-        <ManualList
-          channels={manualList}
-          isUnsub={(id) => deck.decisionOf(id)?.decision === 'unsub'}
-          {opened}
-          onopen={(id) => void markOpened(id)}
-          ontoggle={toggle}
-          {autoCount}
-          bulk={bulkUnsubscribe}
-        />
+    <div class="result-work">
+      {#if bulkUnsubscribe}
+        <UnsubscribePanel {deck} handedOver={manualHelp} onmanual={() => void showManual()} />
       {/if}
-    </section>
-  {/if}
 
-  {#if bulkUnsubscribe && manualHelp}
-    {@render panel()}
-  {/if}
-
-  <section class="section">
-    <h2 class="section-title">{t('result.exportLinks')}</h2>
-    <div class="flex flex-wrap gap-2">
-      <Button variant="outline" onclick={copy} disabled={empty}>{t('result.copyText')}</Button>
-      <Button variant="outline" onclick={() => save('links')} disabled={empty}>
-        {t('result.downloadText')}
-      </Button>
-      <Button variant="outline" onclick={() => save('csv')} disabled={empty}>
-        {t('result.downloadCsv')}
-      </Button>
-    </div>
-  </section>
-
-  <section class="section">
-    <h2 class="section-title">{t('result.backup')}</h2>
-    <div class="flex flex-wrap gap-2">
-      <Button
-        variant="outline"
-        onclick={() => save('decisions')}
-        disabled={c.keep + c.unsub + c.skip === 0}
-      >
-        {t('result.exportJson')}
-      </Button>
-      <label class={cn(buttonVariants({ variant: 'outline' }), 'file')}>
-        {t('result.importJson')}
-        <input type="file" accept=".json,application/json" onchange={pick} />
-      </label>
-    </div>
-    {#if importError}<p class="text-unsub" role="alert">{importError}</p>{/if}
-    {#if pending}
-      <Card class="px-5" role="group" aria-label={t('result.importMode')}>
-        <p>{t('result.importPrompt', { n: pending.length })}</p>
-        <div class="flex flex-wrap gap-2">
-          <Button onclick={() => void applyImport('merge')}>
-            {t('result.merge')}
-          </Button>
-          <Button variant="danger" onclick={() => void applyImport('replace')}>
-            {t('result.replace')}
-          </Button>
-          <Button variant="outline" onclick={() => (pending = null)}>{t('common.cancel')}</Button>
+      {#if manualMode}
+        <div class="flex flex-col gap-6" transition:slide={open}>
+          {#if manualList.length > 0}
+            <section class="section">
+              <h2 class="section-title" tabindex="-1" bind:this={howToHeading}>
+                {t('result.howTo')}
+              </h2>
+              <ol class="steps muted">
+                <li>{t('result.howTo1')}</li>
+                <li>{t('result.howTo2')}</li>
+                <li>{t('result.howTo3')}</li>
+              </ol>
+            </section>
+          {/if}
+          <section class="section">
+            {#if manualList.length === 0}
+              <h2 class="section-title">{t('result.listTitle', { n: 0 })}</h2>
+              <p class="muted px-1">{t('result.empty')}</p>
+            {:else}
+              <ManualList
+                channels={manualList}
+                isUnsub={(id) => deck.decisionOf(id)?.decision === 'unsub'}
+                {opened}
+                onopen={(id) => void markOpened(id)}
+                ontoggle={toggle}
+                {autoCount}
+                bulk={bulkUnsubscribe}
+              />
+            {/if}
+          </section>
         </div>
-      </Card>
-    {/if}
-  </section>
+      {/if}
+    </div>
 
-  <ul class="list">
-    <li>
-      <button class="row-action" onclick={onsettings}>
-        {t('nav.settings')}
-        <Icon name="chevron-right" class="chevron" />
-      </button>
-    </li>
-  </ul>
-  {#if c.unsub > 0 || support}
-    <ul class="list">
-      {#if c.unsub > 0}
+    <section class="section result-tail" aria-label={t('result.tools')}>
+      <ul class="list">
         <li>
-          <button class="row-action" type="button" onclick={() => void share()}>
-            <span class="expand">{t('result.share')}</span>
-            <Icon name="share" size={18} class="chevron" />
+          <button class="row-action" type="button" onclick={copy} disabled={empty}>
+            <span class="tool-tile"><Icon name="copy" size={16} /></span>
+            <span class="tool-label">{t('result.copyText')}</span>
           </button>
         </li>
-      {/if}
-      {#if support}
         <li>
-          <a class="row-action" href={support} target="_blank" rel="noopener noreferrer">
-            <span class="expand">{t('result.support')}</span>
-            <Icon name="external" size={16} class="chevron" />
-          </a>
+          <button class="row-action" type="button" onclick={() => save('links')} disabled={empty}>
+            <span class="tool-tile"><Icon name="download" size={16} /></span>
+            <span class="tool-label">{t('result.downloadText')}</span>
+          </button>
         </li>
+        <li>
+          <button class="row-action" type="button" onclick={() => save('csv')} disabled={empty}>
+            <span class="tool-tile"><Icon name="download" size={16} /></span>
+            <span class="tool-label">{t('result.downloadCsv')}</span>
+          </button>
+        </li>
+        <li>
+          <button
+            class="row-action"
+            type="button"
+            onclick={() => save('decisions')}
+            disabled={c.keep + c.unsub + c.skip === 0}
+          >
+            <span class="tool-tile"><Icon name="download" size={16} /></span>
+            <span class="tool-label">{t('result.exportJson')}</span>
+          </button>
+        </li>
+        <li>
+          <label class="row-action file">
+            <span class="tool-tile"><Icon name="upload" size={16} /></span>
+            <span class="tool-label">{t('result.importJson')}</span>
+            <input type="file" accept=".json,application/json" onchange={pick} />
+          </label>
+        </li>
+        <li>
+          <button class="row-action" type="button" onclick={onsettings}>
+            <span class="tool-tile"><Icon name="settings" size={16} /></span>
+            <span class="tool-label">{t('nav.settings')}</span>
+            <Icon name="chevron-right" class="chevron" />
+          </button>
+        </li>
+        {#if c.unsub > 0}
+          <li>
+            <button class="row-action" type="button" onclick={() => void share()}>
+              <span class="tool-tile"><Icon name="share" size={16} /></span>
+              <span class="tool-label">{t('result.share')}</span>
+            </button>
+          </li>
+        {/if}
+        {#if support}
+          <li>
+            <a class="row-action" href={support} target="_blank" rel="noopener noreferrer">
+              <span class="tool-tile"><Icon name="external" size={16} /></span>
+              <span class="tool-label">{t('result.support')}</span>
+            </a>
+          </li>
+        {/if}
+      </ul>
+      {#if importError}<p class="px-1 text-unsub" role="alert">{importError}</p>{/if}
+      {#if pending}
+        <Card class="px-5" role="group" aria-label={t('result.importMode')}>
+          <p>{t('result.importPrompt', { n: pending.length })}</p>
+          <div class="flex flex-wrap gap-2">
+            <Button onclick={() => void applyImport('merge')}>
+              {t('result.merge')}
+            </Button>
+            <Button variant="danger" onclick={() => void applyImport('replace')}>
+              {t('result.replace')}
+            </Button>
+            <Button variant="outline" onclick={() => (pending = null)}>{t('common.cancel')}</Button>
+          </div>
+        </Card>
       {/if}
-    </ul>
-  {/if}
-  <AdSlot placement="result" />
+      <AdSlot placement="result" />
+    </section>
+  </div>
 </main>
 
 <Toast message={toast} onclear={() => (toast = '')} />
@@ -338,54 +327,44 @@
   .section p {
     margin: 0;
   }
-  .pad {
-    padding: 0 var(--space-1);
-  }
-  .stats {
-    display: flex;
-    margin: 0;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-  }
-  .stats div {
-    flex: 1;
-    padding: var(--space-4) var(--space-4);
+  .result-body,
+  .result-work {
     display: flex;
     flex-direction: column;
-    gap: var(--space-half);
+    gap: var(--space-6);
   }
-  .stats div + div {
-    border-left: 1px solid var(--border);
+  /* The tools are a separate group from the main work: twice the usual gap above them. */
+  .result-tail {
+    margin-top: var(--space-6);
   }
-  dt {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    color: var(--muted);
-    font-size: var(--text-sm);
-  }
-  dd {
-    margin: 0;
-    font-size: var(--text-3xl);
-    font-weight: 650;
-    line-height: var(--leading-tight);
-    letter-spacing: var(--tracking-tight);
-  }
-  .dot {
-    width: 0.5rem;
-    height: 0.5rem;
-    border-radius: 50%;
+  /* Settings-style leading tile: neutral, never coloured. */
+  .tool-tile {
+    display: grid;
     flex: none;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    color: var(--fg);
   }
-  .dot.keep {
-    background: var(--keep);
+  .tool-label {
+    flex: 1;
+    min-width: 0;
   }
-  .dot.unsub {
-    background: var(--unsub);
+  /* Hairlines start after the tile, as in Settings. */
+  .list > li + li {
+    position: relative;
+    border-top: 0;
   }
-  .dot.skip {
-    background: var(--skip);
+  .list > li + li::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 3.75rem;
+    height: 1px;
+    background: var(--border);
   }
   .file {
     position: relative;
@@ -398,14 +377,35 @@
     cursor: pointer;
     width: 100%;
   }
-  .file:focus-within {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
+  /* The list clips its rows, so the ring is drawn inside. */
+  .file:has(input:focus-visible) {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
   }
-  .expand {
-    flex: 1;
-  }
-  .list > li:has(.row-action) {
-    padding-block: var(--space-3);
+  /* Tablet landscape: the two piles and the tools on the left, the work on the right. */
+  @media (min-width: 1100px) {
+    .result {
+      max-width: 72rem;
+    }
+    .result-body {
+      display: grid;
+      grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+      grid-template-areas:
+        'scene work'
+        'tail work';
+      gap: var(--space-12);
+      align-items: start;
+    }
+    .result-scene {
+      grid-area: scene;
+    }
+    .result-work {
+      grid-area: work;
+    }
+    .result-tail {
+      grid-area: tail;
+      margin-top: 0;
+    }
   }
 </style>

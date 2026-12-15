@@ -2,15 +2,23 @@
   /*
    * Bulk unsubscribe through the YouTube API, the first way out on the result screen.
    *
-   * Inline: the channels picked for unsubscribing (grid or list, tap to keep instead), an account
-   * hint and the start button. The run itself happens in a modal: Google sign-in → the account
+   * Inline: the channels picked for unsubscribing (grid or list, tap to keep instead) and the start
+   * button, which sticks to the bottom of the screen while the list is longer than it. The run
+   * itself happens in a modal: Google sign-in (with the which-account hint) → the account
    * check (is this the Takeout's account?) → confirm → progress → an ending. When channels are
    * left (quota, errors, expired sign-in) the ending apologises and hands them to the manual
    * steps (`onmanual`). subscriptions.delete is called only after 확인 in that modal.
+   *
+   * Motion: the modal grows from the pressed button and leaves the same way (app.css), its height
+   * follows each step on a spring while the steps crossfade, and the counts and the progress bar
+   * follow their values on springs. Reduced motion: fades and jumps only.
    */
   /* eslint-disable svelte/prefer-svelte-reactivity -- Maps are replaced wholesale ($state.raw) */
   import { onDestroy, onMount, tick } from 'svelte'
+  import { flip } from 'svelte/animate'
+  import { cubicOut } from 'svelte/easing'
   import { SvelteSet } from 'svelte/reactivity'
+  import { scale, slide } from 'svelte/transition'
   import { Alert, AlertDescription, AlertTitle } from '$ui/primitives/alert'
   import { Button } from '$ui/primitives/button'
   import Icon from './Icon.svelte'
@@ -19,6 +27,7 @@
   import Picks from './unsub/Picks.svelte'
   import RunRail from './unsub/RunRail.svelte'
   import UnsubArt from './unsub/UnsubArt.svelte'
+  import { reducedMotion } from './onboarding/motion.svelte'
   import { AuthError, loadGis, requestAccessToken, revoke } from '../lib/auth'
   import type { AccessToken } from '../lib/auth'
   import { channelInfo } from '../lib/channel-info.svelte'
@@ -26,6 +35,8 @@
   import type { UnsubQueueItem } from '../lib/db'
   import type { DeckState } from '../lib/deck.svelte'
   import { normalizeUrl } from '../lib/export'
+  import { SHEET } from '../lib/spring'
+  import { SpringValue } from '../lib/spring-value.svelte'
   import { count } from '../lib/format'
   import { errorText, t } from '../lib/i18n.svelte'
   import { checkAccount, endingOf } from '../lib/unsub-flow'
@@ -190,13 +201,28 @@
     void dropToken()
   })
 
-  // The modal is open for every phase but idle.
+  /** Where the pointer last went down on a button that opens the modal (its transform-origin). */
+  let pressedAt: { x: number; y: number } | null = null
+  /** The modal is (re)opening: its first height is set, not sprung. */
+  let opening = true
+
+  // The modal is open for every phase but idle. Closing keeps the last step's content (shownPhase)
+  // so the exit transition in app.css has something to fade.
   $effect(() => {
     if (!dialog) return
     if (phase === 'idle') {
       if (dialog.open) dialog.close()
+      opening = true
     } else if (!dialog.open) {
+      opening = true
+      dialog.style.transformOrigin = ''
       dialog.showModal()
+      const at = pressedAt
+      pressedAt = null
+      if (at) {
+        const r = dialog.getBoundingClientRect()
+        dialog.style.transformOrigin = `${at.x - r.left}px ${at.y - r.top}px`
+      }
     }
   })
 
@@ -207,8 +233,12 @@
     if (tok) await revoke(tok.token)
   }
 
-  /** Starts loading GIS a little before the click lands, to stay inside the user gesture. */
-  function preload() {
+  /**
+   * Starts loading GIS a little before the click lands, to stay inside the user gesture, and
+   * remembers where the press was so the modal grows from there.
+   */
+  function preload(e?: PointerEvent) {
+    if (e) pressedAt = { x: e.clientX, y: e.clientY }
     if (clientId) void loadGis().catch(() => undefined)
   }
 
@@ -222,12 +252,9 @@
     }
   }
 
+  /** Plan, check and ending stay until the next start() so the closing modal keeps its content. */
   function closeFlow() {
     phase = 'idle'
-    plan = null
-    check = null
-    ending = null
-    failure = ''
     void dropToken()
   }
 
@@ -276,6 +303,7 @@
     failure = ''
     check = null
     me = null
+    plan = null
     lastRetry = retry
     if (!clientId) {
       message = t('auth.noClientId')
@@ -399,6 +427,97 @@
     void phase
     void tick().then(() => focusTarget?.focus())
   })
+
+  // ---- Motion ----
+
+  /** The step on screen: the last one that was not idle, so a closing modal keeps its content. */
+  let lastShown: Phase = 'idle'
+  const shownPhase = $derived.by(() => {
+    if (phase !== 'idle') lastShown = phase
+    return lastShown
+  })
+  /** Sign-in and listing are one waiting step: no crossfade between them. */
+  const stepKey = $derived(shownPhase === 'listing' ? 'auth' : shownPhase)
+
+  // The dialog's height follows the step on screen. Steps stack in one grid cell while they
+  // crossfade, so only the newest one is measured.
+  const height = new SpringValue(0, SHEET)
+  let measured = $state(false)
+  let currentStep: HTMLElement | null = null
+  function measure(el: HTMLElement) {
+    currentStep = el
+    const ro = new ResizeObserver(() => {
+      if (el !== currentStep) return
+      const h = el.offsetHeight
+      if (h === 0) return
+      height.set(h, opening || !measured || reducedMotion.current)
+      measured = true
+      opening = false
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }
+
+  /** The new step fades in rising 8px; reduced motion fades only. */
+  function stepIn(node: Element) {
+    void node
+    if (reducedMotion.current) return { duration: 120, css: (t: number) => `opacity: ${t}` }
+    return {
+      delay: 60,
+      duration: 200,
+      easing: cubicOut,
+      css: (t: number, u: number) => `opacity: ${t}; transform: translateY(${u * 8}px)`,
+    }
+  }
+  /** The old step fades out and stops taking clicks and focus at once. */
+  function stepOut(node: Element) {
+    ;(node as HTMLElement).inert = true
+    return {
+      duration: reducedMotion.current ? 0 : 120,
+      easing: cubicOut,
+      css: (t: number) => `opacity: ${t}`,
+    }
+  }
+
+  // Counts and the progress bar follow their values on springs (instant when a run starts).
+  const shownDone = new SpringValue(0)
+  const fill = new SpringValue(0)
+  $effect(() => {
+    const instant = reducedMotion.current || progress.index === 0
+    shownDone.set(progress.index, instant)
+    fill.set(progress.total ? (progress.index / progress.total) * 100 : 0, instant)
+  })
+  const shownTargets = new SpringValue(0)
+  const shownOpen = new SpringValue(0)
+  $effect(() => {
+    const instant = !loaded || reducedMotion.current
+    shownTargets.set(targets.length, instant)
+    shownOpen.set(openCount, instant)
+  })
+  $effect(() => () => [height, shownDone, fill, shownTargets, shownOpen].forEach((v) => v.stop()))
+
+  const listMove = $derived({ duration: reducedMotion.current ? 0 : 220, easing: cubicOut })
+  const listOut = $derived({
+    start: 0.96,
+    duration: reducedMotion.current ? 0 : 180,
+    easing: cubicOut,
+  })
+
+  let doneOpen = $state(false)
+
+  /** The start bar is stuck to the bottom of the screen (it sits at bottom: -1px when stuck). */
+  let stuck = $state(false)
+  function watchStuck(el: HTMLElement) {
+    if (typeof IntersectionObserver !== 'function') return
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e) stuck = e.intersectionRatio < 1 && e.boundingClientRect.top > 0
+      },
+      { threshold: [1] },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }
 </script>
 
 <section class="section unsub-panel" aria-labelledby="unsub-panel-title">
@@ -406,7 +525,7 @@
     {#if picks.length > 0}
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 id="unsub-panel-title" class="section-title">
-          {t('picks.title', { n: openCount })}
+          {t('picks.title', { n: Math.round(shownOpen.current) })}
         </h2>
         <Segmented
           small
@@ -419,7 +538,7 @@
           ]}
         />
       </div>
-      <p class="muted small pad">{t('picks.hint')}</p>
+      <p class="muted small px-1">{t('picks.hint')}</p>
       <Picks
         channels={picks}
         isUnsub={(id) => unsubSet.has(id)}
@@ -429,7 +548,7 @@
       />
     {:else if failedRows.length === 0 && doneRows.length === 0}
       <h2 id="unsub-panel-title" class="section-title">{t('picks.title', { n: 0 })}</h2>
-      <p class="muted pad">{t('result.empty')}</p>
+      <p class="muted px-1">{t('result.empty')}</p>
     {/if}
 
     {#if quotaOut && targets.length + failedRows.length > 0}
@@ -448,24 +567,23 @@
         </div>
       </Alert>
     {:else if targets.length > 0}
-      <p class="hint small">
-        <Icon name="info" size={16} />
-        <span>{t('picks.accountHint')}</span>
-      </p>
-      <Button
-        block
-        size="lg"
-        onpointerdown={preload}
-        onclick={() => void start(false)}
-        disabled={!loaded || !clientId || busy}
-      >
-        {resuming
-          ? t('unsubPanel.resume', { n: targets.length })
-          : t('picks.start', { n: targets.length })}
-      </Button>
+      <div class="start-bar" class:material={stuck} class:stuck {@attach watchStuck}>
+        <Button
+          block
+          size="lg"
+          class="tnum"
+          onpointerdown={preload}
+          onclick={() => void start(false)}
+          disabled={!loaded || !clientId || busy}
+        >
+          {resuming
+            ? t('unsubPanel.resume', { n: Math.round(shownTargets.current) })
+            : t('picks.start', { n: Math.round(shownTargets.current) })}
+        </Button>
+      </div>
     {/if}
     {#if message}
-      <p class="err small pad" role="status">{message}</p>
+      <p class="err small px-1" role="status">{message}</p>
     {/if}
   {/if}
 
@@ -474,7 +592,7 @@
       <h3 class="section-title">{t('unsubPanel.failedTitle', { n: count(failedRows.length) })}</h3>
       <ul class="list">
         {#each failedRows as r (r.channelId)}
-          <li>
+          <li animate:flip={listMove} out:scale={listOut}>
             <Avatar id={r.channelId} title={titleOf(r.channelId)} src={thumbOf(r.channelId)} />
             <span class="name">{titleOf(r.channelId)}</span>
             <span class="small text-unsub">{r.error ?? t('unsubPanel.failed')}</span>
@@ -500,34 +618,49 @@
   {/if}
 
   {#if doneRows.length > 0}
-    <details class="done-group">
-      <summary>
+    <div class="flex flex-col">
+      <button
+        type="button"
+        class="done-toggle"
+        aria-expanded={doneOpen}
+        aria-controls="unsub-done-list"
+        onclick={() => (doneOpen = !doneOpen)}
+      >
         {t('unsubPanel.doneTitle', { n: count(doneRows.length) })}
         <Icon name="chevron-down" class="chevron done-chevron" />
-      </summary>
-      <ul class="list">
-        {#each doneRows as r (r.channelId)}
-          <li>
-            <Avatar id={r.channelId} title={titleOf(r.channelId)} src={thumbOf(r.channelId)} />
-            <span class="name done-name">
-              {titleOf(r.channelId)}
-              {#if r.error}<span class="muted small block">{r.error}</span>{/if}
-            </span>
-            <Button
-              variant="secondary"
-              class="shrink-0 px-3 text-md"
-              href={channelUrl(r.channelId)}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={t('result.openToResubscribeLabel', { name: titleOf(r.channelId) })}
-            >
-              {t('result.openToResubscribe')}
-              <Icon name="external" size={16} />
-            </Button>
-          </li>
-        {/each}
-      </ul>
-    </details>
+      </button>
+      {#if doneOpen}
+        <div
+          id="unsub-done-list"
+          class="flex flex-col gap-2"
+          transition:slide={{ duration: reducedMotion.current ? 0 : 220, easing: cubicOut }}
+        >
+          <p class="muted small px-1">{t('unsubPanel.doneHint')}</p>
+          <ul class="list">
+            {#each doneRows as r (r.channelId)}
+              <li animate:flip={listMove} out:scale={listOut}>
+                <Avatar id={r.channelId} title={titleOf(r.channelId)} src={thumbOf(r.channelId)} />
+                <span class="name">
+                  {titleOf(r.channelId)}
+                  {#if r.error}<span class="muted small block">{r.error}</span>{/if}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  class="text-muted-foreground"
+                  href={channelUrl(r.channelId)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={t('unsubPanel.resubscribeLabel', { title: titleOf(r.channelId) })}
+                >
+                  <Icon name="external" size={18} />
+                </Button>
+              </li>
+            {/each}
+          </ul>
+        </div>
+      {/if}
+    </div>
   {/if}
 </section>
 
@@ -537,176 +670,212 @@
   aria-label={t('flow.label')}
   {oncancel}
 >
-  <div class="flow-inner" data-phase={phase}>
-    {#if phase === 'auth' || phase === 'listing'}
-      <div class="flow-center" role="status" aria-live="polite">
-        <span class="spinner" aria-hidden="true"></span>
-        <h2>{phase === 'auth' ? t('flow.authTitle') : t('unsubPanel.listing')}</h2>
-        {#if phase === 'auth'}<p class="muted">{t('flow.authBody')}</p>{/if}
-      </div>
-      <div class="modal-actions">
-        <Button variant="outline" onclick={closeFlow}>{t('flow.back')}</Button>
-      </div>
-    {:else if phase === 'confirm' && plan && check}
-      <h2>{t('unsubPanel.confirmTitle', { n: plan.ids.length })}</h2>
-      <div class="account">
-        <Avatar
-          id={me?.id ?? 'me'}
-          title={me?.title || '?'}
-          src={me?.thumbnailUrl}
-          size="2.75rem"
-        />
-        <div class="min-w-0">
-          <p class="muted small">{t('flow.signedInAs')}</p>
-          <p class="name strong">{me?.title || t('flow.noChannel')}</p>
-        </div>
-      </div>
-      {#if check.verdict === 'match'}
-        <p class="ok small">
-          <Icon name="check" size={16} />
-          <span>{t('flow.match', { overlap: check.overlap, takeout: check.takeout })}</span>
-        </p>
-      {:else}
-        <Alert variant="destructive">
-          <Icon name="alert" size={16} />
-          <div class="flex flex-col gap-1">
-            <AlertTitle>
-              {check.verdict === 'empty' ? t('flow.emptyTitle') : t('flow.mismatchTitle')}
-            </AlertTitle>
-            <AlertDescription>
-              {check.verdict === 'empty'
-                ? t('flow.emptyBody')
-                : t('flow.mismatchBody', { overlap: check.overlap, takeout: check.takeout })}
-            </AlertDescription>
+  <div class="flow-clip" style:height={measured ? `${height.current}px` : undefined}>
+    {#key stepKey}
+      <div class="flow-inner" {@attach measure} in:stepIn out:stepOut>
+        {#if shownPhase === 'auth' || shownPhase === 'listing'}
+          <div class="flow-center" role="status" aria-live="polite">
+            <span class="spinner" aria-hidden="true"></span>
+            <h2>{shownPhase === 'auth' ? t('flow.authTitle') : t('unsubPanel.listing')}</h2>
+            {#if shownPhase === 'auth'}<p class="muted">{t('flow.authBody')}</p>{/if}
           </div>
-        </Alert>
-      {/if}
-      <div class="preview">
-        {#each previewIds as id (id)}
-          <Avatar {id} title={titleOf(id)} src={thumbOf(id)} size="2rem" />
-        {/each}
-        {#if plan.ids.length > PREVIEW}
-          <span class="muted small">{t('unsubPanel.more', { n: plan.ids.length - PREVIEW })}</span>
-        {/if}
-      </div>
-      <p class="muted small">
-        {t('unsubPanel.quota', {
-          quota,
-          list: Math.ceil(plan.subsCount / 50) || 1,
-          deletes: plan.ids.length,
-          cost: DELETE_COST,
-          daily: DAILY_QUOTA,
-          perDay,
-        })}
-      </p>
-      <p class="small">{t('unsubPanel.irreversible')}</p>
-      <div class="modal-actions split">
-        <Button
-          variant="ghost"
-          onpointerdown={preload}
-          onclick={() => void start(plan?.retry ?? false)}
-        >
-          {t('flow.switchAccount')}
-        </Button>
-        <div class="flex flex-wrap gap-2">
-          <Button variant="outline" onclick={closeFlow}>{t('flow.back')}</Button>
+          <div class="modal-actions">
+            <Button variant="outline" onclick={closeFlow}>{t('flow.back')}</Button>
+          </div>
+        {:else if shownPhase === 'confirm' && plan && check}
+          <h2>{t('unsubPanel.confirmTitle', { n: plan.ids.length })}</h2>
+          <div class="account">
+            <Avatar
+              id={me?.id ?? 'me'}
+              title={me?.title || '?'}
+              src={me?.thumbnailUrl}
+              size="2.75rem"
+            />
+            <div class="min-w-0">
+              <p class="muted small">{t('flow.signedInAs')}</p>
+              <p class="name strong">{me?.title || t('flow.noChannel')}</p>
+            </div>
+          </div>
           {#if check.verdict === 'match'}
-            <Button variant="destructive" bind:ref={focusTarget} onclick={() => void confirmRun()}>
-              {t('flow.confirm', { n: plan.ids.length })}
-            </Button>
+            <p class="ok small">
+              <Icon name="check" size={16} />
+              <span>{t('flow.match', { overlap: check.overlap, takeout: check.takeout })}</span>
+            </p>
+          {:else}
+            <Alert variant="destructive">
+              <Icon name="alert" size={16} />
+              <div class="flex flex-col gap-1">
+                <AlertTitle>
+                  {check.verdict === 'empty' ? t('flow.emptyTitle') : t('flow.mismatchTitle')}
+                </AlertTitle>
+                <AlertDescription>
+                  {check.verdict === 'empty'
+                    ? t('flow.emptyBody')
+                    : t('flow.mismatchBody', { overlap: check.overlap, takeout: check.takeout })}
+                </AlertDescription>
+              </div>
+            </Alert>
           {/if}
-        </div>
-      </div>
-    {:else if phase === 'running'}
-      <h2>{t('flow.runningTitle')}</h2>
-      {#if plan}
-        <RunRail ids={plan.ids} at={railAt} {statusOf} {titleOf} {thumbOf} />
-      {/if}
-      <div class="flow-center" role="status" aria-live="polite">
-        <p
-          class="count tnum"
-          aria-label={t('unsubPanel.running', { done: progress.index, total: progress.total })}
-        >
-          {progress.index}<span class="muted">&nbsp;/ {progress.total}</span>
-        </p>
-        <p class="muted current">{working ? titleOf(working) : ''}</p>
-      </div>
-      <div
-        class="bar"
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={progress.total || 1}
-        aria-valuenow={progress.index}
-        aria-label={t('unsubPanel.progress', { pct })}
-      >
-        <span class="bar-fill" style:width="{pct}%"></span>
-      </div>
-      <p class="muted small">{cancelling ? t('unsubPanel.stopping') : t('flow.keepOpen')}</p>
-      <div class="modal-actions">
-        <Button variant="danger" onclick={cancelRun} disabled={cancelling}>
-          {t('unsubPanel.stop')}
-        </Button>
-      </div>
-    {:else if phase === 'end' && ending}
-      <div class="flow-center">
-        {#if ending.ending === 'success'}
-          <UnsubArt pose="success" />
-          <h2>{t('flow.successTitle')}</h2>
-          <p class="muted">{t('flow.successBody', { n: ending.done })}</p>
-        {:else if ending.ending === 'sorry'}
-          <UnsubArt pose="sorry" />
-          <h2>{t('flow.sorryTitle', { n: ending.left })}</h2>
-          <p class="muted">
-            {#if ending.done > 0}{t('flow.sorryDone', { n: ending.done })}{/if}
-            {ending.reason ? t(reasonKey[ending.reason]) : ''}
-          </p>
-        {:else}
-          <h2>{t('flow.stoppedTitle')}</h2>
-          <p class="muted">{t('flow.stoppedBody', { done: ending.done, left: ending.left })}</p>
-        {/if}
-      </div>
-      <div class="modal-actions">
-        {#if ending.ending === 'sorry'}
-          <Button variant="ghost" onclick={closeFlow}>{t('common.close')}</Button>
-          {#if ending.reason !== 'quota'}
+          <div class="stack" aria-hidden="true">
+            {#each previewIds as id (id)}
+              <Avatar {id} title={titleOf(id)} src={thumbOf(id)} size="2.25rem" />
+            {/each}
+            {#if plan.ids.length > PREVIEW}
+              <span class="channel-avatar stack-more tnum">
+                {t('unsubPanel.more', { n: plan.ids.length - PREVIEW })}
+              </span>
+            {/if}
+          </div>
+          <div>
+            <p class="muted small">{t('unsubPanel.quotaLine', { perDay })}</p>
+            <details class="quota-how">
+              <summary class="muted small">
+                {t('unsubPanel.quotaHow')}
+                <Icon name="chevron-down" size={16} class="how-chevron" />
+              </summary>
+              <p class="muted small">
+                {t('unsubPanel.quota', {
+                  quota,
+                  list: Math.ceil(plan.subsCount / 50) || 1,
+                  deletes: plan.ids.length,
+                  cost: DELETE_COST,
+                  daily: DAILY_QUOTA,
+                })}
+              </p>
+            </details>
+          </div>
+          <p class="small">{t('unsubPanel.irreversible')}</p>
+          <div class="modal-actions split">
             <Button
-              variant="outline"
+              variant="ghost"
               onpointerdown={preload}
-              onclick={() => void start(ending?.reason === 'errors')}
+              onclick={() => void start(plan?.retry ?? false)}
+            >
+              {t('flow.switchAccount')}
+            </Button>
+            <div class="flex flex-wrap gap-2">
+              <Button variant="outline" onclick={closeFlow}>{t('flow.back')}</Button>
+              {#if check.verdict === 'match'}
+                <Button
+                  variant="destructive"
+                  bind:ref={focusTarget}
+                  onclick={() => void confirmRun()}
+                >
+                  {t('flow.confirm', { n: plan.ids.length })}
+                </Button>
+              {/if}
+            </div>
+          </div>
+        {:else if shownPhase === 'running'}
+          <h2>{t('flow.runningTitle')}</h2>
+          {#if plan}
+            <RunRail ids={plan.ids} at={railAt} {statusOf} {titleOf} {thumbOf} />
+          {/if}
+          <div class="flow-center" role="status" aria-live="polite">
+            <p
+              class="count tnum"
+              aria-label={t('unsubPanel.running', { done: progress.index, total: progress.total })}
+            >
+              {Math.round(shownDone.current)}<span class="muted">&nbsp;/ {progress.total}</span>
+            </p>
+            <p class="muted current">{working ? titleOf(working) : ''}</p>
+          </div>
+          <div
+            class="bar"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={progress.total || 1}
+            aria-valuenow={progress.index}
+            aria-label={t('unsubPanel.progress', { pct })}
+          >
+            <span
+              class="bar-fill"
+              style:clip-path="inset(0 {100 - fill.current}% 0 0 round var(--radius-full))"
+            ></span>
+          </div>
+          <p class="muted small">{cancelling ? t('unsubPanel.stopping') : t('flow.keepOpen')}</p>
+          <div class="modal-actions">
+            <Button variant="danger" onclick={cancelRun} disabled={cancelling}>
+              {t('unsubPanel.stop')}
+            </Button>
+          </div>
+        {:else if shownPhase === 'end' && ending}
+          {#if ending.ending === 'sorry'}
+            {@render closeIcon()}
+          {/if}
+          <div class="flow-center">
+            {#if ending.ending === 'success'}
+              <UnsubArt pose="success" />
+              <h2>{t('flow.successTitle')}</h2>
+              <p class="muted">{t('flow.successBody', { n: ending.done })}</p>
+            {:else if ending.ending === 'sorry'}
+              <UnsubArt pose="sorry" />
+              <h2>{t('flow.sorryTitle', { n: ending.left })}</h2>
+              <p class="muted">
+                {#if ending.done > 0}{t('flow.sorryDone', { n: ending.done })}{/if}
+                {ending.reason ? t(reasonKey[ending.reason]) : ''}
+              </p>
+            {:else}
+              <UnsubArt pose="stopped" />
+              <h2>{t('flow.stoppedTitle')}</h2>
+              <p class="muted">{t('flow.stoppedBody', { done: ending.done, left: ending.left })}</p>
+            {/if}
+          </div>
+          <div class="modal-actions">
+            {#if ending.ending === 'sorry'}
+              {#if ending.reason !== 'quota'}
+                <Button
+                  variant="outline"
+                  onpointerdown={preload}
+                  onclick={() => void start(ending?.reason === 'errors')}
+                >
+                  {t('common.retry')}
+                </Button>
+              {/if}
+              <Button bind:ref={focusTarget} onclick={handOver}>
+                {t('flow.continueManual', { n: ending.left })}
+              </Button>
+            {:else}
+              <Button bind:ref={focusTarget} onclick={closeFlow}>{t('common.ok')}</Button>
+            {/if}
+          </div>
+        {:else if shownPhase === 'error'}
+          {@render closeIcon()}
+          <div class="flow-center">
+            <UnsubArt pose="error" />
+            <h2>{t('flow.errorTitle')}</h2>
+            <p class="muted">{failure}</p>
+            <p class="muted small">{t('flow.errorHint')}</p>
+          </div>
+          <div class="modal-actions">
+            {#if onmanual}
+              <Button variant="outline" onclick={handOver}>{t('unsubPanel.manual')}</Button>
+            {/if}
+            <Button
+              bind:ref={focusTarget}
+              onpointerdown={preload}
+              onclick={() => void start(lastRetry)}
             >
               {t('common.retry')}
             </Button>
-          {/if}
-          <Button bind:ref={focusTarget} onclick={handOver}>
-            {t('flow.continueManual', { n: ending.left })}
-          </Button>
-        {:else}
-          <Button bind:ref={focusTarget} onclick={closeFlow}>{t('common.ok')}</Button>
+          </div>
         {/if}
       </div>
-    {:else if phase === 'error'}
-      <div class="flow-center">
-        <UnsubArt pose="error" />
-        <h2>{t('flow.errorTitle')}</h2>
-        <p class="muted">{failure}</p>
-        <p class="muted small">{t('flow.errorHint')}</p>
-      </div>
-      <div class="modal-actions">
-        <Button variant="ghost" onclick={closeFlow}>{t('common.close')}</Button>
-        {#if onmanual}
-          <Button variant="outline" onclick={handOver}>{t('unsubPanel.manual')}</Button>
-        {/if}
-        <Button
-          bind:ref={focusTarget}
-          onpointerdown={preload}
-          onclick={() => void start(lastRetry)}
-        >
-          {t('common.retry')}
-        </Button>
-      </div>
-    {/if}
+    {/key}
   </div>
 </dialog>
+
+{#snippet closeIcon()}
+  <Button
+    variant="ghost"
+    size="icon"
+    class="absolute top-2 right-2 text-muted-foreground"
+    aria-label={t('common.close')}
+    onclick={closeFlow}
+  >
+    <Icon name="x" size={20} />
+  </Button>
+{/snippet}
 
 <style>
   .unsub-panel {
@@ -716,29 +885,33 @@
   .flow p {
     margin: 0;
   }
-  .small {
-    font-size: var(--text-sm);
+  /* The start button stays in reach while the picks are longer than the screen. Sticky inside the
+     panel, so it comes to rest under the picks; bottom: -1px lets an observer tell when it is
+     stuck, and only then does it take the material and a hairline. */
+  .start-bar {
+    position: sticky;
+    bottom: -1px;
+    z-index: 2;
+    margin-inline: calc(var(--space-4) * -1);
+    padding: var(--space-2) var(--space-4) calc(var(--space-2) + 1px);
+    border-top: 1px solid transparent;
   }
-  .pad {
-    padding: 0 var(--space-1);
+  .start-bar.stuck {
+    border-top-color: var(--border);
+    padding-bottom: calc(max(var(--space-2), env(safe-area-inset-bottom)) + 1px);
   }
-  .hint,
   .ok {
     display: flex;
     gap: var(--space-2);
     align-items: flex-start;
     color: var(--muted);
     line-height: var(--leading-normal);
-    padding: 0 var(--space-1);
   }
-  .hint :global(svg),
+  /* Matching the account is a fact, not a decision: neutral check. */
   .ok :global(svg) {
     flex: none;
     margin-top: var(--space-half);
-  }
-  .ok {
-    color: var(--keep);
-    padding: 0;
+    color: var(--fg);
   }
   .err {
     color: var(--unsub);
@@ -748,39 +921,26 @@
     flex: 1 1 10rem;
     min-width: 0;
   }
-  /* Keep '다시 구독' on the name's row on phones; long names wrap instead. */
-  .done-name {
-    flex-basis: 0;
-  }
   .strong {
-    font-weight: 600;
+    font-weight: 500;
   }
   .block {
     display: block;
   }
-  .done-group summary {
-    min-height: 48px;
+  .done-toggle {
     display: flex;
     align-items: center;
-    cursor: pointer;
-    font-weight: 600;
+    gap: var(--space-2);
+    min-height: 48px;
     padding: 0 var(--space-1);
+    font-weight: 500;
+    text-align: left;
   }
-  .done-group[open] summary {
-    margin-bottom: var(--space-2);
-  }
-  .done-group :global(.done-chevron) {
+  .done-toggle :global(.done-chevron) {
     transition: transform var(--dur) var(--ease-out);
   }
-  .done-group[open] :global(.done-chevron) {
+  .done-toggle[aria-expanded='true'] :global(.done-chevron) {
     transform: rotate(180deg);
-  }
-  .done-group summary::-webkit-details-marker {
-    display: none;
-  }
-  .done-group summary {
-    list-style: none;
-    gap: var(--space-2);
   }
   .list > li {
     flex-wrap: wrap;
@@ -790,7 +950,16 @@
   .flow {
     width: min(30rem, calc(100vw - 2rem));
   }
+  /* Steps share one grid cell so the old and new one overlap while they crossfade. */
+  .flow-clip {
+    display: grid;
+    overflow: hidden;
+  }
   .flow-inner {
+    grid-area: 1 / 1;
+    align-self: start;
+    position: relative;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
@@ -798,6 +967,7 @@
   }
   .flow h2 {
     font-size: var(--text-xl);
+    font-weight: 700;
     line-height: var(--leading-tight);
     letter-spacing: var(--tracking-tight);
   }
@@ -818,15 +988,41 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    padding: var(--space-3);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
   }
-  .preview {
+  /* Overlapping avatars, each ringed in the surface colour, ending in "+n". */
+  .stack {
     display: flex;
-    flex-wrap: wrap;
+    align-items: center;
+    padding-left: var(--space-2);
+  }
+  .stack > :global(.channel-avatar) {
+    margin-left: calc(var(--space-2) * -1);
+    outline: 2px solid var(--surface);
+  }
+  .stack-more {
+    --avatar-size: 2.25rem;
+    --avatar-font: var(--text-xs);
+    background: var(--surface-2);
+    color: var(--fg);
+    font-weight: 500;
+  }
+  .quota-how summary {
+    display: flex;
     align-items: center;
     gap: var(--space-1);
+    width: fit-content;
+    min-height: 48px;
+    cursor: pointer;
+    list-style: none;
+  }
+  .quota-how summary::-webkit-details-marker {
+    display: none;
+  }
+  .quota-how :global(.how-chevron) {
+    transition: transform var(--dur) var(--ease-out);
+  }
+  .quota-how[open] :global(.how-chevron) {
+    transform: rotate(180deg);
   }
   .count {
     font-size: var(--text-4xl);
@@ -844,20 +1040,19 @@
     background: var(--surface-2);
     overflow: hidden;
   }
+  /* Clipped, not resized: the round end keeps its shape and nothing is laid out again. */
   .bar-fill {
     display: block;
     height: 100%;
-    border-radius: var(--radius-full);
     background: var(--fg);
-    transition: width 480ms var(--ease-out);
   }
   .spinner {
-    width: 2rem;
+    width: 1.75rem;
     aspect-ratio: 1;
     border-radius: 50%;
-    border: 3px solid var(--border);
+    border: 2px solid var(--border);
     border-top-color: var(--fg);
-    animation: spin 900ms linear infinite;
+    animation: spin 800ms linear infinite;
     margin-bottom: var(--space-2);
   }
   @keyframes spin {
@@ -865,9 +1060,14 @@
       transform: rotate(1turn);
     }
   }
+  /* Still: a full ring with a darker quarter, no rotation. The title says it is waiting. */
   @media (prefers-reduced-motion: reduce) {
     .spinner {
-      animation-duration: 3s;
+      animation: none;
+    }
+    .done-toggle :global(.done-chevron),
+    .quota-how :global(.how-chevron) {
+      transition: none;
     }
   }
 </style>

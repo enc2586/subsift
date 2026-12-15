@@ -134,7 +134,7 @@ Tailwind v4와 shadcn-svelte를 쓴다. `src/app.css`의 `@theme`이 위 토큰�
 - **표식**: 막대는 `Bar`(쌓을 때는 `y={[시작, 끝]}`), 칸은 `Rect`, 기준선·눈금·안내선은 `Rule`, 눈금 글자는 `Axis`(`tickMarks={false}`). 표식마다 처리기가 필요하면 `{#each}`로 직접 돌린다. 아주 작은 값도 보이게 하려면 접근자에서 최소 높이(2px에 해당하는 값)로 올린다(`Sparkline.svelte`의 `MIN_BAR`).
 - **모양**: 표식에 `class`를 주고 컴포넌트 `<style>`에서 `.감싸개 :global(.class)`로 칠한다. 색은 토큰(`--accent`, `--short`·`--long`, `--muted`, `--border`, `--surface-2`)만 쓰고 `fill="#…"` 같은 색 값을 넘기지 않는다. 눈금 글자는 `tickLabelProps={{ class }}`로 `--text-2xs`·`--muted`에 맞춘다(LayerChart 기본 10px를 덮는다). 반경은 CSS `rx: var(--radius-2xs)`로 주고, `Bar`의 `radius` 숫자를 써야 할 때는 `3`(= `--radius-2xs`)만 쓴다. 클래스 이름은 Tailwind 유틸리티와 겹치지 않게 접두어를 붙인다(`tl-`, `ins-`, `spark-`).
 - **누르기**: 가는 막대는 누르기 어렵다. 위에 투명한 전체 높이 막대를 하나 더 두고 거기에 `onpointerenter`·`onclick`을 단다(`Insights.svelte` 월별 막대). 고른 값은 차트 아래 `aria-live` 글자로 보여 준다. 차트 위에 떠 있는 툴팁은 쓰지 않는다(터치에서 손가락에 가린다).
-- **예외**(LayerChart를 쓰지 않는 것): 한 값의 비율만 보여 주는 막대(순위의 `.meter`, `FormatSplit`의 숏폼·롱폼 비율, 정리 방식의 비율 막대, 진행 막대)는 CSS 너비로 둔다. 실제 데이터가 아닌 설명 그림(`onboarding/GuideArt`, `plan/CriteriaArt`, `unsub/UnsubArt`, 홈 타일 그림)과 아이콘(`Icon.svelte`)은 차트가 아니다. 허용 목록을 늘릴 때는 이 목록과 테스트를 같이 고친다.
+- **예외**(LayerChart를 쓰지 않는 것): 한 값의 비율만 보여 주는 막대(순위의 `.meter`, `FormatSplit`의 숏폼·롱폼 비율, 정리 방식과 결과 화면 두 더미(`result/Piles`)의 비율 막대, 진행 막대)는 CSS 너비로 둔다. 실제 데이터가 아닌 설명 그림(`onboarding/GuideArt`, `plan/CriteriaArt`, `unsub/UnsubArt`, 홈 타일 그림)과 아이콘(`Icon.svelte`)은 차트가 아니다. 허용 목록을 늘릴 때는 이 목록과 테스트를 같이 고친다.
 
 ## 홈 bento
 

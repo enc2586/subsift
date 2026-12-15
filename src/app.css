@@ -431,7 +431,7 @@
   text-align: left;
   color: inherit;
   text-decoration: none;
-  transition: background-color var(--dur-fast) ease-out;
+  transition: background-color var(--dur-fast) var(--ease-out);
 }
 .list .row-action:active {
   background: var(--surface-2);
@@ -452,7 +452,7 @@
   position: fixed;
   inset: 0;
   background: var(--scrim);
-  animation: scrim-in var(--dur) ease-out;
+  animation: scrim-in var(--dur) var(--ease-out);
 }
 .modal-surface {
   background: var(--surface);
@@ -462,15 +462,56 @@
   animation: surface-in var(--dur) var(--ease-out);
 }
 /* A centred dialog: narrow, scrolls inside, backdrop in the scrim tone. Pair with .modal-surface;
-   .modal-inner pads the content and .modal-actions right-aligns its buttons. */
+   .modal-inner pads the content and .modal-actions right-aligns its buttons.
+   It enters and leaves the same way (fade + a slight scale toward its transform-origin, which a
+   caller may set to the pressed button). `display` and `overlay` transition discretely so the
+   exit plays after close(); browsers without that simply close at once. */
 .modal-dialog {
   width: min(26rem, calc(100vw - 2rem));
   max-height: calc(100dvh - 2rem);
   padding: 0;
   color: var(--fg);
+  animation: none;
+  opacity: 0;
+  transform: scale(0.96);
+  transition:
+    opacity var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    overlay var(--dur-fast) allow-discrete,
+    display var(--dur-fast) allow-discrete;
+}
+.modal-dialog[open] {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--dur) var(--ease-out),
+    transform var(--dur) var(--ease-out),
+    overlay var(--dur) allow-discrete,
+    display var(--dur) allow-discrete;
 }
 .modal-dialog::backdrop {
   background: var(--scrim);
+  opacity: 0;
+  transition:
+    opacity var(--dur-fast) var(--ease-out),
+    overlay var(--dur-fast) allow-discrete,
+    display var(--dur-fast) allow-discrete;
+}
+.modal-dialog[open]::backdrop {
+  opacity: 1;
+  transition:
+    opacity var(--dur) var(--ease-out),
+    overlay var(--dur) allow-discrete,
+    display var(--dur) allow-discrete;
+}
+@starting-style {
+  .modal-dialog[open] {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  .modal-dialog[open]::backdrop {
+    opacity: 0;
+  }
 }
 .modal-inner {
   padding: var(--space-6);
@@ -504,5 +545,15 @@
 @media (prefers-reduced-motion: reduce) {
   .modal-surface {
     animation-name: scrim-in;
+  }
+  /* Dialogs only fade. */
+  .modal-dialog,
+  .modal-dialog[open] {
+    transform: none;
+  }
+  @starting-style {
+    .modal-dialog[open] {
+      transform: none;
+    }
   }
 }

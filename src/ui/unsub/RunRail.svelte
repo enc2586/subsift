@@ -1,11 +1,16 @@
 <script lang="ts">
   /**
    * The run's progress as a strip of avatars sliding left: the channel being unsubscribed sits
-   * large in the middle, finished ones get a check (or an alert when it failed) and fade back.
+   * in the middle at full size, finished ones get a neutral check (or an alert when it failed)
+   * and fade back. The strip follows `at` on a spring, so quick answers from the API carry the
+   * motion on instead of restarting it. Avatars are drawn at the large size and scaled down, never
+   * up, so thumbnails stay sharp.
    * Decorative: the count and the live text next to it carry the progress for screen readers.
    */
   import Icon from '../Icon.svelte'
   import Avatar from './Avatar.svelte'
+  import { SpringValue } from '../../lib/spring-value.svelte'
+  import { reducedMotion } from '../onboarding/motion.svelte'
 
   type Status = 'pending' | 'working' | 'done' | 'failed'
 
@@ -23,17 +28,25 @@
     titleOf: (id: string) => string
     thumbOf: (id: string) => string | undefined
   } = $props()
+
+  const offset = new SpringValue(0)
+  let placed = false
+  $effect(() => {
+    offset.set(at, !placed || reducedMotion.current)
+    placed = true
+  })
+  $effect(() => () => offset.stop())
 </script>
 
 <div class="rail" aria-hidden="true">
-  <ol class="rail-strip" style:--at={at}>
+  <ol class="rail-strip" style:--at={offset.current}>
     {#each ids as id (id)}
       {@const s = statusOf(id)}
       <li class="rail-item" data-status={s}>
-        <Avatar {id} title={titleOf(id)} src={thumbOf(id)} size="3.5rem" />
+        <Avatar {id} title={titleOf(id)} src={thumbOf(id)} size="4.375rem" />
         {#if s === 'done' || s === 'failed'}
           <span class="rail-badge">
-            <Icon name={s === 'done' ? 'check' : 'alert'} size={14} />
+            <Icon name={s === 'done' ? 'check' : 'alert'} size={18} />
           </span>
         {/if}
       </li>
@@ -43,7 +56,8 @@
 
 <style>
   .rail {
-    --step: calc(3.5rem + var(--space-4));
+    --size: 4.375rem;
+    --step: calc(var(--size) + var(--space-2));
     position: relative;
     height: 5rem;
     overflow: hidden;
@@ -54,29 +68,29 @@
     top: 50%;
     left: 50%;
     display: flex;
-    gap: var(--space-4);
+    gap: var(--space-2);
     margin: 0;
     padding: 0;
     list-style: none;
-    transform: translate(calc(var(--at) * var(--step) * -1 - 1.75rem), -50%);
-    transition: transform 480ms var(--ease-out);
+    transform: translate(calc(var(--at) * var(--step) * -1 - var(--size) / 2), -50%);
   }
   .rail-item {
     position: relative;
     flex: none;
-    transition:
-      transform 480ms var(--ease-out),
-      opacity 480ms var(--ease-out);
     opacity: 0.45;
+    transform: scale(0.8);
+    transition:
+      transform var(--dur) var(--ease-out),
+      opacity var(--dur) var(--ease-out);
   }
   .rail-item[data-status='working'] {
     opacity: 1;
-    transform: scale(1.25);
+    transform: none;
   }
   .rail-item[data-status='done'],
   .rail-item[data-status='failed'] {
     opacity: 0.8;
-    transform: scale(0.85);
+    transform: scale(0.68);
   }
   .rail-badge {
     position: absolute;
@@ -84,13 +98,14 @@
     bottom: -0.125rem;
     display: grid;
     place-items: center;
-    width: 1.375rem;
+    width: 1.75rem;
     aspect-ratio: 1;
     border-radius: 50%;
-    border: 2px solid var(--surface);
-    background: var(--keep);
-    color: var(--keep-fg);
-    animation: badge-in 320ms var(--ease-out) both;
+    border: 3px solid var(--surface);
+    /* Done on YouTube is not a decision: neutral, not the keep colour. */
+    background: var(--primary);
+    color: var(--primary-fg);
+    animation: badge-in var(--dur) var(--ease-out) both;
   }
   [data-status='failed'] .rail-badge {
     background: var(--unsub);
@@ -98,17 +113,21 @@
   }
   @keyframes badge-in {
     from {
-      transform: scale(0.2);
+      transform: scale(0.4);
       opacity: 0;
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .rail-strip,
     .rail-item {
-      transition: none;
+      transition: opacity var(--dur-fast) var(--ease-out);
     }
     .rail-badge {
-      animation: none;
+      animation-name: badge-fade;
+    }
+  }
+  @keyframes badge-fade {
+    from {
+      opacity: 0;
     }
   }
 </style>
