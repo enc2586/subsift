@@ -464,7 +464,13 @@ const en = {
   'flow.stoppedTitle': 'Stopped',
   'flow.back': 'Go back',
   'flow.stoppedBody': 'Unsubscribed {done}, {left} left.',
-  'flow.saveList': 'Save the unsubscribed list',
+  'flow.save': 'Save',
+  'flow.saveListTitle': {
+    one: 'List of the {n} channel you left',
+    other: 'List of the {n} channels you left',
+  },
+  'flow.saveListHint': 'Links to find them again if you want to resubscribe',
+  'flow.shareFailed': "Couldn't share",
   'export.doneTitle': {
     one: '{n} channel unsubscribed with Subsift',
     other: '{n} channels unsubscribed with Subsift',

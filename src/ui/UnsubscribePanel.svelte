@@ -25,6 +25,7 @@
   import { scale, slide } from 'svelte/transition'
   import { Alert, AlertDescription, AlertTitle } from '$ui/primitives/alert'
   import { Button } from '$ui/primitives/button'
+  import { cn } from '$lib/utils'
   import Icon from './Icon.svelte'
   import Segmented from './plan/Segmented.svelte'
   import Avatar from './unsub/Avatar.svelte'
@@ -153,8 +154,11 @@
   let celebrate = $state(false)
   /** Channels the run in progress (or the last one) unsubscribed, in order: the list to save. */
   let ranDone = $state.raw<string[]>([])
-  /** What saving or sharing from the ending said ("저장했어요"). */
-  let endNote = $state('')
+  /** The ending's save and share buttons say what happened in their own label. */
+  let saveState = $state<'idle' | 'saved' | 'failed'>('idle')
+  let shareState = $state<'idle' | 'copied' | 'failed'>('idle')
+  /** Avatars in the ending's list panel before "+n". */
+  const KEEP_PREVIEW = 3
   /** When the current run started, and when each of its channels finished (the time estimate). */
   let startedAt = 0
   let finishedAt = $state.raw<number[]>([])
@@ -349,7 +353,8 @@
     me = null
     plan = null
     celebrate = false
-    endNote = ''
+    saveState = 'idle'
+    shareState = 'idle'
     lastRetry = retry
     if (!clientId) {
       message = t('auth.noClientId')
@@ -468,9 +473,9 @@
         unsubDoneText(items, now, l()),
         'text/plain',
       )
-      endNote = t('result.saved')
+      saveState = 'saved'
     } catch {
-      endNote = t('result.saveFailed')
+      saveState = 'failed'
     }
   }
 
@@ -479,8 +484,18 @@
     const url = `${location.origin}${location.pathname}`
     const text = t('result.shareText', { total: deck.counts.total, unsub: deck.counts.unsub })
     const r = await shareLink('Subsift', text, url)
-    if (r === 'copied') endNote = t('result.shareCopied')
-    else if (r === 'failed') endNote = t('result.copyFailed')
+    if (r === 'copied' || r === 'failed') shareState = r
+  }
+
+  /** A button's new label fades in from a slight blur, so the swap reads as one change. */
+  function swapIn(node: Element) {
+    void node
+    if (reducedMotion.current) return { duration: 120, css: (t: number) => `opacity: ${t}` }
+    return {
+      duration: 200,
+      easing: cubicOut,
+      css: (t: number, u: number) => `opacity: ${t}; filter: blur(${u * 2}px)`,
+    }
   }
 
   /** Esc: closes the modal except mid-run (stop is a deliberate button there). */
@@ -968,21 +983,60 @@
             {/if}
           </div>
           {#if ranDone.length > 0}
-            <div class="flex flex-col items-center gap-2">
-              <Button variant="outline" onclick={saveList}>
-                <Icon name="download" size={16} />
-                {t('flow.saveList')}
+            <div class="keepsake">
+              <div class="stack keep-stack" aria-hidden="true">
+                {#each ranDone.slice(0, KEEP_PREVIEW) as id (id)}
+                  <Avatar {id} title={titleOf(id)} src={thumbOf(id)} size="2rem" />
+                {/each}
+                {#if ranDone.length > KEEP_PREVIEW}
+                  <span class="channel-avatar keep-more tnum">
+                    {t('unsubPanel.more', { n: ranDone.length - KEEP_PREVIEW })}
+                  </span>
+                {/if}
+              </div>
+              <div class="keep-text">
+                <p id="keepsake-title" class="keep-title break-keep">
+                  {t('flow.saveListTitle', { n: ranDone.length })}
+                </p>
+                {#key saveState}
+                  <p
+                    class={cn('small break-keep', saveState === 'failed' ? 'text-unsub' : 'muted')}
+                    role={saveState === 'idle' ? undefined : 'status'}
+                    in:swapIn
+                  >
+                    {saveState === 'saved'
+                      ? t('result.saved')
+                      : saveState === 'failed'
+                        ? t('result.saveFailed')
+                        : t('flow.saveListHint')}
+                  </p>
+                {/key}
+              </div>
+              <Button variant="outline" aria-describedby="keepsake-title" onclick={saveList}>
+                {#key saveState === 'saved'}
+                  <span class="swap" in:swapIn>
+                    <Icon name={saveState === 'saved' ? 'check' : 'download'} size={16} />
+                  </span>
+                {/key}
+                {t('flow.save')}
               </Button>
-              {#if ending.ending === 'success'}
-                <Button variant="ghost" onclick={() => void shareApp()}>
-                  <Icon name="share" size={16} />
-                  {t('result.share')}
-                </Button>
-              {/if}
-              {#if endNote}<p class="muted small" role="status">{endNote}</p>{/if}
             </div>
           {/if}
-          <div class="modal-actions">
+          <div class="modal-actions" class:split={ending.ending === 'success'}>
+            {#if ending.ending === 'success'}
+              <Button variant="ghost" onclick={() => void shareApp()}>
+                {#key shareState}
+                  <span class="swap" in:swapIn>
+                    <Icon name={shareState === 'copied' ? 'check' : 'share'} size={16} />
+                    {shareState === 'copied'
+                      ? t('result.shareCopied')
+                      : shareState === 'failed'
+                        ? t('flow.shareFailed')
+                        : t('result.share')}
+                  </span>
+                {/key}
+              </Button>
+            {/if}
             {#if ending.ending === 'sorry'}
               {#if ending.reason !== 'quota'}
                 <Button
@@ -1166,6 +1220,53 @@
     background: var(--surface-2);
     color: var(--fg);
     font-weight: 500;
+  }
+  /* The ending's saved-list panel: a filled tile (as in the threshold sheet) holding the channels
+     that went, what the file is for, and its save button. It drops the avatars when narrow. */
+  .keepsake {
+    container-type: inline-size;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--surface-2);
+  }
+  .keep-stack {
+    flex: none;
+  }
+  .keep-stack > :global(.channel-avatar) {
+    outline-color: var(--surface-2);
+  }
+  .keep-more {
+    --avatar-size: 2rem;
+    --avatar-font: var(--text-2xs);
+    background: var(--surface);
+    color: var(--fg);
+    font-weight: 600;
+  }
+  .keep-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-half);
+    min-width: 0;
+  }
+  .keep-title {
+    font-weight: 600;
+    line-height: var(--leading-snug);
+    letter-spacing: var(--tracking-snug);
+  }
+  @container (max-width: 22rem) {
+    .keep-stack {
+      display: none;
+    }
+  }
+  /* A button's label and icon swap as one piece. */
+  .swap {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
   }
   .quota-how summary {
     display: flex;
