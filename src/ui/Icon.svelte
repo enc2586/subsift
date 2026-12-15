@@ -5,8 +5,7 @@
 
   const ICONS = {
     check: [24, 'M5 12.5l4.5 4.5L19 7.5'],
-    /* An unchecked / checked round box: the manual "완료" toggle */
-    'circle-empty': [24, circle(12, 12, 9)],
+    /* A channel opened from the manual unsubscribe list */
     'circle-check': [24, `${circle(12, 12, 9)}M8 12.25l2.75 2.75L16 9.5`],
     x: [24, 'M6.5 6.5l11 11M17.5 6.5l-11 11'],
     clock: [24, `${circle(12, 12, 8.5)}M12 7.5V12l3 2`],

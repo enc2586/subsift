@@ -255,7 +255,6 @@
 {:else if screen === 'result' && deck && meta}
   <Result
     {deck}
-    now={meta.now}
     onback={() => go('summary')}
     oncontinue={() => go('deck')}
     onsettings={openSettings}

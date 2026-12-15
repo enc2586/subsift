@@ -2,7 +2,6 @@
   import AdSlot from './AdSlot.svelte'
   import Icon from './Icon.svelte'
   import { SvelteSet } from 'svelte/reactivity'
-  import { channelInfo } from '../lib/channel-info.svelte'
   import { copyText, downloadText } from '../lib/download'
   import { getSettings, putSettings } from '../lib/db'
   import type { DecisionRecord } from '../lib/db'
@@ -11,25 +10,22 @@
   import {
     decisionsToJson,
     exportFileName,
-    normalizeUrl,
     parseDecisionsJson,
     unsubCsv,
     unsubLinksText,
   } from '../lib/export'
-  import { count, hueOf, initial } from '../lib/format'
-  import { errorText, l, t } from '../lib/i18n.svelte'
-  import { SUGGESTION_KEY } from './Card.svelte'
+  import { count } from '../lib/format'
+  import { errorText, t } from '../lib/i18n.svelte'
   import Header from './Header.svelte'
-  import { Badge } from '$ui/primitives/badge'
   import { Button, buttonVariants } from '$ui/primitives/button'
   import { Card } from '$ui/primitives/card'
   import { cn } from '$lib/utils'
   import Toast from './Toast.svelte'
   import UnsubscribePanel from './UnsubscribePanel.svelte'
+  import ManualList from './unsub/ManualList.svelte'
 
   let {
     deck,
-    now,
     onback,
     oncontinue,
     onsettings,
@@ -37,7 +33,6 @@
     supportUrl = '',
   }: {
     deck: DeckState
-    now: number
     onback: () => void
     oncontinue: () => void
     onsettings: () => void
@@ -51,27 +46,36 @@
   } = $props()
 
   /**
-   * Channels the user marked as unsubscribed by hand (Settings.manualDone). The only way without
-   * an OAuth client, and the way out when the bulk run's API quota is gone.
+   * Channels opened on YouTube from the manual list (Settings.manualDone). Only "opened": the app
+   * cannot see whether the user really unsubscribed; the next bulk run checks that for free.
    */
-  const manual = new SvelteSet<string>()
+  const opened = new SvelteSet<string>()
   onMount(() => {
     void getSettings().then((s) => {
-      for (const id of s.manualDone) manual.add(id)
+      for (const id of s.manualDone) opened.add(id)
     })
   })
-  async function toggleManual(id: string) {
-    if (manual.has(id)) manual.delete(id)
-    else manual.add(id)
+  async function markOpened(id: string) {
+    if (opened.has(id)) return
+    opened.add(id)
     const s = await getSettings()
-    await putSettings({ ...s, manualDone: [...manual] })
+    await putSettings({ ...s, manualDone: [...opened] })
+  }
+  /** Flipped to 유지 in the manual list: they stay there so they can be flipped back. */
+  const flipped = new SvelteSet<string>()
+  function toggle(id: string) {
+    if (deck.decisionOf(id)?.decision === 'unsub') {
+      flipped.add(id)
+      void deck.setDecision(id, 'keep')
+    } else {
+      void deck.setDecision(id, 'unsub')
+    }
   }
   const support = $derived(/^https:\/\//.test(supportUrl) ? supportUrl : '')
 
   /**
-   * Bulk mode: the API goes first (the panel's review). The manual steps and the list with
-   * "취소했어요" replace it only when the panel hands over: quota used up, or channels the API
-   * could not unsubscribe.
+   * Bulk mode: the API goes first (the panel's review). The manual steps and list replace it only
+   * when the panel hands over: quota used up, or channels the API could not unsubscribe.
    */
   let manualHelp = $state(false)
   const manualMode = $derived(!bulkUnsubscribe || manualHelp)
@@ -86,29 +90,24 @@
 
   const c = $derived(deck.counts)
   const list = $derived(deck.unsubscribed)
-  /** Bulk mode hands over only what the API left; done channels are in the panel's done list. */
+  /**
+   * What is left to do by hand (done channels are in the panel's done list), plus channels flipped
+   * to 유지 here, in deck order.
+   */
   const manualList = $derived(
-    bulkUnsubscribe ? list.filter((c) => !deck.isUnsubscribed(c.channelId)) : list,
+    deck.channels.filter(
+      (c) =>
+        !deck.isUnsubscribed(c.channelId) &&
+        (deck.decisionOf(c.channelId)?.decision === 'unsub' || flipped.has(c.channelId)),
+    ),
   )
   const empty = $derived(list.length === 0)
   /** Put in by the sift plan rather than swiped (still undoable here, one by one). */
   const autoCount = $derived(list.filter((c) => deck.decisionOf(c.channelId)?.auto).length)
-  /** Unsubscribed through the API or marked by hand. */
-  const doneCount = $derived(
-    manualList.filter((ch) => manual.has(ch.channelId) || deck.isUnsubscribed(ch.channelId)).length,
-  )
 
   let toast = $state('')
   let pending = $state.raw<DecisionRecord[] | null>(null)
   let importError = $state('')
-  /** Channels whose thumbnail failed to load (letter avatar instead). */
-  const failed = new SvelteSet<string>()
-
-  /** Only plain https links from untrusted file data become hrefs. */
-  const safeUrl = (u: string) => {
-    const n = normalizeUrl(u)
-    return /^https:\/\//i.test(n) ? n : null
-  }
 
   async function copy() {
     const ok = await copyText(unsubLinksText(deck.channels, deck.decisions))
@@ -181,12 +180,7 @@
 </script>
 
 {#snippet panel()}
-  <UnsubscribePanel
-    {deck}
-    manualDone={manual}
-    handedOver={manualHelp}
-    onmanual={() => void showManual()}
-  />
+  <UnsubscribePanel {deck} handedOver={manualHelp} onmanual={() => void showManual()} />
 {/snippet}
 
 <main class="screen">
@@ -234,110 +228,19 @@
 
   {#if manualMode}
     <section class="section">
-      <h2 class="section-title list-head">
-        <span>{t('result.listTitle', { n: count(manualList.length) })}</span>
-        {#if manual.size > 0 && doneCount > 0}
-          <span class="tnum">
-            {t('result.manualProgress', { done: doneCount, total: manualList.length })}
-          </span>
-        {/if}
-      </h2>
       {#if manualList.length === 0}
+        <h2 class="section-title">{t('result.listTitle', { n: 0 })}</h2>
         <p class="muted pad">{t('result.empty')}</p>
       {:else}
-        {#if autoCount > 0}
-          <p class="muted small pad">{t('result.autoNote', { n: autoCount })}</p>
-        {/if}
-        <ul class="list rows">
-          {#each manualList as ch (ch.channelId)}
-            {@const url = safeUrl(ch.url)}
-            {@const thumb = channelInfo.get(ch.channelId)?.thumbnailUrl}
-            <li>
-              <div
-                class="avatar channel-avatar"
-                style:--hue={hueOf(ch.channelId)}
-                aria-hidden="true"
-              >
-                {#if thumb && !failed.has(ch.channelId)}
-                  <img
-                    src={thumb}
-                    alt=""
-                    loading="lazy"
-                    referrerpolicy="no-referrer"
-                    onerror={() => failed.add(ch.channelId)}
-                  />
-                {:else}
-                  {initial(ch.title)}
-                {/if}
-              </div>
-              <div class="info">
-                <p class="title">{ch.title}</p>
-                <p class="meta small">
-                  <Badge>{t(SUGGESTION_KEY[ch.suggestion])}</Badge>
-                  <!-- "본 적 없음" already says it; only a real date adds anything. -->
-                  {#if ch.stats.lastWatchedAt !== null}
-                    <span class="muted">
-                      {t('assess.lastWatched', { ago: l().relative(ch.stats.lastWatchedAt, now) })}
-                    </span>
-                  {:else if ch.suggestion !== 'never'}
-                    <span class="muted">{t('result.lastNever')}</span>
-                  {/if}
-                </p>
-              </div>
-              <div class="flex flex-wrap gap-2">
-                {#if deck.isUnsubscribed(ch.channelId)}
-                  <span class="done-note small">{t('result.unsubscribedOnYt')}</span>
-                  {#if url}
-                    <Button
-                      variant="secondary"
-                      class="px-3 text-md"
-                      href={url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {t('result.openToResubscribe')}
-                    </Button>
-                  {/if}
-                {:else}
-                  {#if url}
-                    <Button
-                      variant="secondary"
-                      class="px-3 text-md"
-                      href={url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {t('detail.openChannel')}
-                    </Button>
-                  {/if}
-                  <Button
-                    variant="secondary"
-                    class="gap-2 px-3 text-md aria-pressed:border-keep/45 aria-pressed:text-keep"
-                    aria-pressed={manual.has(ch.channelId)}
-                    aria-label={t('result.markDoneLabel', { title: ch.title })}
-                    onclick={() => void toggleManual(ch.channelId)}
-                  >
-                    <Icon
-                      name={manual.has(ch.channelId) ? 'circle-check' : 'circle-empty'}
-                      size={18}
-                    />
-                    {t('result.markDone')}
-                  </Button>
-                  {#if !manual.has(ch.channelId)}
-                    <Button
-                      variant="ghost"
-                      class="gap-2 px-3 text-md text-muted-foreground"
-                      onclick={() => void deck.setDecision(ch.channelId, null)}
-                    >
-                      <Icon name="undo" size={16} />
-                      {t('result.undoDecision')}
-                    </Button>
-                  {/if}
-                {/if}
-              </div>
-            </li>
-          {/each}
-        </ul>
+        <ManualList
+          channels={manualList}
+          isUnsub={(id) => deck.decisionOf(id)?.decision === 'unsub'}
+          {opened}
+          onopen={(id) => void markOpened(id)}
+          ontoggle={toggle}
+          {autoCount}
+          bulk={bulkUnsubscribe}
+        />
       {/if}
     </section>
   {/if}
@@ -484,31 +387,6 @@
   .dot.skip {
     background: var(--skip);
   }
-  .rows > li {
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-3);
-    padding-block: var(--space-3);
-    content-visibility: auto;
-    contain-intrinsic-size: auto 5rem;
-  }
-  .avatar {
-    --avatar-size: 2.5rem;
-    --avatar-font: var(--text-lg);
-  }
-  .info {
-    flex: 1 1 10rem;
-    min-width: 0;
-  }
-  .title {
-    font-weight: 600;
-    overflow-wrap: anywhere;
-  }
-  .meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1) var(--space-2);
-    align-items: center;
-  }
   .file {
     position: relative;
     cursor: pointer;
@@ -524,17 +402,8 @@
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
-  .list-head {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--space-3);
-  }
   .expand {
     flex: 1;
-  }
-  .done-note {
-    align-self: center;
-    color: var(--muted);
   }
   .list > li:has(.row-action) {
     padding-block: var(--space-3);

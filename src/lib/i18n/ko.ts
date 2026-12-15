@@ -297,18 +297,22 @@ const ko = {
   'result.empty': '아직 구독 취소로 고른 채널이 없어요.',
   'result.unsubscribedOnYt': 'YouTube에서 구독 취소됨',
   'result.openToResubscribe': '다시 구독하려면 채널 열기',
-  'result.undoDecision': '다시 고르기',
   'result.exportLinks': '링크 목록 내보내기',
   'result.copyText': '텍스트 복사',
   'result.downloadText': '텍스트 다운로드',
   'result.downloadCsv': 'CSV 다운로드',
   'result.howTo': 'YouTube에서 구독 취소하는 법',
-  'result.howTo1': '목록에서 "채널 열기"를 누르면 YouTube 앱이나 새 탭에서 채널이 열려요.',
+  'result.howTo1': '"다음 채널 열기"를 누르면 YouTube 앱이나 새 탭에서 채널이 열려요.',
   'result.howTo2': '"구독중"을 누르고 "구독 취소"를 고른 다음 이 화면으로 돌아오세요.',
-  'result.howTo3': '다 했으면 "완료"를 눌러 표시해 두세요.',
-  'result.markDone': '완료',
-  'result.markDoneLabel': '{title} 구독 취소 완료',
-  'result.manualProgress': '{total}개 중 {done}개 완료',
+  'result.howTo3': '연 채널은 "열어 봤어요"로 표시되고, 다음 채널로 넘어가요.',
+  'manual.next': '다음 채널 열기 ({n}개 남음)',
+  'manual.openLabel': '{title} YouTube에서 열기',
+  'manual.reopenLabel': '{title} YouTube에서 다시 열기',
+  'manual.opened': '열어 봤어요',
+  'manual.progress': '{total}개 중 {done}개 열어 봄',
+  'manual.allOpened': '모두 열어 봤어요.',
+  'manual.allOpenedBulk':
+    '모두 열어 봤어요. 할당량이 다시 차면 "구독 취소하기"가 실제로 취소됐는지 확인하고, 빠진 채널은 마저 구독 취소해요.',
   'result.support': '도움이 됐다면 후원하기',
   'result.share': '친구에게 알려 주기',
   'result.shareText':
@@ -757,7 +761,7 @@ const ko = {
   'crit.uploads': '새 영상',
   'crit.watches': '시청',
   'result.autoNote':
-    "{n}개는 정리 방식에 따라 미리 넣었어요. 아니다 싶으면 '다시 고르기'를 누르세요.",
+    '{n}개는 정리 방식에 따라 미리 넣었어요. 아니다 싶으면 그 채널을 눌러 유지로 바꾸세요.',
 } as const
 
 export default ko

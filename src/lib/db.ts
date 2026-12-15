@@ -62,8 +62,8 @@ export interface Settings {
   /** The deck's first-run swipe guide was dismissed (or a first decision was made). */
   onboarded: boolean
   /**
-   * Hosted app without bulk unsubscribe: channels the user marked "취소했어요" after
-   * unsubscribing on YouTube by hand (a reversible checklist, unlike real API unsubscribes).
+   * Channels opened on YouTube from the manual unsubscribe list ("열어 봤어요"). Only a hint: the
+   * app cannot see YouTube; a bulk run still includes them and finds out for free.
    */
   manualDone: string[]
   /** What the deck does with each suggestion group when it starts (the last plan chosen). */

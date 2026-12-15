@@ -51,13 +51,10 @@
 
   let {
     deck,
-    manualDone = new Set<string>(),
     onmanual,
     handedOver = false,
   }: {
     deck: DeckState
-    /** Channels the user unsubscribed by hand on YouTube: left out of every run. */
-    manualDone?: ReadonlySet<string>
     /** Hands the rest to the manual steps (quota gone, or channels the API could not do). */
     onmanual?: () => void
     /** The manual steps are showing: hide the review, keep retry and the done list. */
@@ -136,9 +133,8 @@
   let subs: Map<string, string> | null = null
 
   const byId = $derived(new Map(deck.channels.map((c) => [c.channelId, c])))
-  const unsubIds = $derived(
-    deck.unsubscribed.map((c) => c.channelId).filter((id) => !manualDone.has(id)),
-  )
+  /** Channels opened by hand from the manual list stay in: a run checks them for free. */
+  const unsubIds = $derived(deck.unsubscribed.map((c) => c.channelId))
   const unsubSet = $derived(new Set(unsubIds))
   /** Unsub decisions not yet done or failed: what the main button runs. */
   const targets = $derived(
@@ -159,7 +155,7 @@
   const picks = $derived(
     deck.channels.filter((c) => {
       const id = c.channelId
-      if (deck.isUnsubscribed(id) || manualDone.has(id)) return false
+      if (deck.isUnsubscribed(id)) return false
       if (rows.get(id)?.status === 'failed') return false
       return unsubSet.has(id) || flipped.has(id)
     }),
