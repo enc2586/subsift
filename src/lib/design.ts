@@ -1,7 +1,9 @@
 /**
- * Which design the app is drawn in, chosen in 설정: 'arcade' (A안 "말랑 아케이드", src/ui and
- * src/app.css) or 'classic' (the previous shadcn/HIG design, src/classic). The two have their own
- * components and stylesheet, so main.ts loads only the chosen one; switching reloads the page.
+ * Which design the app is drawn in, chosen in 설정: 'arcade' (A안 "말랑 아케이드", src/app.css)
+ * or 'classic' (the previous shadcn/HIG design, src/classic/app.css). Both use the components in
+ * src/ui, which branch on CLASSIC below where the classic look differs; a few classic-only pieces
+ * stay in src/classic. Each design has its own stylesheet and main.ts loads only the chosen one;
+ * switching reloads the page.
  *
  * Kept in localStorage like the theme, so it is known before anything is mounted.
  */

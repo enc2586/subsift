@@ -41,8 +41,7 @@
   import EndCherry from './unsub/EndCherry.svelte'
   import Segmented from './plan/Segmented.svelte'
   // Classic-only: a grid/list review of its own, and its own ending art.
-  import ClassicPicks from '../classic/unsub/Picks.svelte'
-  import UnsubArt from '../classic/unsub/UnsubArt.svelte'
+  import { classicParts } from '../lib/classic-parts'
   import { reducedMotion } from './onboarding/motion.svelte'
   import {
     AuthError,
@@ -685,6 +684,9 @@
     io.observe(el)
     return () => io.disconnect()
   }
+  // Classic-only (src/classic): set by the classic entry, empty in the arcade design.
+  const ClassicPicks = classicParts.Picks
+  const UnsubArt = classicParts.UnsubArt
 </script>
 
 {#snippet review()}

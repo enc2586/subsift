@@ -6,6 +6,7 @@
   import type { ImportMeta } from './lib/db'
   import { DeckState } from './lib/deck.svelte'
   import Cherry from './ui/Cherry.svelte'
+  import { CLASSIC } from './lib/design'
   import Deck from './ui/Deck.svelte'
   import Import from './ui/Import.svelte'
   import Guide from './ui/onboarding/Guide.svelte'
@@ -182,19 +183,28 @@
 </script>
 
 {#if screen === 'loading'}
-  <div class="boot enter" role="status">
-    <Cherry size={96} face="base" blinking />
-    <p class="font-display text-22 leading-snug">Subsift</p>
+  <div class={['boot', !CLASSIC && 'enter']} role="status">
+    {#if CLASSIC}
+      <div class="brand-mark" aria-hidden="true">
+        <img src="/favicon.svg" alt="" width="56" height="56" />
+        <span>Subsift</span>
+      </div>
+    {:else}
+      <Cherry size={96} face="base" blinking />
+      <p class="font-display text-22 leading-snug">Subsift</p>
+    {/if}
     <span class="spinner" aria-hidden="true">
       {#each Array.from({ length: 12 }, (_, i) => i) as i (i)}
         <i style="--i: {i}"></i>
       {/each}
     </span>
-    <p class="boot-note">{t('app.loadingWait')}</p>
+    <p class="boot-note">{t(CLASSIC ? 'classic.app.loadingWait' : 'app.loadingWait')}</p>
     <span class="sr-only">{t('app.loading')}</span>
   </div>
 {:else if NO_DATA.includes(screen)}
-  {#if loadError && !deck}
+  {#if loadError && !deck && CLASSIC}
+    <p class="boot text-unsub">{t('app.loadError', { error: loadError })}</p>
+  {:else if loadError && !deck}
     <div class="boot boot-error enter" role="alert">
       <Cherry size={96} face="surprised" />
       <p class="text-red-ink">{t('app.loadError', { error: loadError })}</p>
@@ -318,5 +328,35 @@
       animation-duration: 2.4s;
       animation-delay: calc((var(--i) - 12) / 12 * 2.4s);
     }
+  }
+
+  /* Classic design: the app mark and name, a grey spinner, the error as a plain line */
+  :global([data-design='classic']) .boot {
+    display: block;
+    padding: var(--space-16) var(--space-4);
+    text-align: start;
+  }
+  :global([data-design='classic']) .boot:has(.spinner) {
+    display: flex;
+    gap: var(--space-6);
+    padding-block: var(--space-8);
+  }
+  .brand-mark {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+    font-size: var(--text-2xl);
+    font-weight: 650;
+    letter-spacing: var(--tracking-tight);
+  }
+  .brand-mark img {
+    border-radius: var(--radius-md);
+  }
+  :global([data-design='classic']) .boot-note {
+    font-weight: inherit;
+  }
+  :global([data-design='classic']) .spinner {
+    color: var(--muted);
   }
 </style>

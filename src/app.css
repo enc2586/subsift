@@ -14,7 +14,8 @@
  * .list, .modal-surface …) are unlayered.
  */
 @import 'tailwindcss' source(none);
-/* Classes come from this design's files only; the classic design (src/classic) builds its own. */
+/* Classes come from the shared components; the classic design (src/classic/app.css) builds its own
+   from the same files with its own theme. */
 @source './App.svelte';
 @source './ui';
 @source './lib';

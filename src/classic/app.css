@@ -11,7 +11,7 @@
  * Components do not invent colors, radii or shadows of their own.
  *
  * Layers: tokens and element defaults are in `base`, so utilities override them. Controls are
- * the primitives in src/classic/primitives (shadcn-svelte); the few shared layout classes at the
+ * the shared primitives in src/ui/primitives (shadcn-svelte); the few shared layout classes at the
  * bottom (.screen, .list, .modal-surface …) are unlayered.
  */
 @import 'tailwindcss' source(none);

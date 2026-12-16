@@ -7,9 +7,10 @@ import { applyTheme, getTheme } from './lib/theme'
 import { initLocale } from './lib/i18n.svelte'
 
 // Before mounting, so the first frame already has the chosen theme, design and language. Korean
-// is in the bundle; another language is one small chunk. Each design (its components and
-// stylesheet) is a chunk of its own and only the chosen one loads; the service worker precaches
-// both.
+// is in the bundle; another language is one small chunk. Both designs share the components
+// (src/ui, which branch on lib/design.ts's CLASSIC); each design's stylesheet (and the arcade's
+// display face and press set-up) is a chunk of its own and only the chosen one loads; the service
+// worker precaches both.
 applyTheme(getTheme())
 // Shared components style the classic design under [data-design='classic'] (lib/design.ts).
 document.documentElement.dataset.design = getDesign()

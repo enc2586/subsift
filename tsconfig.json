@@ -6,9 +6,7 @@
       "$lib": ["./src/lib"],
       "$lib/*": ["./src/lib/*"],
       "$ui": ["./src/ui"],
-      "$ui/*": ["./src/ui/*"],
-      "$classic": ["./src/classic"],
-      "$classic/*": ["./src/classic/*"]
+      "$ui/*": ["./src/ui/*"]
     }
   },
   "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }]

@@ -20,7 +20,7 @@
   import type { Locale } from '../../lib/i18n.svelte'
   import DemoDeck from './DemoDeck.svelte'
   // Classic's demo is a different component (a CSS keyframe loop of four cards), kept on its own.
-  import ClassicDemoDeck from '../../classic/onboarding/DemoDeck.svelte'
+  import { classicParts } from '../../lib/classic-parts'
   import GuideArt from './GuideArt.svelte'
   import { reducedMotion } from './motion.svelte'
 
@@ -44,6 +44,8 @@
     clearProgress()
     waiting = false
   }
+  // Classic-only (src/classic): set by the classic entry, empty in the arcade design.
+  const ClassicDemoDeck = classicParts.DemoDeck
 </script>
 
 <main class="welcome" class:waiting>

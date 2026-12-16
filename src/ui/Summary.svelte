@@ -1,6 +1,6 @@
 <script lang="ts">
   import AdSlot from './AdSlot.svelte'
-  import SummaryBento from '../classic/SummaryBento.svelte'
+  import { classicParts } from '../lib/classic-parts'
   import type { DeckState } from '../lib/deck.svelte'
   import Icon from './Icon.svelte'
   import { l, t, tm } from '../lib/i18n.svelte'
@@ -77,6 +77,8 @@
   const DOT_COLS = [1, 2, 3, 4, 5, 4, 3, 2, 1]
   const ME_COL = 6
   const range = (n: number) => Array.from({ length: n }, (_, k) => k)
+  // Classic-only (src/classic): set by the classic entry, empty in the arcade design.
+  const SummaryBento = classicParts.SummaryBento
 </script>
 
 <main class={CLASSIC ? 'screen' : 'screen home'}>

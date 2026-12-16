@@ -28,7 +28,7 @@
   import { reducedMotion } from './onboarding/motion.svelte'
   import Piles from './result/Piles.svelte'
   // Classic's top of the screen is a different component: two piles and a bar, no scene.
-  import ClassicPiles from '../classic/result/Piles.svelte'
+  import { classicParts } from '../lib/classic-parts'
 
   let {
     deck,
@@ -194,6 +194,8 @@
       importError = t('result.importFailed')
     }
   }
+  // Classic-only (src/classic): set by the classic entry, empty in the arcade design.
+  const ClassicPiles = classicParts.Piles
 </script>
 
 <main class="screen result">

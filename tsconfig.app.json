@@ -21,9 +21,7 @@
       "$lib": ["./src/lib"],
       "$lib/*": ["./src/lib/*"],
       "$ui": ["./src/ui"],
-      "$ui/*": ["./src/ui/*"],
-      "$classic": ["./src/classic"],
-      "$classic/*": ["./src/classic/*"]
+      "$ui/*": ["./src/ui/*"]
     }
   },
   "include": ["src/**/*.ts", "src/**/*.js", "src/**/*.svelte"]
