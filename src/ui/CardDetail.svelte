@@ -9,9 +9,10 @@
   import { dormancyAlert } from '../lib/assess'
   import type { Assessment } from '../lib/assess'
   import type { ChannelReport } from '../lib/types'
-  import { avatarColor, clock, initial, pct, ymd } from '../lib/format'
+  import { CLASSIC } from '../lib/design'
+  import { avatarColor, clock, hueOf, initial, pct, ymd } from '../lib/format'
   import { l, t } from '../lib/i18n.svelte'
-  import { advance, project, releaseVelocity, rubberband, SPRINGS } from '../lib/spring'
+  import { advance, MOMENTUM, project, releaseVelocity, rubberband, SPRINGS } from '../lib/spring'
   import type { Sample, SpringParams, SpringState } from '../lib/spring'
   import { SUGGESTION_KEY } from './Card.svelte'
   import ChannelInsight from './ChannelInsight.svelte'
@@ -287,7 +288,11 @@
       leaving = true
       springTo(height(), Math.max(vy, 0))
     } else {
-      springTo(0, vy, Math.abs(vy) > 300 ? SPRINGS.back : SHEET)
+      springTo(
+        0,
+        vy,
+        Math.abs(vy) > 300 ? (CLASSIC ? { ...MOMENTUM, response: 0.3 } : SPRINGS.back) : SHEET,
+      )
     }
   }
 
@@ -331,7 +336,12 @@
     onlostpointercapture={onpointercancel}
   >
     {#if asSheet}<span class="grabber" aria-hidden="true"></span>{/if}
-    <div class="channel-avatar" style:--av={avatarColor(report.channelId)} aria-hidden="true">
+    <div
+      class="channel-avatar"
+      style:--av={CLASSIC ? undefined : avatarColor(report.channelId)}
+      style:--hue={CLASSIC ? hueOf(report.channelId) : undefined}
+      aria-hidden="true"
+    >
       {#if showImg}
         <img
           src={thumbnailUrl}
@@ -345,7 +355,14 @@
       {/if}
     </div>
     <div class="titles">
-      <h2 id={titleId} class="font-display" bind:this={titleEl} tabindex="-1">{report.title}</h2>
+      <h2
+        id={titleId}
+        class={CLASSIC ? undefined : 'font-display'}
+        bind:this={titleEl}
+        tabindex="-1"
+      >
+        {report.title}
+      </h2>
       <p class="label">{handle ? `${handle} · ` : ''}{t(SUGGESTION_KEY[report.suggestion])}</p>
     </div>
     <Button
@@ -877,5 +894,65 @@
   }
   .insight-wrap {
     margin-top: var(--space-8);
+  }
+
+  /* Classic design: hairline sheet, bold sans figures, smaller grabber and thumbnails */
+  :global([data-design='classic']) .detail::backdrop {
+    animation-timing-function: ease-out;
+  }
+  :global([data-design='classic']) .sheet {
+    border-width: 1px 1px 0;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global([data-design='classic']) .sheet,
+    :global([data-design='classic']) .sheet::backdrop {
+      animation-timing-function: ease-out;
+    }
+  }
+  :global([data-design='classic']) .grabber {
+    width: 2.25rem;
+    height: 0.3125rem;
+  }
+  :global([data-design='classic']) h2 {
+    font-size: var(--text-xl);
+    letter-spacing: var(--tracking-tight);
+    font-weight: 700;
+  }
+  :global([data-design='classic']) .label,
+  :global([data-design='classic']) .stat dt,
+  :global([data-design='classic']) .span small {
+    font-weight: inherit;
+  }
+  :global([data-design='classic']) h3 {
+    margin-bottom: var(--space-2);
+    font-size: var(--text-base);
+    font-weight: 650;
+    line-height: var(--leading-snug);
+    color: inherit;
+  }
+  :global([data-design='classic']) .stat dd {
+    font-family: inherit;
+    font-size: var(--text-xl);
+    letter-spacing: var(--tracking-tight);
+    font-weight: 700;
+  }
+  :global([data-design='classic']) .span i {
+    height: 1px;
+    background: var(--border-strong);
+  }
+  :global([data-design='classic']) .uploads .row {
+    transition-timing-function: ease-out;
+  }
+  :global([data-design='classic']) .uploads .thumb {
+    border-radius: var(--radius-sm);
+  }
+  :global([data-design='classic']) .len {
+    border-radius: var(--radius-2xs);
+    background: rgb(0 0 0 / 0.78);
+    font-weight: 600;
+  }
+  :global([data-design='classic']) .vtitle {
+    font-weight: 600;
   }
 </style>

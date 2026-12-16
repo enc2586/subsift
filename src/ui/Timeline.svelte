@@ -6,6 +6,7 @@
   import { Badge } from '$ui/primitives/badge'
   import Icon from './Icon.svelte'
   import { PASSION_MIN } from '../lib/assess'
+  import { CLASSIC } from '../lib/design'
   import type { Assessment } from '../lib/assess'
   import { l, t } from '../lib/i18n.svelte'
   import type { MonthlyHistory } from '../lib/types'
@@ -205,7 +206,7 @@
           <Rule y="$bottom" class="tl-base" />
           {#each rows as r (r.i)}
             {#if r.v <= 0}
-              {#if top > 0}
+              {#if !CLASSIC && top > 0}
                 <Bar data={r} y={() => dot} radius={DOT / 2} rounded="all" class="tl-zero" />
               {/if}
             {:else}
@@ -456,5 +457,33 @@
   }
   .key.long {
     background: var(--blue);
+  }
+
+  /* Classic design: muted bars, thinner lines, no dots for empty months */
+  :global([data-design='classic']) .timeline :global(.tl-month) {
+    font-weight: 600;
+    color: var(--accent-fg);
+  }
+  :global([data-design='classic']) .timeline :global(.tl-bar) {
+    fill: var(--muted);
+    opacity: 0.35;
+  }
+  :global([data-design='classic']) .timeline :global(.tl-hot) {
+    opacity: 0.55;
+  }
+  :global([data-design='classic']) .timeline :global(.tl-short),
+  :global([data-design='classic']) .key.short {
+    fill: var(--short);
+    background: var(--short);
+  }
+  :global([data-design='classic']) .timeline :global(.tl-tick),
+  :global([data-design='classic']) .timeline :global(.tl-base) {
+    stroke-width: 1px;
+  }
+  :global([data-design='classic']) figcaption {
+    font-weight: inherit;
+  }
+  :global([data-design='classic']) .key.hot {
+    opacity: 0.55;
   }
 </style>

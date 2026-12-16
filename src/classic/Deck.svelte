@@ -33,9 +33,9 @@
     type SwipeDir,
   } from '../lib/swipe'
   import type { UploadedVideo } from '../lib/analysis'
-  import Card from './Card.svelte'
-  import CardDetail from './CardDetail.svelte'
-  import ChannelInsight from './ChannelInsight.svelte'
+  import Card from '../ui/Card.svelte'
+  import CardDetail from '../ui/CardDetail.svelte'
+  import ChannelInsight from '../ui/ChannelInsight.svelte'
 
   interface ChannelExtra {
     thumbnailUrl?: string

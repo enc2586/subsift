@@ -5,7 +5,7 @@
   import type { Thresholds } from '../../lib/stats'
   import type { Suggestion } from '../../lib/types'
   import { Button } from '$ui/primitives/button'
-  import { SUGGESTION_KEY } from '../Card.svelte'
+  import { SUGGESTION_KEY } from '../../ui/Card.svelte'
   import CriteriaArt from './CriteriaArt.svelte'
 
   let {

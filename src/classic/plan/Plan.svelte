@@ -26,7 +26,7 @@
   import { sortChannels } from '../../lib/stats'
   import type { SortMode } from '../../lib/stats'
   import type { Suggestion } from '../../lib/types'
-  import { SUGGESTION_KEY } from '../Card.svelte'
+  import { SUGGESTION_KEY } from '../../ui/Card.svelte'
   import Header from '../../ui/Header.svelte'
   import Icon from '../../ui/Icon.svelte'
   import type { IconName } from '../../ui/Icon.svelte'

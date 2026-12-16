@@ -20,7 +20,8 @@
   import { dormancyAlert, RECOMMEND_KEY } from '../lib/assess'
   import type { Assessment } from '../lib/assess'
   import type { ChannelReport } from '../lib/types'
-  import { avatarColor, clock, initial } from '../lib/format'
+  import { CLASSIC } from '../lib/design'
+  import { avatarColor, clock, hueOf, initial } from '../lib/format'
   import { l, t } from '../lib/i18n.svelte'
   import { formatLean } from '../lib/format-split'
   import Sparkline from './Sparkline.svelte'
@@ -154,7 +155,10 @@
     for (const child of el.children) ro.observe(child)
     return () => ro.disconnect()
   }
-  /** The recommendation line: a status icon and coloured text (red for unsubscribe, green for keep). */
+  /**
+   * The recommendation line: a status icon and coloured text (red for unsubscribe, green for keep).
+   * Classic: a badge in that tone (plain for hold) at the start of the byline.
+   */
   type Rec = 'keep' | 'unsub' | 'hold'
   const REC_OF: Record<string, Rec> = {
     keep: 'keep',
@@ -181,7 +185,8 @@
   <header>
     <div
       class="avatar channel-avatar"
-      style:--av={avatarColor(report.channelId)}
+      style:--av={CLASSIC ? undefined : avatarColor(report.channelId)}
+      style:--hue={CLASSIC ? hueOf(report.channelId) : undefined}
       aria-hidden="true"
     >
       {#if showImg}
@@ -198,15 +203,27 @@
       {/if}
     </div>
     <div class="head">
-      <h2 class="title font-display" title={report.title}>{report.title}</h2>
-      <p class="rec {rec}">
-        <span class="rec-ic"><Icon name={REC_ICON[rec]} size={14} /></span>
-        {recText}
-      </p>
+      <h2 class={CLASSIC ? 'title' : 'title font-display'} title={report.title}>{report.title}</h2>
+      {#if CLASSIC}
+        <p class="byline">
+          <Badge
+            variant={rec === 'hold' ? undefined : rec}
+            class="{assessment ? 'verdict' : 'suggestion'} relative ml-4 flex-none"
+          >
+            {recText}
+          </Badge>
+          {@render parts()}
+        </p>
+      {:else}
+        <p class="rec {rec}">
+          <span class="rec-ic"><Icon name={REC_ICON[rec]} size={14} /></span>
+          {recText}
+        </p>
+      {/if}
     </div>
   </header>
 
-  <p class="meta">
+  {#snippet parts()}
     {#if assessment}<span class="part">{t(SUGGESTION_KEY[report.suggestion])}</span>{/if}
     {#if handle}<span class="part handle" title={handle}><span>{handle}</span></span>{/if}
     {#if subscriberCount !== undefined}
@@ -216,11 +233,14 @@
           </span>{/if}{t('card.subscribers', { n: l().compact(subscriberCount) })}
       </span>
     {/if}
-  </p>
+  {/snippet}
+  {#if !CLASSIC}
+    <p class="meta">{@render parts()}</p>
+  {/if}
 
   {#if dormant}
     <p class="dormant" role="note">
-      <Icon name="alert" size={16} />
+      <Icon name="alert" size={CLASSIC ? 14 : 16} />
       <span>{dormant}</span>
     </p>
   {/if}
@@ -230,7 +250,11 @@
       <div class={h.tone} data-key={h.key}>
         <dt>
           {#if h.tone !== 'neutral'}
-            <Icon name={h.tone === 'good' ? 'plus' : 'minus'} size={14} class="sign" />
+            <Icon
+              name={h.tone === 'good' ? 'plus' : 'minus'}
+              size={CLASSIC ? 12 : 14}
+              class="sign"
+            />
             <span class="sr-only">
               {h.tone === 'good' ? t('card.reasonKeep') : t('card.reasonUnsub')}
             </span>
@@ -699,8 +723,162 @@
   }
   @container card (max-height: 300px) {
     .formats,
-    .meta {
+    .meta,
+    .part {
       display: none;
     }
+  }
+
+  /* Classic design: a hairline card, a one-line byline with the badge, numbers in a hairline grid,
+     sizes that follow the card's width. */
+  :global([data-design='classic']) .card {
+    --pad: clamp(1.25rem, 5cqw, 1.75rem);
+    --gap: clamp(1rem, 3.5cqh, 1.5rem);
+    border-width: 1px;
+    border-radius: var(--radius-xl);
+  }
+  :global([data-design='classic']) .avatar {
+    --avatar-size: clamp(3rem, 13cqw, 4.25rem);
+    --avatar-font: clamp(1.25rem, 5.5cqw, 1.75rem);
+    margin: 0;
+    font-family: inherit;
+    font-weight: 600;
+  }
+  :global([data-design='classic']) .head {
+    gap: var(--space-2);
+  }
+  :global([data-design='classic']) .title {
+    font-size: clamp(1.25rem, 5.25cqw, 1.625rem);
+    letter-spacing: var(--tracking-tight);
+    font-weight: 700;
+  }
+  /* One line whatever the handle's length, so the header never grows and the content below it
+     never shifts: the handle shrinks and ends in an ellipsis, the other parts keep their size. */
+  .byline {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    white-space: nowrap;
+    /* Every item is indented by the separator's room; the first one is pulled back out. */
+    margin-left: calc(var(--space-4) * -1);
+    clip-path: inset(0 0 0 0.875rem);
+    font-size: var(--text-sm);
+    letter-spacing: var(--tracking-wide);
+    color: var(--muted);
+  }
+  .byline > * {
+    position: relative;
+    flex: none;
+    margin-left: var(--space-4);
+  }
+  /* Plain text parts separated by a middle dot (none before the first one after the badge). */
+  .byline .part + .part::before {
+    position: absolute;
+    right: 100%;
+    width: 0.875rem;
+  }
+  .byline > .handle {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  /* The channel stopped uploading: a thin band through the card, past its padding to both edges,
+     sitting closer to the header than the usual gap. */
+  :global([data-design='classic']) .dormant {
+    margin: calc(var(--gap) * -0.5) calc(var(--pad) * -1);
+    padding: var(--space-2) var(--pad);
+    border-block: 1px solid color-mix(in srgb, var(--unsub) 28%, transparent);
+    border-radius: 0;
+    background: color-mix(in srgb, var(--unsub) 9%, var(--surface));
+    color: color-mix(in srgb, var(--unsub) 88%, var(--fg));
+    font-weight: 600;
+    letter-spacing: var(--tracking-wide);
+  }
+  /* Numbers: a grid separated by hairlines, no boxes. */
+  :global([data-design='classic']) .tiles {
+    gap: 0;
+    border-block: 1px solid var(--border);
+  }
+  :global([data-design='classic']) .tiles div {
+    padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+    border-top: 1px solid var(--border);
+    border-left: 1px solid var(--border);
+    border-radius: 0;
+    background: none;
+  }
+  :global([data-design='classic']) .tiles div:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
+  }
+  :global([data-design='classic']) .tiles div:nth-child(-n + 2) {
+    border-top: 0;
+  }
+  /* Wide cards with six tiles: three columns from a narrower card. */
+  @container card (min-width: 381px) {
+    :global([data-design='classic']) .tiles.six {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    :global([data-design='classic']) .tiles.six div {
+      padding-left: var(--space-4);
+      border-left: 1px solid var(--border);
+      border-top: 1px solid var(--border);
+    }
+    :global([data-design='classic']) .tiles.six div:nth-child(3n + 1) {
+      padding-left: 0;
+      border-left: 0;
+    }
+    :global([data-design='classic']) .tiles.six div:nth-child(-n + 3) {
+      border-top: 0;
+    }
+  }
+  :global([data-design='classic']) .tiles dt {
+    font-size: var(--text-xs);
+    font-weight: inherit;
+    line-height: inherit;
+    letter-spacing: var(--tracking-wide);
+  }
+  /* A little toward the text colour, so the value reads well on both themes. */
+  :global([data-design='classic']) .tiles .good dd:not(.sub) {
+    color: color-mix(in srgb, var(--keep) 82%, var(--fg));
+  }
+  :global([data-design='classic']) .tiles .bad dd:not(.sub) {
+    color: color-mix(in srgb, var(--unsub) 82%, var(--fg));
+  }
+  :global([data-design='classic']) .tiles dd {
+    margin: var(--space-half) 0 0;
+    font-family: inherit;
+    font-size: clamp(1rem, 4cqw, 1.1875rem);
+    font-weight: 650;
+    line-height: inherit;
+    letter-spacing: var(--tracking-snug);
+  }
+  :global([data-design='classic']) .tiles dd.sub {
+    margin: 0;
+    font-size: var(--text-xs);
+    font-weight: 400;
+    letter-spacing: var(--tracking-wide);
+  }
+  :global([data-design='classic']) .videos h3 {
+    font-size: var(--text-xs);
+    font-weight: 500;
+    line-height: var(--leading-snug);
+    letter-spacing: var(--tracking-wide);
+  }
+  :global([data-design='classic']) .videos ul {
+    column-gap: var(--space-3);
+  }
+  :global([data-design='classic']) .watched ul {
+    column-gap: var(--space-2);
+  }
+  :global([data-design='classic']) .thumb {
+    aspect-ratio: 16 / 9;
+    border-radius: var(--radius-sm);
+  }
+  :global([data-design='classic']) .len {
+    border-radius: var(--radius-2xs);
+    background: rgb(0 0 0 / 0.78);
+    font-weight: 600;
+  }
+  :global([data-design='classic']) .vtitle {
+    font-weight: 600;
   }
 </style>

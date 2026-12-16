@@ -1,6 +1,7 @@
 <script lang="ts">
   import { scaleBand } from 'd3-scale'
   import { Bar, Chart, Layer, Rule } from 'layerchart/svg'
+  import { CLASSIC } from '../lib/design'
   import { t } from '../lib/i18n.svelte'
 
   interface Props {
@@ -56,11 +57,11 @@
               <Bar
                 data={r}
                 y={(d: (typeof rows)[number]) => Math.max(d.v, floor)}
-                radius={3}
-                rounded="top"
+                radius={CLASSIC ? 0 : 3}
+                rounded={CLASSIC ? 'all' : 'top'}
                 class={r.recent ? 'spark-bar spark-recent' : 'spark-bar'}
               />
-            {:else if max > 0}
+            {:else if !CLASSIC && max > 0}
               <Bar data={r} y={() => dot} radius={DOT / 2} rounded="all" class="spark-zero" />
             {/if}
           {/each}
@@ -107,5 +108,13 @@
     font-weight: 600;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Classic design: thinner base line, regular caption, no dots for empty months */
+  :global([data-design='classic']) .spark :global(.spark-base) {
+    stroke-width: 1px;
+  }
+  :global([data-design='classic']) figcaption {
+    font-weight: inherit;
   }
 </style>

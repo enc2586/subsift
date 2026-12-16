@@ -472,4 +472,88 @@
       min-width: 0;
     }
   }
+
+  /* Classic design: hairline sections, smaller dots and gauge, thin year bars */
+  :global([data-design='classic']) h3 {
+    padding: 0;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    line-height: var(--leading-snug);
+    letter-spacing: var(--tracking-wide);
+  }
+  :global([data-design='classic']) .verdict,
+  :global([data-design='classic']) .score {
+    padding: 0 0 var(--space-4);
+    border-width: 0 0 1px;
+    border-radius: 0;
+  }
+  :global([data-design='classic']) .vhead {
+    font-size: var(--text-lg);
+    line-height: inherit;
+    letter-spacing: var(--tracking-snug);
+  }
+  :global([data-design='classic']) .vhead b {
+    font-family: inherit;
+    font-weight: 650;
+  }
+  :global([data-design='classic']) .verdict .vhead b::before {
+    width: 0.5rem;
+    height: 0.5rem;
+    background: var(--skip);
+  }
+  :global([data-design='classic']) .verdict.keep .vhead b::before {
+    background: var(--keep);
+  }
+  :global([data-design='classic']) .verdict.unsub .vhead b::before {
+    background: var(--unsub);
+  }
+  :global([data-design='classic']) .score .vhead {
+    font-size: var(--text-base);
+  }
+  :global([data-design='classic']) .gauge {
+    height: 0.625rem;
+  }
+  :global([data-design='classic']) .zone.unsub {
+    background: color-mix(in srgb, var(--unsub) 38%, transparent);
+  }
+  :global([data-design='classic']) .zone.skip {
+    background: var(--surface-2);
+  }
+  :global([data-design='classic']) .zone.keep {
+    background: color-mix(in srgb, var(--keep) 38%, transparent);
+  }
+  :global([data-design='classic']) .marker {
+    width: 1rem;
+    height: 1rem;
+    border: 3px solid var(--skip);
+    box-shadow: var(--shadow-sm);
+  }
+  :global([data-design='classic']) .keep .marker {
+    border-color: var(--keep);
+  }
+  :global([data-design='classic']) .unsub .marker {
+    border-color: var(--unsub);
+  }
+  /* Width only: the last row's `border-bottom: 0` keeps it hidden. */
+  :global([data-design='classic']) .facts div {
+    border-bottom-width: 1px;
+  }
+  :global([data-design='classic']) .facts dd {
+    font-weight: 550;
+  }
+  :global([data-design='classic']) .ybar {
+    height: auto;
+    border-radius: 0;
+    background: none;
+    overflow: visible;
+  }
+  :global([data-design='classic']) .fill {
+    height: 4px;
+    border-radius: var(--radius-2xs);
+    min-width: 1px;
+  }
+  :global([data-design='classic']) .yearly,
+  :global([data-design='classic']) .yl {
+    font-weight: inherit;
+  }
 </style>
