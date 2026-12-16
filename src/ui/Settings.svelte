@@ -10,7 +10,7 @@
   import { buzz, canVibrate } from '../lib/haptics'
   import { clearTheme, getTheme, setTheme } from '../lib/theme'
   import type { Theme } from '../lib/theme'
-  import { clearDesign, DESIGNS, getDesign, setDesign } from '../lib/design'
+  import { CLASSIC, clearDesign, DESIGNS, getDesign, setDesign } from '../lib/design'
   import type { Design } from '../lib/design'
   import { getLocalePref, LOCALE_NAMES, LOCALES, setLocalePref, t } from '../lib/i18n.svelte'
   import type { LocalePref, PlainKey } from '../lib/i18n.svelte'
@@ -25,6 +25,9 @@
   import type { Suggestion } from '../lib/types'
   import { Button } from '$ui/primitives/button'
   import { NativeSelect } from '$ui/primitives/native-select'
+
+  /** Row icon size: classic draws it on a filled tile. */
+  const TILE = CLASSIC ? 18 : 22
 
   let {
     deck,
@@ -171,7 +174,7 @@
         </span>
         <Button
           class="ml-auto"
-          size="sm"
+          size={CLASSIC ? 'default' : 'sm'}
           variant={update?.kind === 'available' ? 'default' : 'outline'}
           onclick={update?.kind === 'available' ? runUpdate : checkUpdate}
           disabled={updateBusy !== null}
@@ -207,7 +210,7 @@
       </li>
       <li>
         <label>
-          <span class="tile"><Icon name="globe" size={22} /></span>
+          <span class="tile"><Icon name="globe" size={TILE} /></span>
           <span class="text">{t('settings.language')}</span>
           <NativeSelect bind:value={localePref} onchange={changeLocale} data-testid="language">
             <option value="auto">{t('settings.languageAuto')}</option>
@@ -219,7 +222,7 @@
       </li>
       <li>
         <label>
-          <span class="tile"><Icon name="palette" size={22} /></span>
+          <span class="tile"><Icon name="palette" size={TILE} /></span>
           <span class="text">
             <span id="l-design">{t('settings.design')}</span>
             <span class="hint" id="d-design">{t('settings.designNote')}</span>
@@ -243,7 +246,7 @@
     <ul class="list">
       <li>
         <label>
-          <span class="tile"><Icon name="cards" size={22} /></span>
+          <span class="tile"><Icon name="cards" size={TILE} /></span>
           <span class="text">{t('settings.cardOrder')}</span>
           <NativeSelect bind:value={sortMode} onchange={changeSort} disabled={!loaded}>
             {#each SORTS as [v, k] (v)}<option value={v}>{t(k)}</option>{/each}
@@ -253,7 +256,7 @@
       {#if sortMode === 'random'}
         <li>
           <button class="row-action" type="button" onclick={reshuffle}>
-            <span class="tile"><Icon name="shuffle" size={22} /></span>
+            <span class="tile"><Icon name="shuffle" size={TILE} /></span>
             <span class="text link">{t('settings.reshuffle')}</span>
           </button>
         </li>
@@ -261,7 +264,7 @@
       {#if canVibrate()}
         <li>
           <label>
-            <span class="tile"><Icon name="vibrate" size={22} /></span>
+            <span class="tile"><Icon name="vibrate" size={TILE} /></span>
             <span class="text">
               <span id="l-haptics">{t('settings.vibrateOnSwipe')}</span>
               <span class="hint" id="d-haptics">
@@ -270,7 +273,7 @@
             </span>
             <input
               class="switch"
-              data-press="sm"
+              data-press={CLASSIC ? undefined : 'sm'}
               type="checkbox"
               role="switch"
               bind:checked={haptics}
@@ -312,7 +315,7 @@
       <div>
         <Button
           variant="outline"
-          size="sm"
+          size={CLASSIC ? 'default' : 'sm'}
           onclick={() => saveThresholds({ ...DEFAULT_THRESHOLDS })}
         >
           {t('settings.defaults')}
@@ -326,7 +329,7 @@
     <ul class="list">
       <li>
         <button class="row-action danger" onclick={wipe}>
-          <span class="tile"><Icon name="trash" size={22} /></span>
+          <span class="tile"><Icon name="trash" size={TILE} /></span>
           <span class="text">{t('settings.wipe')}</span>
         </button>
       </li>
@@ -484,5 +487,88 @@
   .switch:focus-visible {
     outline: 3px solid var(--blue);
     outline-offset: 3px;
+  }
+
+  /* Classic design */
+  :global([data-design='classic']) .note {
+    line-height: var(--leading-normal);
+  }
+  :global([data-design='classic']) .text {
+    font-weight: inherit;
+    line-height: var(--leading-snug);
+  }
+  :global([data-design='classic']) .tile {
+    width: 2rem;
+    height: 2rem;
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    color: var(--fg);
+  }
+  /* Hairlines start after the tile, as in iOS Settings */
+  :global([data-design='classic']) .list > li:has(.tile) + li:has(.tile) {
+    position: relative;
+    border-top: 0;
+  }
+  :global([data-design='classic']) .list > li:has(.tile) + li:has(.tile)::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 3.75rem;
+    height: 1px;
+    background: var(--border);
+  }
+  :global([data-design='classic']) .app-icon {
+    box-shadow: 0 0 0 1px var(--border);
+  }
+  :global([data-design='classic']) .app-name {
+    font-family: inherit;
+    font-size: var(--text-lg);
+    font-weight: 650;
+    letter-spacing: var(--tracking-snug);
+  }
+  :global([data-design='classic']) .about-version,
+  :global([data-design='classic']) .hint {
+    font-weight: inherit;
+    line-height: var(--leading-snug);
+  }
+  :global([data-design='classic']) .link {
+    font-weight: 500;
+  }
+  :global([data-design='classic']) .row-action.danger {
+    font-weight: 550;
+  }
+  :global([data-design='classic']) .switch {
+    width: 2.75rem;
+    height: 1.625rem;
+    transition: background-color var(--dur) var(--ease-out);
+  }
+  :global([data-design='classic']) .switch::after {
+    top: 2px;
+    left: 2px;
+    width: calc(1.625rem - 4px);
+    height: calc(1.625rem - 4px);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+    transition: transform var(--dur) var(--ease-out);
+  }
+  :global([data-design='classic']) .switch:checked {
+    background: var(--keep);
+  }
+  :global([data-design='classic']) .switch:checked::after {
+    transform: translateX(1.125rem);
+  }
+  :global([data-design='classic']) .switch:disabled {
+    opacity: 1;
+    cursor: pointer;
+  }
+  :global([data-design='classic']) .switch:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global([data-design='classic']) .switch,
+    :global([data-design='classic']) .switch::after {
+      transition: none;
+    }
   }
 </style>

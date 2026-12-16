@@ -14,9 +14,7 @@ const RAW_SVG_ALLOWED = new Set([
   'ui/Cherry.svelte',
   'ui/onboarding/GuideArt.svelte',
   'ui/plan/CriteriaArt.svelte',
-  // The classic design (src/classic) keeps its own copies.
-  'classic/Icon.svelte',
-  'classic/plan/CriteriaArt.svelte',
+  // The classic design's own end-of-run illustration (src/classic).
   'classic/unsub/UnsubArt.svelte',
 ])
 

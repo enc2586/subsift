@@ -220,4 +220,34 @@
       animation: fade 200ms ease-out both;
     }
   }
+
+  /* Classic design */
+  :global([data-design='classic']) .axis {
+    stroke: var(--border-strong);
+  }
+  :global([data-design='classic']) .window.hi {
+    fill: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+  :global([data-design='classic']) .label.strong {
+    font-weight: 600;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :global([data-design='classic']) .window {
+      animation-name: open-classic;
+    }
+    :global([data-design='classic']) .dot {
+      animation-name: pop-classic;
+    }
+  }
+  @keyframes open-classic {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes pop-classic {
+    from {
+      transform: scale(0);
+      opacity: 0;
+    }
+  }
 </style>

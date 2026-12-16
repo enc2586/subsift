@@ -5,11 +5,15 @@
    * `fill` spring and the card count rolls, each group shows its channels as a row of profiles,
    * and (i) explains the group's rule. Nothing is unsubscribed here: decided groups only fill the lists
    * the result screen shows.
+   * Classic: the bar and the card count follow plain springs, each group shows its outcome until
+   * 직접 설정 opens its decision control below a drifting strip of avatars.
    */
   import { onMount } from 'svelte'
   import { slide } from 'svelte/transition'
+  import { cubicOut } from 'svelte/easing'
   import { getSettings, putSettings } from '../../lib/db'
   import type { DeckState } from '../../lib/deck.svelte'
+  import { CLASSIC } from '../../lib/design'
   import { l, t } from '../../lib/i18n.svelte'
   import type { PlainKey } from '../../lib/i18n.svelte'
   import {
@@ -29,6 +33,7 @@
   import { SUGGESTION_KEY } from '../Card.svelte'
   import Header from '../Header.svelte'
   import Icon from '../Icon.svelte'
+  import type { IconName } from '../Icon.svelte'
   import Roll from '../Roll.svelte'
   import { reducedMotion } from '../onboarding/motion.svelte'
   import { Button } from '$ui/primitives/button'
@@ -89,12 +94,18 @@
     all: 'plan.allHint',
     custom: 'plan.customHint',
   }
-  const ACTIONS: { value: GroupAction; label: string; tone: 'unsub' | 'sift' | 'keep' }[] =
+  const ACTIONS: { value: GroupAction; label: string; tone?: 'unsub' | 'sift' | 'keep' }[] =
     $derived([
       { value: 'unsub', label: t('verdict.unsub'), tone: 'unsub' },
-      { value: 'sift', label: t('plan.siftShort'), tone: 'sift' },
+      { value: 'sift', label: t('plan.siftShort'), tone: CLASSIC ? undefined : 'sift' },
       { value: 'keep', label: t('verdict.keep'), tone: 'keep' },
     ])
+  /** Classic: what a group's action does, shown beside its name outside 직접 설정. */
+  const OUTCOME: Record<GroupAction, { icon: IconName; key: PlainKey }> = {
+    unsub: { icon: 'x', key: 'classic.plan.toUnsub' },
+    sift: { icon: 'cards', key: 'plan.sift' },
+    keep: { icon: 'check', key: 'classic.plan.toKeep' },
+  }
 
   function choose(next: PlanPreset) {
     mode = next
@@ -123,18 +134,28 @@
 
   // The bar's two inner boundaries and its filled end (fractions of its width) follow the plan on
   // the `fill` spring. All start at 0, so the split draws in once when the screen opens.
-  const FILL = springFor('fill')
+  // Classic: the three shares (in %) and the card count follow the default spring instead.
+  const FILL = CLASSIC ? undefined : springFor('fill')
   const b1 = new SpringValue(0, FILL)
   const b2 = new SpringValue(0, FILL)
   const b3 = new SpringValue(0, FILL)
+  /** Classic only: the card count in the headline. */
+  const cards = new SpringValue(0)
   $effect(() => {
     const n = Math.max(1, total)
     const instant = reducedMotion.current
+    if (CLASSIC) {
+      b1.set((totals.unsub / n) * 100, instant)
+      b2.set((totals.sift / n) * 100, instant)
+      b3.set((totals.keep / n) * 100, instant)
+      cards.set(totals.sift, instant)
+      return
+    }
     b1.set(totals.unsub / n, instant)
     b2.set((totals.unsub + totals.sift) / n, instant)
     b3.set(1, instant)
   })
-  $effect(() => () => [b1, b2, b3].forEach((s) => s.stop()))
+  $effect(() => () => [b1, b2, b3, cards].forEach((s) => s.stop()))
 
   let barWidth = $state(0)
   /** Four px between neighbouring segments: two off each side of an inner boundary. */
@@ -168,6 +189,16 @@
     if (at < 0) return { before: text, after: '', figure: false, text }
     return { before: text.slice(0, at), after: text.slice(at + figure.length), figure: true, text }
   })
+  /** Classic: the headline for n cards; the shown number counts on the `cards` spring. */
+  const classicHero = (n: number) =>
+    n === 0
+      ? t('plan.heroNone')
+      : n >= total
+        ? t('classic.plan.heroAll', { n })
+        : t('classic.plan.heroSome', { n })
+  const barLabel = $derived(
+    t('plan.barLabel', { unsub: totals.unsub, sift: totals.sift, keep: totals.keep }),
+  )
 
   async function start() {
     if (busy) return
@@ -194,65 +225,101 @@
     {/key}
   </section>
 
-  <section class="key enter" style:--i="1" aria-labelledby="plan-hero">
-    <h2 id="plan-hero" class="tnum font-display text-34 leading-tight">
-      <span aria-hidden="true">
-        {hero.before}{#if hero.figure}<span class="blue">
-            <Roll value={totals.sift} from={0} format={(n) => l().num(n)} />
-          </span>{/if}{hero.after}
-      </span>
-      <span class="sr-only" aria-live="polite">{hero.text}</span>
-    </h2>
-    <p class="of tnum">{t('plan.of', { n: total })}</p>
-    <div
-      class="bar"
-      role="img"
-      bind:clientWidth={barWidth}
-      aria-label={t('plan.barLabel', {
-        unsub: totals.unsub,
-        sift: totals.sift,
-        keep: totals.keep,
-      })}
-    >
-      <span class="seg unsub" style:clip-path={clips[0]}></span>
-      <span class="seg sift" style:clip-path={clips[1]}></span>
-      <span class="seg keep" style:clip-path={clips[2]}></span>
-    </div>
+  {#snippet legend()}
     <ul class="legend" aria-hidden="true">
       <li><span class="dot unsub"></span>{t('verdict.unsub')}<b class="tnum">{totals.unsub}</b></li>
-      <li><span class="dot sift"></span>{t('plan.siftShort')}<b class="tnum">{totals.sift}</b></li>
+      <li>
+        <span class="dot sift"></span>{t(CLASSIC ? 'plan.sift' : 'plan.siftShort')}<b class="tnum">
+          {totals.sift}
+        </b>
+      </li>
       <li><span class="dot keep"></span>{t('verdict.keep')}<b class="tnum">{totals.keep}</b></li>
     </ul>
-  </section>
+  {/snippet}
+
+  {#if CLASSIC}
+    <section class="hero" aria-labelledby="plan-hero">
+      <p class="of muted small tnum">{t('plan.of', { n: total })}</p>
+      <h2 id="plan-hero" class="tnum">
+        <span aria-hidden="true">{classicHero(Math.round(cards.current))}</span>
+        <span class="sr-only" aria-live="polite">{classicHero(totals.sift)}</span>
+      </h2>
+      <div class="bar" role="img" aria-label={barLabel}>
+        <span class="seg unsub" style:width="{b1.current}%"></span>
+        <span class="seg sift" style:width="{b2.current}%"></span>
+        <span class="seg keep" style:width="{b3.current}%"></span>
+      </div>
+      {@render legend()}
+    </section>
+  {:else}
+    <section class="key enter" style:--i="1" aria-labelledby="plan-hero">
+      <h2 id="plan-hero" class="tnum font-display text-34 leading-tight">
+        <span aria-hidden="true">
+          {hero.before}{#if hero.figure}<span class="blue">
+              <Roll value={totals.sift} from={0} format={(n) => l().num(n)} />
+            </span>{/if}{hero.after}
+        </span>
+        <span class="sr-only" aria-live="polite">{hero.text}</span>
+      </h2>
+      <p class="of tnum">{t('plan.of', { n: total })}</p>
+      <div class="bar" role="img" bind:clientWidth={barWidth} aria-label={barLabel}>
+        <span class="seg unsub" style:clip-path={clips[0]}></span>
+        <span class="seg sift" style:clip-path={clips[1]}></span>
+        <span class="seg keep" style:clip-path={clips[2]}></span>
+      </div>
+      {@render legend()}
+    </section>
+  {/if}
 
   <section class="section enter" style:--i="2">
     <h2 class="section-title">{t('plan.groups')}</h2>
-    <ul class="groups">
+    <ul class={[CLASSIC && 'list', 'groups']}>
       {#each visible as g (g)}
         {@const name = t(SUGGESTION_KEY[g])}
-        <li class="group">
+        {#snippet pick()}
+          <Segmented
+            small
+            options={ACTIONS}
+            value={plan[g]}
+            onchange={(a) => setAction(g, a)}
+            label={t('plan.actionFor', { name })}
+          />
+        {/snippet}
+        <li class={['group', CLASSIC && plan[g]]}>
           <div class="head">
-            <span class="name font-display text-22 leading-snug">{name}</span>
-            <span class="count tnum font-display text-22 leading-snug">{groups[g].length}</span>
+            <span class={['name', !CLASSIC && 'font-display text-22 leading-snug']}>{name}</span>
+            {#if CLASSIC}
+              <span class="count muted tnum">{t('plan.count', { n: groups[g].length })}</span>
+            {:else}
+              <span class="count tnum font-display text-22 leading-snug">{groups[g].length}</span>
+            {/if}
             <button
               class="info"
               type="button"
               aria-label={t('plan.criteriaOf', { name })}
               onclick={() => (info = g)}
             >
-              <Icon name="info" size={22} />
+              <Icon name="info" size={CLASSIC ? 18 : 22} />
             </button>
-            <div class="pick">
-              <Segmented
-                small
-                options={ACTIONS}
-                value={plan[g]}
-                onchange={(a) => setAction(g, a)}
-                label={t('plan.actionFor', { name })}
-              />
-            </div>
+            {#if !CLASSIC}
+              <div class="pick">{@render pick()}</div>
+            {:else if mode !== 'custom'}
+              {@const out = OUTCOME[plan[g]]}
+              <span class={['outcome', plan[g]]}>
+                <Icon name={out.icon} size={16} />
+                {t(out.key)}
+              </span>
+            {/if}
           </div>
           <AvatarRail channels={groups[g]} />
+          {#if CLASSIC && mode === 'custom'}
+            <div
+              class="pick"
+              transition:slide={{ duration: reducedMotion.current ? 0 : 220, easing: cubicOut }}
+            >
+              {@render pick()}
+            </div>
+          {/if}
         </li>
       {/each}
     </ul>
@@ -280,14 +347,14 @@
     </section>
   {/if}
 
-  <div class="footer">
+  <div class={['footer', CLASSIC && 'material']}>
     {#if totals.unsub > 0}
       <p class="reassure small">
         <Icon name="undo" size={16} />
-        <span>{t('plan.reassure')}</span>
+        <span>{t(CLASSIC ? 'classic.plan.reassure' : 'plan.reassure')}</span>
       </p>
     {/if}
-    <Button block size="lg" onclick={start} disabled={busy}>
+    <Button block size={CLASSIC ? 'default' : 'lg'} onclick={start} disabled={busy}>
       {totals.sift > 0 ? t('plan.start', { n: totals.sift }) : t('plan.startNone')}
     </Button>
   </div>
@@ -505,8 +572,153 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .hint,
+    .outcome,
     .first-rail {
       animation: none;
     }
+  }
+
+  /* Classic design */
+  :global([data-design='classic']) .hint {
+    text-wrap: wrap;
+    word-break: normal;
+  }
+  .hero {
+    padding: 0 var(--space-1);
+  }
+  :global([data-design='classic']) .of {
+    margin: 0 0 var(--space-1);
+    letter-spacing: var(--tracking-wide);
+    line-height: inherit;
+  }
+  .hero h2 {
+    margin: 0 0 var(--space-4);
+    font-size: clamp(1.625rem, 5.5vw, 2.125rem);
+    font-weight: 700;
+    line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-tight);
+  }
+  :global([data-design='classic']) .bar {
+    position: static;
+    display: flex;
+    height: 12px;
+    margin-top: 0;
+    border-radius: var(--radius-xs);
+    overflow: hidden;
+    background: var(--surface-2);
+  }
+  :global([data-design='classic']) .seg {
+    position: static;
+    flex: none;
+    height: 100%;
+    border-radius: 0;
+    will-change: auto;
+  }
+  /* A hairline of background between neighbours, drawn inside so widths still add to 100%. */
+  :global([data-design='classic']) .seg + .seg {
+    box-shadow: inset 2px 0 0 var(--bg);
+  }
+  /* Muted like the summary's bars: decision colours, but not shouting. */
+  :global([data-design='classic']) .seg.unsub,
+  :global([data-design='classic']) .dot.unsub {
+    background: color-mix(in srgb, var(--unsub) 80%, var(--surface));
+  }
+  :global([data-design='classic']) .seg.sift,
+  :global([data-design='classic']) .dot.sift {
+    background: color-mix(in srgb, var(--fg) 72%, var(--surface));
+  }
+  :global([data-design='classic']) .seg.keep,
+  :global([data-design='classic']) .dot.keep {
+    background: color-mix(in srgb, var(--keep) 80%, var(--surface));
+  }
+  :global([data-design='classic']) .legend {
+    gap: var(--space-1) var(--space-5);
+    font-weight: inherit;
+    line-height: inherit;
+  }
+  :global([data-design='classic']) .legend b {
+    font-weight: 600;
+  }
+  :global([data-design='classic']) .dot {
+    width: 8px;
+    height: 8px;
+  }
+  /* Rows of the inset list, separated by hairlines */
+  :global([data-design='classic']) .groups {
+    display: block;
+  }
+  :global([data-design='classic']) .groups > li.group {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  :global([data-design='classic']) .groups > li.group + li.group {
+    border-top: 1px solid var(--border);
+  }
+  :global([data-design='classic']) .head {
+    gap: 0 var(--space-2);
+    min-height: 32px;
+    margin-bottom: 0;
+  }
+  :global([data-design='classic']) .name {
+    font-weight: 600;
+    white-space: normal;
+  }
+  :global([data-design='classic']) .count {
+    margin-inline-start: 0;
+    font-size: var(--text-md);
+  }
+  /* 48px hit area around an 18px glyph, without pushing the row taller. */
+  :global([data-design='classic']) .info {
+    flex: 0 1 auto;
+    margin: calc(var(--space-2) * -1) calc(var(--space-3) * -1);
+    border-radius: 50%;
+  }
+  :global([data-design='classic']) .info:active {
+    opacity: 0.5;
+  }
+  :global([data-design='classic']) .info:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -8px;
+  }
+  .outcome {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-size: var(--text-md);
+    font-weight: 550;
+    color: var(--muted);
+    animation: hint-in var(--dur) var(--ease-out);
+  }
+  .outcome.unsub {
+    color: var(--unsub);
+  }
+  .outcome.keep {
+    color: var(--keep);
+  }
+  :global([data-design='classic']) .pick {
+    flex: 0 1 auto;
+    min-width: auto;
+    padding-top: var(--space-1);
+  }
+  :global([data-design='classic']) .order > li:has(label) {
+    padding-block: var(--space-2);
+  }
+  :global([data-design='classic']) .first-rail {
+    flex: 0 1 auto;
+  }
+  :global([data-design='classic']) .footer {
+    z-index: auto;
+    margin: 0 calc(-1 * max(1rem, env(safe-area-inset-right))) 0
+      calc(-1 * max(1rem, env(safe-area-inset-left)));
+    padding: var(--space-3) max(1rem, env(safe-area-inset-right))
+      max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+    border-top: 1px solid var(--border);
+    background: var(--material);
   }
 </style>

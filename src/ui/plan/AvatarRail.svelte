@@ -3,37 +3,68 @@
    * A still row of overlapping channel profiles that shows what a group holds, with "+N" for the
    * rest. As many as fit the row are drawn, so a big group never renders every channel.
    * Decorative: the group's name and count carry the meaning.
+   *
+   * Classic: a strip that drifts sideways in an endless loop instead, with no "+N". Two copies of
+   * the set scroll by exactly one set width, which makes the loop seamless. It only moves when the
+   * set is wider than the strip; reduced motion, a hidden tab or an off-screen strip stop it
+   * (pauseWhenHidden).
    */
   import { SvelteSet } from 'svelte/reactivity'
   import { channelInfo } from '../../lib/channel-info.svelte'
+  import { CLASSIC } from '../../lib/design'
   import { l } from '../../lib/i18n.svelte'
-  import { avatarColor, initial } from '../../lib/format'
+  import { avatarColor, hueOf, initial } from '../../lib/format'
   import type { ChannelReport } from '../../lib/types'
+  import { pauseWhenHidden, reducedMotion } from '../onboarding/motion.svelte'
 
-  let { channels }: { channels: ChannelReport[] } = $props()
+  let {
+    channels,
+    reverse = false,
+  }: {
+    channels: ChannelReport[]
+    /** Classic: drift the other way. */
+    reverse?: boolean
+  } = $props()
 
   /** px: profile size, and the advance per profile (the rest overlaps the previous one). */
-  const SIZE = 32
+  const SIZE = CLASSIC ? 36 : 32
   const STEP = 24
   /** px kept free for the "+N" label. */
   const MORE = 48
+  /**
+   * Classic: profiles per set, at least MIN and always a few more than the strip can hold, so a
+   * big group overflows (and drifts) on any screen without rendering every channel.
+   */
+  const MIN = 20
+  const SPARE = 4
+  /** Classic: px per second, slow enough to read faces, not a ticker. */
+  const SPEED = 12
 
   let width = $state(0)
   const failed = new SvelteSet<string>()
   const fit = $derived(Math.max(0, Math.floor((width - SIZE) / STEP) + 1))
   const count = $derived(
-    channels.length <= fit
-      ? channels.length
-      : Math.max(0, Math.floor((width - MORE - SIZE) / STEP) + 1),
+    CLASSIC
+      ? Math.max(MIN, Math.ceil(width / STEP) + SPARE)
+      : channels.length <= fit
+        ? channels.length
+        : Math.max(0, Math.floor((width - MORE - SIZE) / STEP) + 1),
   )
   const shown = $derived(channels.slice(0, count))
-  const more = $derived(channels.length - shown.length)
+  const more = $derived(CLASSIC ? 0 : channels.length - shown.length)
+  const setWidth = $derived(shown.length * STEP)
+  const moving = $derived(
+    CLASSIC && !reducedMotion.current && width > 0 && setWidth + SIZE - STEP > width,
+  )
 </script>
 
-<div class="rail" data-overflow-ok bind:clientWidth={width} aria-hidden="true">
+{#snippet avatars()}
   {#each shown as c (c.channelId)}
     {@const thumb = channelInfo.get(c.channelId)?.thumbnailUrl}
-    <span class="av" style:--av={avatarColor(c.channelId)}>
+    <span
+      class="av"
+      style:--av={CLASSIC ? `hsl(${hueOf(c.channelId)} 12% 46%)` : avatarColor(c.channelId)}
+    >
       {#if thumb && !failed.has(c.channelId)}
         <img
           src={thumb}
@@ -48,7 +79,30 @@
       {/if}
     </span>
   {/each}
-  {#if more > 0}<span class="more tnum">+{l().num(more)}</span>{/if}
+{/snippet}
+
+<div
+  class="rail"
+  data-overflow-ok
+  class:moving
+  bind:clientWidth={width}
+  {@attach CLASSIC && pauseWhenHidden}
+  aria-hidden="true"
+>
+  {#if CLASSIC}
+    <div
+      class="track"
+      class:reverse
+      style:--set="{setWidth}px"
+      style:--loop="{Math.max(1, setWidth / SPEED)}s"
+    >
+      {@render avatars()}
+      {#if moving}{@render avatars()}{/if}
+    </div>
+  {:else}
+    {@render avatars()}
+    {#if more > 0}<span class="more tnum">+{l().num(more)}</span>{/if}
+  {/if}
 </div>
 
 <style>
@@ -89,5 +143,61 @@
     font-size: var(--text-sm);
     font-weight: 700;
     line-height: var(--leading-compact);
+  }
+
+  /* Classic design: the drifting strip */
+  :global([data-design='classic']) .rail {
+    display: block;
+    min-height: 0;
+    overflow: hidden;
+    contain: paint;
+  }
+  /* Faces fade in and out at the ends instead of being cut by a hard edge. */
+  :global([data-design='classic']) .rail.moving {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 3rem,
+      #000 calc(100% - 3rem),
+      transparent
+    );
+  }
+  .track {
+    display: flex;
+    width: max-content;
+    /* The last profile's overlap is not part of the loop distance. */
+    padding-inline-end: calc(36px - 24px);
+  }
+  .moving .track {
+    padding-inline-end: 0;
+    animation: drift var(--loop) linear infinite;
+  }
+  .moving .track.reverse {
+    animation-direction: reverse;
+  }
+  @keyframes drift {
+    to {
+      transform: translate3d(calc(-1 * var(--set)), 0, 0);
+    }
+  }
+  .rail:global([data-paused]) .track {
+    animation-play-state: paused;
+  }
+  @media (hover: hover) {
+    .rail:hover .track {
+      animation-play-state: paused;
+    }
+  }
+  :global([data-design='classic']) .av {
+    width: 36px;
+    height: 36px;
+    margin-inline-end: calc(24px - 36px);
+    border: 2px solid var(--surface);
+    box-shadow: none;
+    font-family: inherit;
+    font-weight: 600;
+  }
+  :global([data-design='classic']) .av + .av {
+    margin-inline-start: 0;
   }
 </style>
