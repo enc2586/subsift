@@ -1321,4 +1321,27 @@
   .still .email-done {
     opacity: 0;
   }
+
+  /* Classic design */
+  :global([data-design='classic']) .frame {
+    border: 0;
+    border-radius: var(--radius-xl);
+  }
+  :global([data-design='classic']) .scr,
+  :global([data-design='classic']) .hair,
+  :global([data-design='classic']) .dialog {
+    stroke-width: 1;
+  }
+  :global([data-design='classic']) .ph {
+    fill: var(--surface-2);
+  }
+  :global([data-design='classic']) .box,
+  :global([data-design='classic']) .radio,
+  :global([data-design='classic']) .select,
+  :global([data-design='classic']) .chip-btn {
+    stroke-width: 1.25;
+  }
+  :global([data-design='classic']) .mark-box.lit-row {
+    fill: color-mix(in srgb, var(--accent) 7%, transparent);
+  }
 </style>
