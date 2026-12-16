@@ -18,7 +18,8 @@ function isShell(path: string): boolean {
   if (path === 'og.png') return false
   // Pretendard ships ~90 unicode-range subsets (~3 MB). Precaching them all would cost a phone
   // user megabytes on the first visit; the worker caches the ones a page actually uses instead.
-  if (path.endsWith('.woff2')) return false
+  // Jua's .woff fallbacks are never fetched by a browser that reads woff2.
+  if (/\.woff2?$/.test(path)) return false
   if (path === 'dev.html' || /^assets\/dev-[\w-]+\.js$/.test(path)) return false
   return true
 }

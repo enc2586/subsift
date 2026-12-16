@@ -87,6 +87,9 @@ export default defineConfig({
     include: ['clsx', 'tailwind-merge', 'tailwind-variants'],
   },
   build: {
+    // Fonts are never inlined as data: URLs: the CSP allows fonts from 'self' only, and some Jua
+    // subsets are under Vite's 4 KB inline limit.
+    assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined),
     rollupOptions: {
       input: { main: 'index.html', dev: 'dev.html' },
     },
