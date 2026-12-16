@@ -941,6 +941,7 @@
     height: 1px;
     background: var(--border-strong);
   }
+  :global([data-design='classic']) .uploads a,
   :global([data-design='classic']) .uploads .row {
     transition-timing-function: ease-out;
   }

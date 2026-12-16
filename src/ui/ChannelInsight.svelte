@@ -544,7 +544,7 @@
   :global([data-design='classic']) .ybar {
     height: auto;
     border-radius: 0;
-    background: none;
+    background-color: transparent;
     overflow: visible;
   }
   :global([data-design='classic']) .fill {

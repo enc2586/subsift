@@ -5,7 +5,7 @@
   import { exitFullscreen } from '../lib/fullscreen.svelte'
   import type { ImportMeta } from '../lib/db'
   import { DeckState } from '../lib/deck.svelte'
-  import Deck from './Deck.svelte'
+  import Deck from '../ui/Deck.svelte'
   import Import from './Import.svelte'
   import Guide from './onboarding/Guide.svelte'
   import Welcome from './onboarding/Welcome.svelte'

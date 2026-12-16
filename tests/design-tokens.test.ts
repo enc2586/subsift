@@ -109,10 +109,7 @@ describe('design tokens in <style> blocks', () => {
       /^(0|auto|revert)$|^-?\d+(\.\d+)?(%|vw|vh|dvh|svh|cqw)$|^var\(--space-(half|1|2|3|4|5|6|8|10|12|16)\)$/
     const COMPUTED_LEN = /^(calc|clamp|min|max|env|var)\(/
     // A one-off that has no step: the deck's top inset clears the fixed header and bar.
-    const ALLOWED = new Set([
-      'ui/Deck.svelte: padding-top: 5rem',
-      'classic/Deck.svelte: padding-top: 5rem',
-    ])
+    const ALLOWED = new Set(['ui/Deck.svelte: padding-top: 5rem'])
     const bad = declarations(/^(padding|margin|gap|row-gap|column-gap)(-[a-z-]+)?$/)
       .filter((h) => !ALLOWED.has(`${h.file}: ${h.prop}: ${h.value}`))
       .filter((h) => {

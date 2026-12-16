@@ -724,7 +724,7 @@
   @container card (max-height: 300px) {
     .formats,
     .meta,
-    .part {
+    :global([data-design='classic']) .part {
       display: none;
     }
   }
@@ -803,7 +803,7 @@
     border-top: 1px solid var(--border);
     border-left: 1px solid var(--border);
     border-radius: 0;
-    background: none;
+    background-color: transparent;
   }
   :global([data-design='classic']) .tiles div:nth-child(odd) {
     padding-left: 0;

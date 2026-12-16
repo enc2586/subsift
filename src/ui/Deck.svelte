@@ -8,6 +8,7 @@
   import Cherry from './Cherry.svelte'
   import Roll from './Roll.svelte'
   import { getSettings, putSettings } from '../lib/db'
+  import { CLASSIC } from '../lib/design'
   import {
     enterFullscreen,
     exitFullscreen,
@@ -20,7 +21,7 @@
   import { count } from '../lib/format'
   import { t } from '../lib/i18n.svelte'
   import type { PlainKey } from '../lib/i18n.svelte'
-  import { advance, project, releaseVelocity } from '../lib/spring'
+  import { advance, MOMENTUM, MOVE, project, releaseVelocity } from '../lib/spring'
   import { ease, kick, play, reduced as motionReduced, springFor } from '../lib/motion'
   import { pressFlash } from '../lib/press'
   import type { Sample, SpringParams, SpringState } from '../lib/spring'
@@ -63,6 +64,12 @@
   }
 
   let { deck, now, extra, onfinish, onsettings, onhome }: Props = $props()
+
+  /**
+   * Classic: decision names that need the whole button on a phone ("Unsubscribe"): the low button
+   * row drops their icons rather than clip the label. Korean ("구독 취소", "유지") keeps them.
+   */
+  const longLabels = $derived(CLASSIC && t('verdict.unsub').length + t('verdict.keep').length > 10)
 
   /** The decision button a dragged card has reached the line of (it sinks 2px, `.is-armed`). */
   let armedUi = $state<SwipeDir | null>(null)
@@ -127,9 +134,13 @@
 
   const stack = $derived(deck.current ? [deck.current, ...deck.upcoming.slice(0, 2)] : [])
   const counts = $derived(deck.counts)
-  /** Stamps fill in with the lean: faint at first, full a little before the commit line. */
+  /**
+   * Stamps fill in with the lean: faint at first, full a little before the commit line. Classic:
+   * the colour wash follows the lean as it is.
+   */
   const stamps = $derived.by(() => {
     const o = stampOpacity(x, y, size.width, size.height)
+    if (CLASSIC) return o
     const f = (n: number) => Math.min(1, Math.max(0, n * 1.15 - 0.15))
     return { left: f(o.left), right: f(o.right), up: f(o.up) }
   })
@@ -227,6 +238,7 @@
 
   // Forward progress only: undo, or opening a half-done deck, shows nothing.
   $effect(() => {
+    if (CLASSIC) return
     const { decided, total } = counts
     const prev = msLastDecided
     msLastDecided = decided
@@ -240,6 +252,7 @@
   let shineEl: HTMLElement | undefined = $state()
   let shineLast = untrack(() => deck.counts.decided)
   $effect(() => {
+    if (CLASSIC) return
     const decided = counts.decided
     const grew = decided > shineLast
     shineLast = decided
@@ -388,10 +401,16 @@
    * eases it up to speed.
    */
   const NUDGE = 250
+  /**
+   * Classic: release speed (px/s) above which the motion counts as momentum-driven (a flick), and
+   * the softer spring that eases a button or key throw up to speed.
+   */
+  const FLICK = 300
+  const THROWN: SpringParams = { dampingRatio: 1, response: 0.62 }
 
   let sx: SpringState = { position: 0, velocity: 0, target: 0 }
   let sy: SpringState = { position: 0, velocity: 0, target: 0 }
-  let topParams: SpringParams = springFor('back')
+  let topParams: SpringParams = CLASSIC ? MOVE : springFor('back')
   let raf = 0
   let lastT = 0
   const fadeTimers: ReturnType<typeof setTimeout>[] = []
@@ -462,7 +481,7 @@
       resetTop()
       return
     }
-    topParams = springFor('back')
+    topParams = CLASSIC ? (Math.hypot(vx, vy) > FLICK ? MOMENTUM : MOVE) : springFor('back')
     sx = { position: x, velocity: vx, target: 0 }
     sy = { position: y, velocity: vy, target: 0 }
     springing = true
@@ -584,8 +603,8 @@
     ghosts.push({ key, card, dir, x, y, fade, pop: 0 })
     // The stamp lands with a pop unless the drag already popped it; the button sinks unless it
     // was the thing pressed.
-    if (!wasArmed && !fade) popStamp(dir, key)
-    if (via !== 'button') pressFlash(discs[dir])
+    if (!CLASSIC && !wasArmed && !fade) popStamp(dir, key)
+    if (!CLASSIC && via !== 'button') pressFlash(discs[dir])
     if (fade) {
       const t = setTimeout(() => {
         fadeTimers.splice(fadeTimers.indexOf(t), 1)
@@ -596,7 +615,13 @@
       ghostSprings[key] = {
         sx: { position: x, velocity: vx, target: o.x },
         sy: { position: y, velocity: vy, target: o.y },
-        p: springFor('fly'),
+        p: CLASSIC
+          ? v
+            ? Math.hypot(v.vx, v.vy) > FLICK
+              ? MOMENTUM
+              : MOVE
+            : THROWN
+          : springFor('fly'),
         t0: performance.now(),
       }
       run()
@@ -659,7 +684,7 @@
           }
       x = from.x
       y = from.y
-      topParams = springFor('back')
+      topParams = CLASSIC ? MOVE : springFor('back')
       sx = { position: from.x, velocity: from.vx, target: 0 }
       sy = { position: from.y, velocity: from.vy, target: 0 }
       springing = true
@@ -765,7 +790,7 @@
     if (now !== armed) {
       armed = now
       armedUi = now
-      if (now) popStamp(now)
+      if (now && !CLASSIC) popStamp(now)
       if (haptics) buzz()
     }
   }
@@ -880,6 +905,7 @@
     return ease('fill')
   })
   const pctDone = $derived(counts.total > 0 ? (counts.decided / counts.total) * 100 : 0)
+  const clamp01 = (n: number) => Math.min(1, Math.max(0, n))
 </script>
 
 <svelte:window {onkeydown} />
@@ -899,107 +925,156 @@
   />
 {/snippet}
 
+{#snippet navButton(icon: 'home' | 'settings', label: string, onclick: () => void)}
+  <Button
+    variant={CLASSIC ? 'ghost' : 'outline'}
+    size="icon"
+    class={CLASSIC ? 'text-muted-foreground' : undefined}
+    type="button"
+    aria-label={label}
+    {onclick}
+  >
+    <Icon name={icon} size={22} />
+  </Button>
+{/snippet}
+
+{#snippet home()}
+  {#if onhome}{@render navButton('home', t('nav.home'), () => onhome?.())}{/if}
+{/snippet}
+
+{#snippet settings()}
+  {#if onsettings}{@render navButton('settings', t('nav.settings'), () => onsettings?.())}{/if}
+{/snippet}
+
+{#snippet track()}
+  <div
+    class="track"
+    role="progressbar"
+    aria-label={t('deck.progress')}
+    aria-valuemin={0}
+    aria-valuemax={counts.total}
+    aria-valuenow={counts.decided}
+    aria-valuetext={t('deck.progressText', { total: counts.total, n: counts.decided })}
+  >
+    {#if CLASSIC}
+      <div class="fill" style:width="{pctDone}%"></div>
+    {:else}
+      <div
+        class="fill"
+        style:transform="translateX({pctDone - 100}%)"
+        style:transition-duration="{fillT.duration}ms"
+        style:transition-timing-function={fillT.easing}
+      >
+        <span class="gloss"></span>
+        <span class="shine" bind:this={shineEl}></span>
+      </div>
+    {/if}
+  </div>
+{/snippet}
+
+{#snippet save()}
+  <!-- Visual only: failures are also announced through the live region below. -->
+  <span
+    class="save"
+    data-overflow-ok
+    class:on={saveState !== 'idle'}
+    class:failed={saveState === 'failed'}
+    aria-hidden="true"
+  >
+    {#if saveLabel}
+      {#if saveState === 'failed'}
+        <Icon name="alert" size={14} />
+      {:else}
+        <Icon name="check" size={14} />
+      {/if}
+      <span class="save-label">{saveLabel}</span>
+    {/if}
+  </span>
+{/snippet}
+
+{#snippet tallyN(n: number)}
+  {#if CLASSIC}
+    <span class="n">{count(n)}</span>
+  {:else}
+    <Roll value={n} spring="pop" format={count} />
+  {/if}
+{/snippet}
+
+{#snippet tally()}
+  <ul class="tally" aria-label={t('deck.tally')}>
+    <li class="keep" aria-label={t('deck.tallyKeep', { n: counts.keep })}>
+      <Icon name="check" size={CLASSIC ? 16 : 18} />
+      {@render tallyN(counts.keep)}
+    </li>
+    <li class="unsub" aria-label={t('deck.tallyUnsub', { n: counts.unsub })}>
+      <Icon name="x" size={CLASSIC ? 16 : 18} />
+      {@render tallyN(counts.unsub)}
+    </li>
+    <li class="skip" aria-label={t('deck.tallySkip', { n: counts.skip })}>
+      <Icon name="clock" size={CLASSIC ? 16 : 18} />
+      {@render tallyN(counts.skip)}
+    </li>
+  </ul>
+{/snippet}
+
+{#snippet fullscreenButton()}
+  {#if fullscreen.supported}
+    <!-- While nudging, a ring pulses outward from the button. -->
+    <Button
+      variant="ghost"
+      size="icon"
+      class={cn('text-ink-2', fsNudge && 'fs-ring')}
+      type="button"
+      aria-label={fullscreen.active ? t('deck.exitFullscreen') : t('deck.fullscreen')}
+      onclick={() => {
+        fsNudge = false
+        if (fullscreen.active) exitFullscreen()
+        else enterFullscreen()
+      }}
+    >
+      <Icon name={fullscreen.active ? 'minimize' : 'maximize'} size={22} />
+    </Button>
+  {/if}
+{/snippet}
+
 <section class="deck" class:wide class:ms-on={msOn} aria-label={t('deck.label')}>
   <!-- Above the cards (a card dragged up slides under it), except under the guide's scrim. -->
-  <header class="bar" class:raised={!coach}>
-    <div class="bar-inner">
-      {#if onhome}
-        <Button
-          variant="outline"
-          size="icon"
-          type="button"
-          aria-label={t('nav.home')}
-          onclick={() => onhome?.()}
-        >
-          <Icon name="home" size={22} />
-        </Button>
-      {/if}
-      <div
-        class="track"
-        role="progressbar"
-        aria-label={t('deck.progress')}
-        aria-valuemin={0}
-        aria-valuemax={counts.total}
-        aria-valuenow={counts.decided}
-        aria-valuetext={t('deck.progressText', { total: counts.total, n: counts.decided })}
-      >
-        <div
-          class="fill"
-          style:transform="translateX({pctDone - 100}%)"
-          style:transition-duration="{fillT.duration}ms"
-          style:transition-timing-function={fillT.easing}
-        >
-          <span class="gloss"></span>
-          <span class="shine" bind:this={shineEl}></span>
+  <header class={CLASSIC ? 'bar material' : 'bar'} class:raised={!coach}>
+    {#if CLASSIC}
+      <!-- Classic: the count and save state, the tally, then the tools; a hairline track below. -->
+      <div class="bar-inner">
+        <div class="meta">
+          <p class="fraction">
+            <b>{count(counts.decided)}</b> / {count(counts.total)}
+          </p>
+          {@render save()}
+        </div>
+        {@render tally()}
+        <!-- One group, so the icon buttons sit side by side instead of a bar gap apart. -->
+        <div class="tools">
+          {@render home()}
+          {@render settings()}
+          {@render fullscreenButton()}
         </div>
       </div>
-      <p class="fraction" aria-hidden="true">
-        <Roll value={counts.decided} format={count} /> / {count(counts.total)}
-      </p>
-      {#if onsettings}
-        <Button
-          variant="outline"
-          size="icon"
-          type="button"
-          aria-label={t('nav.settings')}
-          onclick={() => onsettings?.()}
-        >
-          <Icon name="settings" size={22} />
-        </Button>
-      {/if}
-    </div>
-    <div class="bar-sub">
-      <!-- Visual only: failures are also announced through the live region below. -->
-      <span
-        class="save"
-        data-overflow-ok
-        class:on={saveState !== 'idle'}
-        class:failed={saveState === 'failed'}
-        aria-hidden="true"
-      >
-        {#if saveLabel}
-          {#if saveState === 'failed'}
-            <Icon name="alert" size={14} />
-          {:else}
-            <Icon name="check" size={14} />
-          {/if}
-          <span class="save-label">{saveLabel}</span>
-        {/if}
-      </span>
-      <ul class="tally" aria-label={t('deck.tally')}>
-        <li class="keep" aria-label={t('deck.tallyKeep', { n: counts.keep })}>
-          <Icon name="check" size={18} />
-          <Roll value={counts.keep} spring="pop" format={count} />
-        </li>
-        <li class="unsub" aria-label={t('deck.tallyUnsub', { n: counts.unsub })}>
-          <Icon name="x" size={18} />
-          <Roll value={counts.unsub} spring="pop" format={count} />
-        </li>
-        <li class="skip" aria-label={t('deck.tallySkip', { n: counts.skip })}>
-          <Icon name="clock" size={18} />
-          <Roll value={counts.skip} spring="pop" format={count} />
-        </li>
-      </ul>
-      <div class="tools">
-        {#if fullscreen.supported}
-          <!-- While nudging, a ring pulses outward from the button. -->
-          <Button
-            variant="ghost"
-            size="icon"
-            class={cn('text-ink-2', fsNudge && 'fs-ring')}
-            type="button"
-            aria-label={fullscreen.active ? t('deck.exitFullscreen') : t('deck.fullscreen')}
-            onclick={() => {
-              fsNudge = false
-              if (fullscreen.active) exitFullscreen()
-              else enterFullscreen()
-            }}
-          >
-            <Icon name={fullscreen.active ? 'minimize' : 'maximize'} size={22} />
-          </Button>
-        {/if}
+      {@render track()}
+    {:else}
+      <div class="bar-inner">
+        {@render home()}
+        {@render track()}
+        <p class="fraction" aria-hidden="true">
+          <Roll value={counts.decided} format={count} /> / {count(counts.total)}
+        </p>
+        {@render settings()}
       </div>
-    </div>
+      <div class="bar-sub">
+        {@render save()}
+        {@render tally()}
+        <div class="tools">
+          {@render fullscreenButton()}
+        </div>
+      </div>
+    {/if}
     <!-- "Decide later" hint, narrow screens: the bar fills with the skip colour. -->
     {#if holdToast && !wide}
       <div
@@ -1017,7 +1092,11 @@
   </header>
 
   <div class="body">
-    <div class="main" class:coach-sheet={coach && !wide && !coachBeside}>
+    <div
+      class="main"
+      class:long-labels={longLabels}
+      class:coach-sheet={coach && !wide && !coachBeside}
+    >
       <div class="stage" bind:this={stageEl} style:z-index={coach ? 8 : undefined}>
         <!-- "Decide later" hint, wide screens: a pill just above the card. -->
         {#if holdToast && wide}
@@ -1048,9 +1127,11 @@
             inert={!top}
             style:z-index={10 - i}
             style:transform={top ? cardTransform(x, y) : behindTransform(i)}
-            style:transition={dragging || springing || reducedMotion
+            style:transition={dragging || springing || (!CLASSIC && reducedMotion)
               ? 'none'
-              : `transform ${riseT.duration}ms ${riseT.easing}`}
+              : CLASSIC
+                ? undefined
+                : `transform ${riseT.duration}ms ${riseT.easing}`}
             onpointerdown={top ? onpointerdown : undefined}
             onpointermove={top ? onpointermove : undefined}
             onpointerup={top ? onpointerup : undefined}
@@ -1059,21 +1140,34 @@
             onclick={top ? onclick : undefined}
             onanimationend={top ? () => (appearId = null) : undefined}
           >
-            <div class="lift" class:held={top && dragging}>
+            {#if CLASSIC}
+              <!-- Classic: the colour wash fills the card while it leans toward a choice. -->
               {@render cardFor(c)}
               {#if top}
                 {#each CHOICES as ch (ch.dir)}
-                  <span
-                    class="stamp {ch.kind}"
-                    style:opacity={stamps[ch.dir]}
-                    style:transform={stampTransform(ch.dir, stampPop[ch.dir])}
-                    aria-hidden="true"
-                  >
-                    {t(ch.label)}
+                  <span class="wash {ch.kind}" style:opacity={stamps[ch.dir]} aria-hidden="true">
+                    <Icon name={ICON_OF[ch.kind]} />
+                    <span class="wash-label">{t(ch.label)}</span>
                   </span>
                 {/each}
               {/if}
-            </div>
+            {:else}
+              <div class="lift" class:held={top && dragging}>
+                {@render cardFor(c)}
+                {#if top}
+                  {#each CHOICES as ch (ch.dir)}
+                    <span
+                      class="stamp {ch.kind}"
+                      style:opacity={stamps[ch.dir]}
+                      style:transform={stampTransform(ch.dir, stampPop[ch.dir])}
+                      aria-hidden="true"
+                    >
+                      {t(ch.label)}
+                    </span>
+                  {/each}
+                {/if}
+              </div>
+            {/if}
           </div>
         {/each}
         {#each ghosts as g (g.key)}
@@ -1085,81 +1179,140 @@
             inert
             style:transform={cardTransform(g.x, g.y)}
           >
-            <div class="lift">
+            {#if CLASSIC}
               {@render cardFor(g.card)}
               {#if ch}
                 <span
-                  class="stamp {ch.kind}"
-                  style:opacity="1"
-                  style:transform={stampTransform(ch.dir, g.pop)}
+                  class="wash {ch.kind}"
+                  style:opacity={g.fade
+                    ? 1
+                    : clamp01(progress(g.x, g.y, size.width, size.height)[g.dir])}
                 >
-                  {t(ch.label)}
+                  <Icon name={ICON_OF[DECISION_OF[g.dir]]} />
+                  <span class="wash-label">{t(ch.label)}</span>
                 </span>
               {/if}
-            </div>
+            {:else}
+              <div class="lift">
+                {@render cardFor(g.card)}
+                {#if ch}
+                  <span
+                    class="stamp {ch.kind}"
+                    style:opacity="1"
+                    style:transform={stampTransform(ch.dir, g.pop)}
+                  >
+                    {t(ch.label)}
+                  </span>
+                {/if}
+              </div>
+            {/if}
           </div>
         {/each}
       </div>
 
-      <div class="act unsub primary">
+      {#if CLASSIC}
+        <!-- Classic: each button is the whole column (disc and caption). -->
         <button
-          class="disc"
+          class="act unsub primary"
           type="button"
-          data-press
-          bind:this={discs.left}
-          class:is-armed={armedUi === 'left'}
           aria-label={t('deck.ariaUnsub')}
           disabled={!deck.current}
-          onclick={() => commit('left', null, 'button')}
+          onclick={() => commit('left')}
         >
-          <Icon name="x" size={32} />
+          <span class="disc"><Icon name="x" size={28} /></span>
+          <span class="cap">{t('verdict.unsub')}</span>
         </button>
-        <span class="cap" aria-hidden="true">{t('verdict.unsub')}</span>
-      </div>
-      <div class="act undo">
         <button
-          class="disc"
+          class="act undo"
           type="button"
-          data-press
-          bind:this={discs.undo}
           aria-label={t('deck.ariaUndo')}
           disabled={!deck.canUndo}
           onclick={() => void undo()}
         >
-          <Icon name="undo" size={24} />
+          <span class="disc"><Icon name="undo" size={24} /></span>
+          <span class="cap">{t('deck.undo')}</span>
         </button>
-        <span class="cap" aria-hidden="true">{t('deck.undo')}</span>
-      </div>
-      <div class="act skip">
         <button
-          class="disc"
+          class="act skip"
           type="button"
-          data-press
-          bind:this={discs.up}
-          class:is-armed={armedUi === 'up'}
           aria-label={t('deck.ariaSkip')}
           disabled={!deck.current}
-          onclick={() => commit('up', null, 'button')}
+          onclick={() => commit('up')}
         >
-          <Icon name="clock" size={24} />
+          <span class="disc"><Icon name="clock" size={24} /></span>
+          <span class="cap">{t('decision.skip')}</span>
         </button>
-        <span class="cap" aria-hidden="true">{t('decision.skip')}</span>
-      </div>
-      <div class="act keep primary">
         <button
-          class="disc"
+          class="act keep primary"
           type="button"
-          data-press
-          bind:this={discs.right}
-          class:is-armed={armedUi === 'right'}
           aria-label={t('deck.ariaKeep')}
           disabled={!deck.current}
-          onclick={() => commit('right', null, 'button')}
+          onclick={() => commit('right')}
         >
-          <Icon name="check" size={32} />
+          <span class="disc"><Icon name="check" size={28} /></span>
+          <span class="cap">{t('verdict.keep')}</span>
         </button>
-        <span class="cap" aria-hidden="true">{t('verdict.keep')}</span>
-      </div>
+      {:else}
+        <div class="act unsub primary">
+          <button
+            class="disc"
+            type="button"
+            data-press
+            bind:this={discs.left}
+            class:is-armed={armedUi === 'left'}
+            aria-label={t('deck.ariaUnsub')}
+            disabled={!deck.current}
+            onclick={() => commit('left', null, 'button')}
+          >
+            <Icon name="x" size={32} />
+          </button>
+          <span class="cap" aria-hidden="true">{t('verdict.unsub')}</span>
+        </div>
+        <div class="act undo">
+          <button
+            class="disc"
+            type="button"
+            data-press
+            bind:this={discs.undo}
+            aria-label={t('deck.ariaUndo')}
+            disabled={!deck.canUndo}
+            onclick={() => void undo()}
+          >
+            <Icon name="undo" size={24} />
+          </button>
+          <span class="cap" aria-hidden="true">{t('deck.undo')}</span>
+        </div>
+        <div class="act skip">
+          <button
+            class="disc"
+            type="button"
+            data-press
+            bind:this={discs.up}
+            class:is-armed={armedUi === 'up'}
+            aria-label={t('deck.ariaSkip')}
+            disabled={!deck.current}
+            onclick={() => commit('up', null, 'button')}
+          >
+            <Icon name="clock" size={24} />
+          </button>
+          <span class="cap" aria-hidden="true">{t('decision.skip')}</span>
+        </div>
+        <div class="act keep primary">
+          <button
+            class="disc"
+            type="button"
+            data-press
+            bind:this={discs.right}
+            class:is-armed={armedUi === 'right'}
+            aria-label={t('deck.ariaKeep')}
+            disabled={!deck.current}
+            onclick={() => commit('right', null, 'button')}
+          >
+            <Icon name="check" size={32} />
+          </button>
+          <span class="cap" aria-hidden="true">{t('verdict.keep')}</span>
+        </div>
+      {/if}
     </div>
   </div>
 
@@ -1238,12 +1391,14 @@
   {/if}
 
   <!-- 이정표: 체리 rises from the bottom edge, says one line, and goes back down. -->
-  <div class="milestone" class:on={msOn} aria-hidden="true">
-    <div class="ms-cherry" bind:this={msBox}>
-      <Cherry size={72} face="happy" />
+  {#if !CLASSIC}
+    <div class="milestone" class:on={msOn} aria-hidden="true">
+      <div class="ms-cherry" bind:this={msBox}>
+        <Cherry size={72} face="happy" />
+      </div>
+      <p class="ms-bubble" bind:this={msBubble}>{msText}</p>
     </div>
-    <p class="ms-bubble" bind:this={msBubble}>{msText}</p>
-  </div>
+  {/if}
 
   <p id="deck-hint" class="sr-only">{t('deck.srHint')}</p>
   <p class="sr-only" role="status" aria-live="polite">{announce}</p>
@@ -2225,6 +2380,544 @@
     }
     .hint :global(.arrow) {
       animation: none !important;
+    }
+  }
+
+  /* ---- Classic design ----
+     A quiet translucent bar with a hairline track; a colour wash over the leaning card; buttons
+     that are whole columns (a disc with the caption under it), a low row of rounded rectangles on
+     a phone. Motion: the older MOVE/MOMENTUM springs (script) and CSS transitions here. */
+  :global([data-design='classic']) .deck {
+    position: static;
+  }
+  :global([data-design='classic']) .bar {
+    background: var(--material);
+    padding: env(safe-area-inset-top) max(1rem, env(safe-area-inset-right)) 0
+      max(1rem, env(safe-area-inset-left));
+  }
+  :global([data-design='classic']) .bar-inner {
+    gap: var(--space-5);
+    min-height: 56px;
+    padding-bottom: 0;
+  }
+  .meta {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+  }
+  :global([data-design='classic']) .fraction {
+    font-family: inherit;
+    font-size: var(--text-base);
+    line-height: inherit;
+    color: var(--muted);
+  }
+  .fraction b {
+    color: var(--fg);
+    font-size: var(--text-lg);
+    font-weight: 650;
+    letter-spacing: var(--tracking-snug);
+  }
+  :global([data-design='classic']) .track {
+    flex: initial;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    border-radius: 0;
+    background: var(--border);
+    overflow: visible;
+  }
+  :global([data-design='classic']) .fill {
+    position: static;
+    inset: auto;
+    height: 100%;
+    border-radius: 0;
+    background: var(--primary);
+    transition: width var(--dur) var(--ease-out);
+    will-change: auto;
+  }
+  :global([data-design='classic']) .later-bar {
+    inset: 0 0 2px;
+    background: var(--skip);
+    font-weight: 600;
+  }
+  :global([data-design='classic']) .later-top {
+    background: var(--skip);
+    font-weight: 600;
+  }
+  :global([data-design='classic']) .cue {
+    animation-iteration-count: infinite;
+  }
+  :global([data-design='classic']) .save {
+    justify-self: auto;
+    font-size: var(--text-sm);
+    font-weight: inherit;
+    transition-timing-function: ease-out;
+  }
+  :global([data-design='classic']) .save.failed {
+    font-weight: 600;
+  }
+  :global([data-design='classic']) .tally {
+    gap: var(--space-4);
+    font-size: var(--text-md);
+    font-weight: 600;
+    line-height: inherit;
+  }
+  :global([data-design='classic']) .tally .keep :global(svg) {
+    color: var(--keep);
+  }
+  :global([data-design='classic']) .tally .unsub :global(svg) {
+    color: var(--unsub);
+  }
+  :global([data-design='classic']) .tally .skip :global(svg) {
+    color: var(--skip);
+  }
+  :global([data-design='classic']) .tools {
+    justify-self: auto;
+    margin-block: 0;
+    /* The last button's box reaches past the content edge so its icon lines up with the card. */
+    margin-right: calc(var(--space-2) * -1);
+  }
+  :global([data-design='classic']) .tools :global(.fs-ring) {
+    animation-name: fs-ring-classic;
+    animation-timing-function: ease-out;
+  }
+  @keyframes fs-ring-classic {
+    from {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 45%, transparent);
+    }
+    to {
+      box-shadow: 0 0 0 0.75rem transparent;
+    }
+  }
+
+  :global([data-design='classic']) .body {
+    padding: 0 max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left));
+  }
+  :global([data-design='classic']) .wide .body {
+    padding-left: max(1rem, env(safe-area-inset-left), (100vw - 1440px) / 2);
+    padding-right: var(--space-6);
+  }
+  :global([data-design='classic']) .side {
+    border-left-width: 1px;
+  }
+  :global([data-design='classic']) .side.dimmed::after {
+    transition-timing-function: ease-out;
+  }
+  :global([data-design='classic']) .main {
+    padding: var(--space-5) 0 var(--space-8);
+    justify-content: center;
+    column-gap: clamp(1.25rem, 6vw, 3rem);
+  }
+  :global([data-design='classic']) .stage {
+    transition: transform 250ms var(--ease-out);
+  }
+  @media (orientation: landscape) and (min-width: 560px) {
+    :global([data-design='classic']) .main {
+      padding: 0;
+      column-gap: clamp(1.5rem, 4vw, 3rem);
+    }
+  }
+  /* The tablet's 560px button column is the arcade layout's. */
+  @media (min-width: 600px) and (orientation: portrait) {
+    :global([data-design='classic']) .main {
+      grid-template-columns: repeat(4, auto);
+      width: auto;
+      margin: 0;
+    }
+    :global([data-design='classic']) .stage {
+      grid-column: stage;
+      width: var(--card-w);
+    }
+  }
+  /* Cards behind settle into place; the top card is driven by springs (transition: none). */
+  :global([data-design='classic']) .slot {
+    border-radius: var(--radius-xl);
+    transition: transform var(--dur) var(--ease-out);
+  }
+  :global([data-design='classic']) .slot.ghost {
+    transition: none;
+  }
+  :global([data-design='classic']) .slot:focus-visible {
+    outline-width: 2px;
+  }
+  :global([data-design='classic']) .slot.fade,
+  :global([data-design='classic']) .slot.appear {
+    animation-duration: 160ms;
+    animation-timing-function: ease-out;
+  }
+
+  /* Swipe wash: fills the card with the choice's colour as it leans that way. */
+  .wash {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3);
+    border-radius: inherit;
+    color: #fff;
+    pointer-events: none;
+    opacity: 0;
+  }
+  .wash.keep {
+    background: var(--keep);
+  }
+  .wash.unsub {
+    background: var(--unsub);
+  }
+  .wash.skip {
+    background: var(--skip);
+    color: var(--skip-fg);
+  }
+  /* The big mark under a dragged card keeps its weight in proportion to its size. */
+  :global([data-design='classic']) .wash :global(svg) {
+    width: clamp(4.5rem, 22%, 7rem);
+    height: auto;
+    aspect-ratio: 1;
+    stroke-width: 1.75;
+  }
+  .wash :global(path) {
+    vector-effect: none;
+  }
+  .wash-label {
+    font-size: clamp(2rem, 8vw, 3rem);
+    font-weight: 700;
+    line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-tight);
+  }
+
+  /* Action buttons: one family, decision colour on the icon, instant press. */
+  :global([data-design='classic']) .act {
+    --disc: 52px;
+    --act-box: 64px;
+    grid-template-rows: var(--act-box) auto;
+    gap: var(--space-2);
+    color: var(--muted);
+    font-size: var(--text-xs);
+    font-weight: 500;
+    letter-spacing: var(--tracking-wide);
+  }
+  :global([data-design='classic']) .act.primary {
+    --disc: 64px;
+  }
+  :global([data-design='classic']) .act.unsub {
+    --tone: var(--unsub);
+    --tone-fg: var(--unsub-fg);
+  }
+  :global([data-design='classic']) .act.keep {
+    --tone: var(--keep);
+    --tone-fg: var(--keep-fg);
+  }
+  :global([data-design='classic']) .disc {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    color: inherit;
+    touch-action: auto;
+    /* Release eases back; the press itself is instant (below). */
+    transition:
+      transform 320ms var(--ease-out),
+      background-color var(--dur) ease-out;
+  }
+  /* The two main actions are filled with their decision colour. */
+  :global([data-design='classic']) .act.primary .disc {
+    color: var(--tone-fg);
+    background: var(--tone);
+    border-color: var(--tone);
+  }
+  :global([data-design='classic']) .act.primary .disc :global(svg) {
+    stroke-width: 2;
+  }
+  :global([data-design='classic']) .act.skip .disc {
+    color: var(--skip);
+  }
+  :global([data-design='classic']) .act.undo .disc {
+    color: var(--fg);
+  }
+  :global([data-design='classic']) .act:active:not(:disabled) .disc {
+    transform: scale(0.94);
+    background: var(--surface-2);
+    transition: none;
+  }
+  @media (hover: hover) {
+    :global([data-design='classic']) .act:hover:not(:disabled) .disc {
+      background: var(--surface-2);
+    }
+  }
+  @media (hover: hover) {
+    :global([data-design='classic']) .act.primary:hover:not(:disabled) .disc {
+      background: color-mix(in srgb, var(--tone) 88%, var(--bg));
+    }
+  }
+  :global([data-design='classic']) .act.primary:active:not(:disabled) .disc {
+    background: color-mix(in srgb, var(--tone) 82%, var(--bg));
+  }
+  :global([data-design='classic']) .act:disabled {
+    cursor: default;
+  }
+  :global([data-design='classic']) .act:disabled .disc {
+    opacity: 0.4;
+    box-shadow: none;
+  }
+  :global([data-design='classic']) .cap {
+    font-size: inherit;
+    font-weight: inherit;
+    line-height: inherit;
+    color: inherit;
+    white-space: inherit;
+    transition: initial;
+  }
+  :global([data-design='classic']) .act:disabled .cap {
+    opacity: 0.5;
+  }
+  :global([data-design='classic']) .act:focus-visible {
+    outline: none;
+  }
+  :global([data-design='classic']) .act:focus-visible .disc {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Short viewports (phone landscape): tighter chrome. */
+  @media (max-height: 480px) {
+    :global([data-design='classic']) .bar-inner {
+      min-height: 48px;
+    }
+    :global([data-design='classic']) .act,
+    :global([data-design='classic']) .act.primary {
+      --disc: 52px;
+      --act-box: 52px;
+      grid-template-rows: var(--act-box) auto;
+    }
+  }
+
+  /* Phone portrait: the buttons are a low row of rounded rectangles (48px, the touch minimum)
+     instead of tall discs with captions, so the card gets the room. The two decisions carry
+     their label and are wider; undo and later show only their icon (aria-label has the name). */
+  @media (orientation: portrait) and (max-width: 599px) {
+    :global([data-design='classic']) .main {
+      grid-template-columns: 1.7fr 1fr 1fr 1.7fr;
+      justify-content: stretch;
+      padding: var(--space-4) 0 var(--space-3);
+      column-gap: var(--space-2);
+      row-gap: var(--space-3);
+    }
+    :global([data-design='classic']) .act,
+    :global([data-design='classic']) .act.primary {
+      --disc: 20px;
+      --act-box: 48px;
+      grid-template-rows: none;
+      grid-auto-flow: column;
+      justify-content: center;
+      gap: var(--space-2);
+      min-width: 0;
+      height: 48px;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      color: var(--fg);
+      font-size: var(--text-base);
+      font-weight: 600;
+    }
+    :global([data-design='classic']) .act.primary {
+      color: var(--tone-fg);
+      background: var(--tone);
+      border-color: var(--tone);
+    }
+    :global([data-design='classic']) .act.undo,
+    :global([data-design='classic']) .act.skip {
+      color: var(--fg);
+    }
+    :global([data-design='classic']) .act.skip .disc {
+      color: var(--skip);
+    }
+    :global([data-design='classic']) .act.undo .cap,
+    :global([data-design='classic']) .act.skip .cap {
+      display: none;
+    }
+    .long-labels .act.primary .disc {
+      display: none;
+    }
+    /* The disc is only an icon holder here; the whole button is the face. */
+    :global([data-design='classic']) .act .disc,
+    :global([data-design='classic']) .act.primary .disc,
+    :global([data-design='classic']) .act:active:not(:disabled) .disc,
+    :global([data-design='classic']) .act.primary:active:not(:disabled) .disc {
+      width: auto;
+      height: auto;
+      border: 0;
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+      color: inherit;
+      transform: none;
+    }
+    :global([data-design='classic']) .act.skip .disc {
+      color: var(--skip);
+    }
+    :global([data-design='classic']) .act .disc :global(svg) {
+      width: 20px;
+      height: 20px;
+    }
+    :global([data-design='classic']) .act:active:not(:disabled) {
+      background: var(--surface-2);
+    }
+    :global([data-design='classic']) .act.primary:active:not(:disabled) {
+      background: color-mix(in srgb, var(--tone) 82%, var(--bg));
+    }
+    :global([data-design='classic']) .act:disabled {
+      opacity: 0.4;
+      box-shadow: none;
+    }
+    :global([data-design='classic']) .act:disabled .disc,
+    :global([data-design='classic']) .act:disabled .cap {
+      opacity: 1;
+    }
+    :global([data-design='classic']) .act:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    :global([data-design='classic']) .act:focus-visible .disc {
+      outline: none;
+    }
+  }
+
+  /* First-run guide */
+  :global([data-design='classic']) .coach-scrim {
+    animation-timing-function: ease-out;
+  }
+  :global([data-design='classic']) .coach-scrim,
+  :global([data-design='classic']) .coach-top {
+    transition-timing-function: ease-out;
+  }
+  /* Portrait: the panel and the card are both --surface; in dark mode the panel is a step up. */
+  @media (orientation: portrait) {
+    :global([data-design='classic']) .coach-panel {
+      background: light-dark(var(--surface), var(--surface-2));
+      border-color: light-dark(var(--border), var(--border-strong));
+    }
+    :global([data-design='classic']) .dir.tap {
+      background: var(--border);
+    }
+  }
+  .slot.demo .wash.unsub {
+    animation: demo-wash-unsub 7.2s 0.8s var(--ease-out) infinite both;
+  }
+  .slot.demo .wash.keep {
+    animation: demo-wash-keep 7.2s 0.8s var(--ease-out) infinite both;
+  }
+  .slot.demo .wash.skip {
+    animation: demo-wash-skip 7.2s 0.8s var(--ease-out) infinite both;
+  }
+  /* With the bottom sheet over the card's lower part, the demo's mark sits in the part in view. */
+  .coach-sheet .slot.demo .wash {
+    justify-content: flex-start;
+    padding-top: 5rem;
+  }
+  @keyframes demo-wash-unsub {
+    0%,
+    6%,
+    32%,
+    100% {
+      opacity: 0;
+    }
+    16%,
+    22% {
+      opacity: 0.92;
+    }
+  }
+  @keyframes demo-wash-keep {
+    0%,
+    40%,
+    66%,
+    100% {
+      opacity: 0;
+    }
+    50%,
+    56% {
+      opacity: 0.92;
+    }
+  }
+  @keyframes demo-wash-skip {
+    0%,
+    74%,
+    100% {
+      opacity: 0;
+    }
+    84%,
+    90% {
+      opacity: 0.92;
+    }
+  }
+  :global([data-design='classic']) .legend b {
+    font-weight: 600;
+  }
+  :global([data-design='classic']) .dir {
+    width: 2rem;
+    height: 2rem;
+    border-radius: var(--radius-sm);
+  }
+  :global([data-design='classic']) .dir.unsub {
+    background: color-mix(in srgb, var(--unsub) 12%, var(--surface));
+  }
+  :global([data-design='classic']) .dir.keep {
+    background: color-mix(in srgb, var(--keep) 12%, var(--surface));
+  }
+  :global([data-design='classic']) .dir.skip {
+    color: var(--skip);
+    background: color-mix(in srgb, var(--skip) 14%, var(--surface));
+  }
+  /* The whole shorthand: arcade's uses --sheet-dur, which classic does not define. */
+  :global([data-design='classic']) .coach-panel.sheet {
+    animation: sheet-in 420ms var(--ease-out);
+  }
+  @media (max-width: 599px) {
+    :global([data-design='classic']) .coach-panel.sheet {
+      border-width: 1px 0 0;
+      border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    }
+  }
+
+  /* Keyboard hint and shortcut help */
+  :global([data-design='classic']) .keys {
+    transition: initial;
+  }
+  @media (hover: hover) and (pointer: fine),
+    (orientation: landscape) and (min-width: 900px) and (min-height: 560px) {
+    :global([data-design='classic']) .keys {
+      font-weight: inherit;
+    }
+    :global([data-design='classic']) .keys kbd {
+      color: var(--fg);
+      opacity: 0.7;
+    }
+  }
+  :global([data-design='classic']) kbd {
+    font-weight: 600;
+  }
+  :global([data-design='classic']) .keymap div + div {
+    border-top-width: 1px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :global([data-design='classic']) .coach-panel.sheet {
+      animation: fade-in var(--dur) ease-out;
+    }
+    :global([data-design='classic']) .disc {
+      transition: none !important;
+    }
+    :global([data-design='classic']) .tools :global(.fs-ring) {
+      animation: none;
+    }
+    :global([data-design='classic']) .act:active:not(:disabled) .disc {
+      transform: none;
     }
   }
 </style>

@@ -471,9 +471,10 @@
   :global([data-design='classic']) .timeline :global(.tl-hot) {
     opacity: 0.55;
   }
-  :global([data-design='classic']) .timeline :global(.tl-short),
-  :global([data-design='classic']) .key.short {
+  :global([data-design='classic']) .timeline :global(.tl-short) {
     fill: var(--short);
+  }
+  :global([data-design='classic']) .key.short {
     background: var(--short);
   }
   :global([data-design='classic']) .timeline :global(.tl-tick),
