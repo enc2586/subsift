@@ -13,7 +13,7 @@
   import type { ChannelReport } from '../../lib/types'
   import Icon from '../../ui/Icon.svelte'
   import { reducedMotion } from '../../ui/onboarding/motion.svelte'
-  import Avatar from '../unsub/Avatar.svelte'
+  import Avatar from '../../ui/unsub/Avatar.svelte'
 
   let {
     keep,

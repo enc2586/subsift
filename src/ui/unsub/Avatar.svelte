@@ -1,6 +1,7 @@
 <script lang="ts">
-  /** A channel's round avatar: its thumbnail when known and loadable, else its first letter on one of the eight profile colours. */
-  import { avatarColor, initial } from '../../lib/format'
+  /** A channel's round avatar: its thumbnail when known and loadable, else its first letter on one of the eight profile colours (classic: a hue from the id). */
+  import { avatarColor, hueOf, initial } from '../../lib/format'
+  import { CLASSIC } from '../../lib/design'
 
   let {
     id,
@@ -15,7 +16,8 @@
 
 <span
   class="channel-avatar {cls}"
-  style:--av={avatarColor(id)}
+  style:--av={CLASSIC ? undefined : avatarColor(id)}
+  style:--hue={CLASSIC ? hueOf(id) : undefined}
   style:--avatar-size={size}
   aria-hidden="true"
 >

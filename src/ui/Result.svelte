@@ -16,15 +16,19 @@
     unsubCsv,
     unsubLinksText,
   } from '../lib/export'
+  import { CLASSIC } from '../lib/design'
   import { count } from '../lib/format'
   import { errorText, t } from '../lib/i18n.svelte'
   import { Button } from '$ui/primitives/button'
   import { Card } from '$ui/primitives/card'
+  import Header from './Header.svelte'
   import Toast from './Toast.svelte'
   import UnsubscribePanel from './UnsubscribePanel.svelte'
   import ManualList from './unsub/ManualList.svelte'
   import { reducedMotion } from './onboarding/motion.svelte'
   import Piles from './result/Piles.svelte'
+  // Classic's top of the screen is a different component: two piles and a bar, no scene.
+  import ClassicPiles from '../classic/result/Piles.svelte'
 
   let {
     deck,
@@ -193,45 +197,64 @@
 </script>
 
 <main class="screen result">
-  <div class="bar material">
-    <Button variant="ghost" size="sm" class="gap-1 pl-2" onclick={onback}>
-      <Icon name="chevron-left" size={20} />{t('common.toSummary')}
-    </Button>
-    <Button variant="ghost" size="sm" class="gap-1 text-ink-2" onclick={() => void stage?.replay()}>
-      <Icon name="replay" size={18} />{t('result.replay')}
-    </Button>
-  </div>
+  {#if CLASSIC}
+    <Header title={t('classic.result.title')} back={onback} backLabel={t('common.toSummary')} />
+  {:else}
+    <div class="bar material">
+      <Button variant="ghost" size="sm" class="gap-1 pl-2" onclick={onback}>
+        <Icon name="chevron-left" size={20} />{t('common.toSummary')}
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        class="gap-1 text-ink-2"
+        onclick={() => void stage?.replay()}
+      >
+        <Icon name="replay" size={18} />{t('result.replay')}
+      </Button>
+    </div>
+  {/if}
 
   <div class="result-body">
     <div class="result-scene">
-      <header class="head">
-        <h1 class="font-display text-44 leading-tight">{t('result.stageTitle')}</h1>
-        <p>
-          {c.remaining === 0
-            ? t('result.stageDone', { n: c.total })
-            : t('result.stagePartial', { n: swiped })}
+      {#if CLASSIC}
+        <ClassicPiles
+          keep={c.keep}
+          unsub={c.unsub}
+          remaining={c.remaining}
+          channels={list}
+          {oncontinue}
+        />
+      {:else}
+        <header class="head">
+          <h1 class="font-display text-44 leading-tight">{t('result.stageTitle')}</h1>
+          <p>
+            {c.remaining === 0
+              ? t('result.stageDone', { n: c.total })
+              : t('result.stagePartial', { n: swiped })}
+          </p>
+        </header>
+        <Piles
+          bind:this={stage}
+          keep={c.keep}
+          unsub={c.unsub}
+          remaining={c.remaining}
+          red={list}
+          green={keepers}
+          {oncontinue}
+        />
+        <p class="fact">
+          {#if empty}
+            {t('result.empty')}
+          {:else}
+            {#each factParts as part, i (i)}
+              {#if part === NUM}<b class="tnum">{count(list.length)}</b>
+              {:else if part === WATCH}<b class="tnum">{count(watches)}</b>
+              {:else}{part}{/if}
+            {/each}
+          {/if}
         </p>
-      </header>
-      <Piles
-        bind:this={stage}
-        keep={c.keep}
-        unsub={c.unsub}
-        remaining={c.remaining}
-        red={list}
-        green={keepers}
-        {oncontinue}
-      />
-      <p class="fact">
-        {#if empty}
-          {t('result.empty')}
-        {:else}
-          {#each factParts as part, i (i)}
-            {#if part === NUM}<b class="tnum">{count(list.length)}</b>
-            {:else if part === WATCH}<b class="tnum">{count(watches)}</b>
-            {:else}{part}{/if}
-          {/each}
-        {/if}
-      </p>
+      {/if}
     </div>
 
     <div class="result-work">
@@ -274,7 +297,7 @@
     </div>
 
     <section class="section result-tail" aria-label={t('result.tools')}>
-      <ul class="list tools">
+      <ul class={CLASSIC ? 'list' : 'list tools'}>
         <li>
           <button class="row-action" type="button" onclick={copy} disabled={empty}>
             <span class="tool-tile"><Icon name="copy" size={16} /></span>
@@ -497,5 +520,17 @@
       grid-area: tail;
       margin-top: 0;
     }
+  }
+
+  /* Classic design */
+  :global([data-design='classic']) .result-scene {
+    display: block;
+  }
+  :global([data-design='classic']) .tool-tile {
+    border-radius: var(--radius-sm);
+    color: var(--fg);
+  }
+  :global([data-design='classic']) .list > li + li::before {
+    height: 1px;
   }
 </style>
