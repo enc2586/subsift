@@ -5,7 +5,10 @@
    * moves the value relative to where the finger went down, so touching it alone changes nothing.
    * Past either end the bar stretches with rubber-band resistance and springs back on release.
    * A mark above the bar points at one value (the default); tapping its label returns to it.
+   * Classic: an iOS Control Center slider with no knob; the bar fills the whole track and the track
+   * grows a little while held.
    */
+  import { CLASSIC } from '../lib/design'
   import { buzz } from '../lib/haptics'
   import { rubberband, SHEET, advance } from '../lib/spring'
   import type { SpringState } from '../lib/spring'
@@ -80,7 +83,8 @@
   function down(e: PointerEvent) {
     if (e.button !== 0 || !track) return
     cancelAnimationFrame(raf)
-    width = Math.max(1, track.getBoundingClientRect().width - KNOB - 4)
+    const w = track.getBoundingClientRect().width
+    width = CLASSIC ? w || 1 : Math.max(1, w - KNOB - 4)
     drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, p0: pos(value), live: false }
     pressed = true
     track.setPointerCapture(e.pointerId)
@@ -297,6 +301,43 @@
   @media (prefers-reduced-motion: reduce) {
     .track {
       transition: none;
+    }
+  }
+
+  /* Classic design: no knob, so the value spans the whole track */
+  :global([data-design='classic']) .slider-box {
+    --knob: 0rem;
+  }
+  :global([data-design='classic']) .mark-label {
+    font-weight: 550;
+  }
+  :global([data-design='classic']) .track {
+    height: 2.75rem;
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--radius-xl);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+  :global([data-design='classic']) .track.pressed {
+    cursor: grabbing;
+    transition: none;
+  }
+  :global([data-design='classic']) .track:focus-visible {
+    outline: 2px solid var(--accent);
+  }
+  :global([data-design='classic']) .fill {
+    position: static;
+    width: calc(var(--p) * 100%);
+    height: 100%;
+    border-radius: 0;
+  }
+  :global([data-design='classic']) .fill::after {
+    content: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    /* Grows a little the moment it is touched, as in Control Center */
+    :global([data-design='classic']) .track.pressed {
+      transform: scaleY(1.08);
     }
   }
 </style>

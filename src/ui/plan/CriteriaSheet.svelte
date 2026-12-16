@@ -104,4 +104,15 @@
   .small {
     margin: 0;
   }
+
+  /* Classic design */
+  :global([data-design='classic']) h2 {
+    font-size: var(--text-xl);
+    letter-spacing: var(--tracking-snug);
+    line-height: var(--leading-tight);
+  }
+  :global([data-design='classic']) h2 .muted {
+    font-size: var(--text-base);
+    font-weight: 500;
+  }
 </style>

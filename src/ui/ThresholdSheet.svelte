@@ -10,6 +10,7 @@
   import { SUGGESTION_KEY } from './Card.svelte'
   import Icon from './Icon.svelte'
   import Slider from './Slider.svelte'
+  import { CLASSIC } from '../lib/design'
 
   let {
     field,
@@ -77,7 +78,10 @@
     novalidate
     onsubmit={(e) => (e.preventDefault(), onsave(draft), onclose())}
   >
-    <h2 id="th-title" class="font-display text-22 leading-snug">
+    <h2
+      id="th-title"
+      class={CLASSIC ? 'text-xl leading-tight' : 'font-display text-22 leading-snug'}
+    >
       {t('settings.sheetTitle', { group })}
     </h2>
     <p id="th-measure" class="mt-6 mb-2 text-center text-md text-ink-3">
@@ -86,7 +90,10 @@
 
     <label class="entry">
       <Input
-        class="h-14 w-32 [appearance:textfield] text-center font-display text-3xl tabular-nums [&::-webkit-inner-spin-button]:appearance-none"
+        class={[
+          'w-32 [appearance:textfield] text-center tabular-nums [&::-webkit-inner-spin-button]:appearance-none',
+          CLASSIC ? 'h-12 text-2xl font-semibold' : 'h-14 font-display text-3xl',
+        ]}
         type="number"
         inputmode="numeric"
         min={field.lowest}
@@ -96,7 +103,7 @@
         onfocus={(e) => (e.currentTarget as HTMLInputElement).select()}
         onblur={() => (typed = value)}
       />
-      <span class="text-lg font-bold text-ink-2">{unit}</span>
+      <span class={['text-lg text-ink-2', !CLASSIC && 'font-bold']}>{unit}</span>
     </label>
 
     <Slider
@@ -125,7 +132,9 @@
     </dl>
 
     <div class="impact" role="status">
-      <span class="text-sm font-semibold text-ink-2">{t('settings.impactLabel', { group })}</span>
+      <span class={['text-sm text-ink-2', !CLASSIC && 'font-semibold']}>
+        {t('settings.impactLabel', { group })}
+      </span>
       <span class="impact-count font-display tabular-nums">
         {#if before !== after}
           <span class="was">{before}</span>
@@ -214,5 +223,15 @@
   }
   .was {
     color: var(--ink-3);
+  }
+
+  /* Classic design */
+  :global([data-design='classic']) .impact-count {
+    font-weight: 700;
+    letter-spacing: var(--tracking-tight);
+    line-height: var(--leading-tight);
+  }
+  :global([data-design='classic']) .was {
+    font-weight: 600;
   }
 </style>

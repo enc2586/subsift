@@ -4,9 +4,12 @@
    * preview pins its own color-scheme, so the same tokens draw it in the scheme it stands for;
    * "auto" shows light and dark side by side. The chosen tile has a blue edge and lip. Arrow keys
    * move the choice.
+   * Classic: no tile, like the appearance picker in iOS and macOS; the chosen preview gets an accent
+   * ring and the previews shrink a little while pressed.
    */
   import type { Theme } from '../lib/theme'
   import { t } from '../lib/i18n.svelte'
+  import { CLASSIC } from '../lib/design'
   import type { PlainKey } from '../lib/i18n.svelte'
 
   let { value, onchange }: { value: Theme; onchange: (v: Theme) => void } = $props()
@@ -54,7 +57,7 @@
       aria-checked={v === value}
       tabindex={v === value ? 0 : -1}
       class={['choice', v === value && 'on']}
-      data-press
+      data-press={CLASSIC ? undefined : ''}
       onclick={() => onchange(v)}
     >
       <span class={['preview', v !== 'system' && `scheme-pin pv-${v}`]} aria-hidden="true">
@@ -178,5 +181,73 @@
     font-weight: 700;
     line-height: var(--leading-compact);
     text-align: center;
+  }
+
+  /* Classic design */
+  :global([data-design='classic']) .picker {
+    grid-template-columns: repeat(3, minmax(0, 7.5rem));
+  }
+  :global([data-design='classic']) .choice {
+    align-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  :global([data-design='classic']) .choice.on {
+    color: var(--fg);
+  }
+  :global([data-design='classic']) .choice:focus-visible {
+    outline: none;
+  }
+  :global([data-design='classic']) .preview {
+    box-shadow: 0 0 0 1px var(--border);
+    transition:
+      box-shadow var(--dur-fast) ease-out,
+      transform var(--dur) var(--ease-out);
+  }
+  :global([data-design='classic']) .mock-card {
+    box-shadow:
+      var(--shadow),
+      0 0 0 1px var(--border);
+  }
+  :global([data-design='classic']) .mock-line {
+    opacity: 0.8;
+  }
+  :global([data-design='classic']) .mock-line.short {
+    opacity: 0.6;
+  }
+  :global([data-design='classic']) .mock-dot + .mock-dot {
+    background: var(--primary);
+  }
+  :global([data-design='classic']) .name {
+    font-weight: 550;
+    line-height: var(--leading-snug);
+    transition: color var(--dur-fast) ease-out;
+  }
+  :global([data-design='classic']) .on .preview {
+    box-shadow:
+      0 0 0 2px var(--surface),
+      0 0 0 4px var(--accent);
+  }
+  :global([data-design='classic']) .choice:focus-visible .preview {
+    box-shadow:
+      0 0 0 2px var(--surface),
+      0 0 0 4px var(--ring);
+  }
+  :global([data-design='classic']) .on:focus-visible .preview {
+    box-shadow:
+      0 0 0 2px var(--surface),
+      0 0 0 4px var(--accent),
+      0 0 0 7px var(--ring);
+  }
+  :global([data-design='classic']) .choice:active .preview {
+    transform: scale(0.97);
+    transition: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global([data-design='classic']) .choice:active .preview {
+      transform: none;
+    }
   }
 </style>
