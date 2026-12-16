@@ -1,6 +1,7 @@
 <script lang="ts">
   import Header from './Header.svelte'
   import Icon from './Icon.svelte'
+  import { CLASSIC } from '../lib/design'
   import { t } from '../lib/i18n.svelte'
   import type { PlainKey } from '../lib/i18n.svelte'
 
@@ -30,7 +31,7 @@
 
   {#each SECTIONS as [title, paras], i (title)}
     <section class="section prose enter" style:--i={i}>
-      <h2 class="font-display text-22 leading-snug">{t(title)}</h2>
+      <h2 class={CLASSIC ? undefined : 'font-display text-22 leading-snug'}>{t(title)}</h2>
       {#each paras as p (p)}<p>{t(p)}</p>{/each}
     </section>
   {/each}
@@ -69,5 +70,16 @@
   }
   .row-action span {
     flex: 1;
+  }
+
+  /* Classic design */
+  :global([data-design='classic']) .prose h2 {
+    font-size: var(--text-lg);
+    font-weight: 650;
+    letter-spacing: var(--tracking-snug);
+    line-height: var(--leading-snug);
+  }
+  :global([data-design='classic']) .prose p {
+    line-height: var(--leading-relaxed);
   }
 </style>

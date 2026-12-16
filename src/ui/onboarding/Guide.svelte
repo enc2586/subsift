@@ -5,10 +5,11 @@
    * the projected motion points at), the buttons, or the arrow keys. The step is remembered.
    */
   import { onMount } from 'svelte'
-  import { advance, releaseVelocity, rubberband, SPRINGS } from '../../lib/spring'
+  import { advance, MOVE, releaseVelocity, rubberband, SPRINGS } from '../../lib/spring'
   import type { Sample, SpringParams, SpringState } from '../../lib/spring'
   import { isDrag } from '../../lib/swipe'
   import { ease } from '../../lib/motion'
+  import { CLASSIC } from '../../lib/design'
   import {
     TAKEOUT_URL,
     deviceGuideSteps,
@@ -50,8 +51,9 @@
   let fadeKey = $state(0)
 
   let spring: SpringState = { position: 0, velocity: 0, target: 0 }
-  /** `back` for settling on the same page (a little overshoot), `fly` for moving on. */
-  let params: SpringParams = SPRINGS.fly
+  /** `back` for settling on the same page (a little overshoot), `fly` for moving on. Classic:
+   * always `MOVE` (critically damped). */
+  let params: SpringParams = CLASSIC ? MOVE : SPRINGS.fly
   /** The bar fills on the `fill` spring; the number of steps done is `index + 1`. */
   const fillEase = $derived((reducedMotion.current, ease('fill')))
   let raf = 0
@@ -89,7 +91,7 @@
       if (changed) fadeKey++
       return
     }
-    params = changed ? SPRINGS.fly : SPRINGS.back
+    if (!CLASSIC) params = changed ? SPRINGS.fly : SPRINGS.back
     spring = { position: pos, velocity, target }
     lastT = 0
     raf = requestAnimationFrame(frame)
@@ -235,13 +237,21 @@
 
 <main class="guide">
   <div class="top enter">
-    <Button variant="ghost" size="sm" class="-ml-1 pr-4 pl-2" type="button" onclick={onback}>
-      <Icon name="chevron-left" />
-      {t('guide.home')}
-    </Button>
-    <Button variant="ghost" size="sm" class="px-3" type="button" onclick={onupload}>
-      {t('guide.haveFile')}
-    </Button>
+    {#if CLASSIC}
+      <button class="back" type="button" onclick={onback}>
+        <Icon name="chevron-left" />
+        {t('guide.home')}
+      </button>
+      <button class="skip" type="button" onclick={onupload}>{t('guide.haveFile')}</button>
+    {:else}
+      <Button variant="ghost" size="sm" class="-ml-1 pr-4 pl-2" type="button" onclick={onback}>
+        <Icon name="chevron-left" />
+        {t('guide.home')}
+      </Button>
+      <Button variant="ghost" size="sm" class="px-3" type="button" onclick={onupload}>
+        {t('guide.haveFile')}
+      </Button>
+    {/if}
   </div>
 
   <div
@@ -254,16 +264,22 @@
     aria-valuenow={index + 1}
     aria-valuetext={t('guide.progressText', { total: steps.length, n: index + 1 })}
   >
-    <span class="meter">
-      <span
-        class="fill"
-        style:transform="translateX({-(1 - (index + 1) / steps.length) * 100}%)"
-        style:transition="transform {fillEase.duration}ms {fillEase.easing}"
-      ></span>
-    </span>
-    <span class="count font-display text-xl leading-none" aria-hidden="true">
-      {index + 1} / {steps.length}
-    </span>
+    {#if CLASSIC}
+      {#each steps as s, i (s)}
+        <span class:done={i <= index}></span>
+      {/each}
+    {:else}
+      <span class="meter">
+        <span
+          class="fill"
+          style:transform="translateX({-(1 - (index + 1) / steps.length) * 100}%)"
+          style:transition="transform {fillEase.duration}ms {fillEase.easing}"
+        ></span>
+      </span>
+      <span class="count font-display text-xl leading-none" aria-hidden="true">
+        {index + 1} / {steps.length}
+      </span>
+    {/if}
   </div>
 
   <div
@@ -294,7 +310,14 @@
             <div class="page-body" class:fade-in={current && reducedMotion.current}>
               <GuideArt step={s} playing={current && !reducedMotion.current} />
               <div class="text">
-                <h1 class="font-display text-30 leading-snug">{t(TITLES[s])}</h1>
+                {#if CLASSIC}
+                  <p class="eyebrow">
+                    <span>{t('classic.guide.step', { n: i + 1 })}</span>
+                  </p>
+                {/if}
+                <h1 class={CLASSIC ? undefined : 'font-display text-30 leading-snug'}>
+                  {t(TITLES[s])}
+                </h1>
                 {#if s === 'open'}
                   <p>{t('guide.openBody')}</p>
                   <Button
@@ -524,6 +547,120 @@
   @keyframes fade-in {
     from {
       opacity: 0;
+    }
+  }
+
+  /* Classic design: blue text buttons, five thin segments and a step eyebrow; two columns from
+     40rem. */
+  :global([data-design='classic']) .guide {
+    max-width: 52rem;
+  }
+  :global([data-design='classic']) .top {
+    padding: var(--space-1) max(0.5rem, env(safe-area-inset-right)) 0
+      max(0.5rem, env(safe-area-inset-left));
+  }
+  :global([data-design='classic']) .back,
+  :global([data-design='classic']) .skip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    border-radius: var(--radius-md);
+    color: var(--accent);
+    font-size: var(--text-base);
+    font-weight: 500;
+  }
+  :global([data-design='classic']) .back {
+    gap: var(--space-half);
+    padding: 0 var(--space-3) 0 var(--space-1);
+  }
+  :global([data-design='classic']) .skip {
+    padding: 0 var(--space-3);
+  }
+  :global([data-design='classic']) .back:active,
+  :global([data-design='classic']) .skip:active {
+    opacity: 0.55;
+  }
+  :global([data-design='classic']) .steps {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: var(--space-1);
+    padding: var(--space-1) max(1rem, env(safe-area-inset-right)) 0
+      max(1rem, env(safe-area-inset-left));
+  }
+  :global([data-design='classic']) .steps span {
+    position: relative;
+    height: 3px;
+    border-radius: var(--radius-2xs);
+    background: var(--border);
+    overflow: hidden;
+  }
+  :global([data-design='classic']) .steps span::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--primary);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform var(--dur) var(--ease-out);
+  }
+  :global([data-design='classic']) .steps span.done::after {
+    transform: scaleX(1);
+  }
+  :global([data-design='classic']) .page {
+    padding: var(--space-4) max(1rem, env(safe-area-inset-right)) var(--space-6)
+      max(1rem, env(safe-area-inset-left));
+  }
+  :global([data-design='classic']) .page-body {
+    gap: var(--space-5);
+  }
+  :global([data-design='classic']) .text p {
+    line-height: var(--leading-relaxed);
+  }
+  :global([data-design='classic']) .text p.small {
+    line-height: var(--leading-normal);
+  }
+  :global([data-design='classic']) .text b {
+    font-weight: 650;
+  }
+  :global([data-design='classic']) .chip {
+    border: 1px solid var(--border-strong);
+    font-weight: 550;
+  }
+  :global([data-design='classic']) .text .eyebrow {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    letter-spacing: var(--tracking-wide);
+    color: var(--accent);
+    line-height: var(--leading-snug);
+    margin-bottom: calc(var(--space-2) * -1);
+  }
+  :global([data-design='classic']) h1 {
+    font-size: var(--text-2xl);
+    word-break: keep-all;
+  }
+  :global([data-design='classic']) .nav {
+    padding: var(--space-3) max(1rem, env(safe-area-inset-right))
+      max(0.75rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+    border-top-width: 1px;
+  }
+  @media (min-width: 40rem), (orientation: landscape) and (max-height: 520px) {
+    :global([data-design='classic']) .page-body {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-6);
+      align-items: center;
+    }
+  }
+  @media (orientation: landscape) and (max-height: 520px) {
+    :global([data-design='classic']) .page {
+      padding-top: var(--space-2);
+    }
+    :global([data-design='classic']) .page-body {
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global([data-design='classic']) .steps span::after {
+      transition: none;
     }
   }
 </style>

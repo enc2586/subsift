@@ -20,6 +20,7 @@
   import Cherry from './Cherry.svelte'
   import Roll from './Roll.svelte'
   import { ease, play } from '../lib/motion'
+  import { CLASSIC } from '../lib/design'
 
   let {
     hasData = false,
@@ -168,7 +169,7 @@
 
   {#if phase === 'idle' || phase === 'error'}
     {#if phase === 'error'}
-      <Card class="block border-red p-5" role="alert">
+      <Card class={CLASSIC ? 'block border-unsub p-5' : 'block border-red p-5'} role="alert">
         <div class="body err">
           <strong>{t('upload.failed')}</strong>
           <p>{error}</p>
@@ -234,12 +235,16 @@
       <div class="body">
         <strong>{t(STAGES[progress?.stage ?? 'read'])}…</strong>
         <div class="bar" class:indet={pct == null}>
-          <div
-            style:transform={pct != null ? `translateX(${Math.min(100, pct) - 100}%)` : undefined}
-            style:transition={pct != null
-              ? `transform ${fillEase.duration}ms ${fillEase.easing}`
-              : undefined}
-          ></div>
+          {#if CLASSIC}
+            <div style:width={pct != null ? `${Math.min(100, pct)}%` : undefined}></div>
+          {:else}
+            <div
+              style:transform={pct != null ? `translateX(${Math.min(100, pct) - 100}%)` : undefined}
+              style:transition={pct != null
+                ? `transform ${fillEase.duration}ms ${fillEase.easing}`
+                : undefined}
+            ></div>
+          {/if}
         </div>
         <div class="row muted small tnum">
           <span>
@@ -255,40 +260,67 @@
       </div>
     </Card>
   {:else if result}
-    <div class="done" aria-live="polite">
-      <div class="mascot" {@attach hopIn}><Cherry size={120} face="proud" /></div>
-      <h2 class="font-display text-30 leading-snug">{t('upload.done')}</h2>
-      <dl class="stats">
-        <div>
-          <dd class="font-display text-3xl leading-none">
-            <Roll value={result.eventCount} from={0} format={count} />
-          </dd>
-          <dt>{t('upload.statWatches')}</dt>
+    {#if CLASSIC}
+      <Card class="block p-5" aria-live="polite">
+        <div class="body">
+          <div class="done-head">
+            <span class="done-icon"><Icon name="check" size={20} /></span>
+            <h2>{t('upload.done')}</h2>
+          </div>
+          <p class="tnum">
+            {t('upload.doneCounts', { events: result.eventCount, subs: result.subscriptionCount })}
+          </p>
+          <p class="muted small tnum">
+            {t('upload.excluded', {
+              music: result.counts.music,
+              ads: result.counts.ads,
+              nonWatch: result.counts.nonWatch,
+              unknown: result.counts.unknownChannel,
+            })}
+          </p>
+          {#each result.notes as note, i (i)}
+            <p class="muted small">{tm(note)}</p>
+          {/each}
         </div>
-        <div>
-          <dd class="font-display text-3xl leading-none">
-            <Roll value={result.subscriptionCount} from={0} format={count} />
-          </dd>
-          <dt>{t('upload.statSubs')}</dt>
-        </div>
-      </dl>
-      <p class="sr-only">
-        {t('upload.doneCounts', { events: result.eventCount, subs: result.subscriptionCount })}
-      </p>
-      <p class="muted small tnum">
-        {t('upload.excluded', {
-          music: result.counts.music,
-          ads: result.counts.ads,
-          nonWatch: result.counts.nonWatch,
-          unknown: result.counts.unknownChannel,
-        })}
-      </p>
-      {#each result.notes as note, i (i)}
-        <p class="muted small">{tm(note)}</p>
-      {/each}
-    </div>
+      </Card>
+    {:else}
+      <div class="done" aria-live="polite">
+        <div class="mascot" {@attach hopIn}><Cherry size={120} face="proud" /></div>
+        <h2 class="font-display text-30 leading-snug">{t('upload.done')}</h2>
+        <dl class="stats">
+          <div>
+            <dd class="font-display text-3xl leading-none">
+              <Roll value={result.eventCount} from={0} format={count} />
+            </dd>
+            <dt>{t('upload.statWatches')}</dt>
+          </div>
+          <div>
+            <dd class="font-display text-3xl leading-none">
+              <Roll value={result.subscriptionCount} from={0} format={count} />
+            </dd>
+            <dt>{t('upload.statSubs')}</dt>
+          </div>
+        </dl>
+        <p class="sr-only">
+          {t('upload.doneCounts', { events: result.eventCount, subs: result.subscriptionCount })}
+        </p>
+        <p class="muted small tnum">
+          {t('upload.excluded', {
+            music: result.counts.music,
+            ads: result.counts.ads,
+            nonWatch: result.counts.nonWatch,
+            unknown: result.counts.unknownChannel,
+          })}
+        </p>
+        {#each result.notes as note, i (i)}
+          <p class="muted small">{tm(note)}</p>
+        {/each}
+      </div>
+    {/if}
     <div class="flex flex-col gap-2">
-      <Button block size="lg" onclick={onimported}>{t('common.next')}</Button>
+      <Button block size={CLASSIC ? undefined : 'lg'} onclick={onimported}>
+        {t('common.next')}
+      </Button>
       <Button variant="ghost" block onclick={reset}>{t('upload.pickAnother')}</Button>
     </div>
   {/if}
@@ -306,7 +338,12 @@
     }}
   >
     <div class="modal-inner">
-      <h2 id="music-title" class="font-display text-22 leading-snug">{t('upload.musicTitle')}</h2>
+      <h2
+        id="music-title"
+        class={CLASSIC ? 'text-xl leading-tight' : 'font-display text-22 leading-snug'}
+      >
+        {t('upload.musicTitle')}
+      </h2>
       <p id="music-note" class="mt-2 text-md text-ink-2">{t('upload.musicNote')}</p>
       <div class="modal-actions">
         <Button
@@ -566,6 +603,113 @@
     .where :global(.chevron),
     .pick {
       transition: none;
+    }
+  }
+
+  /* Classic design: a tinted dashed area with a pill button, a thin bar, a check card when done. */
+  :global([data-design='classic']) .drop {
+    border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, var(--border-strong));
+    background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+    transition:
+      border-color var(--dur-fast) ease-out,
+      background-color var(--dur-fast) ease-out,
+      transform var(--dur) var(--ease-out);
+  }
+  /* The whole area is the button: it answers the press at once. */
+  :global([data-design='classic']) .drop:active {
+    transform: scale(0.985);
+    background: color-mix(in srgb, var(--accent) 13%, var(--surface));
+    transition: none;
+  }
+  :global([data-design='classic']) .pick {
+    min-height: 3rem;
+    border-radius: var(--radius-full);
+    background: var(--accent);
+    color: var(--accent-fg);
+    font-weight: 650;
+    letter-spacing: var(--tracking-snug);
+    line-height: inherit;
+    box-shadow: var(--shadow);
+    transition: background-color var(--dur-fast) ease-out;
+  }
+  :global([data-design='classic']) .drop:active .pick {
+    transform: none;
+    background: color-mix(in srgb, var(--accent) 85%, var(--bg));
+    box-shadow: var(--shadow);
+    transition: background-color var(--dur-fast) ease-out;
+  }
+  :global([data-design='classic']) .drop.dragging,
+  :global([data-design='classic']) .drop:focus-within {
+    border-color: var(--accent);
+    border-style: dashed;
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+    outline: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    :global([data-design='classic']) .drop:hover {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+    }
+  }
+  :global([data-design='classic']) .fine {
+    color: inherit;
+    font-weight: 550;
+  }
+  :global([data-design='classic']) .hint b {
+    font-weight: 600;
+  }
+  :global([data-design='classic']) .where summary {
+    min-height: 52px;
+    font-weight: inherit;
+  }
+  :global([data-design='classic']) .where dt {
+    font-weight: 600;
+  }
+  :global([data-design='classic']) .bar {
+    height: 4px;
+    border-radius: var(--radius-2xs);
+  }
+  :global([data-design='classic']) .bar div {
+    border-radius: 0;
+    background: var(--primary);
+    transform: none;
+    transition: width 0.3s;
+  }
+  :global([data-design='classic']) .done-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  :global([data-design='classic']) .done-icon {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background: var(--primary);
+    color: var(--primary-fg);
+    animation: pop var(--dur) var(--ease-out);
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.9);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global([data-design='classic']) .drop {
+      transition: none;
+    }
+    :global([data-design='classic']) .drop:active {
+      transform: none;
+    }
+    :global([data-design='classic']) .done-icon {
+      animation-name: fade;
+    }
+    @keyframes fade {
+      from {
+        opacity: 0;
+      }
     }
   }
 </style>
