@@ -1006,7 +1006,10 @@
                 </p>
                 {#key saveState}
                   <p
-                    class={cn('small break-keep', saveState === 'failed' ? 'text-unsub' : 'muted')}
+                    class={cn(
+                      'small break-keep',
+                      saveState === 'failed' ? 'text-red-ink' : 'muted',
+                    )}
                     role={saveState === 'idle' ? undefined : 'status'}
                     in:swapIn
                   >
@@ -1018,7 +1021,12 @@
                   </p>
                 {/key}
               </div>
-              <Button variant="outline" aria-describedby="keepsake-title" onclick={saveList}>
+              <Button
+                variant="outline"
+                size="sm"
+                aria-describedby="keepsake-title"
+                onclick={saveList}
+              >
                 {#key saveState === 'saved'}
                   <span class="swap" in:swapIn>
                     <Icon name={saveState === 'saved' ? 'check' : 'download'} size={16} />
@@ -1266,7 +1274,7 @@
     color: var(--ink-2);
     font-weight: 700;
   }
-  /* The ending's saved-list panel: a filled tile (as in the threshold sheet) holding the channels
+  /* The ending's saved-list panel: a tinted tile (as in the threshold sheet) holding the channels
      that went, what the file is for, and its save button. It drops the avatars when narrow. */
   .keepsake {
     container-type: inline-size;
@@ -1275,20 +1283,21 @@
     gap: var(--space-3);
     padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
     border-radius: var(--radius-lg);
-    background: var(--surface-2);
+    background: var(--tint);
   }
   .keep-stack {
     flex: none;
   }
-  .keep-stack > :global(.channel-avatar) {
-    outline-color: var(--surface-2);
+  /* The profile rings take the tile's colour, so the stack reads as cut out of it. */
+  .keepsake .keep-stack > :global(.channel-avatar) {
+    box-shadow: 0 0 0 3px var(--tint);
   }
   .keep-more {
     --avatar-size: 2rem;
     --avatar-font: var(--text-2xs);
-    background: var(--surface);
-    color: var(--fg);
-    font-weight: 600;
+    background: var(--raised);
+    color: var(--ink-2);
+    font-weight: 800;
   }
   .keep-text {
     display: flex;
@@ -1296,11 +1305,12 @@
     flex-direction: column;
     gap: var(--space-half);
     min-width: 0;
+    text-align: left;
   }
   .keep-title {
-    font-weight: 600;
-    line-height: var(--leading-snug);
-    letter-spacing: var(--tracking-snug);
+    font-size: var(--text-md);
+    font-weight: 800;
+    line-height: var(--leading-compact);
   }
   @container (max-width: 22rem) {
     .keep-stack {
