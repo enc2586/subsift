@@ -2,9 +2,9 @@
   import { scaleBand } from 'd3-scale'
   import type { ScaleBand } from 'd3-scale'
   import { Axis, Bar, Chart, Layer, Rect, Rule } from 'layerchart/svg'
-  import AdSlot from './AdSlot.svelte'
-  import FormatSplit from './FormatSplit.svelte'
-  import Icon from './Icon.svelte'
+  import AdSlot from '../ui/AdSlot.svelte'
+  import FormatSplit from '../ui/FormatSplit.svelte'
+  import Icon from '../ui/Icon.svelte'
   import { onMount } from 'svelte'
   import { loadEvents } from '../lib/db'
   import type { ImportMeta } from '../lib/db'
@@ -13,9 +13,9 @@
   import { count, pct, ymd } from '../lib/format'
   import { errorText, l, locale, t } from '../lib/i18n.svelte'
   import type { ChannelReport } from '../lib/types'
-  import Header from './Header.svelte'
-  import { Badge } from '$classic/primitives/badge'
-  import { Card } from '$classic/primitives/card'
+  import Header from '../ui/Header.svelte'
+  import { Badge } from '$ui/primitives/badge'
+  import { Card } from '$ui/primitives/card'
 
   interface Props {
     /** Subscribed channels (for names and the subscribed flag). */

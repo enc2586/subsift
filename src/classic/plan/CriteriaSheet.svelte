@@ -4,7 +4,7 @@
   import { INACTIVE_DAYS } from '../../lib/stats'
   import type { Thresholds } from '../../lib/stats'
   import type { Suggestion } from '../../lib/types'
-  import { Button } from '$classic/primitives/button'
+  import { Button } from '$ui/primitives/button'
   import { SUGGESTION_KEY } from '../Card.svelte'
   import CriteriaArt from './CriteriaArt.svelte'
 

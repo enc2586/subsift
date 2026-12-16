@@ -128,4 +128,30 @@
     background: var(--blue);
     border-radius: var(--radius-full);
   }
+
+  /* Classic design */
+  :global([data-design='classic']) .headline {
+    font-family: inherit;
+    font-size: var(--text-xl);
+    line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-tight);
+    font-weight: 700;
+  }
+  :global([data-design='classic']) .ratio {
+    font-weight: 650;
+  }
+  :global([data-design='classic']) .bar {
+    gap: var(--space-half);
+    height: 0.75rem;
+  }
+  :global([data-design='classic']) .s {
+    background: var(--short);
+  }
+  :global([data-design='classic']) .l {
+    background: var(--long);
+  }
+  :global([data-design='classic']) .bar .s,
+  :global([data-design='classic']) .bar .l {
+    border-radius: 0;
+  }
 </style>

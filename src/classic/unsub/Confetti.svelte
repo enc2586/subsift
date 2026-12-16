@@ -6,7 +6,7 @@
    * run on two nested elements so the path curves). Colours are the app's own tokens.
    * Decorative (aria-hidden, no pointer events); reduced motion shows nothing.
    */
-  import { reducedMotion } from '../onboarding/motion.svelte'
+  import { reducedMotion } from '../../ui/onboarding/motion.svelte'
 
   const COUNT = 44
   const COLORS = ['var(--keep)', 'var(--accent)', 'var(--short)', 'var(--fg)']

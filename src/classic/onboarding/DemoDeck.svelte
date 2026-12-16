@@ -4,12 +4,12 @@
    * swiped right (유지) or left (구독 취소). Pure CSS keyframes on transform and opacity, so it runs
    * on the compositor; paused off screen, a still stack with reduced motion.
    */
-  import Icon from '../Icon.svelte'
-  import { Badge } from '$classic/primitives/badge'
+  import Icon from '../../ui/Icon.svelte'
+  import { Badge } from '$ui/primitives/badge'
   import { hueOf } from '../../lib/format'
   import { t } from '../../lib/i18n.svelte'
   import type { PlainKey } from '../../lib/i18n.svelte'
-  import { pauseWhenHidden, reducedMotion } from './motion.svelte'
+  import { pauseWhenHidden, reducedMotion } from '../../ui/onboarding/motion.svelte'
 
   interface DemoCard {
     title: PlainKey

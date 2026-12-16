@@ -2,9 +2,10 @@
   /**
    * Page header. A root screen shows the app mark and a Jua title; a child screen adds a back
    * button (top-left, always the way out): a small white button with a 3px lip, in a translucent
-   * bar that stays on top.
+   * bar that stays on top. Classic: a plain blue text button and a smaller mark and title.
    */
   import Icon from './Icon.svelte'
+  import { CLASSIC } from '../lib/design'
   import { t } from '../lib/i18n.svelte'
   let {
     title,
@@ -21,16 +22,21 @@
 
 {#if back}
   <div class="bar material">
-    <button class="back" type="button" data-press="sm" onclick={back}>
+    <button class="back" type="button" data-press={CLASSIC ? undefined : 'sm'} onclick={back}>
       <Icon name="chevron-left" />
       {backLabel ?? t('common.back')}
     </button>
   </div>
 {/if}
 <header class:child={!!back}>
-  {#if !back}<img src="/favicon.svg" alt="" width="32" height="32" />{/if}
+  {#if !back}<img
+      src="/favicon.svg"
+      alt=""
+      width={CLASSIC ? 28 : 32}
+      height={CLASSIC ? 28 : 32}
+    />{/if}
   <div>
-    <h1 class="font-display text-30 leading-snug">{title}</h1>
+    <h1 class={CLASSIC ? undefined : 'font-display text-30 leading-snug'}>{title}</h1>
     {#if subtitle}<p class="muted">{subtitle}</p>{/if}
   </div>
 </header>
@@ -77,5 +83,33 @@
     margin-top: var(--space-1);
     font-size: var(--text-sm);
     line-height: var(--leading-compact);
+  }
+
+  /* Classic design */
+  :global([data-design='classic']) .bar {
+    margin: calc(-1 * max(1rem, env(safe-area-inset-top))) calc(50% - 50vw)
+      calc(var(--space-3) * -1);
+    padding: max(0.25rem, env(safe-area-inset-top)) calc(50vw - 50% + 0.5rem) var(--space-1);
+  }
+  :global([data-design='classic']) .back {
+    gap: var(--space-half);
+    padding: 0 var(--space-3) 0 var(--space-1);
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font-size: var(--text-base);
+    font-weight: 500;
+    line-height: inherit;
+  }
+  :global([data-design='classic']) .back:active {
+    opacity: 0.55;
+  }
+  :global([data-design='classic']) img {
+    border-radius: var(--radius-xs);
+  }
+  :global([data-design='classic']) p {
+    margin-top: var(--space-half);
+    font-size: var(--text-base);
+    line-height: inherit;
   }
 </style>

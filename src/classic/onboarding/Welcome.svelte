@@ -4,9 +4,9 @@
    * deck), the privacy promise and one way forward. Someone who already asked Google for the
    * export and left to wait for the email sees "메일이 왔나요?" instead.
    */
-  import Icon from '../Icon.svelte'
-  import { Button } from '$classic/primitives/button'
-  import { NativeSelect } from '$classic/primitives/native-select'
+  import Icon from '../../ui/Icon.svelte'
+  import { Button } from '$ui/primitives/button'
+  import { NativeSelect } from '$ui/primitives/native-select'
   import {
     clearProgress,
     deviceHomeScreenTip,
@@ -18,7 +18,7 @@
   import type { Locale } from '../../lib/i18n.svelte'
   import DemoDeck from './DemoDeck.svelte'
   import GuideArt from './GuideArt.svelte'
-  import { reducedMotion } from './motion.svelte'
+  import { reducedMotion } from '../../ui/onboarding/motion.svelte'
 
   let {
     onguide,

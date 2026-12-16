@@ -1,12 +1,12 @@
 <script lang="ts">
-  import AdSlot from './AdSlot.svelte'
+  import AdSlot from '../ui/AdSlot.svelte'
   import type { DeckState } from '../lib/deck.svelte'
-  import Icon from './Icon.svelte'
+  import Icon from '../ui/Icon.svelte'
   import { l, t, tm } from '../lib/i18n.svelte'
-  import Header from './Header.svelte'
-  import { Button } from '$classic/primitives/button'
+  import Header from '../ui/Header.svelte'
+  import { Button } from '$ui/primitives/button'
   import { cloudSync } from '../lib/cloud-sync.svelte'
-  import { pauseWhenHidden } from './onboarding/motion.svelte'
+  import { pauseWhenHidden } from '../ui/onboarding/motion.svelte'
 
   let {
     deck,

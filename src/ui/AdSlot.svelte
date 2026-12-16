@@ -69,4 +69,15 @@
     background: var(--tint);
     color-scheme: normal;
   }
+
+  /* Classic design */
+  :global([data-design='classic']) .label {
+    padding: 0;
+    font-size: var(--text-2xs);
+    font-weight: inherit;
+    letter-spacing: var(--tracking-wider);
+  }
+  :global([data-design='classic']) iframe {
+    border-radius: var(--radius-sm);
+  }
 </style>

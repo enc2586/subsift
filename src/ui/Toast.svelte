@@ -1,6 +1,10 @@
 <script lang="ts">
-  import { fade } from 'svelte/transition'
+  import { cubicOut } from 'svelte/easing'
+  import { fade, fly } from 'svelte/transition'
+  import type { TransitionConfig } from 'svelte/transition'
+  import { CLASSIC } from '../lib/design'
   import { play } from '../lib/motion'
+  import { reducedMotion } from './onboarding/motion.svelte'
 
   let { message, onclear }: { message: string; onclear: () => void } = $props()
 
@@ -21,10 +25,23 @@
       'pop',
     )
   }
+
+  /** Classic: rises in from below and leaves the way it came; reduced motion only fades. */
+  function rise(node: Element): TransitionConfig {
+    return reducedMotion.current
+      ? fade(node, { duration: 120 })
+      : fly(node, { y: 12, duration: 220, easing: cubicOut })
+  }
 </script>
 
 <div class="toast-region" role="status" aria-live="polite">
-  {#if message}<p class="toast" {@attach arrive} out:fade={{ duration: 120 }}>{message}</p>{/if}
+  {#if message}
+    {#if CLASSIC}
+      <p class="toast" transition:rise>{message}</p>
+    {:else}
+      <p class="toast" {@attach arrive} out:fade={{ duration: 120 }}>{message}</p>
+    {/if}
+  {/if}
 </div>
 
 <style>
@@ -52,5 +69,17 @@
     font-weight: 700;
     line-height: var(--leading-compact);
     box-shadow: var(--shadow-float);
+  }
+
+  /* Classic design: a dark pill in the primary colour */
+  :global([data-design='classic']) .toast {
+    padding: var(--space-3) var(--space-4);
+    border: 0;
+    border-radius: var(--radius-lg);
+    background: var(--primary);
+    color: var(--primary-fg);
+    font-weight: 500;
+    line-height: inherit;
+    box-shadow: var(--shadow-lg);
   }
 </style>

@@ -4,9 +4,9 @@
   import type { ChannelReport } from '../lib/types'
   import { pct, ymd } from '../lib/format'
   import { l, t } from '../lib/i18n.svelte'
-  import FormatSplit from './FormatSplit.svelte'
+  import FormatSplit from '../ui/FormatSplit.svelte'
   import Timeline from './Timeline.svelte'
-  import { Badge } from '$classic/primitives/badge'
+  import { Badge } from '$ui/primitives/badge'
 
   interface Props {
     report: ChannelReport

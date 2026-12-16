@@ -81,7 +81,9 @@ describe('design tokens in <style> blocks', () => {
     const bad = declarations(/^line-height$/).filter(
       (h) =>
         !/^var\(--leading-(none|tight|snug|compact|normal|relaxed)\)$/.test(h.value) &&
-        !/rem$/.test(h.value),
+        !/rem$/.test(h.value) &&
+        // A classic override that hands the line back to the parent
+        h.value !== 'inherit',
     )
     expect(fmt(bad)).toEqual([])
   })

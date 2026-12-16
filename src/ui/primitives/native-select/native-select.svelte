@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { CLASSIC } from '$lib/design'
   import { cn, type WithElementRef } from '$lib/utils'
   import Icon from '$ui/Icon.svelte'
   import type { HTMLSelectAttributes } from 'svelte/elements'
@@ -28,8 +29,11 @@
     bind:value
     data-slot="native-select"
     class={cn(
-      'peer min-h-10 w-full min-w-0 appearance-none rounded-sm border border-input bg-card px-3 transition-[border-color] duration-(--dur-fast) ease-out outline-none focus-visible:border-blue focus-visible:bg-card focus-visible:outline-0 disabled:cursor-not-allowed disabled:opacity-45',
-      chevron && 'pr-10',
+      'peer min-h-10 w-full min-w-0 appearance-none rounded-sm border border-input bg-card px-3 transition-[border-color] duration-(--dur-fast) ease-out outline-none disabled:cursor-not-allowed disabled:opacity-45',
+      CLASSIC
+        ? 'focus-visible:border-highlight focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring/55'
+        : 'focus-visible:border-blue focus-visible:bg-card focus-visible:outline-0',
+      chevron && (CLASSIC ? 'pr-8' : 'pr-10'),
       className,
     )}
     {...restProps}
@@ -40,7 +44,10 @@
     <Icon
       name="chevron-down"
       size={16}
-      class="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-ink-2 peer-disabled:opacity-45"
+      class={cn(
+        'pointer-events-none absolute top-1/2 -translate-y-1/2 peer-disabled:opacity-45',
+        CLASSIC ? 'right-2 text-muted-foreground' : 'right-4 text-ink-2',
+      )}
     />
   {/if}
 </span>

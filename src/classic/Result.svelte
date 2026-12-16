@@ -1,6 +1,6 @@
 <script lang="ts">
-  import AdSlot from './AdSlot.svelte'
-  import Icon from './Icon.svelte'
+  import AdSlot from '../ui/AdSlot.svelte'
+  import Icon from '../ui/Icon.svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { copyText, downloadText, shareLink } from '../lib/download'
   import { getSettings, putSettings } from '../lib/db'
@@ -17,13 +17,13 @@
     unsubLinksText,
   } from '../lib/export'
   import { errorText, t } from '../lib/i18n.svelte'
-  import Header from './Header.svelte'
-  import { Button } from '$classic/primitives/button'
-  import { Card } from '$classic/primitives/card'
-  import Toast from './Toast.svelte'
+  import Header from '../ui/Header.svelte'
+  import { Button } from '$ui/primitives/button'
+  import { Card } from '$ui/primitives/card'
+  import Toast from '../ui/Toast.svelte'
   import UnsubscribePanel from './UnsubscribePanel.svelte'
   import ManualList from './unsub/ManualList.svelte'
-  import { reducedMotion } from './onboarding/motion.svelte'
+  import { reducedMotion } from '../ui/onboarding/motion.svelte'
   import Piles from './result/Piles.svelte'
 
   let {

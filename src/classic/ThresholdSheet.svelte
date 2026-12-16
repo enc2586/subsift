@@ -5,10 +5,10 @@
   import type { ThresholdField } from '../lib/threshold-fields'
   import type { Thresholds } from '../lib/stats'
   import type { Suggestion } from '../lib/types'
-  import { Button } from '$classic/primitives/button'
-  import { Input } from '$classic/primitives/input'
+  import { Button } from '$ui/primitives/button'
+  import { Input } from '$ui/primitives/input'
   import { SUGGESTION_KEY } from './Card.svelte'
-  import Icon from './Icon.svelte'
+  import Icon from '../ui/Icon.svelte'
   import Slider from './Slider.svelte'
 
   let {

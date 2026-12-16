@@ -27,15 +27,15 @@
   import type { SortMode } from '../../lib/stats'
   import type { Suggestion } from '../../lib/types'
   import { SUGGESTION_KEY } from '../Card.svelte'
-  import Header from '../Header.svelte'
-  import Icon from '../Icon.svelte'
-  import type { IconName } from '../Icon.svelte'
-  import { reducedMotion } from '../onboarding/motion.svelte'
-  import { Button } from '$classic/primitives/button'
-  import { NativeSelect } from '$classic/primitives/native-select'
+  import Header from '../../ui/Header.svelte'
+  import Icon from '../../ui/Icon.svelte'
+  import type { IconName } from '../../ui/Icon.svelte'
+  import { reducedMotion } from '../../ui/onboarding/motion.svelte'
+  import { Button } from '$ui/primitives/button'
+  import { NativeSelect } from '$ui/primitives/native-select'
   import AvatarRail from './AvatarRail.svelte'
   import CriteriaSheet from './CriteriaSheet.svelte'
-  import Segmented from './Segmented.svelte'
+  import Segmented from '../../ui/plan/Segmented.svelte'
 
   let {
     deck,

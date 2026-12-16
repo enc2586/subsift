@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { CLASSIC } from '$lib/design'
   import { cn, type WithElementRef } from '$lib/utils'
   import type { HTMLAttributes } from 'svelte/elements'
 
@@ -16,7 +17,8 @@
   data-slot="card"
   data-size={size}
   class={cn(
-    'group/card flex flex-col gap-3 rounded-xl border-2 bg-card py-(--card-spacing) text-card-foreground [--card-spacing:--spacing(5)] data-[size=sm]:[--card-spacing:--spacing(4)]',
+    'group/card flex flex-col gap-3 bg-card py-(--card-spacing) text-card-foreground [--card-spacing:--spacing(5)] data-[size=sm]:[--card-spacing:--spacing(4)]',
+    CLASSIC ? 'rounded-lg border shadow-xs' : 'rounded-xl border-2',
     className,
   )}
   {...restProps}

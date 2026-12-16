@@ -6,13 +6,13 @@
    * overlapping strip. Numbers and the bar follow changes on springs; the scene rises in once when
    * the screen opens. Decision colours are only on the marks and the bar.
    */
-  import { Button } from '$classic/primitives/button'
+  import { Button } from '$ui/primitives/button'
   import { channelInfo } from '../../lib/channel-info.svelte'
   import { t } from '../../lib/i18n.svelte'
   import { SpringValue } from '../../lib/spring-value.svelte'
   import type { ChannelReport } from '../../lib/types'
-  import Icon from '../Icon.svelte'
-  import { reducedMotion } from '../onboarding/motion.svelte'
+  import Icon from '../../ui/Icon.svelte'
+  import { reducedMotion } from '../../ui/onboarding/motion.svelte'
   import Avatar from '../unsub/Avatar.svelte'
 
   let {

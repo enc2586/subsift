@@ -7,10 +7,10 @@
    * up, so thumbnails stay sharp.
    * Decorative: the count and the live text next to it carry the progress for screen readers.
    */
-  import Icon from '../Icon.svelte'
+  import Icon from '../../ui/Icon.svelte'
   import Avatar from './Avatar.svelte'
   import { SpringValue } from '../../lib/spring-value.svelte'
-  import { reducedMotion } from '../onboarding/motion.svelte'
+  import { reducedMotion } from '../../ui/onboarding/motion.svelte'
 
   type Status = 'pending' | 'working' | 'done' | 'failed'
 

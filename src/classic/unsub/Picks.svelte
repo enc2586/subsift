@@ -14,8 +14,8 @@
   import { buzz } from '../../lib/haptics'
   import { t } from '../../lib/i18n.svelte'
   import type { ChannelReport } from '../../lib/types'
-  import Icon from '../Icon.svelte'
-  import { reducedMotion } from '../onboarding/motion.svelte'
+  import Icon from '../../ui/Icon.svelte'
+  import { reducedMotion } from '../../ui/onboarding/motion.svelte'
   import { leave } from '../result/motion'
   import Avatar from './Avatar.svelte'
 

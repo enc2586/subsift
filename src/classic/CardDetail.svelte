@@ -1,8 +1,8 @@
 <script lang="ts">
-  import Icon from './Icon.svelte'
-  import { Alert } from '$classic/primitives/alert'
-  import { Badge } from '$classic/primitives/badge'
-  import { Button } from '$classic/primitives/button'
+  import Icon from '../ui/Icon.svelte'
+  import { Alert } from '$ui/primitives/alert'
+  import { Badge } from '$ui/primitives/badge'
+  import { Button } from '$ui/primitives/button'
   import { onMount } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import type { UploadedVideo } from '../lib/analysis'

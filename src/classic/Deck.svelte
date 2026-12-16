@@ -1,6 +1,6 @@
 <script lang="ts">
-  import Icon from './Icon.svelte'
-  import { Button } from '$classic/primitives/button'
+  import Icon from '../ui/Icon.svelte'
+  import { Button } from '$ui/primitives/button'
   import { cn } from '$lib/utils'
   import { onMount, tick, untrack } from 'svelte'
   import { fade } from 'svelte/transition'

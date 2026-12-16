@@ -14,17 +14,17 @@
   import type { Design } from '../lib/design'
   import { getLocalePref, LOCALE_NAMES, LOCALES, setLocalePref, t } from '../lib/i18n.svelte'
   import type { LocalePref, PlainKey } from '../lib/i18n.svelte'
-  import Header from './Header.svelte'
-  import Toast from './Toast.svelte'
-  import Icon from './Icon.svelte'
+  import Header from '../ui/Header.svelte'
+  import Toast from '../ui/Toast.svelte'
+  import Icon from '../ui/Icon.svelte'
   import ThemePicker from './ThemePicker.svelte'
   import ThresholdSheet from './ThresholdSheet.svelte'
   import { shownValue, THRESHOLD_FIELDS } from '../lib/threshold-fields'
   import type { ThresholdField } from '../lib/threshold-fields'
   import { SUGGESTION_KEY } from './Card.svelte'
   import type { Suggestion } from '../lib/types'
-  import { Button } from '$classic/primitives/button'
-  import { NativeSelect } from '$classic/primitives/native-select'
+  import { Button } from '$ui/primitives/button'
+  import { NativeSelect } from '$ui/primitives/native-select'
 
   let {
     deck,

@@ -3,7 +3,7 @@
    * Picking the Takeout file: the last step of the onboarding, and "다른 파일 불러오기" from the
    * summary. Parses in the worker, saves, then shows what was read.
    */
-  import Icon from './Icon.svelte'
+  import Icon from '../ui/Icon.svelte'
   import { onDestroy, onMount } from 'svelte'
   import { getSettings, putSettings, saveImport } from '../lib/db'
   import type { ImportMeta } from '../lib/db'
@@ -12,11 +12,11 @@
   import { STATS_VERSION } from '../lib/stats'
   import type { Progress } from '../lib/parse-files'
   import type { DoneMessage } from '../workers/messages'
-  import Header from './Header.svelte'
+  import Header from '../ui/Header.svelte'
   import { errorText, t, tm } from '../lib/i18n.svelte'
   import type { PlainKey } from '../lib/i18n.svelte'
-  import { Button } from '$classic/primitives/button'
-  import { Card } from '$classic/primitives/card'
+  import { Button } from '$ui/primitives/button'
+  import { Card } from '$ui/primitives/card'
 
   let {
     hasData = false,

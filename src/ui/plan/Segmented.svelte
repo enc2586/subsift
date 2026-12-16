@@ -4,8 +4,12 @@
    * pill slides on the `press` spring and keeps its velocity if the choice changes mid-flight.
    * Small (inside a group card): the chosen option fills with its decision colour, gets a lip and
    * pops. Arrow keys move the selection, like native radios. Reduced motion moves at once.
+   * Classic: both sizes have a white thumb that slides on the `SHEET` spring, and the chosen
+   * label takes its decision colour.
    */
+  import { CLASSIC } from '../../lib/design'
   import { SpringValue } from '../../lib/spring-value.svelte'
+  import { SHEET } from '../../lib/spring'
   import { kick, springFor } from '../../lib/motion'
   import { reducedMotion } from '../onboarding/motion.svelte'
 
@@ -31,7 +35,7 @@
     ),
   )
   // Pill position in % of its own width (index * 100).
-  const thumb = new SpringValue(0, springFor('press'))
+  const thumb = new SpringValue(0, CLASSIC ? SHEET : springFor('press'))
   let first = true
   $effect(() => {
     thumb.set(index * 100, first || reducedMotion.current)
@@ -47,7 +51,7 @@
     onchange(next)
     // The chosen colour fill pops (small control only; the large one has its sliding pill).
     const el = buttons[i]
-    if (small && el) kick('pop', 0.08, (v) => (el.style.transform = `scale(${1 + v})`))
+    if (small && el && !CLASSIC) kick('pop', 0.08, (v) => (el.style.transform = `scale(${1 + v})`))
   }
 
   function onkeydown(e: KeyboardEvent) {
@@ -74,7 +78,7 @@
   tabindex="-1"
   {onkeydown}
 >
-  {#if !small}
+  {#if !small || CLASSIC}
     <span class="pill" aria-hidden="true" style:transform="translate3d({thumb.current}%, 0, 0)"
     ></span>
   {/if}
@@ -175,5 +179,55 @@
   .small .opt.keep {
     --c: var(--green);
     --c-lip: var(--green-lip);
+  }
+
+  /* Classic design */
+  :global([data-design='classic']) .pill {
+    bottom: var(--space-1);
+    border-radius: var(--radius-sm);
+    box-shadow:
+      var(--shadow),
+      0 0 0 1px var(--border);
+  }
+  :global([data-design='classic']) .opt {
+    min-height: 40px;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-base);
+    font-weight: 500;
+    letter-spacing: var(--tracking-snug);
+    line-height: var(--leading-tight);
+  }
+  :global([data-design='classic']) .opt:active {
+    opacity: 0.6;
+    transition: none;
+  }
+  :global([data-design='classic']) .opt:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+  :global([data-design='classic']) .small {
+    width: auto;
+    padding: var(--space-1);
+  }
+  :global([data-design='classic']) .small .opt {
+    min-width: auto;
+    min-height: 40px;
+    padding: 0 var(--space-2);
+    font-size: var(--text-md);
+    font-weight: 500;
+    will-change: auto;
+  }
+  :global([data-design='classic']) .opt.on,
+  :global([data-design='classic']) .small .opt.on {
+    color: var(--fg);
+    background: transparent;
+    box-shadow: none;
+  }
+  :global([data-design='classic']) .seg .opt.on.unsub {
+    color: var(--unsub);
+  }
+  :global([data-design='classic']) .seg .opt.on.keep {
+    color: var(--keep);
   }
 </style>

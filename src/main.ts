@@ -11,6 +11,8 @@ import { initLocale } from './lib/i18n.svelte'
 // stylesheet) is a chunk of its own and only the chosen one loads; the service worker precaches
 // both.
 applyTheme(getTheme())
+// Shared components style the classic design under [data-design='classic'] (lib/design.ts).
+document.documentElement.dataset.design = getDesign()
 // Back from Google sign-in (?signin=…): read it before the app routes by hash, and drop it from
 // the address so a reload does not repeat it.
 captureSignInResult()

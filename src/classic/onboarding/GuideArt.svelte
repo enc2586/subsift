@@ -7,7 +7,7 @@
    * the target marked when `playing` is false (inactive page, reduced motion).
    */
   import type { GuideStep } from '../../lib/onboarding'
-  import { pauseWhenHidden } from './motion.svelte'
+  import { pauseWhenHidden } from '../../ui/onboarding/motion.svelte'
   import { locale, t } from '../../lib/i18n.svelte'
 
   let { step, playing = true }: { step: GuideStep; playing?: boolean } = $props()

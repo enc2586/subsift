@@ -1,6 +1,6 @@
 <script lang="ts">
-  import Header from './Header.svelte'
-  import Icon from './Icon.svelte'
+  import Header from '../ui/Header.svelte'
+  import Icon from '../ui/Icon.svelte'
   import { t } from '../lib/i18n.svelte'
   import type { PlainKey } from '../lib/i18n.svelte'
 

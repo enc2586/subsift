@@ -25,7 +25,15 @@ export function getDesign(): Design {
   }
 }
 
-/** Saves the choice and reloads, so the other design's code and stylesheet are the only ones. */
+/**
+ * True when the page is drawn in the classic design. Read once at start-up: switching reloads, so
+ * it never changes while the app runs. Components in src/ui are shared by both designs and use it
+ * where the classic one differs (markup, copy, motion); their <style> blocks do the same through
+ * `:global([data-design='classic'])`, which main.ts sets on <html> before mounting.
+ */
+export const CLASSIC: boolean = getDesign() === 'classic'
+
+/** Saves the choice and reloads, so the other design's stylesheet is the only one. */
 export function setDesign(design: Design): void {
   if (design === getDesign()) return
   try {

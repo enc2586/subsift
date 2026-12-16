@@ -10,7 +10,7 @@
   import { channelInfo } from '../../lib/channel-info.svelte'
   import { hueOf, initial } from '../../lib/format'
   import type { ChannelReport } from '../../lib/types'
-  import { pauseWhenHidden, reducedMotion } from '../onboarding/motion.svelte'
+  import { pauseWhenHidden, reducedMotion } from '../../ui/onboarding/motion.svelte'
 
   let { channels, reverse = false }: { channels: ChannelReport[]; reverse?: boolean } = $props()
 

@@ -134,4 +134,9 @@
   path {
     vector-effect: non-scaling-stroke;
   }
+
+  /* Classic design: a lighter line */
+  :global([data-design='classic']) .icon {
+    stroke-width: 2;
+  }
 </style>

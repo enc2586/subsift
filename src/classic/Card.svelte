@@ -13,8 +13,8 @@
 </script>
 
 <script lang="ts">
-  import Icon from './Icon.svelte'
-  import { Badge, type BadgeVariant } from '$classic/primitives/badge'
+  import Icon from '../ui/Icon.svelte'
+  import { Badge, type BadgeVariant } from '$ui/primitives/badge'
   import { SvelteSet } from 'svelte/reactivity'
   import type { UploadedVideo } from '../lib/analysis'
   import { dormancyAlert, RECOMMEND_KEY } from '../lib/assess'

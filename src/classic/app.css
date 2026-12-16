@@ -15,8 +15,11 @@
  * bottom (.screen, .list, .modal-surface …) are unlayered.
  */
 @import 'tailwindcss' source(none);
-/* Classes come from this design's files only; the arcade design (src/app.css) builds its own. */
+/* Classes come from the shared components (src/ui, src/App.svelte), this design's own files and
+   lib; the arcade design (src/app.css) builds its own from the same files with its own theme. */
 @source './';
+@source '../App.svelte';
+@source '../ui';
 @source '../lib';
 
 /* `dark:` follows the theme chosen in 설정 (data-theme on <html>), else the system. Tokens use
@@ -149,6 +152,17 @@
   --color-long: var(--long);
   --color-scrim: var(--scrim);
   --color-material: var(--material);
+
+  /* The arcade design's names (see the tokens in :root) */
+  --color-tint: var(--tint);
+  --color-line: var(--line);
+  --color-raised: var(--raised);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-link: var(--link);
+  --color-blue: var(--blue);
+  --color-red-ink: var(--red-ink);
+  --color-green-ink: var(--green-ink);
 }
 
 @layer base {
@@ -209,10 +223,28 @@
     /* Material for floating chrome (backdrop-filter layers) */
     --material: light-dark(rgb(250 250 250 / 0.8), rgb(9 9 11 / 0.75));
     --scrim: light-dark(rgb(9 9 11 / 0.4), rgb(0 0 0 / 0.6));
+
+    /* The arcade design's names for the same roles. Components in src/ui are shared by both
+       designs and written with the arcade names; these give them the classic colour where the
+       classic design used the matching token. Where it used another one, the component says so
+       under [data-design='classic']. */
+    --ink: var(--fg);
+    --ink-2: var(--muted);
+    --ink-3: var(--muted);
+    --tint: var(--surface-2);
+    --line: var(--border);
+    --raised: var(--surface);
+    --float: var(--surface);
+    --link: var(--accent);
+    --blue: var(--accent);
+    --red-ink: var(--unsub);
+    --green-ink: var(--keep);
   }
   :root {
     /* Short name for the theme shadow, used in <style> blocks */
     --shadow: var(--shadow-xs);
+    /* The arcade name for a floating thing's shadow (see the colour names above) */
+    --shadow-float: var(--shadow-lg);
 
     /* Non-gesture transitions */
     --dur-fast: 120ms;

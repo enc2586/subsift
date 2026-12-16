@@ -18,10 +18,10 @@
     visitStep,
   } from '../../lib/onboarding'
   import type { GuideStep } from '../../lib/onboarding'
-  import Icon from '../Icon.svelte'
-  import { Button } from '$classic/primitives/button'
+  import Icon from '../../ui/Icon.svelte'
+  import { Button } from '$ui/primitives/button'
   import GuideArt from './GuideArt.svelte'
-  import { reducedMotion } from './motion.svelte'
+  import { reducedMotion } from '../../ui/onboarding/motion.svelte'
   import { boldParts, l, t } from '../../lib/i18n.svelte'
   import type { PlainKey } from '../../lib/i18n.svelte'
 

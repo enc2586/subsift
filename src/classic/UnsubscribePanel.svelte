@@ -27,17 +27,17 @@
   import { cubicOut } from 'svelte/easing'
   import { SvelteSet } from 'svelte/reactivity'
   import { scale, slide } from 'svelte/transition'
-  import { Alert, AlertDescription, AlertTitle } from '$classic/primitives/alert'
-  import { Button } from '$classic/primitives/button'
+  import { Alert, AlertDescription, AlertTitle } from '$ui/primitives/alert'
+  import { Button } from '$ui/primitives/button'
   import { cn } from '$lib/utils'
-  import Icon from './Icon.svelte'
-  import Segmented from './plan/Segmented.svelte'
+  import Icon from '../ui/Icon.svelte'
+  import Segmented from '../ui/plan/Segmented.svelte'
   import Avatar from './unsub/Avatar.svelte'
   import Confetti from './unsub/Confetti.svelte'
   import Picks from './unsub/Picks.svelte'
   import RunRail from './unsub/RunRail.svelte'
   import UnsubArt from './unsub/UnsubArt.svelte'
-  import { reducedMotion } from './onboarding/motion.svelte'
+  import { reducedMotion } from '../ui/onboarding/motion.svelte'
   import {
     AuthError,
     getAccount,

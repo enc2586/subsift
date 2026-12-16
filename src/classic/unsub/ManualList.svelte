@@ -6,7 +6,7 @@
    * opened ones for free: channels no longer subscribed count as done without a delete.
    * Tapping a channel flips it between 구독 취소 and 유지, like the review grid.
    */
-  import { Button } from '$classic/primitives/button'
+  import { Button } from '$ui/primitives/button'
   import { onMount } from 'svelte'
   import { flip } from 'svelte/animate'
   import { cubicOut } from 'svelte/easing'
@@ -17,8 +17,8 @@
   import { buzz } from '../../lib/haptics'
   import { t } from '../../lib/i18n.svelte'
   import type { ChannelReport } from '../../lib/types'
-  import Icon from '../Icon.svelte'
-  import { reducedMotion } from '../onboarding/motion.svelte'
+  import Icon from '../../ui/Icon.svelte'
+  import { reducedMotion } from '../../ui/onboarding/motion.svelte'
   import { leave } from '../result/motion'
   import Avatar from './Avatar.svelte'
 
