@@ -5,6 +5,7 @@
   import Avatar from './unsub/Avatar.svelte'
   import AdSlot from './AdSlot.svelte'
   import Cherry from './Cherry.svelte'
+  import FormatSplit from './FormatSplit.svelte'
   import Icon from './Icon.svelte'
   import Roll from './Roll.svelte'
   import { onMount } from 'svelte'
@@ -14,6 +15,7 @@
   import type { ChannelCount, Insights } from '../lib/insights'
   import { count, pct, ymd } from '../lib/format'
   import { formatLean, LEAN_KEY } from '../lib/format-split'
+  import { CLASSIC } from '../lib/design'
   import { errorText, l, locale, t } from '../lib/i18n.svelte'
   import { kick, play } from '../lib/motion'
   import type { ChannelReport, FormatCounts } from '../lib/types'
@@ -111,6 +113,9 @@
     )
     return best
   })
+  /** Classic's headline: the busiest hour and the busiest weekday, each on its own. */
+  const peakHour = $derived(ins ? ins.byHour.indexOf(Math.max(...ins.byHour)) : 0)
+  const peakWeekday = $derived(ins ? ins.byWeekday.indexOf(Math.max(...ins.byWeekday)) : 0)
   const topMax = $derived(ins?.topChannels365d[0]?.watches ?? 1)
   const unsubMax = $derived(ins?.unsubscribedTop365d[0]?.watches ?? 1)
   /** Gold in the middle, silver and bronze on the sides. */
@@ -221,6 +226,10 @@
   }
 
   const unknown = (total: number, f: FormatCounts) => total - f.short - f.long
+
+  /** Section headings and the cards under them. */
+  const H2 = CLASSIC ? undefined : 'font-display text-22 leading-snug'
+  const BLOCK = CLASSIC ? 'block p-5' : 'block p-4'
 </script>
 
 {#snippet rankRow(c: ChannelCount, max: number, rank?: number)}
@@ -240,29 +249,498 @@
   </li>
 {/snippet}
 
+<!-- Classic: name and count on one line, a thin proportion rule under it. -->
+{#snippet classicRankRow(c: ChannelCount, max: number, badge: boolean)}
+  <li class:has-badge={badge && !c.subscribed}>
+    <a href={channelUrl(c.channelId)} target="_blank" rel="noopener noreferrer">
+      {name(c)}
+    </a>
+    {#if badge && !c.subscribed}<Badge>{t('insights.notSubscribed')}</Badge>{/if}
+    <span class="n tnum">{t('unit.watches', { n: c.watches })}</span>
+    <span class="share" style:--w={c.watches / max}></span>
+  </li>
+{/snippet}
+
+{#snippet notice(text: string, face: 'base' | 'surprised', tone = 'muted')}
+  {#if CLASSIC}
+    <p class={tone}>{text}</p>
+  {:else}
+    <div class="empty enter">
+      <Cherry size={96} {face} blinking={face === 'base'} />
+      <p class={tone}>{text}</p>
+    </div>
+  {/if}
+{/snippet}
+
+{#snippet when(ins: Insights)}
+  <section class="section gap-3">
+    <h2 class={H2}>{t('insights.when')}</h2>
+    <Card class={BLOCK}>
+      {#if CLASSIC && peak}
+        <p class="muted lead">
+          {t('classic.insights.peak', {
+            day: weekday(peakWeekday, 'long'),
+            hour: hourLabel(peakHour),
+          })}
+        </p>
+      {/if}
+      <div class={CLASSIC ? 'heat' : 'heat wait'} {@attach !CLASSIC && reveal(playHeat)}>
+        <Chart
+          xScale={scaleBand().paddingInner(0.1).paddingOuter(0)}
+          yScale={scaleBand()
+            .paddingInner(CLASSIC ? 0.1 : 0.12)
+            .paddingOuter(0)}
+          xDomain={HOURS}
+          yDomain={WEEKDAYS}
+          padding={CLASSIC ? { top: 'auto', left: 'auto' } : { bottom: 24, left: 28 }}
+        >
+          {#snippet children({ context })}
+            {@const xs = context.xScale as ScaleBand<number>}
+            {@const ys = context.yScale as ScaleBand<number>}
+            <Layer role="img" aria-label={t('insights.heatLabel')}>
+              <Axis
+                placement={CLASSIC ? 'top' : 'bottom'}
+                scale={xs}
+                ticks={HOURS.filter((h) => h % 6 === 0)}
+                format={CLASSIC ? undefined : hourLabel}
+                tickMarks={false}
+                rule={false}
+                tickLabelProps={{ class: 'ins-tick' }}
+              />
+              <Axis
+                placement="left"
+                scale={ys}
+                ticks={WEEKDAYS}
+                format={(wd: number) => weekday(wd)}
+                tickMarks={false}
+                rule={false}
+                tickLabelProps={{ class: 'ins-tick' }}
+              />
+              {#each ins.heatmap as row, wd (wd)}
+                {#each row as n, h (h)}
+                  {#if CLASSIC || !(peak && peak.wd === wd && peak.h === h)}
+                    <Rect
+                      x={xs(h)}
+                      y={ys(wd)}
+                      width={xs.bandwidth()}
+                      height={ys.bandwidth()}
+                      class={CLASSIC ? 'cell' : `cell l${heatLevel(n, heatMax)}`}
+                      style={CLASSIC ? `--v: ${n / heatMax}` : undefined}
+                      aria-label={cellTip(wd, h, n)}
+                      onpointerenter={() => (heatTip = cellTip(wd, h, n))}
+                      onclick={() => (heatTip = cellTip(wd, h, n))}
+                    />
+                  {/if}
+                {/each}
+              {/each}
+              <!-- The busiest cell last, so its ink outline sits on top of its neighbours. -->
+              {#if peak && !CLASSIC}
+                <Rect
+                  x={xs(peak.h)}
+                  y={ys(peak.wd)}
+                  width={xs.bandwidth()}
+                  height={ys.bandwidth()}
+                  class="cell peak l{heatLevel(peak.n, heatMax)}"
+                  aria-label={cellTip(peak.wd, peak.h, peak.n)}
+                  onpointerenter={() => (heatTip = cellTip(peak.wd, peak.h, peak.n))}
+                  onclick={() => (heatTip = cellTip(peak.wd, peak.h, peak.n))}
+                />
+              {/if}
+            </Layer>
+          {/snippet}
+        </Chart>
+      </div>
+      <div class="legend" aria-hidden="true">
+        <span>{t('insights.less')}</span>
+        {#if CLASSIC}
+          {#each [0, 0.25, 0.5, 0.75, 1] as v (v)}<i style:--v={v}></i>{/each}
+        {:else}
+          <span class="scale">
+            {#each HEAT_LEVELS as v (v)}<i style:background="var(--heat-{v})"></i>{/each}
+          </span>
+        {/if}
+        <span>{t('insights.more', { n: heatMax })}</span>
+      </div>
+      <p class="tip" aria-live="polite">{heatTip || t('insights.heatHint')}</p>
+    </Card>
+  </section>
+{/snippet}
+
+{#snippet monthly(ins: Insights)}
+  <section class="section gap-3">
+    <h2 class={H2}>{t('insights.monthly')}</h2>
+    <Card class={BLOCK}>
+      <div class={CLASSIC ? 'bars' : 'bars wait'} {@attach !CLASSIC && reveal(playMonths)}>
+        <Chart
+          data={ins.monthly}
+          x="month"
+          y="watches"
+          xScale={scaleBand()
+            .paddingInner(0.2)
+            .paddingOuter(CLASSIC ? 0.1 : 0)}
+          xDomain={ins.monthly.map((m) => m.month)}
+          yDomain={[0, monthMax]}
+          padding={CLASSIC ? undefined : { top: 24, bottom: 24 }}
+        >
+          {#snippet children({ context })}
+            {@const xs = context.xScale as ScaleBand<string>}
+            {@const ys = context.yScale as ScaleLinear<number, number>}
+            {@const edge =
+              monthPeak < 2 ? 'start' : monthPeak > ins.monthly.length - 3 ? 'end' : 'middle'}
+            {@const pm = ins.monthly[monthPeak]}
+            <Layer role="img" aria-label={t('insights.monthlyLabel')}>
+              <Rule y="$bottom" class="ins-base" />
+              {#if !CLASSIC}
+                <Axis
+                  placement="bottom"
+                  scale={xs}
+                  ticks={ins.monthly.map((m) => m.month).filter((_, i) => i % 6 === 0)}
+                  format={(m: string) => l().monthShort(monthKey(m))}
+                  tickMarks={false}
+                  rule={false}
+                  tickLabelProps={{ class: 'ins-tick' }}
+                />
+              {/if}
+              {#each ins.monthly as m, i (m.month)}
+                <!-- radius 6 = --radius-xs (classic: 3 = --radius-2xs) -->
+                <Bar
+                  data={m}
+                  y={() => m.watches}
+                  radius={CLASSIC ? 3 : 6}
+                  rounded="top"
+                  class={CLASSIC
+                    ? 'ins-bar'
+                    : ['ins-bar', i === monthPeak && 'peak', m.month === monthPicked && 'picked']}
+                />
+              {/each}
+              {#if pm && !CLASSIC}
+                <Text
+                  value={t('unit.watches', { n: pm.watches })}
+                  x={(xs(pm.month) ?? 0) +
+                    (edge === 'start' ? 0 : edge === 'end' ? xs.bandwidth() : xs.bandwidth() / 2)}
+                  y={ys(pm.watches) - 6}
+                  textAnchor={edge}
+                  verticalAnchor="end"
+                  class="ins-val"
+                />
+              {/if}
+              <!-- Full-height columns on top, so a thin bar is still easy to tap. -->
+              {#each ins.monthly as m (m.month)}
+                <Bar
+                  data={m}
+                  y={() => monthMax}
+                  class="ins-hit"
+                  aria-label="{monthLabel(m.month)} {t('unit.watches', { n: m.watches })}"
+                  onpointerenter={() => ((monthTip = monthTipOf(m)), (monthPicked = m.month))}
+                  onclick={() => ((monthTip = monthTipOf(m)), (monthPicked = m.month))}
+                />
+              {/each}
+            </Layer>
+          {/snippet}
+        </Chart>
+      </div>
+      {#if CLASSIC}
+        <div class="axis muted">
+          <span>{monthLabel(ins.monthly[0].month)}</span>
+          <span>{t('classic.insights.max', { n: monthMax })}</span>
+          <span>{monthLabel(ins.monthly[ins.monthly.length - 1].month)}</span>
+        </div>
+      {/if}
+      <p class="tip" aria-live="polite">{monthTip || t('insights.barHint')}</p>
+      <details>
+        <summary>
+          {t('insights.asTable')}
+          <Icon name="chevron-down" size={16} class="chev" />
+        </summary>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>{t('insights.colMonth')}</th><th>{t('insights.colWatches')}</th><th>
+                  {t('insights.colSubs')}
+                </th><th>{t('insights.colChannels')}</th><th>{t('insights.colNew')}</th>
+                {#if hasFormats}<th>
+                    {t('common.shorts')}
+                  </th><th>
+                    {t('common.longForm')}
+                  </th>{/if}
+              </tr>
+            </thead>
+            <tbody>
+              {#each ins.monthly as m, i (m.month)}
+                <tr>
+                  <td>{m.month}</td>
+                  <td>{count(m.watches)}</td>
+                  <td>{pct(m.watches ? m.subscribedWatches / m.watches : 0)}</td>
+                  <td>{count(m.channels)}</td>
+                  <td>{count(m.newChannels)}</td>
+                  {#if hasFormats}
+                    <td>{count(ins.formatsByMonth[i].short)}</td>
+                    <td>{count(ins.formatsByMonth[i].long)}</td>
+                  {/if}
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </Card>
+  </section>
+{/snippet}
+
+{#snippet topChannels(ins: Insights)}
+  <section class="section gap-3">
+    <h2 class={H2}>{t('insights.topChannels')}</h2>
+    {#if CLASSIC}
+      <ol class="list ranking">
+        {#each ins.topChannels365d as c (c.channelId)}
+          {@render classicRankRow(c, topMax, true)}
+        {/each}
+      </ol>
+    {:else}
+      <div class="podium wait" {@attach reveal(playPodium)}>
+        {#each podium as p (p.c.channelId)}
+          <a
+            class="pod p{p.rank}"
+            href={channelUrl(p.c.channelId)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Avatar id={p.c.channelId} title={name(p.c)} size={p.rank === 1 ? '4rem' : '3.25rem'} />
+            <span
+              class="pod-block"
+              data-press
+              style:--lip-c={p.rank === 1 ? 'var(--yellow-lip)' : 'var(--lip)'}
+            >
+              <span class="font-display text-3xl leading-none">{p.rank}</span>
+            </span>
+            <span class="pod-name">{name(p.c)}</span>
+            <span class="pod-n tnum">{t('unit.watches', { n: p.c.watches })}</span>
+            {#if !p.c.subscribed}<Badge>{t('insights.notSubscribed')}</Badge>{/if}
+          </a>
+        {/each}
+      </div>
+      {#if ins.topChannels365d.length > 3}
+        <ol class="list rank wait" start="4" {@attach reveal(playMeters)}>
+          {#each ins.topChannels365d.slice(3) as c, i (c.channelId)}
+            {@render rankRow(c, topMax, i + 4)}
+          {/each}
+        </ol>
+      {/if}
+    {/if}
+  </section>
+{/snippet}
+
+{#snippet formats(ins: Insights)}
+  <section class="section gap-3">
+    <h2 class={H2}>{t('insight.formats')}</h2>
+    <Card class={BLOCK}>
+      {@const rows = [
+        { label: t('hl.year'), f: ins.formats.last365d, total: ins.watches365d },
+        { label: t('hl.total'), f: ins.formats.all, total: ins.watches },
+      ]}
+      {#if CLASSIC}
+        <FormatSplit rows={rows.map((r) => ({ label: r.label, ...r.f, total: r.total }))} />
+      {:else}
+        {@const lead = rows.find((r) => r.f.short + r.f.long > 0)}
+        {#if lead}
+          {@const lean = formatLean(lead.f)}
+          {#if lean}
+            <p class="lean">
+              {t('split.headline', { label: lead.label, lean: t(LEAN_KEY[lean]) })}
+            </p>
+          {/if}
+          <ul class="splits wait" {@attach reveal(playSplit)}>
+            {#each rows as r (r.label)}
+              {@const known = r.f.short + r.f.long}
+              <li>
+                <div class="split-top">
+                  <span class="split-label">{r.label}</span>
+                  {#if known > 0}
+                    <span class="split-ratio tnum">
+                      {t('split.ratio', { pct: pct(r.f.short / known) })}
+                    </span>
+                  {/if}
+                </div>
+                <span class="split-bar" aria-hidden="true">
+                  {#if r.f.short > 0}<i class="seg s" style:flex={r.f.short}></i>{/if}
+                  {#if r.f.long > 0}<i class="seg l" style:flex={r.f.long}></i>{/if}
+                </span>
+                <span class="split-legend tnum">
+                  <span><i class="dot s"></i>{t('split.short', { n: r.f.short })}</span>
+                  <span><i class="dot l"></i>{t('split.long', { n: r.f.long })}</span>
+                  {#if unknown(r.total, r.f) > 0}
+                    <span class="muted">
+                      {t('split.unknown', { n: unknown(r.total, r.f) })}
+                    </span>
+                  {/if}
+                </span>
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <p class="muted">{t('split.noLengths')}</p>
+        {/if}
+      {/if}
+    </Card>
+  </section>
+{/snippet}
+
+{#snippet unsubscribedTop(ins: Insights)}
+  {#if ins.unsubscribedTop365d.length > 0}
+    <section class="section gap-3">
+      <h2 class={H2}>{t('insights.unsubscribedTop')}</h2>
+      {#if CLASSIC}
+        <ol class="list ranking">
+          {#each ins.unsubscribedTop365d as c (c.channelId)}
+            {@render classicRankRow(c, unsubMax, false)}
+          {/each}
+        </ol>
+      {:else}
+        <ol class="list rank wait" {@attach reveal(playMeters)}>
+          {#each ins.unsubscribedTop365d as c (c.channelId)}
+            {@render rankRow(c, unsubMax)}
+          {/each}
+        </ol>
+      {/if}
+    </section>
+  {/if}
+{/snippet}
+
+{#snippet topVideos(ins: Insights)}
+  {#if ins.topVideos.length > 0}
+    <section class="section gap-3">
+      <h2 class={H2}>{t('insights.topVideos')}</h2>
+      <ol class="list videos">
+        {#each ins.topVideos as v (v.videoId)}
+          <li>
+            <a
+              href="https://www.youtube.com/watch?v={encodeURIComponent(v.videoId)}"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {v.title || t('common.untitled')}
+            </a>
+            <span class="muted">
+              {v.channelTitle ?? ''} · {t('insights.times', { n: v.watches })}
+            </span>
+          </li>
+        {/each}
+      </ol>
+    </section>
+  {/if}
+{/snippet}
+
 <main class="screen">
   <Header
     title={t('nav.insights')}
-    subtitle={period}
+    subtitle={CLASSIC ? '' : period}
     back={onback}
     backLabel={t('common.toSummary')}
   />
 
   {#if loading}
-    <div class="empty enter">
-      <Cherry size={96} face="base" blinking />
-      <p class="muted">{t('insights.computing')}</p>
-    </div>
+    {@render notice(t('insights.computing'), 'base')}
   {:else if error}
-    <div class="empty enter">
-      <Cherry size={96} face="surprised" />
-      <p class="text-red-ink">{t('insights.error', { error })}</p>
-    </div>
+    {@render notice(t('insights.error', { error }), 'surprised', 'text-red-ink')}
   {:else if !ins}
-    <div class="empty enter">
-      <Cherry size={96} face="surprised" />
-      <p class="muted">{t('insights.empty')}</p>
-    </div>
+    {@render notice(t('insights.empty'), 'surprised')}
+  {:else if CLASSIC}
+    <p class="muted period">{period}</p>
+
+    <!-- Headline numbers: one surface, label/value rows split by hairlines. -->
+    <Card
+      role="region"
+      class="tiles grid grid-cols-2 gap-0 gap-x-8 px-5 py-0 max-[34rem]:grid-cols-1"
+      aria-label={t('summary.subtitle')}
+    >
+      <div class="tile">
+        <span class="label">{t('detail.totalWatches')}</span>
+        <b class="num tnum">{t('unit.watches', { n: ins.watches })}</b>
+        <span class="sub">
+          {t('insights.videosChannels', { videos: ins.uniqueVideos, channels: ins.channels })}
+        </span>
+      </div>
+      <div class="tile">
+        <span class="label">{t('insights.perDay')}</span>
+        <b class="num tnum">{t('unit.watches', { n: Math.round(ins.watches / ins.activeDays) })}</b>
+        <span class="sub">
+          {t('insights.activeDays', {
+            n: ins.activeDays,
+            pct: pct(ins.activeDays / ins.days),
+          })}
+        </span>
+      </div>
+      <div class="tile">
+        <span class="label">{t('insights.subscribedShare')}</span>
+        <b class="num tnum">{pct(ins.subscribedShare)}</b>
+      </div>
+      <div class="tile">
+        <span class="label">{t('insights.rewatchRate')}</span>
+        <b class="num tnum">{pct(ins.rewatches / ins.watches)}</b>
+        <span class="sub">{t('insights.rewatches', { n: ins.rewatches })}</span>
+      </div>
+      <div class="tile">
+        <span class="label">{t('insights.lateNight', { h: LATE_NIGHT_END_HOUR })}</span>
+        <b class="num tnum">{pct(ins.lateNightShare)}</b>
+        <span class="sub">{t('insights.weekend', { pct: pct(ins.weekendShare) })}</span>
+      </div>
+      <div class="tile">
+        <span class="label">{t('insights.longestStreak')}</span>
+        <b class="num tnum">{t('unit.days', { n: ins.longestStreak?.days ?? 0 })}</b>
+        <span class="sub">
+          {#if ins.longestStreak}{t('insights.until', { day: day(ins.longestStreak.endDay) })}{/if}
+          {#if ins.currentStreak > 1}· {t('insights.currentStreak', { n: ins.currentStreak })}{/if}
+        </span>
+      </div>
+      <div class="tile">
+        <span class="label">{t('insights.perSession')}</span>
+        <b class="num tnum">{t('insights.avgVideos', { n: ins.sessions.avgVideos.toFixed(1) })}</b>
+        <span class="sub">
+          {t('insights.sessions', { n: ins.sessions.count, binges: ins.sessions.binges })}
+        </span>
+      </div>
+      {#if ins.sessions.longest}
+        <div class="tile">
+          <span class="label">{t('insights.longestSession')}</span>
+          <b class="num tnum">{t('insights.inARow', { n: ins.sessions.longest.videos })}</b>
+          <span class="sub">
+            {ymd(ins.sessions.longest.start)} · {t('common.about', {
+              value: l().duration((ins.sessions.longest.end - ins.sessions.longest.start) / 1000),
+            })}
+          </span>
+        </div>
+      {/if}
+      {#if ins.busiestDay}
+        <div class="tile">
+          <span class="label">{t('insights.busiestDay')}</span>
+          <b class="num tnum">{t('unit.watches', { n: ins.busiestDay.watches })}</b>
+          <span class="sub">{day(ins.busiestDay.day)}</span>
+        </div>
+      {/if}
+      <div class="tile">
+        <span class="label">{t('insights.newChannels')}</span>
+        <b class="num tnum">{t('unit.channels', { n: ins.newChannels90d })}</b>
+        <span class="sub">{t('insights.top10', { pct: pct(ins.top10Share365d) })}</span>
+      </div>
+      {#if ins.durations}
+        <div class="tile">
+          <span class="label">{t('insights.yearTime')}</span>
+          <b class="num tnum">
+            {t('common.about', { value: l().duration(ins.durations.watchSec365d) })}
+          </b>
+          <span class="sub">{t('insights.coverage', { pct: pct(ins.durations.coverage) })}</span>
+        </div>
+      {/if}
+    </Card>
+
+    {@render formats(ins)}
+    {@render when(ins)}
+    {@render monthly(ins)}
+    {@render topChannels(ins)}
+    {@render unsubscribedTop(ins)}
+    {@render topVideos(ins)}
+    <p class="note">{t('insights.footnote')}</p>
   {:else}
     <div class="cols">
       <div class="col">
@@ -369,324 +847,17 @@
           </section>
         </div>
 
-        <section class="section gap-3">
-          <h2 class="font-display text-22 leading-snug">{t('insights.when')}</h2>
-          <Card class="block p-4">
-            <div class="heat wait" {@attach reveal(playHeat)}>
-              <Chart
-                xScale={scaleBand().paddingInner(0.1).paddingOuter(0)}
-                yScale={scaleBand().paddingInner(0.12).paddingOuter(0)}
-                xDomain={HOURS}
-                yDomain={WEEKDAYS}
-                padding={{ bottom: 24, left: 28 }}
-              >
-                {#snippet children({ context })}
-                  {@const xs = context.xScale as ScaleBand<number>}
-                  {@const ys = context.yScale as ScaleBand<number>}
-                  <Layer role="img" aria-label={t('insights.heatLabel')}>
-                    <Axis
-                      placement="bottom"
-                      scale={xs}
-                      ticks={HOURS.filter((h) => h % 6 === 0)}
-                      format={hourLabel}
-                      tickMarks={false}
-                      rule={false}
-                      tickLabelProps={{ class: 'ins-tick' }}
-                    />
-                    <Axis
-                      placement="left"
-                      scale={ys}
-                      ticks={WEEKDAYS}
-                      format={(wd: number) => weekday(wd)}
-                      tickMarks={false}
-                      rule={false}
-                      tickLabelProps={{ class: 'ins-tick' }}
-                    />
-                    {#each ins!.heatmap as row, wd (wd)}
-                      {#each row as n, h (h)}
-                        {#if !(peak && peak.wd === wd && peak.h === h)}
-                          <Rect
-                            x={xs(h)}
-                            y={ys(wd)}
-                            width={xs.bandwidth()}
-                            height={ys.bandwidth()}
-                            class="cell l{heatLevel(n, heatMax)}"
-                            aria-label={cellTip(wd, h, n)}
-                            onpointerenter={() => (heatTip = cellTip(wd, h, n))}
-                            onclick={() => (heatTip = cellTip(wd, h, n))}
-                          />
-                        {/if}
-                      {/each}
-                    {/each}
-                    <!-- The busiest cell last, so its ink outline sits on top of its neighbours. -->
-                    {#if peak}
-                      <Rect
-                        x={xs(peak.h)}
-                        y={ys(peak.wd)}
-                        width={xs.bandwidth()}
-                        height={ys.bandwidth()}
-                        class="cell peak l{heatLevel(peak.n, heatMax)}"
-                        aria-label={cellTip(peak.wd, peak.h, peak.n)}
-                        onpointerenter={() => (heatTip = cellTip(peak.wd, peak.h, peak.n))}
-                        onclick={() => (heatTip = cellTip(peak.wd, peak.h, peak.n))}
-                      />
-                    {/if}
-                  </Layer>
-                {/snippet}
-              </Chart>
-            </div>
-            <div class="legend" aria-hidden="true">
-              <span>{t('insights.less')}</span>
-              <span class="scale">
-                {#each HEAT_LEVELS as v (v)}<i style:background="var(--heat-{v})"></i>{/each}
-              </span>
-              <span>{t('insights.more', { n: heatMax })}</span>
-            </div>
-            <p class="tip" aria-live="polite">{heatTip || t('insights.heatHint')}</p>
-          </Card>
-        </section>
-
-        <section class="section gap-3">
-          <h2 class="font-display text-22 leading-snug">{t('insights.monthly')}</h2>
-          <Card class="block p-4">
-            <div class="bars wait" {@attach reveal(playMonths)}>
-              <Chart
-                data={ins.monthly}
-                x="month"
-                y="watches"
-                xScale={scaleBand().paddingInner(0.2).paddingOuter(0)}
-                xDomain={ins.monthly.map((m) => m.month)}
-                yDomain={[0, monthMax]}
-                padding={{ top: 24, bottom: 24 }}
-              >
-                {#snippet children({ context })}
-                  {@const xs = context.xScale as ScaleBand<string>}
-                  {@const ys = context.yScale as ScaleLinear<number, number>}
-                  {@const edge =
-                    monthPeak < 2
-                      ? 'start'
-                      : monthPeak > ins!.monthly.length - 3
-                        ? 'end'
-                        : 'middle'}
-                  {@const pm = ins!.monthly[monthPeak]}
-                  <Layer role="img" aria-label={t('insights.monthlyLabel')}>
-                    <Rule y="$bottom" class="ins-base" />
-                    <Axis
-                      placement="bottom"
-                      scale={xs}
-                      ticks={ins!.monthly.map((m) => m.month).filter((_, i) => i % 6 === 0)}
-                      format={(m: string) => l().monthShort(monthKey(m))}
-                      tickMarks={false}
-                      rule={false}
-                      tickLabelProps={{ class: 'ins-tick' }}
-                    />
-                    {#each ins!.monthly as m, i (m.month)}
-                      <!-- radius 6 = --radius-xs -->
-                      <Bar
-                        data={m}
-                        y={() => m.watches}
-                        radius={6}
-                        rounded="top"
-                        class={[
-                          'ins-bar',
-                          i === monthPeak && 'peak',
-                          m.month === monthPicked && 'picked',
-                        ]}
-                      />
-                    {/each}
-                    {#if pm}
-                      <Text
-                        value={t('unit.watches', { n: pm.watches })}
-                        x={(xs(pm.month) ?? 0) +
-                          (edge === 'start'
-                            ? 0
-                            : edge === 'end'
-                              ? xs.bandwidth()
-                              : xs.bandwidth() / 2)}
-                        y={ys(pm.watches) - 6}
-                        textAnchor={edge}
-                        verticalAnchor="end"
-                        class="ins-val"
-                      />
-                    {/if}
-                    <!-- Full-height columns on top, so a thin bar is still easy to tap. -->
-                    {#each ins!.monthly as m (m.month)}
-                      <Bar
-                        data={m}
-                        y={() => monthMax}
-                        class="ins-hit"
-                        aria-label="{monthLabel(m.month)} {t('unit.watches', { n: m.watches })}"
-                        onpointerenter={() => ((monthTip = monthTipOf(m)), (monthPicked = m.month))}
-                        onclick={() => ((monthTip = monthTipOf(m)), (monthPicked = m.month))}
-                      />
-                    {/each}
-                  </Layer>
-                {/snippet}
-              </Chart>
-            </div>
-            <p class="tip" aria-live="polite">{monthTip || t('insights.barHint')}</p>
-            <details>
-              <summary>
-                {t('insights.asTable')}
-                <Icon name="chevron-down" size={16} class="chev" />
-              </summary>
-              <div class="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>{t('insights.colMonth')}</th><th>{t('insights.colWatches')}</th><th>
-                        {t('insights.colSubs')}
-                      </th><th>{t('insights.colChannels')}</th><th>{t('insights.colNew')}</th>
-                      {#if hasFormats}<th>
-                          {t('common.shorts')}
-                        </th><th>
-                          {t('common.longForm')}
-                        </th>{/if}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {#each ins.monthly as m, i (m.month)}
-                      <tr>
-                        <td>{m.month}</td>
-                        <td>{count(m.watches)}</td>
-                        <td>{pct(m.watches ? m.subscribedWatches / m.watches : 0)}</td>
-                        <td>{count(m.channels)}</td>
-                        <td>{count(m.newChannels)}</td>
-                        {#if hasFormats}
-                          <td>{count(ins.formatsByMonth[i].short)}</td>
-                          <td>{count(ins.formatsByMonth[i].long)}</td>
-                        {/if}
-                      </tr>
-                    {/each}
-                  </tbody>
-                </table>
-              </div>
-            </details>
-          </Card>
-        </section>
+        {@render when(ins)}
+        {@render monthly(ins)}
       </div>
       <div class="col">
-        <section class="section gap-3">
-          <h2 class="font-display text-22 leading-snug">{t('insights.topChannels')}</h2>
-          <div class="podium wait" {@attach reveal(playPodium)}>
-            {#each podium as p (p.c.channelId)}
-              <a
-                class="pod p{p.rank}"
-                href={channelUrl(p.c.channelId)}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <Avatar
-                  id={p.c.channelId}
-                  title={name(p.c)}
-                  size={p.rank === 1 ? '4rem' : '3.25rem'}
-                />
-                <span
-                  class="pod-block"
-                  data-press
-                  style:--lip-c={p.rank === 1 ? 'var(--yellow-lip)' : 'var(--lip)'}
-                >
-                  <span class="font-display text-3xl leading-none">{p.rank}</span>
-                </span>
-                <span class="pod-name">{name(p.c)}</span>
-                <span class="pod-n tnum">{t('unit.watches', { n: p.c.watches })}</span>
-                {#if !p.c.subscribed}<Badge>{t('insights.notSubscribed')}</Badge>{/if}
-              </a>
-            {/each}
-          </div>
-          {#if ins.topChannels365d.length > 3}
-            <ol class="list rank wait" start="4" {@attach reveal(playMeters)}>
-              {#each ins.topChannels365d.slice(3) as c, i (c.channelId)}
-                {@render rankRow(c, topMax, i + 4)}
-              {/each}
-            </ol>
-          {/if}
-        </section>
+        {@render topChannels(ins)}
+        {@render formats(ins)}
+        {@render unsubscribedTop(ins)}
+        {@render topVideos(ins)}
 
         <section class="section gap-3">
-          <h2 class="font-display text-22 leading-snug">{t('insight.formats')}</h2>
-          <Card class="block p-4">
-            {@const rows = [
-              { label: t('hl.year'), f: ins.formats.last365d, total: ins.watches365d },
-              { label: t('hl.total'), f: ins.formats.all, total: ins.watches },
-            ]}
-            {@const lead = rows.find((r) => r.f.short + r.f.long > 0)}
-            {#if lead}
-              {@const lean = formatLean(lead.f)}
-              {#if lean}
-                <p class="lean">
-                  {t('split.headline', { label: lead.label, lean: t(LEAN_KEY[lean]) })}
-                </p>
-              {/if}
-              <ul class="splits wait" {@attach reveal(playSplit)}>
-                {#each rows as r (r.label)}
-                  {@const known = r.f.short + r.f.long}
-                  <li>
-                    <div class="split-top">
-                      <span class="split-label">{r.label}</span>
-                      {#if known > 0}
-                        <span class="split-ratio tnum">
-                          {t('split.ratio', { pct: pct(r.f.short / known) })}
-                        </span>
-                      {/if}
-                    </div>
-                    <span class="split-bar" aria-hidden="true">
-                      {#if r.f.short > 0}<i class="seg s" style:flex={r.f.short}></i>{/if}
-                      {#if r.f.long > 0}<i class="seg l" style:flex={r.f.long}></i>{/if}
-                    </span>
-                    <span class="split-legend tnum">
-                      <span><i class="dot s"></i>{t('split.short', { n: r.f.short })}</span>
-                      <span><i class="dot l"></i>{t('split.long', { n: r.f.long })}</span>
-                      {#if unknown(r.total, r.f) > 0}
-                        <span class="muted">
-                          {t('split.unknown', { n: unknown(r.total, r.f) })}
-                        </span>
-                      {/if}
-                    </span>
-                  </li>
-                {/each}
-              </ul>
-            {:else}
-              <p class="muted">{t('split.noLengths')}</p>
-            {/if}
-          </Card>
-        </section>
-
-        {#if ins.unsubscribedTop365d.length > 0}
-          <section class="section gap-3">
-            <h2 class="font-display text-22 leading-snug">{t('insights.unsubscribedTop')}</h2>
-            <ol class="list rank wait" {@attach reveal(playMeters)}>
-              {#each ins.unsubscribedTop365d as c (c.channelId)}
-                {@render rankRow(c, unsubMax)}
-              {/each}
-            </ol>
-          </section>
-        {/if}
-
-        {#if ins.topVideos.length > 0}
-          <section class="section gap-3">
-            <h2 class="font-display text-22 leading-snug">{t('insights.topVideos')}</h2>
-            <ol class="list videos">
-              {#each ins.topVideos as v (v.videoId)}
-                <li>
-                  <a
-                    href="https://www.youtube.com/watch?v={encodeURIComponent(v.videoId)}"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {v.title || t('common.untitled')}
-                  </a>
-                  <span class="muted">
-                    {v.channelTitle ?? ''} · {t('insights.times', { n: v.watches })}
-                  </span>
-                </li>
-              {/each}
-            </ol>
-          </section>
-        {/if}
-
-        <section class="section gap-3">
-          <h2 class="font-display text-22 leading-snug">{t('insight.otherFacts')}</h2>
+          <h2 class={H2}>{t('insight.otherFacts')}</h2>
           <ul class="list facts">
             {#if hasHours}
               <li>
@@ -1307,5 +1478,168 @@
     color: var(--ink-3);
     font-size: var(--text-sm);
     line-height: var(--leading-compact);
+  }
+  /* Classic design: one column, the headline numbers as label/value rows, thin hairlines and
+     the accent hue for every chart. Its own pieces (.period .lead .tile .axis .ranking .share)
+     only appear in classic markup. */
+  :global([data-design='classic']) main {
+    gap: var(--space-6);
+  }
+  @media (min-width: 64rem) {
+    :global([data-design='classic']) main {
+      max-width: 44rem;
+    }
+  }
+  :global([data-design='classic']) .period {
+    margin: calc(var(--space-2) * -1) 0 0;
+    font-size: var(--text-sm);
+  }
+  :global([data-design='classic']) .lead {
+    margin: 0 0 var(--space-4);
+    font-size: var(--text-md);
+  }
+  :global([data-design='classic']) .tile {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    column-gap: var(--space-4);
+    padding: var(--space-4) 0;
+    border-bottom: 1px solid var(--border);
+  }
+  :global([data-design='classic']) .tile .label {
+    grid-column: 1;
+    grid-row: 1;
+    font-size: var(--text-md);
+    color: var(--muted);
+  }
+  :global([data-design='classic']) .tile .num {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: var(--text-lg);
+    font-weight: 650;
+    letter-spacing: var(--tracking-snug);
+    text-align: right;
+    white-space: nowrap;
+  }
+  :global([data-design='classic']) .tile .sub {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-top: var(--space-half);
+    font-size: var(--text-xs);
+    color: var(--muted);
+  }
+  :global([data-design='classic']) .tile .sub:empty {
+    display: none;
+  }
+  /* The last row of each column has no rule under it. */
+  :global([data-design='classic']) .tile:nth-last-child(1),
+  :global([data-design='classic']) .tile:nth-last-child(2):nth-child(odd) {
+    border-bottom: 0;
+  }
+  @media (max-width: 34rem) {
+    :global([data-design='classic']) .tile:nth-last-child(2):nth-child(odd) {
+      border-bottom: 1px solid var(--border);
+    }
+  }
+  :global([data-design='classic']) .heat {
+    aspect-ratio: 24 / 8;
+  }
+  :global([data-design='classic']) .heat :global(.ins-tick) {
+    font-size: var(--text-2xs);
+    /* LayerChart's own tick weight */
+    font-weight: 300;
+  }
+  :global([data-design='classic']) .heat :global(.cell) {
+    fill: color-mix(in oklab, var(--accent) calc(var(--v) * 100%), var(--surface-2));
+  }
+  :global([data-design='classic']) .legend {
+    justify-content: normal;
+    gap: var(--space-1);
+    font-size: var(--text-2xs);
+    font-weight: inherit;
+  }
+  :global([data-design='classic']) .legend span {
+    margin: 0 var(--space-1);
+  }
+  :global([data-design='classic']) .legend span:first-child {
+    margin-left: 0;
+  }
+  :global([data-design='classic']) .legend i {
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: var(--radius-2xs);
+    background: color-mix(in oklab, var(--accent) calc(var(--v) * 100%), var(--surface-2));
+  }
+  :global([data-design='classic']) .tip {
+    min-height: 1.3em;
+  }
+  :global([data-design='classic']) .bars {
+    height: 8rem;
+  }
+  :global([data-design='classic']) .bars :global(.ins-base) {
+    stroke-width: 1px;
+  }
+  :global([data-design='classic']) .bars :global(.ins-bar) {
+    fill: var(--accent);
+  }
+  :global([data-design='classic']) .axis {
+    display: flex;
+    justify-content: space-between;
+    font-size: var(--text-2xs);
+    margin-top: var(--space-2);
+    font-variant-numeric: tabular-nums;
+  }
+  :global([data-design='classic']) details {
+    border-top-width: 1px;
+  }
+  :global([data-design='classic']) summary {
+    font-weight: 550;
+  }
+  :global([data-design='classic']) details :global(.chev) {
+    transition: transform var(--dur-fast) ease-out;
+  }
+  :global([data-design='classic']) :is(th, td) {
+    border-bottom-width: 1px;
+  }
+  :global([data-design='classic']) th {
+    font-weight: 500;
+  }
+  :global([data-design='classic']) .ranking > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    column-gap: var(--space-3);
+    row-gap: var(--space-2);
+    min-height: 0;
+    padding: var(--space-3) var(--space-4);
+  }
+  :global([data-design='classic']) .ranking a {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--fg);
+    text-decoration: none;
+    font-size: var(--text-base);
+  }
+  :global([data-design='classic']) .ranking a:hover {
+    text-decoration: underline;
+  }
+  :global([data-design='classic']) .ranking li:not(.has-badge) .n {
+    grid-column: 3;
+  }
+  :global([data-design='classic']) .n {
+    font-size: var(--text-md);
+    color: var(--muted);
+  }
+  :global([data-design='classic']) .share {
+    grid-column: 1 / -1;
+    height: 3px;
+    border-radius: var(--radius-2xs);
+    background: color-mix(in srgb, var(--accent) 65%, transparent);
+    width: calc(var(--w) * 100%);
+    min-width: 2px;
+  }
+  :global([data-design='classic']) .videos a {
+    font-size: var(--text-base);
+    font-weight: inherit;
   }
 </style>
