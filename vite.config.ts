@@ -74,9 +74,11 @@ export default defineConfig({
   plugins: [tailwindcss(), svelte(), csp(), seo(), version(), serviceWorker()],
   resolve: {
     // shadcn-svelte primitives (src/ui/primitives) import through these; see components.json.
+    // $classic is the same for the previous design's copy (src/classic/primitives).
     alias: {
       $lib: fileURLToPath(new URL('./src/lib', import.meta.url)),
       $ui: fileURLToPath(new URL('./src/ui', import.meta.url)),
+      $classic: fileURLToPath(new URL('./src/classic', import.meta.url)),
     },
   },
   // The primitives' deps sit behind lazily loaded screens, so the dev server would find them late

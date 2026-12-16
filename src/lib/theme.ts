@@ -5,12 +5,17 @@
  * Kept in localStorage rather than IndexedDB so it can be applied synchronously before the first
  * render, without a flash of the other theme.
  */
+import { getDesign } from './design'
+
 export type Theme = 'system' | 'light' | 'dark'
 
 export const THEME_KEY = 'subsift-theme'
 
-/** Browser chrome colour per scheme: the same as --bg in app.css. */
-const THEME_COLOR = { light: '#fafafa', dark: '#09090b' } as const
+/** Browser chrome colour per scheme: the same as --bg in each design's app.css. */
+const THEME_COLOR = {
+  arcade: { light: '#ffffff', dark: '#121a21' },
+  classic: { light: '#fafafa', dark: '#09090b' },
+} as const
 
 function isTheme(v: unknown): v is Theme {
   return v === 'system' || v === 'light' || v === 'dark'
@@ -27,12 +32,13 @@ export function getTheme(): Theme {
 
 export function applyTheme(theme: Theme): void {
   const root = document.documentElement
+  const colors = THEME_COLOR[getDesign()]
   if (theme === 'system') delete root.dataset.theme
   else root.dataset.theme = theme
   // index.html has one theme-color meta per scheme; a pinned theme makes only its own one match.
   for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
     const scheme = meta.dataset.scheme === 'dark' ? 'dark' : 'light'
-    meta.content = THEME_COLOR[scheme]
+    meta.content = colors[scheme]
     meta.media =
       theme === 'system'
         ? `(prefers-color-scheme: ${scheme})`

@@ -10,6 +10,8 @@
   import { buzz, canVibrate } from '../lib/haptics'
   import { clearTheme, getTheme, setTheme } from '../lib/theme'
   import type { Theme } from '../lib/theme'
+  import { clearDesign, DESIGNS, getDesign, setDesign } from '../lib/design'
+  import type { Design } from '../lib/design'
   import { getLocalePref, LOCALE_NAMES, LOCALES, setLocalePref, t } from '../lib/i18n.svelte'
   import type { LocalePref, PlainKey } from '../lib/i18n.svelte'
   import Header from './Header.svelte'
@@ -42,6 +44,10 @@
   ]
 
   let theme = $state<Theme>(getTheme())
+  const DESIGN_NAMES: Record<Design, PlainKey> = {
+    arcade: 'settings.designArcade',
+    classic: 'settings.designClassic',
+  }
   let localePref = $state<LocalePref>(getLocalePref())
   async function changeLocale() {
     try {
@@ -141,6 +147,7 @@
     if (!confirm(t('settings.wipeConfirm'))) return
     await clearAll()
     clearTheme()
+    clearDesign()
     await setLocalePref('auto').catch(() => undefined)
     clearProgress()
     oncleared()
@@ -207,6 +214,24 @@
             {#each LOCALES as loc (loc)}<option value={loc} lang={loc}>
                 {LOCALE_NAMES[loc]}
               </option>{/each}
+          </NativeSelect>
+        </label>
+      </li>
+      <li>
+        <label>
+          <span class="tile"><Icon name="palette" size={22} /></span>
+          <span class="text">
+            <span id="l-design">{t('settings.design')}</span>
+            <span class="hint" id="d-design">{t('settings.designNote')}</span>
+          </span>
+          <NativeSelect
+            value={getDesign()}
+            onchange={(e) => setDesign(e.currentTarget.value as Design)}
+            aria-labelledby="l-design"
+            aria-describedby="d-design"
+            data-testid="design"
+          >
+            {#each DESIGNS as d (d)}<option value={d}>{t(DESIGN_NAMES[d])}</option>{/each}
           </NativeSelect>
         </label>
       </li>

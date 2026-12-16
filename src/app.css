@@ -13,7 +13,11 @@
  * the primitives in src/ui/primitives; the few shared layout classes at the bottom (.screen,
  * .list, .modal-surface …) are unlayered.
  */
-@import 'tailwindcss';
+@import 'tailwindcss' source(none);
+/* Classes come from this design's files only; the classic design (src/classic) builds its own. */
+@source './App.svelte';
+@source './ui';
+@source './lib';
 
 /* `dark:` follows the theme chosen in 설정 (data-theme on <html>), else the system. Tokens use
    light-dark() and rarely need it. */

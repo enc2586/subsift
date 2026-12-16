@@ -14,6 +14,11 @@ const RAW_SVG_ALLOWED = new Set([
   'ui/Cherry.svelte',
   'ui/onboarding/GuideArt.svelte',
   'ui/plan/CriteriaArt.svelte',
+  // The classic design (src/classic) keeps its own copies.
+  'classic/Icon.svelte',
+  'classic/onboarding/GuideArt.svelte',
+  'classic/plan/CriteriaArt.svelte',
+  'classic/unsub/UnsubArt.svelte',
 ])
 
 const svelteFiles = readdirSync(SRC, { recursive: true, encoding: 'utf8' }).filter((f) =>

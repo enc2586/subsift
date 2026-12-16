@@ -681,6 +681,10 @@ const en = {
   'settings.theme': 'Theme',
   'settings.language': 'Language / 언어',
   'settings.languageAuto': 'Automatic',
+  'settings.design': 'Design',
+  'settings.designNote': 'Changing it reloads the app.',
+  'settings.designArcade': 'Arcade',
+  'settings.designClassic': 'Classic',
   'settings.vibrateOnSwipe': 'Vibrate when swiping',
   'settings.vibrationNote': 'Doesn’t work in silent mode.',
   'settings.checking': 'Checking…',
@@ -904,6 +908,38 @@ const en = {
     one: '{n} channel was added by your sorting choice. Tap a channel to keep it instead.',
     other: '{n} channels were added by your sorting choice. Tap a channel to keep it instead.',
   },
+
+  // ---- classic: only the previous design (src/classic/) uses these ----
+  'classic.summary.progress': '{done} / {total} done',
+  'classic.summary.siftDesc': 'Swipe through cards to tidy up your subscriptions fast',
+  'classic.summary.siftReady': { one: '{n} subscription to go', other: '{n} subscriptions to go' },
+  'classic.summary.compareDesc': 'See how your watch pattern compares with other people’s',
+  'classic.summary.insightsDesc': 'When you watch and which channels you watch most',
+  'classic.result.title': 'Results',
+  'classic.result.pileCount': { one: '{n} channel', other: '{n} channels' },
+  'classic.picks.view': 'View',
+  'classic.picks.grid': 'Grid',
+  'classic.picks.list': 'List',
+  'classic.picks.start': {
+    one: 'Unsubscribe from {n} channel',
+    other: 'Unsubscribe from {n} channels',
+  },
+  'classic.insights.peak': 'You watch most on {day}s, around {hour}.',
+  'classic.insights.max': 'Max {n}',
+  'classic.guide.step': 'Step {n}',
+  'classic.plan.toUnsub': 'Unsubscribe',
+  'classic.plan.toKeep': 'Keep',
+  'classic.plan.heroSome': { one: 'Just {n} card to swipe', other: 'Just {n} cards to swipe' },
+  'classic.plan.heroAll': { one: '{n} card to swipe', other: 'All {n} cards to swipe' },
+  'classic.plan.reassure':
+    'You’ll see every channel marked Unsubscribe again at the end, and unsubscribe there yourself.',
+  'classic.app.loadingWait': 'Just a moment, please!',
+  'classic.welcome.title': 'Swipe away the\nsubscriptions you never watch',
+  'classic.welcome.body':
+    'Your watch history shows how much you actually watch each channel. Swipe right to keep, left to unsubscribe.',
+  'classic.welcome.privacy':
+    'Your watch history file is opened only on this device. It isn’t uploaded anywhere.',
+  'classic.welcome.haveFile': 'I already have a Takeout file',
 } satisfies Catalog
 
 export default en

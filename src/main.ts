@@ -1,25 +1,23 @@
 import { mount } from 'svelte'
 // Pretendard (OFL-1.1), bundled and served from our own origin: no font CDN.
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
-// Jua (OFL-1.1): the display face for titles and numbers, bundled the same way.
-import '@fontsource/jua/index.css'
-import './app.css'
-import App from './App.svelte'
 import { captureSignInResult } from './lib/auth'
+import { getDesign } from './lib/design'
 import { applyTheme, getTheme } from './lib/theme'
 import { initLocale } from './lib/i18n.svelte'
-import { installMotion } from './lib/motion'
-import { installPress } from './lib/press'
 
-// Before mounting, so the first frame already has the chosen theme and language. Korean is in
-// the bundle; another language is one small chunk (precached by the service worker).
+// Before mounting, so the first frame already has the chosen theme, design and language. Korean
+// is in the bundle; another language is one small chunk. Each design (its components and
+// stylesheet) is a chunk of its own and only the chosen one loads; the service worker precaches
+// both.
 applyTheme(getTheme())
 // Back from Google sign-in (?signin=…): read it before the app routes by hash, and drop it from
 // the address so a reload does not repeat it.
 captureSignInResult()
-installMotion()
-installPress()
-await initLocale()
+const [{ default: App }] = await Promise.all([
+  getDesign() === 'classic' ? import('./classic/index') : import('./arcade'),
+  initLocale(),
+])
 
 const app = mount(App, {
   target: document.getElementById('app')!,

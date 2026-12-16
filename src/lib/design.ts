@@ -1,0 +1,48 @@
+/**
+ * Which design the app is drawn in, chosen in 설정: 'arcade' (A안 "말랑 아케이드", src/ui and
+ * src/app.css) or 'classic' (the previous shadcn/HIG design, src/classic). The two have their own
+ * components and stylesheet, so main.ts loads only the chosen one; switching reloads the page.
+ *
+ * Kept in localStorage like the theme, so it is known before anything is mounted.
+ */
+export const DESIGNS = ['arcade', 'classic'] as const
+export type Design = (typeof DESIGNS)[number]
+
+export const DESIGN_KEY = 'subsift-design'
+
+export const DEFAULT_DESIGN: Design = 'arcade'
+
+export function isDesign(v: unknown): v is Design {
+  return (DESIGNS as readonly unknown[]).includes(v)
+}
+
+export function getDesign(): Design {
+  try {
+    const v = localStorage.getItem(DESIGN_KEY)
+    return isDesign(v) ? v : DEFAULT_DESIGN
+  } catch {
+    return DEFAULT_DESIGN
+  }
+}
+
+/** Saves the choice and reloads, so the other design's code and stylesheet are the only ones. */
+export function setDesign(design: Design): void {
+  if (design === getDesign()) return
+  try {
+    if (design === DEFAULT_DESIGN) localStorage.removeItem(DESIGN_KEY)
+    else localStorage.setItem(DESIGN_KEY, design)
+  } catch {
+    // Storage blocked: nothing to switch to after the reload.
+    return
+  }
+  location.reload()
+}
+
+/** "데이터 모두 삭제": nothing of ours stays on the device. Takes effect on the next load. */
+export function clearDesign(): void {
+  try {
+    localStorage.removeItem(DESIGN_KEY)
+  } catch {
+    // Nothing stored.
+  }
+}

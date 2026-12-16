@@ -619,6 +619,10 @@ const ko = {
   'settings.theme': '테마',
   'settings.language': '언어 / Language',
   'settings.languageAuto': '자동',
+  'settings.design': '디자인',
+  'settings.designNote': '바꾸면 앱을 다시 불러와요.',
+  'settings.designArcade': '아케이드',
+  'settings.designClassic': '클래식',
   'settings.vibrateOnSwipe': '카드 넘길 때 진동',
   'settings.vibrationNote': '무음 모드에서는 작동하지 않아요.',
   'settings.checking': '확인 중…',
@@ -839,6 +843,35 @@ const ko = {
   // ---- result ----
   'result.autoNote':
     '{n}개는 정리 방식에 따라 미리 넣었어요. 아니다 싶으면 그 채널을 눌러 유지로 바꾸세요.',
+
+  // ---- classic: the previous design (src/classic/). Its own copy of keys the arcade design dropped
+  // or reworded, under the original key with `classic.` in front. ----
+  'classic.summary.progress': '{done} / {total} 완료',
+  'classic.summary.siftDesc': '카드를 넘기면서 빠르게 구독 목록을 정리해요',
+  'classic.summary.siftReady': '{n}개 구독이 기다려요',
+  'classic.summary.compareDesc': '다른 사람들과 내 시청 패턴을 비교해요',
+  'classic.summary.insightsDesc': '언제, 어떤 채널을 많이 보는지 봐요',
+  'classic.result.title': '정리 결과',
+  'classic.result.pileCount': '{n}개',
+  'classic.picks.view': '보기 방식',
+  'classic.picks.grid': '격자',
+  'classic.picks.list': '목록',
+  'classic.picks.start': '{n}개 구독 취소하기',
+  'classic.insights.peak': '가장 많이 보는 요일은 {day}, 시간대는 {hour}예요.',
+  'classic.insights.max': '최대 {n}회',
+  'classic.guide.step': '{n}단계',
+  'classic.plan.toUnsub': '구독 취소에 넣기',
+  'classic.plan.toKeep': '유지에 넣기',
+  'classic.plan.heroSome': '카드 {n}장만 넘기면 돼요',
+  'classic.plan.heroAll': '카드 {n}장을 모두 넘겨요',
+  'classic.plan.reassure':
+    '구독 취소에 넣은 채널은 마지막에 한 번 더 보여 드려요. 실제 취소는 그때 직접 해요.',
+  'classic.app.loadingWait': '조금만 기다려주세요!',
+  'classic.welcome.title': '안 보는 구독,\n넘기면서 정리해요',
+  'classic.welcome.body':
+    '내 시청 기록으로 채널마다 얼마나 봤는지 보여 드려요. 오른쪽으로 넘기면 유지, 왼쪽으로 넘기면 구독 취소예요.',
+  'classic.welcome.privacy': '시청 기록 파일은 이 기기에서만 열어요. 어디에도 올리지 않아요.',
+  'classic.welcome.haveFile': '이미 테이크아웃 파일이 있어요',
 } as const
 
 export default ko
