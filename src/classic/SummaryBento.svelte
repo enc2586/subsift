@@ -1,45 +1,28 @@
 <script lang="ts">
-  import AdSlot from '../ui/AdSlot.svelte'
-  import type { DeckState } from '../lib/deck.svelte'
+  /**
+   * The classic home's bento: three tinted tiles, each with a small looping illustration of what
+   * it does (docs/DESIGN.md "홈 bento"). Summary.svelte draws the rest of the home in both designs.
+   */
+  import type { DeckCounts } from '../lib/deck-logic'
   import Icon from '../ui/Icon.svelte'
-  import { l, t, tm } from '../lib/i18n.svelte'
-  import Header from '../ui/Header.svelte'
-  import { Button } from '$ui/primitives/button'
-  import { cloudSync } from '../lib/cloud-sync.svelte'
+  import { l, t } from '../lib/i18n.svelte'
   import { pauseWhenHidden } from '../ui/onboarding/motion.svelte'
 
   let {
-    deck,
+    counts,
+    started,
+    progress,
     onstart,
-    onreimport,
-    onresult,
-    onsettings,
     oninsights,
-    onprivacy,
+    oncompare,
   }: {
-    deck: DeckState
+    counts: DeckCounts
+    started: boolean
+    progress: number
     onstart: () => void
-    onreimport: () => void
-    onresult: () => void
-    onsettings: () => void
     oninsights?: () => void
-    onprivacy?: () => void
+    oncompare: () => void
   } = $props()
-
-  /** The "coming soon" dialog behind the 다른 사람과 비교 tile. */
-  let soonOpen = $state(false)
-
-  function modal(node: HTMLDialogElement) {
-    if (!node.open) node.showModal()
-    return () => {
-      if (node.open) node.close()
-    }
-  }
-
-  const counts = $derived(deck.counts)
-  const started = $derived(counts.decided > 0)
-
-  const progress = $derived(counts.total ? counts.decided / counts.total : 0)
 
   /**
    * The footer's status, split so its number can be set large (like a widget's figure) while the
@@ -106,187 +89,110 @@
   }
 </script>
 
-<main class="screen">
-  <Header title="Subsift" />
-
-  <div class="bento" {@attach pauseWhenHidden}>
-    <section class="bento-tile tappable tile-sift area-sift" aria-labelledby="tile-sift">
-      <h2 class="tile-title lead" id="tile-sift">{t('summary.sift')}</h2>
-      <p class="tile-desc muted small">{t('classic.summary.siftDesc')}</p>
-      <div class="sift-art" aria-hidden="true">
-        <div class="stack">
-          {#each SIFT_ART as dir, i (i)}
-            <span class="mini" style:--lag={(4 - i) % 4} style:--dir={dir}>
-              <span class="mini-head">
-                <i class="mini-avatar"></i>
-                <span class="mini-lines">
-                  <i class="mini-line"></i>
-                  <i class="mini-line short"></i>
-                </span>
-              </span>
-              <span class="mini-bars">
-                {#each MINI_BARS[i] as h, k (k)}<i style:--h={h}></i>{/each}
-              </span>
-              <span class="mini-mark {dir > 0 ? 'keep' : 'unsub'}">
-                <Icon name={dir > 0 ? 'check' : 'x'} size={20} />
+<div class="bento" {@attach pauseWhenHidden}>
+  <section class="bento-tile tappable tile-sift area-sift" aria-labelledby="tile-sift">
+    <h2 class="tile-title lead" id="tile-sift">{t('summary.sift')}</h2>
+    <p class="tile-desc muted small">{t('classic.summary.siftDesc')}</p>
+    <div class="sift-art" aria-hidden="true">
+      <div class="stack">
+        {#each SIFT_ART as dir, i (i)}
+          <span class="mini" style:--lag={(4 - i) % 4} style:--dir={dir}>
+            <span class="mini-head">
+              <i class="mini-avatar"></i>
+              <span class="mini-lines">
+                <i class="mini-line"></i>
+                <i class="mini-line short"></i>
               </span>
             </span>
-          {/each}
-        </div>
-      </div>
-      <div class="sift-foot">
-        <div class="flex items-baseline justify-between gap-3">
-          <!-- No whitespace between the parts: the text must read "40개", not "40 개". -->
-          <span class="sift-status tnum">
-            <span class="muted">{status.before}</span><span class="sift-figure">
-              {status.figure}
-            </span><span class="muted">{status.after}</span>
+            <span class="mini-bars">
+              {#each MINI_BARS[i] as h, k (k)}<i style:--h={h}></i>{/each}
+            </span>
+            <span class="mini-mark {dir > 0 ? 'keep' : 'unsub'}">
+              <Icon name={dir > 0 ? 'check' : 'x'} size={20} />
+            </span>
           </span>
-          <!-- The whole tile is this button: its hit area stretches over the tile (::after). -->
-          <button class="tile-action" onclick={onstart} disabled={counts.total === 0}>
-            {started ? t('summary.continue') : t('summary.start')}
-            <Icon name="chevron-right" size={16} />
-          </button>
-        </div>
-        <!-- Shown before the first decision too, empty: the same footer in both states. -->
-        <span class="meter" aria-hidden="true">
-          <span style:--p={progress}></span>
-        </span>
-      </div>
-    </section>
-
-    <button
-      class="bento-tile tappable tile-insights area-insights"
-      onclick={oninsights}
-      disabled={!oninsights}
-      aria-labelledby="tile-insights"
-      aria-describedby="tile-insights-desc"
-    >
-      <span class="tile-head">
-        <span class="tile-title" id="tile-insights">{t('nav.insights')}</span>
-        <Icon name="chevron-right" size={16} class="chevron" />
-      </span>
-      <span class="tile-desc muted small" id="tile-insights-desc">
-        {t('classic.summary.insightsDesc')}
-      </span>
-      <span class="heat-art" aria-hidden="true">
-        {#each HEAT_ART as h, i (i)}
-          <i style:--v={h.v} style:--r={h.r} style:--c={h.c}></i>
         {/each}
-        <b class="heat-pulse" style:--r={HEAT_PEAK.r} style:--c={HEAT_PEAK.c}></b>
-        <b class="heat-ring" style:--r={HEAT_PEAK.r} style:--c={HEAT_PEAK.c}></b>
-      </span>
-    </button>
-
-    <!-- Reserved for the opt-in comparison with other people (docs/PATTERNS.md). Not built yet:
-         tapping it says so in a dialog. -->
-    <button
-      class="bento-tile tappable tile-compare area-compare"
-      onclick={() => (soonOpen = true)}
-      aria-labelledby="tile-compare"
-      aria-describedby="tile-compare-desc"
-      aria-haspopup="dialog"
-    >
-      <span class="tile-head">
-        <span class="tile-title" id="tile-compare">{t('summary.compare')}</span>
-        <Icon name="chevron-right" size={16} class="chevron" />
-      </span>
-      <span class="tile-desc muted small" id="tile-compare-desc">
-        {t('classic.summary.compareDesc')}
-      </span>
-      <span class="drop-art" aria-hidden="true" style:--cols={DROP_COUNTS.length}>
-        <span class="drop-floor"></span>
-        <span class="drop-field">
-          <span class="drop-avg" style:--c={DROP_AVG_COL}></span>
-          {#each DROP_ART as b, i (i)}
-            <i class="drop" style:--c={b.c} style:--k={b.k} style:--d="{b.d}ms"></i>
-          {/each}
-          <span
-            class="drop-ripple"
-            style:--c={DROP_ME.c}
-            style:--k={DROP_ME.k}
-            style:--d="{DROP_ME.d}ms"
-          ></span>
-          <i class="drop me" style:--c={DROP_ME.c} style:--k={DROP_ME.k} style:--d="{DROP_ME.d}ms"
-          ></i>
-        </span>
-      </span>
-    </button>
-  </div>
-
-  {#if cloudSync.running || cloudSync.status}
-    <section class="source small" aria-live="polite">
-      {#if cloudSync.running}
-        <p class="muted tnum">
-          {t('summary.cloudLoading')}{cloudSync.percent != null ? ` · ${cloudSync.percent}%` : ''}
-        </p>
-      {:else}
-        <p class="warn">{tm(cloudSync.status)}</p>
-      {/if}
-    </section>
-  {/if}
-
-  <ul class="list nav">
-    <li>
-      <button class="row-action" onclick={onreimport}>
-        <Icon name="upload" class="lead" />
-        {t('summary.importOther')}
-        {@render chev()}
-      </button>
-    </li>
-    {#if started}
-      <li>
-        <button class="row-action" onclick={onresult}>
-          <Icon name="list" class="lead" />
-          {t('nav.result')}
-          {@render chev()}
-        </button>
-      </li>
-    {/if}
-    <li>
-      <button class="row-action" onclick={onsettings}>
-        <Icon name="sliders" class="lead" />
-        {t('nav.settings')}
-        {@render chev()}
-      </button>
-    </li>
-    {#if onprivacy}
-      <li>
-        <button class="row-action" onclick={onprivacy}>
-          <Icon name="lock" class="lead" />
-          {t('nav.privacy')}
-          {@render chev()}
-        </button>
-      </li>
-    {/if}
-  </ul>
-  <AdSlot placement="summary" />
-</main>
-
-{#if soonOpen}
-  <dialog
-    class="modal-surface modal-dialog"
-    aria-labelledby="soon-title"
-    aria-describedby="soon-note"
-    {@attach modal}
-    onclose={() => (soonOpen = false)}
-    onclick={(e) => {
-      if (e.target === e.currentTarget) soonOpen = false
-    }}
-  >
-    <div class="modal-inner">
-      <h2 id="soon-title" class="text-xl leading-tight">{t('summary.soonTitle')}</h2>
-      <p id="soon-note" class="mt-2 text-md text-muted-foreground">{t('summary.soonNote')}</p>
-      <div class="modal-actions">
-        <Button onclick={() => (soonOpen = false)}>{t('common.ok')}</Button>
       </div>
     </div>
-  </dialog>
-{/if}
+    <div class="sift-foot">
+      <div class="flex items-baseline justify-between gap-3">
+        <!-- No whitespace between the parts: the text must read "40개", not "40 개". -->
+        <span class="sift-status tnum">
+          <span class="muted">{status.before}</span><span class="sift-figure">
+            {status.figure}
+          </span><span class="muted">{status.after}</span>
+        </span>
+        <!-- The whole tile is this button: its hit area stretches over the tile (::after). -->
+        <button class="tile-action" onclick={onstart} disabled={counts.total === 0}>
+          {started ? t('summary.continue') : t('summary.start')}
+          <Icon name="chevron-right" size={16} />
+        </button>
+      </div>
+      <!-- Shown before the first decision too, empty: the same footer in both states. -->
+      <span class="meter" aria-hidden="true">
+        <span style:--p={progress}></span>
+      </span>
+    </div>
+  </section>
 
-{#snippet chev()}
-  <Icon name="chevron-right" size={16} class="chevron" />
-{/snippet}
+  <button
+    class="bento-tile tappable tile-insights area-insights"
+    onclick={oninsights}
+    disabled={!oninsights}
+    aria-labelledby="tile-insights"
+    aria-describedby="tile-insights-desc"
+  >
+    <span class="tile-head">
+      <span class="tile-title" id="tile-insights">{t('nav.insights')}</span>
+      <Icon name="chevron-right" size={16} class="chevron" />
+    </span>
+    <span class="tile-desc muted small" id="tile-insights-desc">
+      {t('classic.summary.insightsDesc')}
+    </span>
+    <span class="heat-art" aria-hidden="true">
+      {#each HEAT_ART as h, i (i)}
+        <i style:--v={h.v} style:--r={h.r} style:--c={h.c}></i>
+      {/each}
+      <b class="heat-pulse" style:--r={HEAT_PEAK.r} style:--c={HEAT_PEAK.c}></b>
+      <b class="heat-ring" style:--r={HEAT_PEAK.r} style:--c={HEAT_PEAK.c}></b>
+    </span>
+  </button>
+
+  <!-- Reserved for the opt-in comparison with other people (docs/PATTERNS.md). Not built yet:
+       tapping it says so in a dialog. -->
+  <button
+    class="bento-tile tappable tile-compare area-compare"
+    onclick={oncompare}
+    aria-labelledby="tile-compare"
+    aria-describedby="tile-compare-desc"
+    aria-haspopup="dialog"
+  >
+    <span class="tile-head">
+      <span class="tile-title" id="tile-compare">{t('summary.compare')}</span>
+      <Icon name="chevron-right" size={16} class="chevron" />
+    </span>
+    <span class="tile-desc muted small" id="tile-compare-desc">
+      {t('classic.summary.compareDesc')}
+    </span>
+    <span class="drop-art" aria-hidden="true" style:--cols={DROP_COUNTS.length}>
+      <span class="drop-floor"></span>
+      <span class="drop-field">
+        <span class="drop-avg" style:--c={DROP_AVG_COL}></span>
+        {#each DROP_ART as b, i (i)}
+          <i class="drop" style:--c={b.c} style:--k={b.k} style:--d="{b.d}ms"></i>
+        {/each}
+        <span
+          class="drop-ripple"
+          style:--c={DROP_ME.c}
+          style:--k={DROP_ME.k}
+          style:--d="{DROP_ME.d}ms"
+        ></span>
+        <i class="drop me" style:--c={DROP_ME.c} style:--k={DROP_ME.k} style:--d="{DROP_ME.d}ms"
+        ></i>
+      </span>
+    </span>
+  </button>
+</div>
 
 <style>
   /* Home bento: tiles of different sizes, one per feature, each with its own tint and a small
@@ -882,18 +788,5 @@
       opacity: 1;
       transform: none;
     }
-  }
-  .source {
-    padding: 0 var(--space-1);
-  }
-  .source p {
-    margin: 0;
-  }
-  .warn {
-    color: var(--unsub);
-  }
-  .row-action :global(.lead) {
-    color: var(--muted);
-    flex: none;
   }
 </style>

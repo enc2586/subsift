@@ -1,15 +1,18 @@
 <script lang="ts">
   import AdSlot from './AdSlot.svelte'
+  import SummaryBento from '../classic/SummaryBento.svelte'
   import type { DeckState } from '../lib/deck.svelte'
   import Icon from './Icon.svelte'
   import { l, t, tm } from '../lib/i18n.svelte'
   import Cherry from './Cherry.svelte'
+  import Header from './Header.svelte'
   import Roll from './Roll.svelte'
   import { reducedMotion } from './onboarding/motion.svelte'
   import { Button } from '$ui/primitives/button'
   import { cloudSync } from '../lib/cloud-sync.svelte'
   import { SpringValue } from '../lib/spring-value.svelte'
   import { springFor } from '../lib/motion'
+  import { CLASSIC } from '../lib/design'
 
   let {
     deck,
@@ -45,11 +48,14 @@
   const progress = $derived(counts.total ? counts.decided / counts.total : 0)
 
   // The progress bar fills on the `fill` spring when the home opens (and again as it grows).
+  // Classic's bar is drawn by SummaryBento, with a CSS animation.
   const fill = new SpringValue(0, springFor('fill'))
-  $effect(() => {
-    fill.set(Math.min(1, Math.max(0, progress)), reducedMotion.current)
-  })
-  $effect(() => () => fill.stop())
+  if (!CLASSIC) {
+    $effect(() => {
+      fill.set(Math.min(1, Math.max(0, progress)), reducedMotion.current)
+    })
+    $effect(() => () => fill.stop())
+  }
 
   /*
    * The tiles' pictures are made up, not the user's data: the home screen shouldn't have to load
@@ -73,162 +79,130 @@
   const range = (n: number) => Array.from({ length: n }, (_, k) => k)
 </script>
 
-<main class="screen home">
-  <div class="topbar enter">
-    <h1 class="logo font-display text-22 leading-none">
-      <Cherry size={28} />Subsift
-    </h1>
-    <Button
-      variant="outline"
-      size="icon"
-      aria-label={t('summary.settingsLabel')}
-      onclick={onsettings}
-    >
-      <Icon name="settings" size={22} />
-    </Button>
-  </div>
+<main class={CLASSIC ? 'screen' : 'screen home'}>
+  {#if CLASSIC}
+    <Header title="Subsift" />
+    <SummaryBento
+      {counts}
+      {started}
+      {progress}
+      {onstart}
+      {oninsights}
+      oncompare={() => (soonOpen = true)}
+    />
+    {@render source()}
+    {@render nav()}
+  {:else}
+    <div class="topbar enter">
+      <h1 class="logo font-display text-22 leading-none">
+        <Cherry size={28} />Subsift
+      </h1>
+      <Button
+        variant="outline"
+        size="icon"
+        aria-label={t('summary.settingsLabel')}
+        onclick={onsettings}
+      >
+        <Icon name="settings" size={22} />
+      </Button>
+    </div>
 
-  <div class="stage">
-    <!-- The whole tile is the button; "시작하기" is its look, not a second control. -->
-    <button
-      class="tile tile-sift enter"
-      style:--i="1"
-      data-press
-      onclick={onstart}
-      disabled={counts.total === 0}
-      aria-labelledby="tile-sift-title tile-sift-cta"
-      aria-describedby="tile-sift-q"
-    >
-      <span class="sift-copy">
-        <span id="tile-sift-title" class="tile-title">{t('summary.sift')}</span>
-        <span class="sift-num">
-          <Roll
-            class="font-display text-64 leading-none"
-            value={started ? counts.decided : counts.total}
-            from={0}
-            format={(n) => l().num(n)}
-          />
-          <span class="font-display text-22 leading-snug">
-            {started ? t('summary.progressOf', { total: counts.total }) : t('summary.subsUnit')}
-          </span>
-        </span>
-        <span id="tile-sift-q" class="sift-q">{t('summary.siftQuestion')}</span>
-        {#if started}
-          <span class="meter" aria-hidden="true"><span style:--p={fill.current}></span></span>
-        {/if}
-        <span id="tile-sift-cta" class="sift-cta">
-          {started ? t('summary.continue') : t('summary.start')}
-        </span>
-      </span>
-      <span class="sift-art" aria-hidden="true">
-        <span class="art-box">
-          {#each FAN as av, i (av)}
-            <span class="fan f{i + 1}" style:--av="var(--{av})">
-              <i class="fan-av"></i><i class="fan-line"></i><i class="fan-line short"></i>
+    <div class="stage">
+      <!-- The whole tile is the button; "시작하기" is its look, not a second control. -->
+      <button
+        class="tile tile-sift enter"
+        style:--i="1"
+        data-press
+        onclick={onstart}
+        disabled={counts.total === 0}
+        aria-labelledby="tile-sift-title tile-sift-cta"
+        aria-describedby="tile-sift-q"
+      >
+        <span class="sift-copy">
+          <span id="tile-sift-title" class="tile-title">{t('summary.sift')}</span>
+          <span class="sift-num">
+            <Roll
+              class="font-display text-64 leading-none"
+              value={started ? counts.decided : counts.total}
+              from={0}
+              format={(n) => l().num(n)}
+            />
+            <span class="font-display text-22 leading-snug">
+              {started ? t('summary.progressOf', { total: counts.total }) : t('summary.subsUnit')}
             </span>
-          {/each}
-          <span class="holder"><Cherry size={88} face="happy" /></span>
-          <i class="hand l"></i><i class="hand r"></i>
+          </span>
+          <span id="tile-sift-q" class="sift-q">{t('summary.siftQuestion')}</span>
+          {#if started}
+            <span class="meter" aria-hidden="true"><span style:--p={fill.current}></span></span>
+          {/if}
+          <span id="tile-sift-cta" class="sift-cta">
+            {started ? t('summary.continue') : t('summary.start')}
+          </span>
         </span>
-      </span>
-    </button>
-
-    <div class="side">
-      <div class="tile-row">
-        <button
-          class="tile tile-insights enter"
-          style:--i="2"
-          data-press
-          onclick={oninsights}
-          disabled={!oninsights}
-          aria-labelledby="tile-insights"
-          aria-describedby="tile-insights-desc"
-        >
-          <span id="tile-insights" class="tile-title">{t('nav.insights')}</span>
-          <span id="tile-insights-desc" class="tile-sub">{t('summary.insightsDesc')}</span>
-          <span class="heat-art" aria-hidden="true">
-            {#each HEAT_ART as lv, i (i)}<i
-                style:background={lv
-                  ? `var(--heat-${lv})`
-                  : 'color-mix(in srgb, var(--ink) 6%, transparent)'}
-              ></i>{/each}
-          </span>
-        </button>
-
-        <!-- Reserved for the opt-in comparison with other people (docs/PATTERNS.md). Not built yet:
-             tapping it says so in a dialog. No lip: it can't be opened yet. -->
-        <button
-          class="tile tile-compare enter"
-          style:--i="3"
-          onclick={() => (soonOpen = true)}
-          aria-labelledby="tile-compare"
-          aria-describedby="tile-compare-desc"
-          aria-haspopup="dialog"
-        >
-          <span id="tile-compare" class="tile-title">{t('summary.compare')}</span>
-          <span id="tile-compare-desc" class="tile-sub">
-            <Icon name="lock" size={16} />{t('summary.soonShort')}
-          </span>
-          <span class="dot-art" aria-hidden="true">
-            {#each DOT_COLS as n, c (c)}
-              <span class="dot-col">
-                {#each range(n) as k (k)}<i class:me={c === ME_COL && k === n - 1}></i>{/each}
+        <span class="sift-art" aria-hidden="true">
+          <span class="art-box">
+            {#each FAN as av, i (av)}
+              <span class="fan f{i + 1}" style:--av="var(--{av})">
+                <i class="fan-av"></i><i class="fan-line"></i><i class="fan-line short"></i>
               </span>
             {/each}
+            <span class="holder"><Cherry size={88} face="happy" /></span>
+            <i class="hand l"></i><i class="hand r"></i>
           </span>
-        </button>
+        </span>
+      </button>
+
+      <div class="side">
+        <div class="tile-row">
+          <button
+            class="tile tile-insights enter"
+            style:--i="2"
+            data-press
+            onclick={oninsights}
+            disabled={!oninsights}
+            aria-labelledby="tile-insights"
+            aria-describedby="tile-insights-desc"
+          >
+            <span id="tile-insights" class="tile-title">{t('nav.insights')}</span>
+            <span id="tile-insights-desc" class="tile-sub">{t('summary.insightsDesc')}</span>
+            <span class="heat-art" aria-hidden="true">
+              {#each HEAT_ART as lv, i (i)}<i
+                  style:background={lv
+                    ? `var(--heat-${lv})`
+                    : 'color-mix(in srgb, var(--ink) 6%, transparent)'}
+                ></i>{/each}
+            </span>
+          </button>
+
+          <!-- Reserved for the opt-in comparison with other people (docs/PATTERNS.md). Not built yet:
+               tapping it says so in a dialog. No lip: it can't be opened yet. -->
+          <button
+            class="tile tile-compare enter"
+            style:--i="3"
+            onclick={() => (soonOpen = true)}
+            aria-labelledby="tile-compare"
+            aria-describedby="tile-compare-desc"
+            aria-haspopup="dialog"
+          >
+            <span id="tile-compare" class="tile-title">{t('summary.compare')}</span>
+            <span id="tile-compare-desc" class="tile-sub">
+              <Icon name="lock" size={16} />{t('summary.soonShort')}
+            </span>
+            <span class="dot-art" aria-hidden="true">
+              {#each DOT_COLS as n, c (c)}
+                <span class="dot-col">
+                  {#each range(n) as k (k)}<i class:me={c === ME_COL && k === n - 1}></i>{/each}
+                </span>
+              {/each}
+            </span>
+          </button>
+        </div>
+
+        {@render source()}
+        {@render nav()}
       </div>
-
-      {#if cloudSync.running || cloudSync.status}
-        <section class="source small" aria-live="polite">
-          {#if cloudSync.running}
-            <p class="muted tnum">
-              {t('summary.cloudLoading')}{cloudSync.percent != null
-                ? ` · ${cloudSync.percent}%`
-                : ''}
-            </p>
-          {:else}
-            <p class="warn">{tm(cloudSync.status)}</p>
-          {/if}
-        </section>
-      {/if}
-
-      <ul class="list nav enter" style:--i="4">
-        <li>
-          <button class="row-action" onclick={onreimport}>
-            <Icon name="upload" size={22} class="lead" />
-            {t('summary.importOther')}
-            {@render chev()}
-          </button>
-        </li>
-        {#if started}
-          <li>
-            <button class="row-action" onclick={onresult}>
-              <Icon name="list" size={22} class="lead" />
-              {t('nav.result')}
-              {@render chev()}
-            </button>
-          </li>
-        {/if}
-        <li>
-          <button class="row-action" onclick={onsettings}>
-            <Icon name="sliders" size={22} class="lead" />
-            {t('nav.settings')}
-            {@render chev()}
-          </button>
-        </li>
-        {#if onprivacy}
-          <li>
-            <button class="row-action" onclick={onprivacy}>
-              <Icon name="lock" size={22} class="lead" />
-              {t('nav.privacy')}
-              {@render chev()}
-            </button>
-          </li>
-        {/if}
-      </ul>
     </div>
-  </div>
+  {/if}
   <AdSlot placement="summary" />
 </main>
 
@@ -253,8 +227,59 @@
   </dialog>
 {/if}
 
+{#snippet source()}
+  {#if cloudSync.running || cloudSync.status}
+    <section class="source small" aria-live="polite">
+      {#if cloudSync.running}
+        <p class="muted tnum">
+          {t('summary.cloudLoading')}{cloudSync.percent != null ? ` · ${cloudSync.percent}%` : ''}
+        </p>
+      {:else}
+        <p class="warn">{tm(cloudSync.status)}</p>
+      {/if}
+    </section>
+  {/if}
+{/snippet}
+
+{#snippet nav()}
+  <ul class={CLASSIC ? 'list nav' : 'list nav enter'} style:--i={CLASSIC ? undefined : 4}>
+    <li>
+      <button class="row-action" onclick={onreimport}>
+        <Icon name="upload" size={CLASSIC ? 20 : 22} class="lead" />
+        {t('summary.importOther')}
+        {@render chev()}
+      </button>
+    </li>
+    {#if started}
+      <li>
+        <button class="row-action" onclick={onresult}>
+          <Icon name="list" size={CLASSIC ? 20 : 22} class="lead" />
+          {t('nav.result')}
+          {@render chev()}
+        </button>
+      </li>
+    {/if}
+    <li>
+      <button class="row-action" onclick={onsettings}>
+        <Icon name="sliders" size={CLASSIC ? 20 : 22} class="lead" />
+        {t('nav.settings')}
+        {@render chev()}
+      </button>
+    </li>
+    {#if onprivacy}
+      <li>
+        <button class="row-action" onclick={onprivacy}>
+          <Icon name="lock" size={CLASSIC ? 20 : 22} class="lead" />
+          {t('nav.privacy')}
+          {@render chev()}
+        </button>
+      </li>
+    {/if}
+  </ul>
+{/snippet}
+
 {#snippet chev()}
-  <Icon name="chevron-right" size={20} class="chevron" />
+  <Icon name="chevron-right" size={CLASSIC ? 16 : 20} class="chevron" />
 {/snippet}
 
 <style>
@@ -564,5 +589,15 @@
   .list :global(.lead) {
     color: var(--ink-2);
     flex: none;
+  }
+
+  /* Classic design: the rows keep the shared list's size (src/classic/app.css). */
+  :global([data-design='classic']) .nav > li {
+    padding: var(--space-3) var(--space-4);
+  }
+  :global([data-design='classic']) .nav :global(.row-action) {
+    box-sizing: content-box;
+    min-height: 52px;
+    margin: calc(var(--space-3) * -1) calc(var(--space-4) * -1);
   }
 </style>
