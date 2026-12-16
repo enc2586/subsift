@@ -10,7 +10,7 @@
   import Guide from './onboarding/Guide.svelte'
   import Welcome from './onboarding/Welcome.svelte'
   import Insights from './Insights.svelte'
-  import Result from './Result.svelte'
+  import Result from '../ui/Result.svelte'
   import Settings from './Settings.svelte'
   import Summary from './Summary.svelte'
   import Plan from './plan/Plan.svelte'

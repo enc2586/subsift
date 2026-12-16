@@ -16,8 +16,8 @@
   import type { ChannelReport } from '../../lib/types'
   import Icon from '../../ui/Icon.svelte'
   import { reducedMotion } from '../../ui/onboarding/motion.svelte'
-  import { leave } from '../result/motion'
-  import Avatar from './Avatar.svelte'
+  import { leave } from '../../ui/result/motion'
+  import Avatar from '../../ui/unsub/Avatar.svelte'
 
   let {
     channels,

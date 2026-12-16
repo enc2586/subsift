@@ -134,4 +134,20 @@
       opacity: 0;
     }
   }
+
+  /* Classic design */
+  :global([data-design='classic']) .rail {
+    mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent);
+  }
+  :global([data-design='classic']) .rail-badge {
+    background: var(--primary);
+    color: var(--primary-fg);
+  }
+  :global([data-design='classic']) .rail :global(.channel-avatar) {
+    box-shadow: none;
+  }
+  :global([data-design='classic']) [data-status='failed'] .rail-badge {
+    background: var(--unsub);
+    color: var(--unsub-fg);
+  }
 </style>

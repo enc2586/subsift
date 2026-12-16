@@ -3,13 +3,16 @@
    * A single burst of confetti for the run that clears every pick. Pieces shoot up from the
    * illustration, spread, and fall out of the dialog with a tumble; nothing repeats. Only
    * transform and opacity move (CSS keyframes: each piece's horizontal drift and its rise-then-fall
-   * run on two nested elements so the path curves). Colours are the A palette (blue, yellow, grape, orange, green).
+   * run on two nested elements so the path curves). Colours are the A palette (blue, yellow, grape, orange, green); classic uses its own tokens.
    * Decorative (aria-hidden, no pointer events); reduced motion shows nothing.
    */
   import { reducedMotion } from '../onboarding/motion.svelte'
+  import { CLASSIC } from '../../lib/design'
 
   const COUNT = 44
-  const COLORS = ['var(--blue)', 'var(--yellow)', 'var(--grape)', 'var(--orange)', 'var(--green)']
+  const COLORS = CLASSIC
+    ? ['var(--keep)', 'var(--accent)', 'var(--short)', 'var(--fg)']
+    : ['var(--blue)', 'var(--yellow)', 'var(--grape)', 'var(--orange)', 'var(--green)']
 
   /** Made once per mount: the burst is never the same twice, and never changes mid-flight. */
   const pieces = Array.from({ length: COUNT }, (_, i) => {

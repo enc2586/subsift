@@ -20,6 +20,9 @@
    * Motion: the modal grows from the pressed button and leaves the same way (app.css), its height
    * follows each step on a spring while the steps crossfade, and the counts and the progress bar
    * follow their values on springs. Reduced motion: fades and jumps only.
+   *
+   * Classic: the picks come first (a grid or a list, its own Picks), then the start button; the
+   * endings draw UnsubArt instead of 체리.
    */
   /* eslint-disable svelte/prefer-svelte-reactivity -- Maps are replaced wholesale ($state.raw) */
   import { onDestroy, onMount, tick } from 'svelte'
@@ -36,6 +39,10 @@
   import Picks from './unsub/Picks.svelte'
   import RunRail from './unsub/RunRail.svelte'
   import EndCherry from './unsub/EndCherry.svelte'
+  import Segmented from './plan/Segmented.svelte'
+  // Classic-only: a grid/list review of its own, and its own ending art.
+  import ClassicPicks from '../classic/unsub/Picks.svelte'
+  import UnsubArt from '../classic/unsub/UnsubArt.svelte'
   import { reducedMotion } from './onboarding/motion.svelte'
   import {
     AuthError,
@@ -47,6 +54,7 @@
     takeSignInReturn,
   } from '../lib/auth'
   import { channelInfo } from '../lib/channel-info.svelte'
+  import { CLASSIC } from '../lib/design'
   import { getQuota } from '../lib/cloud'
   import type { MyChannel, QuotaStatus } from '../lib/cloud-api'
   import type { UnsubQueueItem } from '../lib/db'
@@ -93,6 +101,8 @@
   const PREVIEW = 8
   /** localStorage: when a run last hit quotaExceeded (Unix ms). Holds for that quota day only. */
   const QUOTA_KEY = 'subsift-quota-out'
+  /** localStorage (classic): the review drawn as a grid or a list. */
+  const VIEW_KEY = 'subsift-picks-view'
 
   function readQuotaOut(): boolean {
     try {
@@ -113,6 +123,23 @@
     }
   }
 
+  function readView(): 'grid' | 'list' {
+    try {
+      return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid'
+    } catch {
+      return 'grid'
+    }
+  }
+
+  function setView(v: 'grid' | 'list') {
+    view = v
+    try {
+      localStorage.setItem(VIEW_KEY, v)
+    } catch {
+      // Not remembered; fine.
+    }
+  }
+
   type Phase = 'idle' | 'auth' | 'listing' | 'confirm' | 'running' | 'end' | 'error'
 
   let loaded = $state(false)
@@ -125,6 +152,7 @@
   let progress = $state({ index: 0, total: 0 })
   let cancelling = $state(false)
   let quotaOut = $state(readQuotaOut())
+  let view = $state<'grid' | 'list'>(CLASSIC ? readView() : 'grid')
   let me = $state.raw<MyChannel | null>(null)
   /** The signed-in account's share left today, and the share per day (from the server). */
   let accountLeft = $state<number | null>(null)
@@ -659,8 +687,62 @@
   }
 </script>
 
+{#snippet review()}
+  {#if picks.length > 0}
+    {#if CLASSIC}
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="unsub-panel-title" class="section-title">
+          {t('picks.title', { n: Math.round(shownOpen.current) })}
+        </h2>
+        <Segmented
+          small
+          label={t('classic.picks.view')}
+          value={view}
+          onchange={setView}
+          options={[
+            { value: 'grid', label: t('classic.picks.grid') },
+            { value: 'list', label: t('classic.picks.list') },
+          ]}
+        />
+      </div>
+      <p class="muted small px-1">{t('picks.hint')}</p>
+      <ClassicPicks
+        channels={picks}
+        isUnsub={(id) => unsubSet.has(id)}
+        ontoggle={toggle}
+        {view}
+        disabled={busy}
+      />
+    {:else}
+      <div class="list-head">
+        <h2 id="unsub-panel-title" class="sub-title">
+          {t('picks.title', { n: Math.round(shownOpen.current) })}
+        </h2>
+        <p class="small muted">{t('picks.hint')}</p>
+      </div>
+      <Picks
+        channels={picks}
+        isUnsub={(id) => unsubSet.has(id)}
+        ontoggle={toggle}
+        disabled={busy}
+      />
+    {/if}
+  {:else if failedRows.length === 0 && doneRows.length === 0}
+    <h2 id="unsub-panel-title" class={CLASSIC ? 'section-title' : 'sub-title'}>
+      {t('picks.title', { n: 0 })}
+    </h2>
+    <p class="muted px-1">{t('result.empty')}</p>
+  {/if}
+{/snippet}
+
+{#snippet art(pose: 'success' | 'sorry' | 'error' | 'stopped')}
+  {#if CLASSIC}<UnsubArt {pose} />{:else}<EndCherry {pose} />{/if}
+{/snippet}
+
 <section class="section unsub-panel" aria-labelledby="unsub-panel-title">
   {#if !handedOver}
+    <!-- Classic reviews the picks before the start button; arcade after it. -->
+    {#if CLASSIC}{@render review()}{/if}
     {#if quotaOut && targets.length + failedRows.length > 0}
       <Alert role={undefined}>
         <Icon name="alert" size={16} />
@@ -678,11 +760,13 @@
       </Alert>
     {:else if targets.length > 0}
       {#if possibleToday !== null}
-        <p class="note tnum break-keep">{quotaText(possibleToday, targets.length)}</p>
+        <p class={CLASSIC ? 'muted small tnum px-1 break-keep' : 'note tnum break-keep'}>
+          {quotaText(possibleToday, targets.length)}
+        </p>
       {/if}
       <div class="start-bar" class:material={stuck} class:stuck {@attach watchStuck}>
         <Button
-          variant="unsub"
+          variant={CLASSIC ? undefined : 'unsub'}
           block
           size="lg"
           class="tnum"
@@ -692,42 +776,31 @@
         >
           {resuming
             ? t('unsubPanel.resume', { n: Math.round(shownTargets.current) })
-            : t('picks.startYt', { n: Math.round(shownTargets.current) })}
+            : t(CLASSIC ? 'classic.picks.start' : 'picks.startYt', {
+                n: Math.round(shownTargets.current),
+              })}
         </Button>
       </div>
-      <p class="note">{t('picks.note')}</p>
-      {#if onmanual}
-        <Button variant="outline" block size="lg" onclick={onmanual} disabled={busy}>
-          {t('picks.manualOpen')}
-        </Button>
+      {#if !CLASSIC}
+        <p class="note">{t('picks.note')}</p>
+        {#if onmanual}
+          <Button variant="outline" block size="lg" onclick={onmanual} disabled={busy}>
+            {t('picks.manualOpen')}
+          </Button>
+        {/if}
       {/if}
     {/if}
     {#if message}
       <p class="err small" role="status">{message}</p>
     {/if}
-
-    {#if picks.length > 0}
-      <div class="list-head">
-        <h2 id="unsub-panel-title" class="sub-title">
-          {t('picks.title', { n: Math.round(shownOpen.current) })}
-        </h2>
-        <p class="small muted">{t('picks.hint')}</p>
-      </div>
-      <Picks
-        channels={picks}
-        isUnsub={(id) => unsubSet.has(id)}
-        ontoggle={toggle}
-        disabled={busy}
-      />
-    {:else if failedRows.length === 0 && doneRows.length === 0}
-      <h2 id="unsub-panel-title" class="sub-title">{t('picks.title', { n: 0 })}</h2>
-      <p class="muted px-1">{t('result.empty')}</p>
-    {/if}
+    {#if !CLASSIC}{@render review()}{/if}
   {/if}
 
   {#if failedRows.length > 0}
-    <div class="flex flex-col gap-3">
-      <h3 class="sub-title">{t('unsubPanel.failedTitle', { n: count(failedRows.length) })}</h3>
+    <div class={CLASSIC ? 'flex flex-col gap-2' : 'flex flex-col gap-3'}>
+      <h3 class={CLASSIC ? 'section-title' : 'sub-title'}>
+        {t('unsubPanel.failedTitle', { n: count(failedRows.length) })}
+      </h3>
       <ul class="list">
         {#each failedRows as r (r.channelId)}
           <li animate:flip={listMove} out:scale={listOut}>
@@ -742,7 +815,7 @@
           </li>
         {/each}
       </ul>
-      <div class="flex flex-wrap gap-3">
+      <div class={CLASSIC ? 'flex flex-wrap gap-2' : 'flex flex-wrap gap-3'}>
         <Button
           variant="outline"
           onpointerdown={preload}
@@ -775,7 +848,7 @@
       {#if doneOpen}
         <div
           id="unsub-done-list"
-          class="flex flex-col gap-3"
+          class={CLASSIC ? 'flex flex-col gap-2' : 'flex flex-col gap-3'}
           transition:slide={{ duration: reducedMotion.current ? 0 : 220, easing: cubicOut }}
         >
           <p class="muted small px-1">{t('unsubPanel.doneHint')}</p>
@@ -968,22 +1041,22 @@
           {/if}
           <div class="flow-center">
             {#if ending.ending === 'success' && celebrate}
-              <EndCherry pose="success" />
+              {@render art('success')}
               <h2>{t('flow.allDoneTitle')}</h2>
               <p class="muted">{t('flow.allDoneBody', { n: doneCount })}</p>
             {:else if ending.ending === 'success'}
-              <EndCherry pose="success" />
+              {@render art('success')}
               <h2>{t('flow.successTitle')}</h2>
               <p class="muted">{t('flow.successBody', { n: ending.done })}</p>
             {:else if ending.ending === 'sorry'}
-              <EndCherry pose="sorry" />
+              {@render art('sorry')}
               <h2>{t('flow.sorryTitle', { n: ending.left })}</h2>
               <p class="muted">
                 {#if ending.done > 0}{t('flow.sorryDone', { n: ending.done })}{/if}
                 {ending.reason ? t(reasonKey[ending.reason]) : ''}
               </p>
             {:else}
-              <EndCherry pose="stopped" />
+              {@render art('stopped')}
               <h2>{t('flow.stoppedTitle')}</h2>
               <p class="muted">{t('flow.stoppedBody', { done: ending.done, left: ending.left })}</p>
             {/if}
@@ -1023,7 +1096,7 @@
               </div>
               <Button
                 variant="outline"
-                size="sm"
+                size={CLASSIC ? undefined : 'sm'}
                 aria-describedby="keepsake-title"
                 onclick={saveList}
               >
@@ -1071,7 +1144,7 @@
         {:else if shownPhase === 'error'}
           {@render closeIcon()}
           <div class="flow-center">
-            <EndCherry pose="error" />
+            {@render art('error')}
             <h2>{t('flow.errorTitle')}</h2>
             <p class="muted">{failure}</p>
             <p class="muted small">{t('flow.errorHint')}</p>
@@ -1391,5 +1464,78 @@
     .quota-how :global(.how-chevron) {
       transition: none;
     }
+  }
+
+  /* Classic design */
+  :global([data-design='classic']) .start-bar {
+    border-top-width: 1px;
+  }
+  :global([data-design='classic']) .name {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+  :global([data-design='classic']) .strong {
+    font-weight: 500;
+  }
+  :global([data-design='classic']) .done-toggle {
+    color: inherit;
+    font-weight: 500;
+  }
+  :global([data-design='classic']) .flow :global(.channel-avatar) {
+    box-shadow: none;
+  }
+  :global([data-design='classic']) .flow h2 {
+    font-family: inherit;
+    font-size: var(--text-xl);
+    font-weight: 700;
+    line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-tight);
+    text-wrap: wrap;
+  }
+  :global([data-design='classic']) .account {
+    padding: 0;
+    border-radius: 0;
+    background: none;
+  }
+  /* Each avatar in a stack is ringed in the surface colour (the tile's in the keepsake). */
+  :global([data-design='classic']) .stack > :global(.channel-avatar) {
+    outline: 2px solid var(--surface);
+  }
+  :global([data-design='classic']) .keepsake .keep-stack > :global(.channel-avatar) {
+    box-shadow: none;
+    outline-color: var(--surface-2);
+  }
+  :global([data-design='classic']) .stack-more {
+    color: var(--fg);
+    font-weight: 500;
+  }
+  :global([data-design='classic']) .keep-more {
+    color: var(--fg);
+    font-weight: 600;
+  }
+  :global([data-design='classic']) .keep-text {
+    text-align: inherit;
+  }
+  :global([data-design='classic']) .keep-title {
+    font-size: inherit;
+    font-weight: 600;
+    line-height: var(--leading-snug);
+    letter-spacing: var(--tracking-snug);
+  }
+  :global([data-design='classic']) .count {
+    font-family: inherit;
+    font-size: var(--text-4xl);
+    font-weight: 700;
+    letter-spacing: var(--tracking-tight);
+  }
+  :global([data-design='classic']) .bar {
+    height: 0.375rem;
+  }
+  :global([data-design='classic']) .bar-fill {
+    background: var(--fg);
+  }
+  :global([data-design='classic']) .spinner {
+    border: 2px solid var(--border);
+    border-top-color: var(--fg);
   }
 </style>
