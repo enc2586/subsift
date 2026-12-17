@@ -75,7 +75,7 @@ self.addEventListener('fetch', (event) => {
     )
     return
   }
-  // ignoreVary: static hosts often send "Vary: Origin", which would miss module-script requests.
+  // ignoreVary: servers and proxies often send "Vary: Origin", which would miss module-script requests.
   const font = new URL(req.url).pathname.endsWith('.woff2')
   event.respondWith(
     caches.match(req, { ignoreSearch: true, ignoreVary: true }).then(

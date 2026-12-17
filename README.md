@@ -61,7 +61,7 @@ npm run dev
 
 ### 배포
 
-앱은 항상 `cloud/` 서버를 거칩니다. 서버 없이 `dist/`만 올리는 정적 호스팅은 지원하지 않습니다.
+앱은 항상 `cloud/` 서버를 거칩니다.
 개인용은 [docs/DEPLOY.md](docs/DEPLOY.md), 공개 서비스는 [docs/HOSTING.md](docs/HOSTING.md)를 봅니다.
 
 ## 3. 내 데이터는 어디에 두나요?

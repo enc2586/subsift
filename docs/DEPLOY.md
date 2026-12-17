@@ -8,8 +8,6 @@ Subsift는 `cloud/` 서버가 앱(`dist/`)과 YouTube 조회 API를 함께 내�
 | 상세 정보 (썸네일·영상 길이·채널 활동) | 내 API 키가 있으면 됨 | 운영자 키 |
 | 필요한 것 | Node 24 이상, Tailscale | [HOSTING.md](HOSTING.md) |
 
-서버 없이 `dist/`만 올리는 정적 호스팅(태블릿 단독 Termux 포함)은 2026-12-15에 지원을 끝냈다. 앱은 항상 `cloud/`를 거친다.
-
 ## A. 개인용: Mac에서 `cloud/`를 띄우고 태블릿으로 보기
 
 ### A-1. 처음 한 번
