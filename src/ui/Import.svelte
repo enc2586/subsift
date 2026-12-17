@@ -20,6 +20,7 @@
   import Cherry from './Cherry.svelte'
   import Roll from './Roll.svelte'
   import { ease, play } from '../lib/motion'
+  import { modal, onBackdrop } from '../lib/modal'
   import { CLASSIC } from '../lib/design'
 
   let {
@@ -121,13 +122,6 @@
     pending = null
     includeMusic = include
     if (files) void run(files)
-  }
-
-  function modal(node: HTMLDialogElement) {
-    if (!node.open) node.showModal()
-    return () => {
-      if (node.open) node.close()
-    }
   }
 
   function onpick(ev: Event & { currentTarget: HTMLInputElement }) {
@@ -331,11 +325,9 @@
     class="modal-surface modal-dialog"
     aria-labelledby="music-title"
     aria-describedby="music-note"
-    {@attach modal}
+    {@attach modal()}
     onclose={() => (pending = null)}
-    onclick={(e) => {
-      if (e.target === e.currentTarget) pending = null
-    }}
+    onclick={onBackdrop(() => (pending = null))}
   >
     <div class="modal-inner">
       <h2

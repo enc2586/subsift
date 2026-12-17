@@ -1,26 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { modal, onBackdrop } from '../src/lib/modal'
 
 // Pins the `<dialog>` open/close helper that Summary, ThresholdSheet, CriteriaSheet, Import and
 // Deck each carried their own copy of. jsdom has no `showModal`, so the element is a fake that
 // records calls.
-
-type Focus = 'none' | 'dialog' | 'autofocus'
-
-/** Today's logic, copied from the five components (they differ only in the focus line). */
-function modal(focus: Focus = 'none') {
-  return (node: HTMLDialogElement) => {
-    if (!node.open) node.showModal()
-    if (focus === 'dialog') node.focus()
-    if (focus === 'autofocus') node.querySelector<HTMLElement>('[data-autofocus]')?.focus()
-    return () => {
-      if (node.open) node.close()
-    }
-  }
-}
-
-const onBackdrop = (close: () => void) => (e: MouseEvent) => {
-  if (e.target === e.currentTarget) close()
-}
 
 class FakeDialog {
   open = false

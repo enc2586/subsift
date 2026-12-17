@@ -23,6 +23,7 @@
   import type { PlainKey } from '../lib/i18n.svelte'
   import { advance, MOMENTUM, MOVE, project, releaseVelocity } from '../lib/spring'
   import { ease, kick, play, reduced as motionReduced, springFor } from '../lib/motion'
+  import { modal, onBackdrop } from '../lib/modal'
   import { pressFlash } from '../lib/press'
   import type { Sample, SpringParams, SpringState } from '../lib/spring'
   import {
@@ -326,20 +327,6 @@
       const a = document.activeElement
       if (!a || a === document.body) topEl()?.focus({ preventScroll: true })
     })
-  }
-
-  /** Opens a native modal dialog (focus trap, inert page, Esc = cancel) and focuses its default. */
-  function modal(node: HTMLDialogElement) {
-    if (!node.open) node.showModal()
-    node.querySelector<HTMLElement>('[data-autofocus]')?.focus()
-    return () => {
-      if (node.open) node.close()
-    }
-  }
-
-  /** A click on the ::backdrop targets the dialog itself (content sits in an inner box). */
-  const onBackdrop = (close: () => void) => (e: MouseEvent) => {
-    if (e.target === e.currentTarget) close()
   }
 
   // ---- autosave status ----------------------------------------------------------------------
@@ -1423,7 +1410,7 @@
   <dialog
     class="modal modal-surface modal-dialog"
     aria-labelledby="keys-title"
-    {@attach modal}
+    {@attach modal('autofocus')}
     onclose={closeHelp}
     onclick={onBackdrop(closeHelp)}
   >

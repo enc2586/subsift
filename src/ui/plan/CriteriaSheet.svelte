@@ -1,6 +1,7 @@
 <script lang="ts">
   /** What puts a channel in a suggestion group: a timeline sketch and the rule with its numbers. */
   import { l, t } from '../../lib/i18n.svelte'
+  import { modal, onBackdrop } from '../../lib/modal'
   import { INACTIVE_DAYS } from '../../lib/stats'
   import type { Thresholds } from '../../lib/stats'
   import type { Suggestion } from '../../lib/types'
@@ -44,25 +45,15 @@
         })
     }
   })
-
-  function modal(node: HTMLDialogElement) {
-    if (!node.open) node.showModal()
-    node.querySelector<HTMLElement>('[data-autofocus]')?.focus()
-    return () => {
-      if (node.open) node.close()
-    }
-  }
 </script>
 
 <dialog
   class="modal-surface modal-dialog"
   aria-labelledby="crit-title"
   aria-describedby="crit-rule"
-  {@attach modal}
+  {@attach modal('autofocus')}
   {onclose}
-  onclick={(e) => {
-    if (e.target === e.currentTarget) onclose()
-  }}
+  onclick={onBackdrop(onclose)}
 >
   <div class="modal-inner">
     <h2 id="crit-title" class="font-display">

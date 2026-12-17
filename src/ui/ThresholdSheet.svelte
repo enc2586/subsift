@@ -11,6 +11,7 @@
   import Icon from './Icon.svelte'
   import Slider from './Slider.svelte'
   import { CLASSIC } from '../lib/design'
+  import { modal, onBackdrop } from '../lib/modal'
 
   let {
     field,
@@ -51,15 +52,6 @@
       effect: t(field.growsWhen === side ? 'settings.more' : 'settings.fewer', { group }),
     })),
   )
-
-  function modal(node: HTMLDialogElement) {
-    if (!node.open) node.showModal()
-    // Not the number field: that would open the on-screen keyboard right away.
-    node.focus()
-    return () => {
-      if (node.open) node.close()
-    }
-  }
 </script>
 
 <dialog
@@ -67,11 +59,9 @@
   tabindex="-1"
   aria-labelledby="th-title"
   aria-describedby="th-measure"
-  {@attach modal}
+  {@attach modal('dialog')}
   {onclose}
-  onclick={(e) => {
-    if (e.target === e.currentTarget) onclose()
-  }}
+  onclick={onBackdrop(onclose)}
 >
   <form
     class="modal-inner"

@@ -12,6 +12,7 @@
   import { cloudSync } from '../lib/cloud-sync.svelte'
   import { SpringValue } from '../lib/spring-value.svelte'
   import { springFor } from '../lib/motion'
+  import { modal, onBackdrop } from '../lib/modal'
   import { CLASSIC } from '../lib/design'
 
   let {
@@ -34,13 +35,6 @@
 
   /** The "coming soon" dialog behind the 다른 사람과 비교 tile. */
   let soonOpen = $state(false)
-
-  function modal(node: HTMLDialogElement) {
-    if (!node.open) node.showModal()
-    return () => {
-      if (node.open) node.close()
-    }
-  }
 
   const counts = $derived(deck.counts)
   const started = $derived(counts.decided > 0)
@@ -213,11 +207,9 @@
     class="modal-surface modal-dialog"
     aria-labelledby="soon-title"
     aria-describedby="soon-note"
-    {@attach modal}
+    {@attach modal()}
     onclose={() => (soonOpen = false)}
-    onclick={(e) => {
-      if (e.target === e.currentTarget) soonOpen = false
-    }}
+    onclick={onBackdrop(() => (soonOpen = false))}
   >
     <div class="modal-inner">
       <h2 id="soon-title" class="text-xl leading-tight">{t('summary.soonTitle')}</h2>
