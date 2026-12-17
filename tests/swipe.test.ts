@@ -2,12 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   armedDir,
   DECISION_OF,
-  DIR_OF,
   flyOutOffset,
   isDrag,
   MAX_ROTATION,
   resolveRelease,
-  resolveSwipe,
   rotationFor,
   stampOpacity,
   TAP_SLOP,
@@ -24,7 +22,7 @@ describe('tap vs drag', () => {
     expect(isDrag(-6, -6)).toBe(true) // ~8.49px
   })
   it('a tap never resolves to a swipe, even with velocity', () => {
-    expect(resolveSwipe(3, 2, W, H, 5, 0)).toBeNull()
+    expect(resolveRelease(3, 2, 5000, 0, W, H)).toBeNull()
   })
 })
 
@@ -40,39 +38,6 @@ describe('rotationFor', () => {
   })
   it('handles zero width', () => {
     expect(rotationFor(100, 0)).toBe(0)
-  })
-})
-
-describe('resolveSwipe thresholds', () => {
-  it('commits right/left beyond 30% of width', () => {
-    expect(resolveSwipe(W * 0.31, 0, W, H)).toBe('right')
-    expect(resolveSwipe(-W * 0.31, 0, W, H)).toBe('left')
-  })
-  it('springs back at or below 30%', () => {
-    expect(resolveSwipe(W * 0.3, 0, W, H)).toBeNull()
-    expect(resolveSwipe(-W * 0.2, 10, W, H)).toBeNull()
-  })
-  it('commits up beyond 30% of height', () => {
-    expect(resolveSwipe(0, -H * 0.31, W, H)).toBe('up')
-    expect(resolveSwipe(0, -H * 0.29, W, H)).toBeNull()
-  })
-  it('never commits down', () => {
-    expect(resolveSwipe(0, H, W, H)).toBeNull()
-  })
-  it('diagonal picks the direction with more normalised progress', () => {
-    // 35% width vs 50% height → up
-    expect(resolveSwipe(W * 0.35, -H * 0.5, W, H)).toBe('up')
-    // 60% width vs 35% height → right
-    expect(resolveSwipe(W * 0.6, -H * 0.35, W, H)).toBe('right')
-  })
-  it('a fast flick commits with less distance', () => {
-    expect(resolveSwipe(W * 0.2, 0, W, H, 1, 0)).toBe('right')
-    expect(resolveSwipe(-W * 0.2, 0, W, H, -1, 0)).toBe('left')
-    expect(resolveSwipe(0, -H * 0.2, W, H, 0, -1)).toBe('up')
-  })
-  it('a flick against the drag direction or too short does not commit', () => {
-    expect(resolveSwipe(W * 0.2, 0, W, H, -1, 0)).toBeNull()
-    expect(resolveSwipe(W * 0.05, 0, W, H, 3, 0)).toBeNull()
   })
 })
 
@@ -155,9 +120,8 @@ describe('flyOutOffset', () => {
 })
 
 describe('direction mapping', () => {
-  it('right=keep, left=unsub, up=skip and back', () => {
+  it('right=keep, left=unsub, up=skip', () => {
     expect(DECISION_OF).toEqual({ right: 'keep', left: 'unsub', up: 'skip' })
-    for (const [dir, d] of Object.entries(DECISION_OF)) expect(DIR_OF[d]).toBe(dir)
   })
 })
 

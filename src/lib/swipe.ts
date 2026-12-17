@@ -14,21 +14,11 @@ export const COMMIT_RATIO = 0.3
 export const MAX_ROTATION = 15
 /** Degrees of tilt per full card width of horizontal drag (before clamping). */
 export const ROTATION_PER_WIDTH = 30
-/** A quick flick (px/ms) commits even below the distance threshold... */
-export const FLING_VELOCITY = 0.6
-/** ...as long as it travelled at least this fraction of the card size. */
-export const FLING_MIN_RATIO = 0.12
 
 export const DECISION_OF: Record<SwipeDir, SwipeDecision> = {
   right: 'keep',
   left: 'unsub',
   up: 'skip',
-}
-
-export const DIR_OF: Record<SwipeDecision, SwipeDir> = {
-  keep: 'right',
-  unsub: 'left',
-  skip: 'up',
 }
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v))
@@ -102,30 +92,6 @@ export function stampOpacity(
   const d = dominant(dx, dy, width, height)
   if (d) out[d] = clamp(progress(dx, dy, width, height)[d], 0, 1)
   return out
-}
-
-/**
- * Decide what a released drag means. Returns the committed direction, or null to spring back.
- * `vx`/`vy` (px/ms, optional) allow a quick flick to commit with less distance.
- */
-export function resolveSwipe(
-  dx: number,
-  dy: number,
-  width: number,
-  height: number,
-  vx = 0,
-  vy = 0,
-): SwipeDir | null {
-  if (!isDrag(dx, dy)) return null
-  const d = dominant(dx, dy, width, height)
-  if (!d) return null
-  const p = progress(dx, dy, width, height)[d]
-  if (p > 1) return d
-  // Fling: fast in the same direction and past a minimum distance.
-  const minP = FLING_MIN_RATIO / COMMIT_RATIO
-  if (p < minP) return null
-  const v = d === 'right' ? vx : d === 'left' ? -vx : -vy
-  return v >= FLING_VELOCITY ? d : null
 }
 
 /**
