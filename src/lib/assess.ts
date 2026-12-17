@@ -12,7 +12,7 @@ import type { I18n, MessageKey } from './i18n/core'
 
 export type Verdict = 'keep' | 'unsub' | 'hold'
 
-export const VERDICT_KEY = {
+const VERDICT_KEY = {
   keep: 'verdict.keep',
   unsub: 'verdict.unsub',
   hold: 'verdict.hold',
@@ -83,10 +83,7 @@ export const PASSION_MIN = 4
 /** Score at or above → keep; at or below the negative → unsubscribe. */
 export const VERDICT_CUT = 2
 
-export const monthLabel = (k: number, l: I18n = KO): string => l.month(k)
-export const monthShort = (k: number, l: I18n = KO): string => l.monthShort(k)
-
-export function monthKeyOf(t: number, tzOffsetMinutes = 0): number {
+function monthKeyOf(t: number, tzOffsetMinutes = 0): number {
   const d = new Date(t + tzOffsetMinutes * 60_000)
   return d.getUTCFullYear() * 12 + d.getUTCMonth()
 }
@@ -333,18 +330,7 @@ function tilesOf(
       ),
     )
   }
-  if (out.length < want && s.firstWatchedAt !== null) {
-    out.push(
-      tileOf(
-        'first',
-        tr('tile.first'),
-        relativeKo(s.firstWatchedAt, now),
-        'neutral',
-        l.month(monthKeyOf(s.firstWatchedAt)),
-      ),
-    )
-  }
-  return out.slice(0, out.length >= 6 ? 6 : 4)
+  return out
 }
 
 /** Consecutive months with at least `min` watches, ending this month or last month. */
@@ -589,7 +575,7 @@ function highlightsOf(
 }
 
 /** Months without an upload before the card warns that the channel has gone quiet. */
-export const DORMANT_MONTHS = 3
+const DORMANT_MONTHS = 3
 
 /**
  * Warning about the channel itself: YouTube no longer has it (`gone`), or (hosted lookups) no

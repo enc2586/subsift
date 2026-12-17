@@ -3,13 +3,13 @@ import { describe, expect, it } from 'vitest'
 import {
   assess,
   dormancyAlert,
-  monthLabel,
   passionOf,
   passionStreak,
   peakOf,
   PASSION_MIN,
   yearlyOf,
 } from '../src/lib/assess'
+import { KO } from '../src/lib/i18n/core'
 import { computeStats, DAY, DEFAULT_THRESHOLDS, HISTORY_MONTHS_MAX } from '../src/lib/stats'
 import type {
   ChannelActivity,
@@ -148,7 +148,7 @@ describe('peak, passion, yearly', () => {
       { year: 2024, count: 3, sec: 30 },
       { year: 2025, count: 7, sec: 70 },
     ])
-    expect(monthLabel(2024 * 12 + 10)).toBe('2024년 11월')
+    expect(KO.month(2024 * 12 + 10)).toBe('2024년 11월')
   })
 })
 

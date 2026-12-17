@@ -9,7 +9,7 @@ const DAY = 86_400_000
 const MIN = 60_000
 
 /** A new session starts after this long without a watch. */
-export const SESSION_GAP_MS = 30 * MIN
+const SESSION_GAP_MS = 30 * MIN
 /** Local hours counted as late night: 0:00–4:59. */
 export const LATE_NIGHT_END_HOUR = 5
 
