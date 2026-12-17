@@ -76,6 +76,31 @@ describe('resolveSwipe thresholds', () => {
   })
 })
 
+describe('resolveRelease thresholds (finger stopped)', () => {
+  const at = (dx: number, dy: number) => resolveRelease(dx, dy, 0, 0, W, H)
+  it('commits right/left beyond 30% of width', () => {
+    expect(at(W * 0.31, 0)).toBe('right')
+    expect(at(-W * 0.31, 0)).toBe('left')
+  })
+  it('springs back at or below 30%', () => {
+    expect(at(W * 0.3, 0)).toBeNull()
+    expect(at(-W * 0.2, 10)).toBeNull()
+  })
+  it('commits up beyond 30% of height', () => {
+    expect(at(0, -H * 0.31)).toBe('up')
+    expect(at(0, -H * 0.29)).toBeNull()
+  })
+  it('never commits down', () => {
+    expect(at(0, H)).toBeNull()
+  })
+  it('diagonal picks the direction with more normalised progress', () => {
+    // 35% width vs 50% height → up
+    expect(at(W * 0.35, -H * 0.5)).toBe('up')
+    // 60% width vs 35% height → right
+    expect(at(W * 0.6, -H * 0.35)).toBe('right')
+  })
+})
+
 describe('resolveRelease (momentum projection)', () => {
   it('judges distance alone when the finger stopped', () => {
     expect(resolveRelease(W * 0.31, 0, 0, 0, W, H)).toBe('right')
