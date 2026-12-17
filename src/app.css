@@ -108,11 +108,9 @@
 
   /* The lip (box-shadow, in the lip colour) and the one blurred shadow, for floating things. */
   --shadow-lip: 0 4px 0 var(--lip-c, var(--lip));
-  --shadow-lip-sm: 0 3px 0 var(--lip-c, var(--lip));
   --shadow-xs: none;
   --shadow-sm: none;
   --shadow-lg: var(--shadow-float);
-  --shadow-md: var(--shadow-float);
   --shadow-side: var(--shadow-float);
 
   /* Non-spring transitions: screens coming in and the instant press-down. */
@@ -126,77 +124,51 @@
 /* Colors. `inline`: utilities read the tokens directly, so the contrast and transparency
    overrides on :root reach them too. Names follow shadcn/ui; the rest are Subsift's own. */
 @theme inline {
-  --color-background: var(--bg);
   --color-foreground: var(--fg);
   --color-card: var(--surface);
   --color-card-foreground: var(--fg);
-  --color-popover: var(--float);
-  --color-popover-foreground: var(--fg);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-fg);
   --color-secondary: var(--tint);
   --color-secondary-foreground: var(--fg);
-  --color-muted: var(--tint);
   --color-muted-foreground: var(--muted);
   /* shadcn's accent is the hover/selected surface, not a hue. Subsift's blue is `highlight`. */
   --color-accent: var(--tint);
-  --color-accent-foreground: var(--fg);
   --color-destructive: var(--red);
   --color-destructive-foreground: var(--on-color);
   --color-border: var(--line);
   --color-input: var(--border-strong);
   --color-ring: var(--blue);
 
-  --color-surface: var(--surface);
-  --color-surface-2: var(--tint);
   --color-tint: var(--tint);
   --color-line: var(--line);
-  --color-lip: var(--lip);
-  --color-raised: var(--raised);
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
-  --color-border-strong: var(--border-strong);
   --color-on-color: var(--on-color);
   --color-highlight: var(--blue);
-  --color-highlight-foreground: var(--on-color);
   --color-link: var(--link);
 
   --color-blue: var(--blue);
-  --color-blue-lip: var(--blue-lip);
   --color-blue-soft: var(--blue-soft);
   --color-green: var(--green);
-  --color-green-lip: var(--green-lip);
   --color-green-soft: var(--green-soft);
   --color-green-ink: var(--green-ink);
   --color-red: var(--red);
-  --color-red-lip: var(--red-lip);
   --color-red-soft: var(--red-soft);
   --color-red-ink: var(--red-ink);
   --color-yellow: var(--yellow);
-  --color-yellow-lip: var(--yellow-lip);
   --color-yellow-soft: var(--yellow-soft);
   --color-yellow-ink: var(--yellow-ink);
-  --color-grape: var(--grape);
-  --color-grape-lip: var(--grape-lip);
-  --color-grape-soft: var(--grape-soft);
-  --color-orange: var(--orange);
   --color-orange-lip: var(--orange-lip);
   --color-orange-soft: var(--orange-soft);
 
   /* Decisions: keep = green, unsub = red, skip (나중에) = yellow. `-ink` is the text colour. */
   --color-keep: var(--green);
-  --color-keep-foreground: var(--on-color);
-  --color-keep-ink: var(--green-ink);
   --color-unsub: var(--red);
-  --color-unsub-foreground: var(--on-color);
-  --color-unsub-ink: var(--red-ink);
   --color-skip: var(--yellow);
   --color-skip-foreground: var(--skip-fg);
-  --color-skip-ink: var(--yellow-ink);
   --color-short: var(--orange);
   --color-long: var(--blue);
-  --color-scrim: var(--scrim);
-  --color-material: var(--material);
 }
 
 @layer base {
@@ -271,17 +243,13 @@
 
     /* Home tiles (Summary.svelte) and their lips */
     --tile-sift: var(--blue-soft);
-    --tile-sift-ink: var(--blue);
     --tile-sift-line: light-dark(#bfe0fb, #24496b);
     --tile-sift-lip: light-dark(#a9d3f7, #0b1f31);
     --tile-insights: var(--grape-soft);
-    --tile-insights-ink: var(--grape);
     --tile-insights-line: light-dark(#dccbfb, #3e3366);
     --tile-insights-lip: light-dark(#cdb5f8, #18122c);
     --tile-compare: var(--orange-soft);
-    --tile-compare-ink: var(--orange);
     --tile-compare-line: light-dark(#ffd9a8, #574020);
-    --tile-compare-lip: light-dark(#f2c28c, #2b1d0b);
 
     /* Heatmap, five steps of grape */
     --heat-0: light-dark(#f1e9fe, #2c2347);
@@ -579,16 +547,14 @@
   border-radius: var(--radius-xl);
   overflow: hidden;
 }
-.list > li,
-.list > .row-item {
+.list > li {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   min-height: 56px;
   padding: var(--space-3) var(--space-4);
 }
-.list > li + li,
-.list > .row-item + .row-item {
+.list > li + li {
   border-top: 2px solid var(--line);
 }
 /* A whole row that is a button or link (navigation rows) */
@@ -622,12 +588,6 @@
 }
 
 /* ---- Dialog (modal): dim to focus ---- */
-.modal-scrim {
-  position: fixed;
-  inset: 0;
-  background: var(--scrim);
-  animation: scrim-in var(--dur) var(--ease-out);
-}
 .modal-surface {
   background: var(--float);
   border: 2px solid var(--line);

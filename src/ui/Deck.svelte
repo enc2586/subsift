@@ -2378,9 +2378,6 @@
     .lift {
       transition: none !important;
     }
-    .hint :global(.arrow) {
-      animation: none !important;
-    }
   }
 
   /* ---- Classic design ----

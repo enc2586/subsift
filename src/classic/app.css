@@ -116,47 +116,33 @@
 /* Colors. `inline`: utilities read the tokens directly, so the contrast and transparency
    overrides on :root reach them too. Names follow shadcn/ui; the rest are Subsift's own. */
 @theme inline {
-  --color-background: var(--bg);
   --color-foreground: var(--fg);
   --color-card: var(--surface);
   --color-card-foreground: var(--fg);
-  --color-popover: var(--surface);
-  --color-popover-foreground: var(--fg);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-fg);
   --color-secondary: var(--surface-2);
   --color-secondary-foreground: var(--fg);
-  --color-muted: var(--surface-2);
   --color-muted-foreground: var(--muted);
   /* shadcn's accent is the hover/selected surface, not a hue. Subsift's blue is `highlight`. */
   --color-accent: var(--surface-2);
-  --color-accent-foreground: var(--fg);
   --color-destructive: var(--unsub);
   --color-destructive-foreground: var(--destructive-fg);
   --color-border: var(--border);
   --color-input: var(--border-strong);
   --color-ring: var(--accent);
 
-  --color-surface: var(--surface);
-  --color-surface-2: var(--surface-2);
-  --color-border-strong: var(--border-strong);
   --color-highlight: var(--accent);
-  --color-highlight-foreground: var(--accent-fg);
   --color-keep: var(--keep);
-  --color-keep-foreground: var(--keep-fg);
   --color-unsub: var(--unsub);
-  --color-unsub-foreground: var(--unsub-fg);
   --color-skip: var(--skip);
   --color-skip-foreground: var(--skip-fg);
   --color-short: var(--short);
   --color-long: var(--long);
-  --color-scrim: var(--scrim);
-  --color-material: var(--material);
 
   /* The arcade design's names (see the tokens in :root) */
   --color-tint: var(--tint);
   --color-line: var(--line);
-  --color-raised: var(--raised);
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
   --color-link: var(--link);
@@ -442,16 +428,14 @@
   border-radius: var(--radius-lg);
   overflow: hidden;
 }
-.list > li,
-.list > .row-item {
+.list > li {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   min-height: 52px;
   padding: var(--space-3) var(--space-4);
 }
-.list > li + li,
-.list > .row-item + .row-item {
+.list > li + li {
   border-top: 1px solid var(--border);
 }
 /* A whole row that is a button or link (navigation rows) */
@@ -484,12 +468,6 @@
 }
 
 /* ---- Dialog (modal): dim to focus ---- */
-.modal-scrim {
-  position: fixed;
-  inset: 0;
-  background: var(--scrim);
-  animation: scrim-in var(--dur) var(--ease-out);
-}
 .modal-surface {
   background: var(--surface);
   border: 1px solid var(--border);

@@ -80,15 +80,14 @@ Tailwind v4와 shadcn-svelte를 쓴다. `src/app.css`의 `@theme`이 위 토큰�
 | 유틸리티 | 토큰 |
 | --- | --- |
 | `bg-background` `text-foreground` | `--bg` `--fg` |
-| `bg-card` `bg-popover` `bg-surface` | `--surface` |
-| `bg-secondary` `bg-muted` `bg-accent` `bg-surface-2` | `--surface-2`. shadcn의 accent는 눌림·hover 면이다(색이 아니다) |
+| `bg-card` | `--surface` |
+| `bg-secondary` `bg-accent` | `--surface-2`. shadcn의 accent는 눌림·hover 면이다(색이 아니다) |
 | `text-muted-foreground` | `--muted` |
-| `border-border` `border-input` `border-border-strong` | `--border` `--border-strong` |
+| `border-border` `border-input` | `--border` `--border-strong` |
 | `bg-primary` `text-primary-foreground` | `--primary` `--primary-fg` |
 | `text-highlight` `ring-ring` | `--accent`(파랑: 링크, 포커스, 차트) |
 | `bg-destructive` `text-destructive-foreground` | `--unsub`, 흰 글자 |
-| `keep` `unsub` `skip` `short` `long` (+ `-foreground`) | 결정·형식 색 |
-| `bg-scrim` `bg-material` | `--scrim` `--material` |
+| `keep` `unsub` `skip` `short` `long` (`skip`만 `-foreground`) | 결정·형식 색 |
 | `text-2xs`…`text-4xl`, `leading-*`, `tracking-*` | 글자 크기, 행간, 자간("스케일") |
 | `rounded-2xs`…`rounded-xl` `rounded-full`, `shadow-xs` `shadow-sm` `shadow-lg` `shadow-side`, `ease-out` | 반경, 그림자, 곡선 |
 
@@ -116,7 +115,7 @@ Tailwind v4와 shadcn-svelte를 쓴다. `src/app.css`의 `@theme`이 위 토큰�
 - `.screen` 페이지 틀, `.section` + `.section-title` 묶음과 작은 제목
 - `.list` 인셋 그룹 리스트(iOS 설정). 행은 `li`, 행 전체가 버튼·링크면 `.row-action`, 끝의 꺾쇠는 `.chevron`.
   설정 화면의 행은 앞에 중립색 아이콘 타일(32px, `--surface-2` 면, `--fg` 아이콘)을 두고, 부연은 행 안의 둘째 줄(작은 `--muted` 글자)로 쓴다. 타일이 있는 행끼리는 구분선이 타일 뒤에서 시작한다. 타일에 색을 칠하지 않는다.
-- `.modal-scrim` + `.modal-surface` 모달. 가운데 대화상자는 `.modal-surface .modal-dialog`(좁은 폭, 안에서 스크롤)에 `.modal-inner`(안쪽 여백)와 `.modal-actions`(오른쪽 정렬 버튼 줄)을 쓴다.
+- `.modal-surface` 모달. 가운데 대화상자는 `.modal-surface .modal-dialog`(좁은 폭, 안에서 스크롤)에 `.modal-inner`(안쪽 여백)와 `.modal-actions`(오른쪽 정렬 버튼 줄)을 쓴다.
 - `.channel-avatar` 채널 프로필 원(없으면 이니셜). `--hue`를 주고, 크기는 `--avatar-size`, 글자는 `--avatar-font`로 바꾼다. 이미지(`<img>`)는 안에 넣으면 꽉 채운다.
 - `.material` 반투명 막
 - `.muted` `.small` `.tnum`(고정폭 숫자), `sr-only`(Tailwind 유틸리티)

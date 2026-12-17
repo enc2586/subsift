@@ -44,17 +44,17 @@ Subsift 화면을 만들거나 고칠 때 따르는 기준이다. 방향은 **�
 | `--link` | `#1268B8` | `#3AA8FF` | 글자 버튼, 링크 |
 | `--heat-0`…`--heat-4` | 포도색 5단계 | | 히트맵 |
 | `--av-0`…`--av-7` | `#6C7CF5` `#F0864A` `#2BB3A3` `#C766D6` `#E8A317` `#5AA9E6` `#E5739B` `#7E8A9A` | | 채널 프로필(첫 글자는 흰색). 결정 색(초록·빨강)은 쓰지 않는다 |
-| `--tile-sift` `--tile-insights` `--tile-compare` (+ `-ink` `-line` `-lip`) | | | 홈 타일의 바탕, 테두리, 턱. 홈에만 쓴다 |
+| `--tile-sift` `--tile-insights` `--tile-compare` (+ `-line`, 정리·통계 타일은 `-lip`도) | | | 홈 타일의 바탕, 테두리, 턱. 홈에만 쓴다 |
 | `--material` `--scrim` | | | 떠 있는 반투명 막(`.material`), 모달 뒤 어둡게 |
 
 - 색 버튼의 글자는 라이트에서 흰색 Pretendard 800 18px 이상(굵은 큰 글자 3:1 기준을 넘는다), 다크에서 `--on-color`(`#08131D`).
-- 호환 이름: `--accent`·`--primary`는 `--blue`, `--keep`·`--unsub`·`--skip`은 Tailwind에서 `green`·`red`·`yellow`로 이어진다(`text-keep-ink`, `text-unsub-ink`, `text-skip-ink`는 글자색).
+- 호환 이름: `--accent`·`--primary`는 `--blue`, `--keep`·`--unsub`·`--skip`은 Tailwind에서 `green`·`red`·`yellow`로 이어진다(글자색은 `text-green-ink`, `text-red-ink`, `text-yellow-ink`).
 - 채널 프로필은 `.channel-avatar`에 `style:--av={avatarColor(id)}`(`lib/format`)를 준다. 흰 3px 테와 2px 테두리가 붙는다.
 
 | 토큰 | 용도 |
 | --- | --- |
 | `--radius-2xs`(3) `-xs`(6) `-sm`(8) `-md`(12) `-lg`(16) `-xl`(20) `-2xl`(24) `-3xl`(28) `-full` | 히트맵 칸·막대, 배지·작은 요소, 입력 안쪽, 작은 컨트롤, 버튼·선택지, 카드·타일, 덱 카드, 시트, 알약·토글. 원은 `50%` |
-| `--shadow-lip` `--shadow-lip-sm` | 4px·3px 턱(`--lip-c` 색). 보통은 `data-press`가 대신 건다 |
+| `--shadow-lip` | 4px 턱(`--lip-c` 색). 보통은 `data-press`가 대신 건다(작은 것은 3px) |
 | `--shadow-float` (= `--shadow-lg`) | 떠 있는 것(덱 카드, 시트, 토스트)의 흐린 그림자. 다크는 없음 |
 | `--ease-out` `--dur-fast` `--dur` | 화면 전환(220ms)과 짧은 전환 |
 | `--ease-in-out` | 화면 안에서 왔다 갔다 하는 움직임(체가 흔들림) |
@@ -106,16 +106,16 @@ Tailwind v4와 shadcn-svelte를 쓴다. `src/app.css`의 `@theme`이 위 토큰�
 | 유틸리티 | 토큰 |
 | --- | --- |
 | `bg-background` `text-foreground` | `--bg` `--fg` |
-| `bg-card` `bg-popover` `bg-raised` | `--surface` `--float` |
+| `bg-card` | `--surface` |
 | `bg-tint` `bg-secondary` `bg-muted` `bg-accent` | `--tint` |
 | `text-ink-2` `text-ink-3` `text-muted-foreground` | 보조 글, 메타 |
 | `border-line` `border-border` `border-input` | `--line` `--border-strong`(input) |
 | `bg-blue` `text-link` `ring-ring` | 브랜드 파랑, 글자 버튼, 포커스 |
-| `bg-green` `bg-red` `bg-yellow` `bg-grape` `bg-orange` (+ `-lip` `-soft` `-ink`) | 색 팔레트 |
-| `bg-keep` `bg-unsub` `bg-skip` `text-keep-ink` `text-unsub-ink` `text-skip-ink` `bg-short` `bg-long` | 결정·형식 색 |
+| `bg-green` `bg-red` `bg-yellow` (+ `-soft` `-ink`), `bg-blue-soft`, `bg-orange-soft`, `text-orange-lip` | 색 팔레트 |
+| `bg-keep` `bg-unsub` `bg-skip` `bg-short` `bg-long` | 결정·형식 색 |
 | `text-on-color` | `--on-color` |
 | `text-2xs`…`text-64`, `leading-*`, `tracking-*`, `font-display` | "스케일" |
-| `rounded-2xs`…`rounded-3xl` `rounded-full`, `shadow-lip` `shadow-lip-sm` `shadow-lg` | 반경, 그림자 |
+| `rounded-2xs`…`rounded-3xl` `rounded-full`, `shadow-lip` `shadow-lg` | 반경, 그림자 |
 
 - 화면은 `src/ui/primitives/`(`Button`, `Badge`, `Card`, `Alert`, `Input`, `NativeSelect`)와 유틸리티로 만든다. 위젯 고유의 복잡한 모양이나 스프링으로 움직이는 것은 `<style>`에 토큰(`var(--tint)`)으로 써도 된다.
 - 클래스를 합칠 때는 `$lib/utils`의 `cn()`, 변형은 `tv()`를 쓴다(우리 테마를 아는 tailwind-merge 설정이다. 토큰을 더하면 `utils.ts`의 목록도 고친다).
@@ -155,7 +155,7 @@ Tailwind v4와 shadcn-svelte를 쓴다. `src/app.css`의 `@theme`이 위 토큰�
 
 - `.screen` 가운데 열(최대 560px, 가장자리 20), `.section` + `.section-title`.
 - `.list` 흰 묶음(2px 테두리, 반경 20, 행 56px, 행 사이 2px 선). 행 전체가 버튼·링크면 `.row-action`, 끝의 꺾쇠는 `.chevron`.
-- `.modal-scrim` + `.modal-surface`, 가운데 대화상자 `.modal-dialog`(`.modal-inner`, `.modal-actions`). 대화상자는 `sheet`로 들어온다.
+- `.modal-surface`, 가운데 대화상자 `.modal-dialog`(`.modal-inner`, `.modal-actions`). 대화상자는 `sheet`로 들어온다.
 - `.enter`: 화면이 들어올 때 8px 아래에서 페이드(220ms `--ease-out`). `style:--i={n}`으로 40ms 계단, 최대 6개. 한 화면에 한 번.
 - `.channel-avatar`, `.material`, `.muted` `.small` `.tnum`, `sr-only`.
 

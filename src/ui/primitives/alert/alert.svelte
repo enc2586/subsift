@@ -5,7 +5,7 @@
 
   export const alertVariants = tv({
     base: cn(
-      'group/alert relative flex w-full items-start gap-2 border px-4 py-3 text-left text-md leading-snug has-data-[slot=alert-action]:pr-16 [&>svg]:mt-0.5 [&>svg]:shrink-0',
+      'group/alert relative flex w-full items-start gap-2 border px-4 py-3 text-left text-md leading-snug [&>svg]:mt-0.5 [&>svg]:shrink-0',
       CLASSIC ? 'rounded-lg font-[550]' : 'rounded-xl border-2 font-bold',
     ),
     variants: {
