@@ -71,7 +71,7 @@ export interface ChannelStats {
   /** 24 numbers, oldest month first, last element = month of `now`. */
   monthly: number[]
   /**
-   * 0..1. With known video durations (server analysis): share of watches whose video is
+   * 0..1. With known video durations (hosted lookups): share of watches whose video is
    * at most SHORTS_MAX_SECONDS long, among watches with a known duration. Otherwise: `/shorts/` URLs.
    */
   shortsRatio: number
@@ -83,7 +83,7 @@ export interface ChannelStats {
   /** Up to 5, newest first. */
   recentVideos: RecentVideo[]
   /**
-   * Server analysis only (needs video durations). Sum of the lengths of watched videos, in
+   * Hosted lookups only (needs video durations). Sum of the lengths of watched videos, in
    * seconds: an upper bound, since Takeout does not record how long each video was watched.
    */
   watchTimeSec?: number
@@ -112,13 +112,13 @@ export interface MonthlyHistory {
   /** Month key of counts[0]. The last element is the month of `now`. */
   start: number
   counts: number[]
-  /** Server analysis only: sum of known video lengths per month, seconds. */
+  /** Hosted lookups only: sum of known video lengths per month, seconds. */
   sec?: number[]
-  /** Server analysis only (stats version 5): the part of `sec` that is Shorts. */
+  /** Hosted lookups only (stats version 5): the part of `sec` that is Shorts. */
   shortSec?: number[]
 }
 
-/** Channel activity from the YouTube Data API (server analysis only). */
+/** Channel activity from the YouTube Data API (hosted lookups only). */
 export interface ChannelActivity {
   /** Unix ms; null = no public uploads. */
   lastUploadAt: number | null
@@ -126,7 +126,7 @@ export interface ChannelActivity {
   uploads365d: number
   videoCount?: number
   subscriberCount?: number
-  /** Reference time for uploads90d/365d (Analysis.generatedAt). */
+  /** Reference time for uploads90d/365d (EnrichmentInput.asOf). */
   asOf: number
   /** Of the channel's newest uploads we know (`recentTotal`, max RECENT_UPLOADS), how many I watched. */
   recentWatched?: number
@@ -134,7 +134,7 @@ export interface ChannelActivity {
 }
 
 /**
- * 'inactive' (server analysis only): the channel itself has not uploaded for INACTIVE_DAYS (365);
+ * 'inactive' (hosted lookups only): the channel itself has not uploaded for INACTIVE_DAYS (365);
  * replaces 'rare' / 'neutral' (never overrides never/stale/frequent).
  */
 export type Suggestion = 'never' | 'stale' | 'inactive' | 'rare' | 'neutral' | 'frequent'

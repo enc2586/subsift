@@ -45,7 +45,7 @@ node --env-file=cloud/.env cloud/main.ts # → http://127.0.0.1:4180
 
 - 브라우저에서 <http://127.0.0.1:4180>을 열고 Takeout을 끌어 놓습니다. 키가 없어도 모든 화면이 동작하지만 썸네일·영상 길이·채널 활동은 빠집니다.
 - 태블릿에서 쓰려면 `tailscale serve --bg --https=8443 http://127.0.0.1:4180` 후 `https://내기기.tailnet이름.ts.net:8443`.
-- 처음 설정, 항상 켜 두기(launchd), 옛 서버 모드에서 옮기기, 보안은 [docs/DEPLOY.md](docs/DEPLOY.md)에 있습니다.
+- 처음 설정, 항상 켜 두기(launchd), 보안은 [docs/DEPLOY.md](docs/DEPLOY.md)에 있습니다.
 
 ## 2-1. 실행 — 개발
 

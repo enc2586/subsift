@@ -27,20 +27,10 @@ export interface ImportMeta {
   subscriptionCount: number
   eventCount: number
   /**
-   * Absent/'file' = Takeout file. 'server' only appears in records imported from the former local
-   * analysis server (removed); their events are stored like a file import's, so they are treated
-   * the same way.
-   */
-  origin?: 'server' | 'file'
-  /**
    * Hosted app only: channel details looked up through the hosted server (cloud.ts), keyed by
    * channel ID. Video lengths from the same lookups go to `videoDurations`.
    */
   cloudChannels?: Record<string, ChannelEnrichment>
-  /** Former local server imports only (unused now): its analysis id, time and file name. */
-  analysisId?: string
-  analysisGeneratedAt?: number
-  analysisSource?: string
   /** State of the hosted lookups (cloud-sync.svelte.ts). */
   enrichment?: EnrichmentStatus
   /** stats.ts STATS_VERSION the channels were computed with (absent = 1). */

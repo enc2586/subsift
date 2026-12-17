@@ -16,7 +16,7 @@ export const LATE_NIGHT_END_HOUR = 5
 export interface InsightsOptions {
   /** Minutes east of UTC for hour/weekday/day boundaries (KST = 540). */
   tzOffsetMinutes?: number
-  /** Video length in seconds (server analysis; subscribed channels only). */
+  /** Video length in seconds (hosted lookups; subscribed channels only). */
   videoDurations?: Record<string, number | null>
   /** How many entries the top lists keep (default 10). */
   topN?: number

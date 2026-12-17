@@ -61,10 +61,7 @@ export interface EnrichmentStatus {
   pendingVideos: number
   /** Quota units spent today (Pacific time day, like the API quota). 0 in the browser. */
   unitsUsedToday: number
-  /**
-   * Message for the UI, e.g. quota exceeded: a catalog message. Plain Korean text in records
-   * imported from the former local server.
-   */
+  /** Message for the UI, e.g. quota exceeded. */
   error?: string | Msg
 }
 

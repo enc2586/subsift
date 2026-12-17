@@ -40,11 +40,11 @@ export const DEFAULT_THRESHOLDS: Thresholds = {
   frequentTopRatio: 0.2,
 }
 
-/** Server data that enriches the stats (see Analysis in analysis.ts). */
+/** Hosted lookup data that enriches the stats (cloud-sync.svelte.ts). */
 export interface EnrichmentInput {
   videoDurations: Record<string, number | null>
   channels: Record<string, ChannelEnrichment>
-  /** Analysis.generatedAt: reference time of the channel activity. */
+  /** Reference time of the channel activity: the newest lookup's fetchedAt. */
   asOf: number
 }
 

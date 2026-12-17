@@ -10,8 +10,6 @@ Subsift는 `cloud/` 서버가 앱(`dist/`)과 YouTube 조회 API를 함께 내�
 
 서버 없이 `dist/`만 올리는 정적 호스팅(태블릿 단독 Termux 포함)은 2026-12-15에 지원을 끝냈다. 앱은 항상 `cloud/`를 거친다.
 
-2026-12-13에 로컬 분석 서버(`server/`, `npm run serve`, `private/inbox/`)와 앱 설정의 API 키 입력을 없앴다. 옛 서버 모드를 쓰던 사람은 A-4를 본다.
-
 ## A. 개인용: Mac에서 `cloud/`를 띄우고 태블릿으로 보기
 
 ### A-1. 처음 한 번
@@ -85,14 +83,7 @@ launchctl unload ~/Library/LaunchAgents/local.subsift.cloud.plist   # 끄기
 
 로그는 요청마다 한 줄(메서드, 경로, 상태, 걸린 시간, ID 개수)이고 ID나 제목은 남지 않는다. 앱을 업데이트하면 `npm run build`만 다시 하면 된다(서버가 `dist/`를 그대로 내려준다). 서버 코드나 `cloud/.env`를 바꿨을 때는 서버를 다시 시작한다.
 
-### A-4. 옛 서버 모드에서 옮기기
-
-1. 옛 `npm run serve`(launchd면 `local.subsift.serve`)를 끈다.
-2. A-1대로 `cloud/.env`를 만들고, 옛 `private/config.json`의 `apiKey`와 `oauthClientId`를 `YT_API_KEY`와 `OAUTH_CLIENT_ID`로 옮긴다. 같은 포트(4180)로 `cloud/`를 띄운다.
-3. `tailscale serve` 설정은 그대로 둔다. 주소(원본)가 같으므로 태블릿에 저장된 결정(IndexedDB)이 그대로 보인다. 걱정되면 먼저 정리 결과 화면에서 **결정 JSON 내보내기**로 백업한다.
-4. Takeout은 더는 `private/inbox/`에서 자동 분석되지 않는다. 앱 화면에서 직접 끌어 놓는다. 옛 `private/out/`, `private/cache/`, `private/config.json`은 지워도 된다.
-
-### A-5. 개인용 보안
+### A-4. 개인용 보안
 
 - 서버는 `127.0.0.1`에만 열린다. 다른 기기는 `tailscale serve`를 거쳐서만 접속한다.
 - 다른 사이트에서 온 POST(`Origin`이 `Host`와 다른 요청)는 거부한다.
