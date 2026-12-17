@@ -125,7 +125,6 @@ const ko = {
   'import.badTime': '{n}번째 결정의 시각이 올바르지 않아요.',
 
   // ---- auth ----
-  'auth.noClientId': '지금은 YouTube에서 바로 구독 취소할 수 없어요.',
   'auth.accessDenied': 'YouTube 권한을 허용하지 않아 구독 취소할 수 없어요.',
   'auth.scopeMissing': 'YouTube 관리 권한에 체크하지 않았어요. 다시 로그인해 권한을 허용해 주세요.',
   'auth.failed': 'Google 로그인에 실패했어요.',
@@ -315,7 +314,6 @@ const ko = {
   'result.continue': '남은 카드 계속하기',
   'result.listTitle': '직접 구독 취소할 채널 {n}개',
   'result.empty': '아직 구독 취소로 고른 채널이 없어요.',
-  'result.unsubscribedOnYt': 'YouTube에서 구독 취소됨',
   'result.tools': '내보내기와 설정',
   'result.copyText': '링크 목록 복사',
   'result.downloadText': '링크 목록 저장 (TXT)',
@@ -347,7 +345,6 @@ const ko = {
   'result.importPrompt': '{n}개 결정을 가져와요. 기존 결정과 어떻게 할까요?',
   'result.merge': '합치기 (지금 결정에 더하기)',
   'result.replace': '바꾸기 (기존 삭제)',
-  'result.lastNever': '마지막 시청 없음',
 
   // ---- common ----
   'common.ok': '확인',
@@ -358,25 +355,15 @@ const ko = {
   'unsubPanel.forbidden': 'YouTube 권한이 없어요. 다시 로그인하고 권한을 허용해 주세요.',
   'unsubPanel.listFailed': '구독 목록을 받지 못했어요: {error}',
   'unsubPanel.nothing': '구독 취소할 채널이 없어요.',
-  'unsubPanel.cancelled': '그만뒀어요. 아무 채널도 구독 취소하지 않았어요.',
   'unsubPanel.crashed': '오류로 중단했어요: {error}',
   'unsubPanel.stopping': '현재 요청이 끝나면 멈춰요…',
-  'unsubPanel.title': 'YouTube에서 바로 구독 취소하기',
-  'unsubPanel.intro': 'Google 계정으로 로그인해 고른 채널을 한 번에 구독 취소해요.',
   'unsubPanel.stop': '멈추기',
-  'unsubPanel.pendingNote':
-    '대기 중인 채널이 있어요. 할당량이 남아 있으면 이어서 구독 취소할 수 있어요.',
-  'unsubPanel.authorizing': 'Google 로그인 창에서 권한을 허용해 주세요…',
   'unsubPanel.listing': '내 구독 목록을 확인하는 중…',
   'unsubPanel.running': '구독 취소 중 {done} / {total}',
   'unsubPanel.progress': '구독 취소 진행률 {pct}%',
-  'unsubPanel.lastRun': '이번 실행: 구독 취소 {done}개 · 실패 {failed}개 · 남음 {remaining}개',
   'unsubPanel.failedTitle': '구독 취소하지 못한 채널 {n}개',
   'unsubPanel.failed': '실패',
   'unsubPanel.retry': '실패한 {n}개 다시 시도',
-  'unsubPanel.pendingTitle': '대기 중 ({n})',
-  'unsubPanel.working': '처리 중',
-  'unsubPanel.waiting': '대기',
   'unsubPanel.doneTitle': 'YouTube에서 구독 취소한 채널 {n}개',
   'unsubPanel.doneHint': '다시 구독하려면 채널을 열어 YouTube에서 구독하면 돼요.',
   'unsubPanel.resubscribeLabel': '{title} YouTube에서 열기',
@@ -640,9 +627,6 @@ const ko = {
   'settings.privacyNote':
     '모든 데이터는 이 브라우저(IndexedDB)에만 저장되고 서버로 전송되지 않아요.',
   'settings.wipe': '이 기기의 Subsift 데이터 모두 삭제',
-
-  // ---- app ----
-  'app.tagline': '유튜브 구독을 스와이프로 정리',
 
   // ---- common ----
   'common.retry': '다시 시도',

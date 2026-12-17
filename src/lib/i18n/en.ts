@@ -135,7 +135,6 @@ const en = {
   'import.badTime': 'Decision #{n} has an invalid time.',
 
   // ---- auth ----
-  'auth.noClientId': 'Unsubscribing on YouTube from here isn’t available right now.',
   'auth.accessDenied': 'YouTube access wasn’t granted, so Subsift can’t unsubscribe for you.',
   'auth.scopeMissing': 'The YouTube permission wasn’t checked. Sign in again and allow it.',
   'auth.failed': 'Google sign-in failed.',
@@ -342,7 +341,6 @@ const en = {
     other: '{n} channels to unsubscribe yourself',
   },
   'result.empty': 'You haven’t picked any channel to unsubscribe from yet.',
-  'result.unsubscribedOnYt': 'Unsubscribed on YouTube',
   'result.tools': 'Export and settings',
   'result.copyText': 'Copy the link list',
   'result.downloadText': 'Save the link list (TXT)',
@@ -377,7 +375,6 @@ const en = {
   },
   'result.merge': 'Merge (add to current)',
   'result.replace': 'Replace (delete existing)',
-  'result.lastNever': 'No watches on record',
 
   // ---- common ----
   'common.ok': 'OK',
@@ -388,25 +385,15 @@ const en = {
   'unsubPanel.forbidden': 'No YouTube permission. Sign in again and allow access.',
   'unsubPanel.listFailed': 'Couldn’t get your subscriptions: {error}',
   'unsubPanel.nothing': 'No channels to unsubscribe from.',
-  'unsubPanel.cancelled': 'Stopped. Nothing was unsubscribed.',
   'unsubPanel.crashed': 'Stopped by an error: {error}',
   'unsubPanel.stopping': 'Stopping after the current request…',
-  'unsubPanel.title': 'Unsubscribe directly on YouTube',
-  'unsubPanel.intro':
-    'Sign in with Google to unsubscribe from all the channels you picked at once.',
   'unsubPanel.stop': 'Stop',
-  'unsubPanel.pendingNote': 'Some channels are still queued. If quota is left, you can continue.',
-  'unsubPanel.authorizing': 'Allow access in the Google sign-in window…',
   'unsubPanel.listing': 'Checking your subscriptions…',
   'unsubPanel.running': 'Unsubscribing {done} / {total}',
   'unsubPanel.progress': 'Unsubscribe progress {pct}%',
-  'unsubPanel.lastRun': 'This run: {done} unsubscribed · {failed} failed · {remaining} left',
   'unsubPanel.failedTitle': 'Not unsubscribed: {n}',
   'unsubPanel.failed': 'Failed',
   'unsubPanel.retry': 'Retry {n} failed',
-  'unsubPanel.pendingTitle': 'Queued ({n})',
-  'unsubPanel.working': 'Working',
-  'unsubPanel.waiting': 'Queued',
   'unsubPanel.doneTitle': 'Unsubscribed on YouTube: {n}',
   'unsubPanel.doneHint': 'To resubscribe, open the channel and subscribe on YouTube.',
   'unsubPanel.resubscribeLabel': 'Open {title} on YouTube',
@@ -702,9 +689,6 @@ const en = {
   'settings.privacyNote':
     'All data is stored only in this browser (IndexedDB) and never sent to a server.',
   'settings.wipe': 'Delete all Subsift data on this device',
-
-  // ---- app ----
-  'app.tagline': 'Sort your YouTube subscriptions with a swipe',
 
   // ---- common ----
   'common.retry': 'Try again',

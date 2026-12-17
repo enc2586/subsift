@@ -18,10 +18,9 @@ const defaultFetch: FetchFn = (input, init) => globalThis.fetch(input, init)
 
 // ---- Errors -------------------------------------------------------------------------------------
 
-export type AuthErrorReason = 'no_client_id' | 'access_denied' | 'scope_missing' | 'failed'
+export type AuthErrorReason = 'access_denied' | 'scope_missing' | 'failed'
 
 const AUTH_MESSAGES = {
-  no_client_id: 'auth.noClientId',
   access_denied: 'auth.accessDenied',
   scope_missing: 'auth.scopeMissing',
   failed: 'auth.failed',

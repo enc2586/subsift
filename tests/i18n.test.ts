@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   boldParts,
@@ -31,6 +32,17 @@ describe('catalogs', () => {
 
   it('en has exactly the ko keys', () => {
     expect(Object.keys(en).sort()).toEqual(koKeys)
+  })
+
+  it('every key is used: it appears as a quoted literal outside the catalogs', () => {
+    // Keys are always written whole (t('a.b'), or tables of full keys), never built from parts.
+    const src = new URL('../src/', import.meta.url).pathname
+    const code = readdirSync(src, { recursive: true, encoding: 'utf8' })
+      .filter((f) => /\.(ts|svelte)$/.test(f) && !/^lib\/i18n\/(ko|en)\.ts$/.test(f))
+      .map((f) => readFileSync(`${src}${f}`, 'utf8'))
+      .join('\n')
+    const unused = koKeys.filter((k) => !["'", '"', '`'].some((q) => code.includes(q + k + q)))
+    expect(unused).toEqual([])
   })
 
   it('every en message uses only the params its ko message defines', () => {
