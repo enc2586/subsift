@@ -1,30 +1,29 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
-import { Zip, ZipDeflate, strToU8, zipSync } from 'fflate'
+import { strToU8, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { parseInputs, shouldKeep } from '../src/lib/parse-files'
 import type { InputSource, Progress } from '../src/lib/parse-files'
 import { KO as KO_I18N } from '../src/lib/i18n/core'
+import type { TarPart } from './helpers/archives'
+import {
+  END,
+  concatParts,
+  enc,
+  paxRecord,
+  pad,
+  streamOf,
+  streamedZip,
+  tarFile,
+  tarHeader,
+} from './helpers/archives'
 
 const fx = (p: string) => new URL(`./fixtures/${p}`, import.meta.url)
 const have = (p: string) => existsSync(fx(p))
 const read = (p: string) => new Uint8Array(readFileSync(fx(p)))
 
 function src(name: string, bytes: Uint8Array, chunk = 64 * 1024): InputSource {
-  return {
-    name,
-    size: bytes.length,
-    stream: () => {
-      let o = 0
-      return new ReadableStream<Uint8Array>({
-        pull(ctl) {
-          if (o >= bytes.length) return ctl.close()
-          ctl.enqueue(bytes.slice(o, o + chunk))
-          o += chunk
-        },
-      })
-    },
-  }
+  return { name, size: bytes.length, stream: () => streamOf(bytes, chunk) }
 }
 const load = (p: string, name = p) => src(name, read(p))
 
@@ -46,52 +45,18 @@ function checkCounts(r: Awaited<ReturnType<typeof parseInputs>>, e: Record<strin
 
 // ── tiny tar writer (ustar + PAX path records, like GNU tar --format=pax) ──
 
-const enc = new TextEncoder()
-
-function tarHeader(name: string, size: number, type = '0'): Uint8Array {
-  const h = new Uint8Array(512)
-  const put = (s: string, off: number) => h.set(enc.encode(s), off)
-  put(name, 0)
-  put('0000644\0', 100)
-  put(size.toString(8).padStart(11, '0') + '\0', 124)
-  put('00000000000\0', 136)
-  put(type, 156)
-  put('ustar\0', 257)
-  put('00', 263)
-  h.fill(0x20, 148, 156)
-  let sum = 0
-  for (const b of h) sum += b
-  put(sum.toString(8).padStart(6, '0') + '\0 ', 148)
-  return h
-}
-
-function paxRecord(key: string, value: string): string {
-  const body = ` ${key}=${value}\n`
-  const bl = enc.encode(body).length
-  let n = bl + 1
-  while (String(n).length + bl !== n) n++
-  return `${n}${body}`
-}
-
 function makeTar(files: Record<string, Uint8Array>): Uint8Array {
-  const parts: Uint8Array[] = []
-  const pad = (n: number) => new Uint8Array((512 - (n % 512)) % 512)
+  const parts: TarPart[] = []
   for (const [path, data] of Object.entries(files)) {
     if (/[^\x20-\x7e]/.test(path) || path.length > 99) {
       const recs = enc.encode(paxRecord('path', path))
-      parts.push(tarHeader('PaxHeaders/entry', recs.length, 'x'), recs, pad(recs.length))
+      parts.push(tarHeader('PaxHeaders/entry', recs.length, { type: 'x', bare: true }))
+      parts.push(recs, pad(recs.length))
     }
-    parts.push(tarHeader(path.replace(/[^\x20-\x7e]/g, '_').slice(0, 99), data.length))
-    parts.push(data, pad(data.length))
+    const name = path.replace(/[^\x20-\x7e]/g, '_').slice(0, 99)
+    parts.push(...tarFile(name, data, { bare: true }))
   }
-  parts.push(new Uint8Array(1024))
-  const out = new Uint8Array(parts.reduce((s, p) => s + p.length, 0))
-  let o = 0
-  for (const p of parts) {
-    out.set(p, o)
-    o += p.length
-  }
-  return out
+  return concatParts([...parts, END])
 }
 
 const KO = 'Takeout/YouTube 및 YouTube Music'
@@ -266,22 +231,10 @@ describe('synthetic inputs', () => {
   })
 
   it('reads a streamed zip with data descriptors', async () => {
-    const chunks: Uint8Array[] = []
-    const zip = new Zip((err, d) => {
-      if (err) throw err
-      chunks.push(d)
-    })
-    for (const [name, data] of [
+    const z = streamedZip([
       ['Takeout/YouTube/history/watch-history.json', strToU8(HISTORY)],
       ['Takeout/YouTube/subscriptions/subscriptions.csv', strToU8(SUBS)],
-    ] as const) {
-      const f = new ZipDeflate(name)
-      zip.add(f)
-      f.push(data, true)
-    }
-    zip.end()
-    const z = new Uint8Array(chunks.reduce((s, c) => s + c.length, 0))
-    chunks.reduce((o, c) => (z.set(c, o), o + c.length), 0)
+    ])
     const r = await parseInputs([src('t.zip', z)], {})
     expect(r.counts.kept).toBe(1)
   })

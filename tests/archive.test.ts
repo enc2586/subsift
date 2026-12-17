@@ -7,116 +7,17 @@ import { KO } from '../src/lib/i18n/core'
 
 const MSG_TRUNCATED = KO.t('archive.truncated')
 import type { EntryInfo, WalkOptions } from '../src/lib/archive'
-
-// ── tiny tar writer ──────────────────────────────────────────────────────
-
-const enc = new TextEncoder()
-
-function octal(n: number, len: number): string {
-  return n.toString(8).padStart(len - 1, '0') + '\0'
-}
-
-interface HeaderOpts {
-  type?: string
-  prefix?: string
-  gnu?: boolean
-  /** Write the size field as GNU base-256. */
-  base256?: boolean
-}
-
-function tarHeader(name: string, size: number, o: HeaderOpts = {}): Uint8Array {
-  const h = new Uint8Array(512)
-  const put = (s: string | Uint8Array, off: number, max: number) => {
-    const b = typeof s === 'string' ? enc.encode(s) : s
-    h.set(b.subarray(0, max), off)
-  }
-  put(name, 0, 100)
-  put(octal(0o644, 8), 100, 8)
-  put(octal(0, 8), 108, 8)
-  put(octal(0, 8), 116, 8)
-  if (o.base256) {
-    h[124] = 0x80
-    let v = size
-    for (let i = 135; i > 124; i--) {
-      h[i] = v % 256
-      v = Math.floor(v / 256)
-    }
-  } else put(octal(size, 12), 124, 12)
-  put(octal(1_700_000_000, 12), 136, 12)
-  put(o.type ?? '0', 156, 1)
-  if (o.gnu) put('ustar  \0', 257, 8)
-  else {
-    put('ustar\0', 257, 6)
-    put('00', 263, 2)
-  }
-  if (o.prefix) put(o.prefix, 345, 155)
-  h.fill(0x20, 148, 156)
-  let sum = 0
-  for (const b of h) sum += b
-  put(sum.toString(8).padStart(6, '0') + '\0 ', 148, 8)
-  return h
-}
-
-const pad = (n: number) => new Uint8Array((512 - (n % 512)) % 512)
-
-function paxRecord(key: string, value: string): string {
-  const body = ` ${key}=${value}\n`
-  const bl = enc.encode(body).length
-  let n = bl + 1
-  while (String(n).length + bl !== n) n++
-  return `${n}${body}`
-}
-
-type TarPart = Uint8Array | { zeros: number }
-
-function tarFile(
-  name: string,
-  data: Uint8Array | { zeros: number },
-  o: HeaderOpts = {},
-): TarPart[] {
-  const size = data instanceof Uint8Array ? data.length : data.zeros
-  return [tarHeader(name, size, o), data, pad(size)]
-}
-
-function paxFile(
-  path: string,
-  data: Uint8Array | { zeros: number },
-  global = false,
-  o: HeaderOpts = {},
-): TarPart[] {
-  const recs = enc.encode(paxRecord('path', path) + paxRecord('mtime', '1700000000.5'))
-  return [
-    tarHeader(global ? 'pax_global_header' : 'PaxHeaders/x', recs.length, {
-      type: global ? 'g' : 'x',
-    }),
-    recs,
-    pad(recs.length),
-    ...tarFile('truncated-ascii-name', data, o),
-  ]
-}
-
-function gnuLongFile(path: string, data: Uint8Array): TarPart[] {
-  const nameBytes = enc.encode(path + '\0')
-  return [
-    tarHeader('././@LongLink', nameBytes.length, { type: 'L', gnu: true }),
-    nameBytes,
-    pad(nameBytes.length),
-    ...tarFile(path.slice(0, 99), data, { gnu: true }),
-  ]
-}
-
-function concatParts(parts: TarPart[]): Uint8Array {
-  const total = parts.reduce((s, p) => s + (p instanceof Uint8Array ? p.length : p.zeros), 0)
-  const out = new Uint8Array(total)
-  let o = 0
-  for (const p of parts) {
-    if (p instanceof Uint8Array) out.set(p, o)
-    o += p instanceof Uint8Array ? p.length : p.zeros
-  }
-  return out
-}
-
-const END = new Uint8Array(1024)
+import {
+  END,
+  concatParts,
+  gnuLongFile,
+  pad,
+  paxFile,
+  streamOf,
+  streamedZip,
+  tarFile,
+  tarHeader,
+} from './helpers/archives'
 
 // ── fixtures ─────────────────────────────────────────────────────────────
 
@@ -157,17 +58,6 @@ function buildTar(): Uint8Array {
 }
 
 const KEEP_RE = /\.(csv|html)$/
-
-function streamOf(bytes: Uint8Array, chunk = 64 * 1024): ReadableStream<Uint8Array> {
-  let o = 0
-  return new ReadableStream<Uint8Array>({
-    pull(ctl) {
-      if (o >= bytes.length) return ctl.close()
-      ctl.enqueue(bytes.slice(o, o + chunk))
-      o += chunk
-    },
-  })
-}
 
 async function walk(bytes: Uint8Array, opts: WalkOptions = {}, chunk?: number) {
   const seen: EntryInfo[] = []
@@ -328,21 +218,10 @@ describe('zip', () => {
   })
 
   it('data-descriptor zip at tiny chunk sizes', async () => {
-    const chunks: Uint8Array[] = []
-    const zip = new Zip((err, data) => {
-      if (err) throw err
-      chunks.push(data)
-    })
-    for (const [name, data] of [
+    const z = streamedZip([
       [HIST_PATH, histBytes],
       [SUBS_PATH, subsBytes],
-    ] as const) {
-      const f = new ZipDeflate(name)
-      zip.add(f)
-      f.push(data, true)
-    }
-    zip.end()
-    const z = concatParts(chunks)
+    ])
     for (const chunk of [1, 3, 13, 29]) {
       const r = await walk(z, {}, chunk)
       expect(r.out.get(HIST_PATH)).toEqual(histBytes)
