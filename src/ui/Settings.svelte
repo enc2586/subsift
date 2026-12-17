@@ -169,7 +169,7 @@
           <span class="app-name">Subsift</span>
           <span class="tnum about-version">
             {t('settings.currentVersion')}
-            <span data-testid="build">{buildLabel(BUILD)}</span>
+            <span>{buildLabel(BUILD)}</span>
           </span>
         </span>
         <Button
@@ -212,7 +212,7 @@
         <label>
           <span class="tile"><Icon name="globe" size={TILE} /></span>
           <span class="text">{t('settings.language')}</span>
-          <NativeSelect bind:value={localePref} onchange={changeLocale} data-testid="language">
+          <NativeSelect bind:value={localePref} onchange={changeLocale}>
             <option value="auto">{t('settings.languageAuto')}</option>
             {#each LOCALES as loc (loc)}<option value={loc} lang={loc}>
                 {LOCALE_NAMES[loc]}
@@ -232,7 +232,6 @@
             onchange={(e) => setDesign(e.currentTarget.value as Design)}
             aria-labelledby="l-design"
             aria-describedby="d-design"
-            data-testid="design"
           >
             {#each DESIGNS as d (d)}<option value={d}>{t(DESIGN_NAMES[d])}</option>{/each}
           </NativeSelect>

@@ -1,11 +1,8 @@
 # ── Dependencies / build ─────────────────────────────
 node_modules
 dist
-dist-e2e
 dist-ssr
 coverage
-playwright-report
-test-results
 *.local
 *.log
 
@@ -19,7 +16,6 @@ test-results
 # ── Secrets ─────────────────────────────────────────
 .env
 .env.*
-!.env.example
 *.pem
 *.key
 client_secret*.json

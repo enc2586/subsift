@@ -81,7 +81,7 @@ export default defineConfig({
     },
   },
   // The primitives' deps sit behind lazily loaded screens, so the dev server would find them late
-  // and reload the page mid-import (cold cache, as in CI). Pre-bundle them up front.
+  // and reload the page mid-import. Pre-bundle them up front.
   optimizeDeps: {
     include: ['clsx', 'tailwind-merge', 'tailwind-variants'],
   },

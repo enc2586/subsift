@@ -69,7 +69,6 @@
           chevron={false}
           value={locale()}
           onchange={pickLocale}
-          data-testid="welcome-language"
         >
           {#each LOCALES as loc (loc)}<option value={loc} lang={loc}>
               {LOCALE_NAMES[loc]}
@@ -88,7 +87,6 @@
           class="absolute inset-0 size-full cursor-pointer appearance-none opacity-0"
           value={locale()}
           onchange={pickLocale}
-          data-testid="welcome-language"
         >
           {#each LOCALES as loc (loc)}<option value={loc} lang={loc}>
               {LOCALE_NAMES[loc]}

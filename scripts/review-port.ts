@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url'
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 
 const hash = createHash('sha256').update(ROOT).digest().readUInt32BE(0)
-// 5300–5898, even numbers. Same numbers as before (the old e2e dev port + 1000), so links still work.
+// 5300–5898, even numbers.
 export const REVIEW_PORT = 5300 + (hash % 300) * 2
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) console.log(REVIEW_PORT)

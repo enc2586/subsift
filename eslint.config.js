@@ -7,16 +7,7 @@ import svelteConfig from './svelte.config.js'
 
 export default ts.config(
   {
-    ignores: [
-      'dist',
-      'dist-e2e',
-      '.claude',
-      'node_modules',
-      'tests/fixtures',
-      'private',
-      'playwright-report',
-      'test-results',
-    ],
+    ignores: ['dist', '.claude', 'node_modules', 'tests/fixtures', 'private'],
   },
   js.configs.recommended,
   ...ts.configs.recommended,

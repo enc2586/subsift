@@ -346,18 +346,10 @@
       </h2>
       <p id="music-note" class="mt-2 text-md text-ink-2">{t('upload.musicNote')}</p>
       <div class="modal-actions">
-        <Button
-          variant={includeMusic ? 'default' : 'outline'}
-          data-testid="music-include"
-          onclick={() => answer(true)}
-        >
+        <Button variant={includeMusic ? 'default' : 'outline'} onclick={() => answer(true)}>
           {t('upload.musicInclude')}
         </Button>
-        <Button
-          variant={includeMusic ? 'outline' : 'default'}
-          data-testid="music-exclude"
-          onclick={() => answer(false)}
-        >
+        <Button variant={includeMusic ? 'outline' : 'default'} onclick={() => answer(false)}>
           {t('upload.musicExclude')}
         </Button>
       </div>

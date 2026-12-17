@@ -2,8 +2,8 @@
  * Generates dist/sw.js after a production build.
  *
  * The service worker precaches the app shell only (HTML, hashed JS/CSS, the parse worker,
- * manifest, icons). It never touches cross-origin requests, so Google API responses,
- * thumbnails and the GIS script are neither intercepted nor cached.
+ * manifest, icons). It never touches cross-origin requests, so Google API responses and
+ * thumbnails are neither intercepted nor cached.
  */
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
@@ -62,7 +62,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request
   if (req.method !== 'GET') return
-  // Google APIs, thumbnails, GIS: let the browser handle them; never cache.
+  // Google APIs and thumbnails: let the browser handle them; never cache.
   if (new URL(req.url).origin !== self.location.origin) return
   if (req.mode === 'navigate') {
     // Network first so a redeploy shows up; the cached shell when offline, or when a reverse
