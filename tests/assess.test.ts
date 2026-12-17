@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import {
   assess,
@@ -10,7 +11,13 @@ import {
   yearlyOf,
 } from '../src/lib/assess'
 import { computeStats, DAY, DEFAULT_THRESHOLDS, HISTORY_MONTHS_MAX } from '../src/lib/stats'
-import type { ChannelReport, ChannelStats, MonthlyHistory, WatchEvent } from '../src/lib/types'
+import type {
+  ChannelActivity,
+  ChannelReport,
+  ChannelStats,
+  MonthlyHistory,
+  WatchEvent,
+} from '../src/lib/types'
 
 const cid = (c: string): string => 'UC' + c.repeat(22)
 const sub = (c: string) => ({ channelId: cid(c), title: c, url: '' })
@@ -522,5 +529,137 @@ describe('dormancyAlert', () => {
     expect(dormancyAlert(act(asOf - 92 * DAY))).toBe('마지막 업로드가 3개월 전인 채널')
     expect(dormancyAlert(act(asOf - 200 * DAY))).toBe('마지막 업로드가 6개월 전인 채널')
     expect(dormancyAlert(act(asOf - 800 * DAY))).toBe('마지막 업로드가 2년 전인 채널')
+  })
+})
+
+const SEQUENCES = [
+  '90d,365d,last,all',
+  '90d,365d,last,drop',
+  '90d,365d,last,drop,inactive,peak',
+  '90d,365d,last,drop,inactive,watch-time',
+  '90d,365d,last,drop,watch-time,peak',
+  '90d,365d,last,inactive',
+  '90d,365d,last,inactive,drop,peak',
+  '90d,365d,last,inactive,drop,watch-time',
+  '90d,365d,last,inactive,rise,peak',
+  '90d,365d,last,inactive,rise,watch-time',
+  '90d,365d,last,inactive,watch-time,peak',
+  '90d,365d,last,peak',
+  '90d,365d,last,rank',
+  '90d,365d,last,rank,drop,peak',
+  '90d,365d,last,rank,drop,watch-time',
+  '90d,365d,last,rank,inactive,drop',
+  '90d,365d,last,rank,inactive,peak',
+  '90d,365d,last,rank,inactive,rise',
+  '90d,365d,last,rank,inactive,watch-time',
+  '90d,365d,last,rank,rise,peak',
+  '90d,365d,last,rank,rise,watch-time',
+  '90d,365d,last,rank,watch-time,peak',
+  '90d,365d,last,rise',
+  '90d,365d,last,rise,watch-time,peak',
+  '90d,365d,last,watch-time',
+]
+const DIGEST = 'd107e359f4d50f4b454a9c8153c098777d6107312aed84ee980991c94950914b'
+
+describe('assess tiles: which tiles a channel gets', () => {
+  const activities: (ChannelReport['activity'] | undefined)[] = [
+    undefined,
+    { lastUploadAt: NOW - 3 * DAY, uploads90d: 4, uploads365d: 20, asOf: NOW },
+    { lastUploadAt: null, uploads90d: 0, uploads365d: 0, asOf: NOW },
+  ]
+  const histories = [
+    undefined,
+    histOf([0, 0, 0, 0, 0, 0]),
+    histOf([1, 2, 6, 7, 1, 0, 0, 5, 2, 3, 1, 1]),
+  ]
+
+  /** Every coherent combination of the numbers the tiles and highlights are made from. */
+  const grid = (): {
+    name: string
+    stats: ChannelStats
+    activity: ChannelActivity | undefined
+  }[] => {
+    const rows = []
+    for (const totalWatches of [0, 1, 3, 12, 60, 400]) {
+      for (const watches365d of [0, 1, 3, 10, 30, 100]) {
+        for (const watches90d of [0, 1, 6, 20]) {
+          if (watches365d > totalWatches || watches90d > watches365d) continue
+          for (const prev of [undefined, 0, 2, 10, 40]) {
+            for (const last of [null, NOW - DAY, NOW - 60 * DAY, NOW - 400 * DAY]) {
+              if ((last === null) !== (totalWatches === 0)) continue
+              for (const rank365d of [1, 10, 100]) {
+                for (const history of histories) {
+                  for (const activity of activities) {
+                    rows.push({
+                      name: [
+                        totalWatches,
+                        watches365d,
+                        watches90d,
+                        prev,
+                        last,
+                        rank365d,
+                        history?.counts.length,
+                        activity?.lastUploadAt,
+                      ].join('/'),
+                      activity,
+                      stats: baseStats({
+                        totalWatches,
+                        watches365d,
+                        watches90d,
+                        rank365d,
+                        lastWatchedAt: last,
+                        firstWatchedAt: totalWatches > 0 ? NOW - 500 * DAY : null,
+                        watchesPrev365d: prev,
+                        watchTimeSec: totalWatches * 600,
+                        watchTime90dSec: watches90d * 600,
+                        watchTime365dSec: watches365d * 600,
+                        activeDays365d: Math.min(watches365d, 20),
+                        ...(history ? { history } : {}),
+                      }),
+                    })
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    return rows
+  }
+
+  it('gives 4 or 6 tiles, the three basic ones first, with unique keys', () => {
+    const rows = grid()
+    expect(rows.length).toBeGreaterThan(1000)
+    for (const row of rows) {
+      const keys = assess(report(row.stats, row.activity), NOW, DEFAULT_THRESHOLDS, 10).tiles.map(
+        (h) => h.key,
+      )
+      expect([4, 6], row.name).toContain(keys.length)
+      expect(keys.slice(0, 3), row.name).toEqual(['90d', '365d', 'last'])
+      expect(new Set(keys).size, row.name).toBe(keys.length)
+    }
+  })
+
+  it('pins the set of tile key sequences', () => {
+    const seen = new Map<string, number>()
+    for (const row of grid()) {
+      const keys = assess(report(row.stats, row.activity), NOW, DEFAULT_THRESHOLDS, 10).tiles.map(
+        (h) => h.key,
+      )
+      seen.set(keys.join(','), (seen.get(keys.join(',')) ?? 0) + 1)
+    }
+    expect([...seen.keys()].sort()).toEqual(SEQUENCES)
+    expect(seen.size).toBe(SEQUENCES.length)
+  })
+
+  it('pins every verdict, score, reason and tile of the grid', () => {
+    const hash = createHash('sha256')
+    for (const row of grid()) {
+      hash.update(
+        JSON.stringify(assess(report(row.stats, row.activity), NOW, DEFAULT_THRESHOLDS, 10)),
+      )
+    }
+    expect(hash.digest('hex')).toBe(DIGEST)
   })
 })
