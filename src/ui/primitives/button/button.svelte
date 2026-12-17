@@ -7,8 +7,8 @@
   /**
    * The lip button (docs/DESIGN.md "턱"). Colour variants and `outline`/`secondary` carry a 4px lip
    * (3px for `sm` and `icon`) through `data-press`: pressing sinks the face onto it at once, and
-   * letting go springs back (app.css `[data-press]`, lib/press.ts). `ghost`, `danger` and `link`
-   * are text buttons: no lip, no sinking.
+   * letting go springs back (app.css `[data-press]`, lib/press.ts). `ghost` and `danger` are
+   * text buttons: no lip, no sinking.
    *
    * Button text is Pretendard 800, never Jua. The visible box is 52px (48 for `sm`); an invisible
    * ::after makes sure the touch target is at least 48×48. Keep 8px between neighbouring buttons.
@@ -29,7 +29,6 @@
         secondary: 'bg-tint text-foreground',
         ghost: 'bg-transparent text-link hover:bg-tint active:bg-tint',
         danger: 'bg-transparent text-red-ink hover:bg-red-soft active:bg-red-soft',
-        link: 'min-h-0 after:hidden bg-transparent px-0 text-link underline-offset-[0.2em] hover:underline',
       },
       size: {
         default: 'min-h-13 rounded-lg px-5 text-lg font-extrabold',
@@ -67,7 +66,6 @@
         destructive:
           'border-destructive bg-destructive text-destructive-foreground hover:bg-destructive/90 active:bg-destructive/80',
         danger: 'text-unsub',
-        link: 'min-h-0 border-transparent after:hidden bg-transparent px-0 text-highlight underline-offset-[0.2em] hover:bg-transparent hover:underline active:bg-transparent',
       },
       size: {
         // Heights step on the 8px grid (32 · 40 · 48); horizontal padding is about 0.4× the height.

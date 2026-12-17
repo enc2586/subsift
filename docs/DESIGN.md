@@ -127,14 +127,14 @@ Tailwind v4와 shadcn-svelte를 쓴다. `src/app.css`의 `@theme`이 위 토큰�
 ## 턱과 누름
 
 - **턱**: 누를 수 있는 요소는 `data-press`(작은 것은 `data-press="sm"`, 3px)와 `--lip-c`(색 버튼은 `--blue-lip`처럼 제 색 턱, 흰 것은 `--lip`)를 갖는다. app.css의 `[data-press]`가 `box-shadow: 0 4px 0 var(--lip-c)`를 걸고, 누르면(`.is-down`) `translateY(4px)`와 턱 0을 70ms `--ease-out`으로, 놓으면 `press` 스프링으로 돌아온다(위로 1–2px 넘쳤다 돌아온다). `src/lib/press.ts`가 `main.ts`에서 한 번 설치되어 포인터와 Enter/Space를 처리하고, 짧은 탭도 90ms는 내려앉아 있게 한다. 키보드 단축키가 버튼을 대신 누를 때는 `pressFlash(el)`. 드래그가 결정 선을 넘으면 해당 버튼에 `.is-armed`(2px 내려앉음)를 건다.
-- 읽기만 하는 것(카드, 목록, 수치 칸)에는 턱이 없다. 글자 버튼(`ghost`, `danger`, `link`)에도 없다.
+- 읽기만 하는 것(카드, 목록, 수치 칸)에는 턱이 없다. 글자 버튼(`ghost`, `danger`)에도 없다.
 - 흐린 그림자는 떠 있는 것(덱 카드, 시트, 토스트)에만 `--shadow-float`.
 
 ## 공통 요소
 
 프리미티브 (`import { Button } from '$ui/primitives/button'`):
 
-- `Button`: `variant` default(파랑, 주 동작, 화면에 하나)·keep(초록)·unsub 또는 destructive(빨강)·outline(흰 바탕 2px, 기본 보조)·secondary(tint)·ghost·danger(빨간 글자)·link, `size` default(52px, 18/800, 반경 16, 턱 4)·sm(48px, 15/700, 반경 12, 턱 3)·lg(56px)·icon(48×48, 턱 3), `block`, `href`면 `<a>`. 앞의 여섯은 턱이 있고 `ghost`·`danger`·`link`는 글자 버튼이다. 모든 크기의 터치 영역은 48×48 이상이다. 버튼처럼 보이기만 하는 요소는 `buttonVariants({ variant })`를 쓴다.
+- `Button`: `variant` default(파랑, 주 동작, 화면에 하나)·keep(초록)·unsub 또는 destructive(빨강)·outline(흰 바탕 2px, 기본 보조)·secondary(tint)·ghost·danger(빨간 글자), `size` default(52px, 18/800, 반경 16, 턱 4)·sm(48px, 15/700, 반경 12, 턱 3)·lg(56px)·icon(48×48, 턱 3), `block`, `href`면 `<a>`. 앞의 여섯은 턱이 있고 `ghost`·`danger`는 글자 버튼이다. 모든 크기의 터치 영역은 48×48 이상이다. 버튼처럼 보이기만 하는 요소는 `buttonVariants({ variant })`를 쓴다.
 - `Badge`: `variant` default·keep·unsub·skip·gold·short·long·outline. 알약 모양, 한 곳에 하나만.
 - `Card`: 흰 바탕 2px 테두리 반경 20, 턱 없음. **카드 안에 카드를 넣지 않는다.**
 - `Alert` `variant` default·destructive: 경고 한 줄(아이콘 + 문장). 경고에만 쓴다.

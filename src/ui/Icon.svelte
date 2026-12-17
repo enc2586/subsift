@@ -61,11 +61,6 @@
       20,
       `${circle(10, 10, 7.5)}M2.5 10h15M10 2.5c-2 2.1-3 4.6-3 7.5s1 5.4 3 7.5c2-2.1 3-4.6 3-7.5s-1-5.4-3-7.5`,
     ],
-    /* Two people: comparing with others */
-    users: [
-      20,
-      `${circle(7.5, 6.5, 2.75)}M2.5 16.5a5 5 0 0 1 10 0${circle(14, 7, 2.25)}M14 11.5a4 4 0 0 1 3.5 5`,
-    ],
     bars: [20, 'M4 16.5V10M10 16.5V4M16 16.5v-4.5'],
     list: [20, 'M5 4.5h10M5 10h10M5 15.5h6'],
     /* Takeout's content-type chip: a bulleted list */
