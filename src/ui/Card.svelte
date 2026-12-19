@@ -26,6 +26,7 @@
   import { formatLean } from '../lib/format-split'
   import Sparkline from './Sparkline.svelte'
   import Timeline from './Timeline.svelte'
+  import YouTubeAttribution from './YouTubeAttribution.svelte'
 
   interface Props {
     report: ChannelReport
@@ -85,6 +86,14 @@
   const dormant = $derived(dormancyAlert(report.activity, l(), !!report.gone || missing))
   let imgFailed = $state(false)
   const showImg = $derived(!!thumbnailUrl && !imgFailed)
+  /** Anything on this card that comes from YouTube: it then says so (one logo, under the name). */
+  const fromYouTube = $derived(
+    !!thumbnailUrl ||
+      !!handle ||
+      subscriberCount !== undefined ||
+      (uploads?.length ?? 0) > 0 ||
+      watched.length > 0,
+  )
   /**
    * The numbers of this channel. With an assessment each is toned by the side it speaks for (the
    * reasons live in these numbers); without one they are plain.
@@ -236,6 +245,9 @@
   {/snippet}
   {#if !CLASSIC}
     <p class="meta">{@render parts()}</p>
+  {/if}
+  {#if fromYouTube}
+    <div class="source"><YouTubeAttribution channelId={report.channelId} /></div>
   {/if}
 
   {#if dormant}
@@ -458,6 +470,12 @@
   }
   .meta:empty {
     display: none;
+  }
+  /* YouTube's logo, once, right under the header that carries its picture, handle and numbers. */
+  .source {
+    display: flex;
+    align-items: center;
+    margin-top: calc(var(--gap) * -0.5);
   }
   .part {
     flex: none;

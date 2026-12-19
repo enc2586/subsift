@@ -6,6 +6,7 @@
   import { l, t } from '../lib/i18n.svelte'
   import FormatSplit from './FormatSplit.svelte'
   import Timeline from './Timeline.svelte'
+  import YouTubeAttribution from './YouTubeAttribution.svelte'
   import { Badge } from '$ui/primitives/badge'
 
   interface Props {
@@ -208,6 +209,10 @@
         {/if}
       {/if}
     </dl>
+    {#if a}
+      <!-- The upload numbers above come from YouTube. -->
+      <YouTubeAttribution channelId={report.channelId} class="mt-2" />
+    {/if}
   {/if}
 </div>
 

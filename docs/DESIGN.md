@@ -143,7 +143,7 @@ Tailwind v4와 shadcn-svelte를 쓴다. `src/app.css`의 `@theme`이 위 토큰�
 그 밖의 공통 조각:
 
 - `Cherry.svelte`: 마스코트(아래 "체리"). `Roll.svelte`: 숫자 굴리기(아래 "움직임").
-- `Icon.svelte`: 선 2.25px, 둥근 끝, 24px 격자, `currentColor`. 화면에 SVG를 직접 넣지 않고 여기에 아이콘을 더한다. 결정 버튼 안 아이콘만 `--on-color`다.
+- `Icon.svelte`: 선 2.25px, 둥근 끝, 24px 격자, `currentColor`. 화면에 SVG를 직접 넣지 않고 여기에 아이콘을 더한다. 결정 버튼 안 아이콘만 `--on-color`다. 예외는 YouTube 로고 하나뿐이다(아래 "YouTube 로고").
 - `Header.svelte`: 왼쪽 뒤로 버튼(작은 흰 턱 버튼), 제목 Jua 30.
 - `Toast.svelte`: 떠 있는 면, `pop`으로 들어온다.
 - `ThemePicker.svelte`: 테마 미리보기 세 장(턱 있는 타일, 고르면 파란 테두리). 미리보기마다 `color-scheme`을 고정한다.
@@ -162,6 +162,20 @@ Tailwind v4와 shadcn-svelte를 쓴다. `src/app.css`의 `@theme`이 위 토큰�
 ## 아이콘
 
 체크, X, 시계, 되돌리기, 홈, 톱니, 지구, 자물쇠, 화살표, 쉐브론, 업로드, 복사, 저장, 공유, 정보, 불꽃(연속 시청), 카드 더미, 재생 등. 선 굵기가 같은 것만 쓰고 이모지와 글자 기호(✓ ✕)는 아이콘 자리에 쓰지 않는다.
+
+## YouTube 로고
+
+YouTube 데이터(채널 프로필, 손잡이, 구독자 수, 업로드 제목·썸네일, 본 영상 썸네일)를 보여 주는 화면은 YouTube 로고로 출처를 밝히고 YouTube로 링크한다(YouTube 개발자 정책 III.F.2.a, 브랜딩 가이드라인). `src/ui/YouTubeAttribution.svelte`가 그 로고이고 접근 가능한 이름은 "YouTube에서 보기"(`attribution.label`)다.
+
+- **Icon.svelte 규칙의 예외**: 이 로고만 `public/brand/`의 PNG 파일(`youtube-logo-light.png` 어두운 글자, `youtube-logo-dark.png` 흰 글자)을 `<img>`로 쓴다. 같은 출처 정적 파일이라 CSP `img-src 'self'`로 충분하고 외부 CDN은 쓰지 않는다. 라이트·다크는 `dark:`로 두 공식 파일 중 하나를 고른다. 다른 브랜드 이미지는 더하지 않는다.
+- **바꾸지 않는다**: 색, 모양, 비율, 투명도, 필터를 바꾸지 않고, 가리거나 일그러뜨리지 않는다. 공식 변형(위 둘)만 쓰고 단색으로 칠하지 않는다. 파일은 YouTube 브랜드 사이트(brand.youtube/youtube-logo)의 "Full Color" 디지털 PNG에서 바깥 투명 여백만 잘라 냈다(그림 픽셀은 그대로).
+- **크기**: YouTube Data API 화면의 최소 높이는 로고 20px(아이콘은 12px)이다. 컴포넌트가 높이를 20px로 고정하고, 호출하는 쪽은 `h-`·`w-`로 키우거나 줄이지 않는다. 앱 이름보다 눈에 띄지 않게 둔다.
+- **여백**: 로고 주위에 재생 삼각형 크기(8px) 이상을 비운다. 여백은 호출하는 쪽의 `gap`·`mt-`로 둔다.
+- **누르는 영역**: 로고는 20px 그대로 두고 48px 터치 대상은 `::after`로 늘린다. 스와이프 카드와 시트 머리 안에서도 누르면 링크가 열리고 카드 제스처는 시작하지 않는다.
+- **링크**: 채널 하나를 보여 주면 `channelId`로 채널 페이지(`https://www.youtube.com/channel/<id>`), 여러 채널을 묶으면 YouTube 홈이다. 새 탭에서 `noopener noreferrer`로 연다.
+- **어디에 두나**: 화면(덱 카드, 상세 시트, 채널 분석 패널, 정리 방식, 결과, 구독 취소 대화상자)마다 하나다. 썸네일만 보이는 작은 자리(프로필 띠, 결과 더미, 목록 행)는 그 화면의 로고 하나로 묶는다. 조회 결과가 없어 YouTube 데이터가 하나도 보이지 않으면(파일만 불러온 상태) 로고도 두지 않는다. YouTube 아이콘만 쓰는 것은 여러 출처가 뒤섞여 로고 자리가 없을 때뿐이라 지금은 쓰지 않는다.
+- **하지 않는다**: 앱 이름이나 설명 옆에 YouTube 로고, YouTube 브랜드를 가장 눈에 띄는 요소로 쓰기, "developed with YouTube" 로고(Takeout만으로도 앱이 돌아간다).
+- **테스트**: `tests/attribution.test.ts`가 `thumbnailUrl`·`recentUploads`·`subscriberCount`·`description`을 쓰는 `.svelte`는 `YouTubeAttribution`을 쓰게 한다. 값을 다른 컴포넌트에 넘기기만 하는 파일은 테스트의 `HANDS_ON`에 이유와 실제로 보여 주는 컴포넌트를 적는다(그 컴포넌트도 로고를 써야 한다).
 
 ## 움직임
 

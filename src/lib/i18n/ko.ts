@@ -245,6 +245,9 @@ const ko = {
   'summary.soonNote':
     '다른 사람과 비교는 아직 만들고 있어요. 준비되면 이 타일에서 바로 열 수 있어요.',
 
+  // ---- attribution ----
+  'attribution.label': 'YouTube에서 보기',
+
   // ---- card ----
   'card.uploadMeta': '조회수 {views}회 · {ago}',
   'card.noHistory': '시청 기록에 이 채널 영상이 한 번도 없어요.',

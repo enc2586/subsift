@@ -35,6 +35,7 @@
   import { cn } from '$lib/utils'
   import Icon from './Icon.svelte'
   import LegalText from './LegalText.svelte'
+  import YouTubeAttribution from './YouTubeAttribution.svelte'
   import Avatar from './unsub/Avatar.svelte'
   import Confetti from './unsub/Confetti.svelte'
   import Picks from './unsub/Picks.svelte'
@@ -691,6 +692,10 @@
   const UnsubArt = classicParts.UnsubArt
 </script>
 
+{#snippet credit()}
+  <div class="credit"><YouTubeAttribution /></div>
+{/snippet}
+
 {#snippet review()}
   {#if picks.length > 0}
     {#if CLASSIC}
@@ -955,6 +960,7 @@
               </span>
             {/if}
           </div>
+          {#if me?.thumbnailUrl || channelInfo.hasPicture(previewIds)}{@render credit()}{/if}
           <div>
             <p class="muted small tnum break-keep">
               {confirmPossible !== null
@@ -1006,6 +1012,7 @@
           <h2>{t('flow.runningTitle')}</h2>
           {#if plan}
             <RunRail ids={plan.ids} at={railAt} {statusOf} {titleOf} {thumbOf} />
+            {#if channelInfo.hasPicture(plan.ids)}{@render credit()}{/if}
           {/if}
           <div class="flow-center" role="status" aria-live="polite">
             <p
@@ -1070,6 +1077,7 @@
             {/if}
           </div>
           {#if ranDone.length > 0}
+            {#if channelInfo.hasPicture(ranDone.slice(0, KEEP_PREVIEW))}{@render credit()}{/if}
             <div class="keepsake">
               <div class="stack keep-stack" aria-hidden="true">
                 {#each ranDone.slice(0, KEEP_PREVIEW) as id (id)}
@@ -1330,6 +1338,9 @@
   }
   .modal-actions.split {
     justify-content: space-between;
+  }
+  .credit {
+    display: flex;
   }
   .account {
     display: flex;
