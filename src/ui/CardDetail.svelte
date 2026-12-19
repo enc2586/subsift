@@ -16,6 +16,7 @@
   import type { Sample, SpringParams, SpringState } from '../lib/spring'
   import { SUGGESTION_KEY } from './Card.svelte'
   import ChannelInsight from './ChannelInsight.svelte'
+  import YouTubeAttribution from './YouTubeAttribution.svelte'
 
   interface Props {
     report: ChannelReport
@@ -115,6 +116,15 @@
     return () => ro?.disconnect()
   })
   const showImg = $derived(!!thumbnailUrl && !imgFailed)
+  /** Anything in this sheet that comes from YouTube: it then says so. */
+  const fromYouTube = $derived(
+    !!thumbnailUrl ||
+      !!handle ||
+      !!description ||
+      !!a ||
+      (uploads?.length ?? 0) > 0 ||
+      (remoteImages && s.recentVideos.some((v) => v.videoId)),
+  )
   const titleId = `detail-title-${Math.random().toString(36).slice(2, 8)}`
 
   /**
@@ -364,6 +374,10 @@
         {report.title}
       </h2>
       <p class="label">{handle ? `${handle} · ` : ''}{t(SUGGESTION_KEY[report.suggestion])}</p>
+      {#if fromYouTube}
+        <!-- The sheet's header stays put while the body scrolls: the logo covers all of it. -->
+        <YouTubeAttribution channelId={report.channelId} class="mt-2" />
+      {/if}
     </div>
     <Button
       variant="ghost"

@@ -14,6 +14,7 @@
   import Icon from '../../ui/Icon.svelte'
   import { reducedMotion } from '../../ui/onboarding/motion.svelte'
   import Avatar from '../../ui/unsub/Avatar.svelte'
+  import YouTubeAttribution from '../../ui/YouTubeAttribution.svelte'
 
   let {
     keep,
@@ -57,6 +58,7 @@
   const overflow = $derived(width > 0 && channels.length > fit)
   const shown = $derived(channels.slice(0, overflow ? fit - 1 : fit))
   const more = $derived(channels.length - shown.length)
+  const fromYouTube = $derived(channelInfo.hasPicture(channels.map((c) => c.channelId)))
 </script>
 
 <section class="piles" aria-label={t('result.pilesLabel', { unsub, keep })}>
@@ -97,6 +99,7 @@
         <span class="strip-more tnum">+{more}</span>
       {/if}
     </div>
+    {#if fromYouTube}<div class="source"><YouTubeAttribution /></div>{/if}
   {/if}
   {#if remaining > 0}
     <p class="pile-left">
@@ -180,6 +183,10 @@
   .pile-seg.keep {
     margin-left: auto;
     background: color-mix(in srgb, var(--keep) 80%, var(--surface));
+  }
+  .source {
+    display: flex;
+    margin-top: calc(var(--space-1) * -1);
   }
   .strip {
     display: flex;

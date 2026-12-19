@@ -25,6 +25,7 @@
   import Icon from '../Icon.svelte'
   import Roll from '../Roll.svelte'
   import Avatar from '../unsub/Avatar.svelte'
+  import YouTubeAttribution from '../YouTubeAttribution.svelte'
   import { glide, put } from './motion'
   import type { Point } from './motion'
 
@@ -93,6 +94,7 @@
   const endOf = (p: Piece): Point => (p.kind === 'u' ? TRAY : KEEP_PILE)[p.n]
 
   let cast = $state.raw<Piece[]>([])
+  const fromYouTube = $derived(channelInfo.hasPicture([...red, ...green].map((c) => c.channelId)))
   let ready = $state(false)
   let face = $state<CherryFace>('proud')
   let shownU = $state(untrack(() => unsub))
@@ -287,6 +289,7 @@
       {/each}
     </div>
   </div>
+  {#if fromYouTube}<div class="source"><YouTubeAttribution /></div>{/if}
   {#if remaining > 0}
     <p class="left">
       <Icon name="clock" size={16} class="text-yellow-ink" />{t('result.remaining', {
@@ -305,6 +308,10 @@
   }
   .fit {
     position: relative;
+  }
+  .source {
+    display: flex;
+    justify-content: center;
   }
   .stage {
     position: relative;

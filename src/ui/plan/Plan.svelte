@@ -13,6 +13,7 @@
   import { cubicOut } from 'svelte/easing'
   import { getSettings, putSettings } from '../../lib/db'
   import type { DeckState } from '../../lib/deck.svelte'
+  import { channelInfo } from '../../lib/channel-info.svelte'
   import { CLASSIC } from '../../lib/design'
   import { l, t } from '../../lib/i18n.svelte'
   import { appToast } from '../../lib/app-toast.svelte'
@@ -33,6 +34,7 @@
   import type { Suggestion } from '../../lib/types'
   import { SUGGESTION_KEY } from '../Card.svelte'
   import Header from '../Header.svelte'
+  import YouTubeAttribution from '../YouTubeAttribution.svelte'
   import Icon from '../Icon.svelte'
   import type { IconName } from '../Icon.svelte'
   import Roll from '../Roll.svelte'
@@ -122,6 +124,10 @@
 
   const groups = $derived(groupChannels(deck.channels))
   const visible = $derived(PLAN_GROUPS.filter((g) => groups[g].length > 0))
+  /** The profile strips below show YouTube pictures: the logo credits them once for the screen. */
+  const fromYouTube = $derived(
+    channelInfo.hasPicture(visible.flatMap((g) => groups[g].slice(0, 30).map((c) => c.channelId))),
+  )
   const total = $derived(deck.channels.length)
   const totals = $derived(planTotals(deck.channels, plan, deck.decisions))
   /** The cards the deck will open with, in the chosen order: a preview of what sorting does. */
@@ -276,7 +282,10 @@
   {/if}
 
   <section class="section enter" style:--i="2">
-    <h2 class="section-title">{t('plan.groups')}</h2>
+    <div class="groups-head">
+      <h2 class="section-title">{t('plan.groups')}</h2>
+      {#if fromYouTube}<YouTubeAttribution />{/if}
+    </div>
     <ul class={[CLASSIC && 'list', 'groups']}>
       {#each visible as g (g)}
         {@const name = t(SUGGESTION_KEY[g])}
@@ -468,6 +477,12 @@
   }
 
   /* Reading cards: 2px line, no lip. */
+  .groups-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
   .groups {
     display: flex;
     flex-direction: column;

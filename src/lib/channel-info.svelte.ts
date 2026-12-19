@@ -32,6 +32,12 @@ class ChannelInfoStore {
     return this.map.get(channelId)
   }
 
+  /** True when one of these channels has a YouTube picture: a screen showing it must credit YouTube. */
+  hasPicture(ids: Iterable<string>): boolean {
+    for (const id of ids) if (this.map.get(id)?.thumbnailUrl) return true
+    return false
+  }
+
   /** After "delete all data": the DB is gone, drop in-memory state too. */
   reset(): void {
     this.map.clear()

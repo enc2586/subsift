@@ -268,6 +268,9 @@ const en = {
   'summary.soonNote':
     "Comparing with others is still being built. Once it's ready, it opens right from this tile.",
 
+  // ---- attribution ----
+  'attribution.label': 'View on YouTube',
+
   // ---- card ----
   'card.uploadMeta': '{views} views · {ago}',
   'card.noHistory': 'Your watch history has no videos from this channel.',
