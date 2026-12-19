@@ -218,7 +218,7 @@
     </dl>
     {#if a}
       <!-- The upload number above (the last row) comes from YouTube: credited at its edge. -->
-      <div class="mt-2 flex justify-end">
+      <div class="mt-1 flex justify-end">
         <YouTubeAttribution channelId={report.channelId} />
       </div>
     {/if}

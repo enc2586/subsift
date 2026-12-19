@@ -143,7 +143,7 @@ Tailwind v4와 shadcn-svelte를 쓴다. `src/app.css`의 `@theme`이 위 토큰�
 그 밖의 공통 조각:
 
 - `Cherry.svelte`: 마스코트(아래 "체리"). `Roll.svelte`: 숫자 굴리기(아래 "움직임").
-- `Icon.svelte`: 선 2.25px, 둥근 끝, 24px 격자, `currentColor`. 화면에 SVG를 직접 넣지 않고 여기에 아이콘을 더한다. 결정 버튼 안 아이콘만 `--on-color`다. 예외는 YouTube 로고 하나뿐이다(아래 "YouTube 로고").
+- `Icon.svelte`: 선 2.25px, 둥근 끝, 24px 격자, `currentColor`. 화면에 SVG를 직접 넣지 않고 여기에 아이콘을 더한다. 결정 버튼 안 아이콘만 `--on-color`다. 예외는 YouTube 아이콘 하나뿐이다(아래 "YouTube 로고").
 - `Header.svelte`: 왼쪽 뒤로 버튼(작은 흰 턱 버튼), 제목 Jua 30.
 - `Toast.svelte`: 떠 있는 면, `pop`으로 들어온다.
 - `ThemePicker.svelte`: 테마 미리보기 세 장(턱 있는 타일, 고르면 파란 테두리). 미리보기마다 `color-scheme`을 고정한다.
@@ -165,21 +165,19 @@ Tailwind v4와 shadcn-svelte를 쓴다. `src/app.css`의 `@theme`이 위 토큰�
 
 ## YouTube 로고
 
-YouTube 데이터(채널 프로필, 손잡이, 구독자 수, 업로드 제목·썸네일, 본 영상 썸네일)를 보여 주는 화면은 YouTube 로고로 출처를 밝히고 YouTube로 링크한다(YouTube 개발자 정책 III.F.2.a, 브랜딩 가이드라인). `src/ui/YouTubeAttribution.svelte`가 그 표시이고 "제공 [로고]"(영어 "Data from [logo]") 모양이다. 접근 가능한 이름은 "YouTube 제공 · YouTube에서 보기"(`attribution.label`, 영어 "Data from YouTube · View on YouTube")다.
+YouTube 데이터(채널 프로필, 손잡이, 구독자 수, 업로드 제목·썸네일, 본 영상 썸네일)를 보여 주는 화면은 YouTube 브랜드 표시로 출처를 밝히고 YouTube로 링크한다(YouTube 개발자 정책 III.F.2.a, 브랜딩 가이드라인). `src/ui/YouTubeAttribution.svelte`가 그 표시이고, 글자 없이 **작은 회색 YouTube 아이콘** 하나다. 접근 가능한 이름은 "YouTube에서 보기"(`attribution.label`, 영어 "View on YouTube")다.
 
-- **'제공' 캡션**: 로고 앞에 작은 캡션 `attribution.from`("제공", "Data from")을 둔다(`--text-xs`, `muted`, 한 줄). 캡션이 로고에 이름표를 다는 모양이고, 로고는 따로 선 요소다. "[로고] 제공"처럼 로고가 문장 속 "YouTube"라는 단어를 대신하게 두지 않는다. 캡션과 로고 사이가 로고의 여백(8px, `--space-2`)이다. 캡션까지 링크 안에 있어 누르면 같이 YouTube로 간다.
-- **우리 계산과의 짝**: YouTube 값 옆에는 "제공 [로고]", Subsift가 계산한 묶음에는 "Subsift 추산" 칩(`EstimateChip`, 누르면 "YouTube 공식 수치가 아님"과 그 이유)을 둔다. "제공"과 "추산"이 두 표시를 갈라 준다. 그래서 YouTube 값(손잡이, 구독자 수)은 우리 값(추천, 분류)과 한 줄에 섞지 않는다.
-- **로고만 두는 예외**: 없다. 지금 로고를 두는 자리는 모두 캡션이 들어갈 만큼 넓다. 컴포넌트에 로고만 그리는 변형이 없고 `tests/attribution.test.ts`가 캡션이 늘 로고 앞에 있는지 본다. 정말 좁은 자리가 생기면 예외를 여기와 그 테스트에 함께 적는다.
-
-- **Icon.svelte 규칙의 예외**: 이 로고만 `public/brand/`의 PNG 파일(`youtube-logo-light.png` 어두운 글자, `youtube-logo-dark.png` 흰 글자)을 `<img>`로 쓴다. 같은 출처 정적 파일이라 CSP `img-src 'self'`로 충분하고 외부 CDN은 쓰지 않는다. 라이트·다크는 `dark:`로 두 공식 파일 중 하나를 고른다. 다른 브랜드 이미지는 더하지 않는다.
-- **바꾸지 않는다**: 색, 모양, 비율, 투명도, 필터를 바꾸지 않고, 가리거나 일그러뜨리지 않는다. 공식 변형(위 둘)만 쓰고 단색으로 칠하지 않는다. 파일은 YouTube 브랜드 사이트(brand.youtube/youtube-logo)의 "Full Color" 디지털 PNG에서 바깥 투명 여백만 잘라 냈다(그림 픽셀은 그대로).
-- **크기**: YouTube Data API 화면의 최소 높이는 로고 20px(아이콘은 12px)이다. 컴포넌트가 높이를 20px로 고정하고, 호출하는 쪽은 `h-`·`w-`로 키우거나 줄이지 않는다. 앱 이름보다 눈에 띄지 않게 둔다.
-- **여백**: 로고 주위에 재생 삼각형 크기(8px) 이상을 비운다. 여백은 호출하는 쪽의 `gap`·`mt-`로 둔다.
-- **누르는 영역**: 로고는 20px 그대로 두고 48px 터치 대상은 `::after`로 늘린다. 스와이프 카드와 시트 머리 안에서도 누르면 링크가 열리고 카드 제스처는 시작하지 않는다.
+- **로고가 아니라 아이콘인 이유**: 브랜딩 가이드라인은 (1) 여러 출처의 내용을 함께 보여 주고 (2) 개별 묶음 옆에 출처를 밝혀야 하며 (3) 로고를 둘 자리가 없을 때 아이콘을 쓰게 한다. Subsift 카드는 YouTube 값(손잡이, 구독자 수, 썸네일)과 우리 계산을 한 장에 섞으므로 이 경우다. "제공" 같은 캡션은 두지 않는다(정책이 요구하지 않는다).
+- **파일**: `public/brand/youtube-icon-grey.svg`(라이트), `youtube-icon-light-grey.svg`(다크). 브랜딩 가이드라인의 "small-use YouTube Icons"(Data API용 12–22px, Grey·Light Grey 승인) 12px 파일을 그대로 쓴다. 같은 출처 정적 파일이라 CSP `img-src 'self'`로 충분하다. Icon.svelte 규칙의 유일한 예외다.
+- **바꾸지 않는다**: 색, 모양, 비율, 투명도, 필터를 바꾸지 않고, 가리거나 일그러뜨리지 않는다.
+- **크기**: Data API 화면의 아이콘 최소 높이 12px로 고정한다. 호출하는 쪽은 `h-`·`w-`로 바꾸지 않는다. 앱 이름보다 눈에 띄지 않게 둔다.
+- **여백**: 아이콘 주위에 재생 삼각형 크기(12px 아이콘에서 약 4px) 이상을 비운다. 컴포넌트가 `--space-1` 안쪽 여백으로 지킨다.
+- **누르는 영역**: 아이콘은 12px 그대로 두고 48px 터치 대상은 `::after`로 늘린다. 스와이프 카드와 시트 머리 안에서도 누르면 링크가 열리고 카드 제스처는 시작하지 않는다.
 - **링크**: 채널 하나를 보여 주면 `channelId`로 채널 페이지(`https://www.youtube.com/channel/<id>`), 여러 채널을 묶으면 YouTube 홈이다. 새 탭에서 `noopener noreferrer`로 연다.
-- **어디에 두나**: 화면(덱 카드, 상세 시트, 채널 분석 패널, 정리 방식, 결과, 구독 취소 대화상자)마다 하나다. 덱 카드는 머리 아래 한 줄에 YouTube 값(손잡이 · 구독자 수)을 왼쪽에, "제공 [로고]"를 오른쪽 끝에 둔다(추천과 분류는 머리 줄에 남는다). 상세 시트 머리는 분류 아래 손잡이 줄 끝에, 옆 패널은 "그 밖의 수치" 마지막 줄(채널 영상 수) 아래 오른쪽 끝에, 정리 방식은 "분류" 제목 줄 오른쪽 끝에 둔다. 결과 더미와 구독 취소 대화상자는 프로필 묶음 바로 아래다. 썸네일만 보이는 작은 자리(프로필 띠, 결과 더미, 목록 행)는 그 화면의 로고 하나로 묶는다. 조회 결과가 없어 YouTube 데이터가 하나도 보이지 않으면(파일만 불러온 상태) 로고도 두지 않는다. YouTube 아이콘만 쓰는 것은 여러 출처가 뒤섞여 로고 자리가 없을 때뿐이라 지금은 쓰지 않는다.
-- **하지 않는다**: 앱 이름이나 설명 옆에 YouTube 로고, YouTube 브랜드를 가장 눈에 띄는 요소로 쓰기, "developed with YouTube" 로고(Takeout만으로도 앱이 돌아간다).
-- **테스트**: `tests/attribution.test.ts`가 `thumbnailUrl`·`recentUploads`·`subscriberCount`·`description`을 쓰는 `.svelte`는 `YouTubeAttribution`을 쓰게 한다. 값을 다른 컴포넌트에 넘기기만 하는 파일은 테스트의 `HANDS_ON`에 이유와 실제로 보여 주는 컴포넌트를 적는다(그 컴포넌트도 로고를 써야 한다).
+- **어디에 두나**: 화면(덱 카드, 상세 시트, 채널 분석 패널, 정리 방식, 결과, 구독 취소 대화상자)마다 하나, YouTube 값이 있는 줄 끝에 글자처럼 붙인다(예: 카드의 "@손잡이 · 94만명 ▶"). 썸네일만 보이는 작은 자리(프로필 띠, 결과 더미, 목록 행)는 그 화면의 아이콘 하나로 묶는다. 조회 결과가 없어 YouTube 데이터가 하나도 보이지 않으면 아이콘도 두지 않는다.
+- **우리 계산과의 짝**: YouTube 값 옆에는 YouTube 아이콘, Subsift가 계산한 묶음에는 "Subsift 추산" 칩(`EstimateChip`)을 둔다. YouTube 값(손잡이, 구독자 수)은 우리 값(추천, 분류)과 한 줄에 섞지 않는다.
+- **하지 않는다**: 앱 이름이나 설명 옆에 YouTube 표시, YouTube 브랜드를 가장 눈에 띄는 요소로 쓰기, "developed with YouTube" 로고(Takeout만으로도 앱이 돌아간다).
+- **테스트**: `tests/attribution.test.ts`가 `thumbnailUrl`·`recentUploads`·`subscriberCount`·`description`을 쓰는 `.svelte`는 `YouTubeAttribution`을 쓰게 한다. 값을 다른 컴포넌트에 넘기기만 하는 파일은 테스트의 `HANDS_ON`에 이유와 실제로 보여 주는 컴포넌트를 적는다.
 
 ## 움직임
 

@@ -1,17 +1,18 @@
 <script lang="ts">
   /**
-   * The YouTube logo, linking to YouTube: shown next to every view of YouTube data (channel
-   * pictures, handles, subscriber and upload numbers, video titles and thumbnails), as the
-   * YouTube Developer Policies (III.F.2) and Branding Guidelines require. One per screen or
-   * group, not per item. The files in public/brand/ are YouTube's own and are never recoloured,
-   * redrawn or drawn smaller than 20px tall (docs/DESIGN.md "YouTube 로고").
+   * The YouTube icon, linking to YouTube: shown next to every view of YouTube data (channel
+   * pictures, handles, subscriber numbers, video titles and thumbnails), as the YouTube Developer
+   * Policies (III.F.2) and Branding Guidelines require. One per screen or group, not per item.
    *
-   * A short caption comes first ("제공" / "Data from"), then the logo as a standalone element: the
-   * caption labels the logo and the logo is never a word inside a sentence. Between the two sits
-   * the logo's clear space (the play triangle, 8px); on the other sides that space is the caller's.
+   * It is the icon, not the wordmark: Subsift mixes YouTube's data with its own numbers on the
+   * same card, so attribution sits next to individual groups and there is no room for the logo,
+   * which is when the guidelines allow the icon. The files in public/brand/ are YouTube's own
+   * "small-use" icons for Data API screens (Grey on light, Light Grey on dark), unchanged, drawn
+   * at 12px tall, the Data API minimum (docs/DESIGN.md "YouTube 로고").
    *
    * Without `channelId` it links to the YouTube home page; with one, to that channel's page.
-   * The 48px touch target is an invisible ::after, so the logo itself stays small.
+   * The 48px touch target is an invisible ::after, so the icon itself stays small. The clear
+   * space around it (the play triangle, about 4px at this size) is kept by its own margin.
    */
   import { t } from '../lib/i18n.svelte'
 
@@ -37,22 +38,20 @@
   onclick={keep}
   onpointerdown={keep}
 >
-  <span class="yt-caption text-muted-foreground" aria-hidden="true">{t('attribution.from')}</span>
-  <!-- YouTube's own light-theme (dark wordmark) and dark-theme (white wordmark) files. -->
   <img
     class="dark:hidden"
-    src="/brand/youtube-logo-light.png"
+    src="/brand/youtube-icon-grey.svg"
     alt=""
-    width="1294"
-    height="289"
+    width="17"
+    height="12"
     draggable="false"
   />
   <img
     class="hidden dark:block"
-    src="/brand/youtube-logo-dark.png"
+    src="/brand/youtube-icon-light-grey.svg"
     alt=""
-    width="1294"
-    height="289"
+    width="17"
+    height="12"
     draggable="false"
   />
 </a>
@@ -62,35 +61,28 @@
     position: relative;
     display: inline-flex;
     align-items: center;
-    /* The logo's clear space: the play triangle of a 20px logo is 8px. */
-    gap: var(--space-2);
     flex: none;
-    text-decoration: none;
+    /* The icon's clear space: the play triangle of a 12px icon is about 4px. */
+    padding: var(--space-1);
+    vertical-align: middle;
     -webkit-touch-callout: none;
   }
-  /* A caption, not a heading: the smallest text, quiet (muted, set in the markup), on one line. */
-  .yt-caption {
-    font-size: var(--text-xs);
-    line-height: var(--leading-compact);
-    font-weight: 500;
-    white-space: nowrap;
-  }
-  /* The invisible 48px target; the logo itself stays 20px tall. */
+  /* The invisible 48px target; the icon itself stays 12px tall. */
   .yt-attribution::after {
     content: '';
     position: absolute;
     top: 50%;
     left: 50%;
-    width: max(100%, 3rem);
+    width: 3rem;
     height: 3rem;
     transform: translate(-50%, -50%);
   }
   /* No display here: dark:hidden and hidden decide which of the two files shows. */
   img {
-    /* The YouTube minimum for Data API screens is 20px; never smaller. */
-    height: 20px;
+    /* The YouTube Data API minimum for the icon is 12px; never smaller. */
+    height: 12px;
     width: auto;
-    aspect-ratio: 1294 / 289;
+    aspect-ratio: 17.13 / 12;
     user-select: none;
     -webkit-user-select: none;
   }

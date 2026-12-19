@@ -695,8 +695,8 @@
   .source {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
+    /* The icon follows the handle like a word, not pushed to the far edge. */
+    gap: var(--space-1);
     min-width: 0;
     margin-top: var(--space-2);
   }
