@@ -103,7 +103,11 @@ node --env-file=cloud/.env cloud/main.ts   # 개인용: cloud/.env에 PORT=4180 
 - 데이터 차트(막대, 선, 히트맵, 축이 있는 그림)는 LayerChart(`layerchart/svg`의 `Chart` `Layer` `Bar` `Rect` `Rule` `Axis`, 스케일은 `d3-scale`)로 그린다. `<svg>`나 `div` 막대로 차트를 직접 만들지 않는다. 쓰는 법과 예외(한 값짜리 비율 막대, 장식 그림)는 docs/DESIGN.md "차트"에 있고, 참고 구현은 `Sparkline.svelte`·`Timeline.svelte`·`Insights.svelte`다. `tests/charts.test.ts`가 `<svg>`를 직접 쓰는 파일을 막는다.
 - 제스처로 움직이는 것은 CSS transition 대신 `src/lib/spring.ts`의 스프링(감쇠비·response, 속도 이어받기, 투영)으로 움직인다. 스프링 값은 `SPRINGS`의 이름(`press` `pop` `back` `fly` `rise` `hop` `fill` `sheet` `count`)으로만 고르고 컴포넌트에서 새로 만들지 않는다. 끝이 정해진 움직임은 `lib/motion.ts`·`lib/spring-css.ts`(CSS `linear()` 샘플링)를 쓴다. `prefers-reduced-motion`이면 튀는 스프링은 `sheet`로, 이동은 페이드로 바꾼다(`springFor`, `reduced()`).
 - 이용약관·개인정보 처리방침(`terms.html`, `privacy.html`, 앱의 `privacy.*` 문구)의 내용을 바꾸면 `src/lib/consent.ts`의 `CONSENT_VERSION`과 두 문서의 `data-consent-version`을 함께 올린다. 앱이 다시 동의를 묻는다.
-- UI 문구는 한국어 해요체로 쓴다. 결정 이름은 `유지`와 `구독 취소`로 통일한다(`keep`, `해지`를 화면에 쓰지 않는다). 버튼 이름 뒤에 조사를 붙일 때는 이름을 따옴표로 감싼다.
+- UI 문구의 문체는 두 갈래다(docs/DESIGN.md "문구").
+  - **흐름 문구**(사용자에게 말을 거는 곳: 환영·안내·불러오기 단계, 덱 코치, 대화상자 질문·확인, 토스트, 오류·빈 상태 안내, 버튼)는 해요체로 쓴다. 예: "카드를 밀어서 정리해요", "저장하지 못했어요".
+  - **보조 문구**(흐름 밖의 설명: 설정 항목의 설명·상태 줄, 칩·도움말 팝오버, 표·차트의 각주·범례, 기준 시트의 정의 설명, 통계 화면 각주, 추천 근거 같은 수치 설명)는 종결 어미 없는 짧은 설명(명사형·개조식)이 기본이고, 문장이 꼭 필요하면 합니다체로 쓴다. 예: "시청 기록과 결정은 이 브라우저에만 저장", "최신 버전", "내 시청 기록으로 추산한 값이며, YouTube 공식 수치가 아닙니다."
+  - 한 화면 안에서 같은 종류의 문구(같은 목록의 근거, 같은 상태 줄)는 같은 문체로 맞춘다.
+- 결정 이름은 `유지`와 `구독 취소`로 통일한다(`keep`, `해지`를 화면에 쓰지 않는다). 버튼 이름 뒤에 조사를 붙일 때는 이름을 따옴표로 감싼다.
 - 화면 문구는 한국어와 영어를 지원한다. 새 문구는 컴포넌트에 직접 쓰지 않고 `src/lib/i18n/ko.ts`에 한국어로 먼저 넣은 뒤 `en.ts`에 같은 키로 영어를 넣는다(키가 빠지면 타입 오류). 컴포넌트는 `t('key', { n })`, 날짜·숫자·상대 시간은 `l()`의 포매터(`relative`, `duration`, `compact`, `month`, `date`)를 쓴다. 문구를 이어 붙이지 말고 `{name}` 자리표시자를 쓰고, 개수는 `{ one, other }` 복수형으로 쓴다. 영어 결정 이름은 `Keep`과 `Unsubscribe`다.
 - 순수 모듈(`assess`, `stats`, `export`, `parse-files` 등)은 완성된 문장 대신 `Msg`(`msg('key', params)`)를 돌려주거나 `LocalizedError`를 던지고, 포매터가 필요하면 `l: I18n = KO` 인자를 받는다. 화면에서는 `tm(msg)`, `errorText(e)`로 보여 준다. Takeout 파싱 규칙(한국어 날짜·문구)과 `cloud/` 로그는 번역하지 않는다. `index.html`과 `manifest.webmanifest`는 한국어 기본값 그대로 둔다(첫 렌더 전에 `<html lang>`만 바꾼다).
 

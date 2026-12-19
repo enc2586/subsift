@@ -1,7 +1,9 @@
 /**
  * Korean messages: the source of truth. Keys are grouped by screen; every other locale must
- * have exactly these keys (see `Catalog` in core.ts). UI copy is 해요체. A `{name}` is a
- * placeholder; the param names here are the ones `t()` accepts for that key.
+ * have exactly these keys (see `Catalog` in core.ts). Flow copy is 해요체; supporting copy
+ * (settings notes, footnotes, legends, criteria, reasons) is a short noun phrase or 합니다체
+ * (AGENTS.md, docs/DESIGN.md "문구"). A `{name}` is a placeholder; the param names here are
+ * the ones `t()` accepts for that key.
  */
 const ko = {
   // ---- time ----
