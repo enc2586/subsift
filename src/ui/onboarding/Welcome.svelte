@@ -173,7 +173,7 @@
       {:else}
         <h1 class="hero font-display leading-tight tracking-snug">{t('welcome.title')}</h1>
       {/if}
-      <p>{t(CLASSIC ? 'classic.welcome.body' : 'welcome.body')}</p>
+      <p>{t('welcome.body')}</p>
     </div>
     <div class="art enter" style:--i="2">
       {#if CLASSIC}<ClassicDemoDeck />{:else}<DemoDeck />{/if}
@@ -186,13 +186,13 @@
           onclick={onprivacy}
         >
           <Icon name="lock" size={CLASSIC ? 14 : 18} />
-          <span>{t(CLASSIC ? 'classic.welcome.privacy' : 'welcome.privacy')}</span>
+          <span>{t('welcome.privacy')}</span>
           <Icon name="chevron-right" size={14} />
         </button>
       {:else}
         <p class={CLASSIC ? 'privacy muted small' : 'privacy'}>
           <Icon name="lock" size={CLASSIC ? 14 : 18} />
-          <span>{t(CLASSIC ? 'classic.welcome.privacy' : 'welcome.privacy')}</span>
+          <span>{t('welcome.privacy')}</span>
         </p>
       {/if}
       {@render consent()}

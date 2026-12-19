@@ -720,15 +720,15 @@ const en = {
   'upload.pickFine': 'or drop it here',
   'upload.hint1': 'It’s the .zip file from Google whose name starts with ',
   'upload.hint2': '.',
-  'upload.types': '.zip or .tgz; unzipped .json, .html and .csv work too',
-  'upload.privacy': 'The file is opened only on this device. It isn’t uploaded anywhere.',
+  'upload.types': '.tgz or unzipped .json, .html and .csv work too',
+  'upload.privacy': 'The file is opened only on this device.',
   'upload.where': 'Can’t find the file?',
   'upload.whereAndroid': 'It’s in the Downloads folder of the “My Files” or “Files” app.',
-  'upload.whereIphone': 'Look in the Downloads folder of the Files app, or in Safari’s downloads.',
+  'upload.whereIphone': 'It’s in the Downloads folder of the Files app.',
   'upload.noFile': 'I don’t have the file yet',
   'upload.howToGet': 'How to get it',
   'upload.elapsed': '{n}s elapsed',
-  'upload.slow': 'Large files can take over a minute. Keep the screen on meanwhile.',
+  'upload.slow': 'Large files can take over a minute. Keep the screen on.',
   'upload.done': 'Import complete',
   'upload.statWatches': 'Watches',
   'upload.statSubs': 'Subscriptions',
@@ -779,15 +779,12 @@ const en = {
 
   // ---- welcome ----
   'welcome.mailTitle': 'Got the email?',
-  'welcome.requestedJustNow':
-    'You just requested your Takeout export. In Google’s email, tap “Download your files”, then choose the file you get.',
-  'welcome.requested':
-    'You requested your Takeout export {since}. In Google’s email, tap “Download your files”, then choose the file you get.',
+  'welcome.requestedJustNow': 'You just requested your Takeout export.',
+  'welcome.requested': 'You requested your Takeout export {since}.',
   'welcome.pickReceived': 'Choose the file',
   'welcome.guideAgain': 'See the guide again',
   'welcome.noMail': 'No email yet',
-  'welcome.noMailBody':
-    'Small exports usually arrive within minutes. Check your spam folder too. When the email arrives, you can pick up right here.',
+  'welcome.noMailBody': 'Small exports usually arrive within minutes. Check your spam folder too.',
   'welcome.restart': 'Start over',
   'welcome.title': 'How many do you really watch?',
   'welcome.body': 'Your watch history shows how much you watched each channel.',
@@ -818,21 +815,17 @@ const en = {
   'guide.steps': 'Guide steps',
   'guide.stepRole': 'step',
   'guide.stepLabel': 'Step {n}: {title}',
-  'guide.openBody':
-    'Open Google Takeout and sign in with the Google account you use for YouTube. You’re usually signed in already.',
+  'guide.openBody': 'Sign in with the Google account you use for YouTube.',
   'guide.openButton': 'Open Takeout',
-  'guide.openNote': 'It opens in a new tab. Keep this tab open and switch back and forth.',
+  'guide.openNote': 'It opens in a new tab. Switch back and forth as you go.',
   'guide.chooseBody':
     'Tap [[list:All YouTube data included]], then “Deselect all”. Check only **subscriptions** and **history**, then tap “OK”.',
-  'guide.chooseNote': 'Leaving out videos keeps the file down to a few MB.',
   'guide.formatBody':
-    'Tap [[file:Multiple formats]], switch “history” to **JSON**, then tap “OK”. It’s near the bottom of the list. The default HTML writes dates in your account’s language, which may not be readable.',
-  'guide.createBody':
-    'Tap “Next step” at the bottom. Leave “Export once” and the file type **.zip** as they are, then tap “Create export”. That’s it.',
+    'Near the bottom, tap [[file:Multiple formats]], switch “history” to **JSON**, then tap “OK”.',
+  'guide.createBody': 'Tap “Next step”, leave the rest as it is, and tap “Create export”.',
   'guide.emailBody':
-    'When the file is ready, Google emails you. It usually takes a few minutes, sometimes hours. In the email, tap “Manage exports”, then “Download” on the page that opens, and it lands in your phone’s Downloads folder.',
-  'guide.emailNote':
-    'You can close this screen while you wait. Open it again and you’ll pick up here.',
+    'Google emails you in a few minutes to a few hours. In the email, tap “Manage exports”, then “Download”.',
+  'guide.emailNote': 'You can close this while you wait. Open it again to pick up here.',
   'guide.nav': 'Guide navigation',
   'guide.prev': 'Previous step',
   'guide.gotFile': 'I got the file',
@@ -946,10 +939,6 @@ const en = {
     'You’ll see every channel marked Unsubscribe again at the end, and unsubscribe there yourself.',
   'classic.app.loadingWait': 'Just a moment, please!',
   'classic.welcome.title': 'Swipe away the\nsubscriptions you never watch',
-  'classic.welcome.body':
-    'Your watch history shows how much you actually watch each channel. Swipe right to keep, left to unsubscribe.',
-  'classic.welcome.privacy':
-    'Your watch history file is opened only on this device. It isn’t uploaded anywhere.',
   'classic.welcome.haveFile': 'I already have a Takeout file',
 } satisfies Catalog
 

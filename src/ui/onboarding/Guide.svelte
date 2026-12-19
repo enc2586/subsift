@@ -333,7 +333,6 @@
                   <p class="muted small">{t('guide.openNote')}</p>
                 {:else if s === 'choose'}
                   <p>{@render rich('guide.chooseBody')}</p>
-                  <p class="muted small">{t('guide.chooseNote')}</p>
                 {:else if s === 'format'}
                   <p>{@render rich('guide.formatBody')}</p>
                 {:else if s === 'create'}

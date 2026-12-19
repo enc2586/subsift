@@ -658,15 +658,15 @@ const ko = {
   'upload.pickFine': '또는 파일을 여기에 끌어다 놓아도 돼요',
   'upload.hint1': 'Google에서 받은 ',
   'upload.hint2': '으로 시작하는 .zip 파일이에요.',
-  'upload.types': '.zip · .tgz, 압축을 푼 .json · .html · .csv도 돼요',
-  'upload.privacy': '파일은 이 기기에서만 열어요. 어디에도 올리지 않아요.',
+  'upload.types': '.tgz나 압축을 푼 .json · .html · .csv도 돼요',
+  'upload.privacy': '파일은 이 기기에서만 열어요.',
   'upload.where': '파일이 어디 있는지 모르겠어요',
   'upload.whereAndroid': '‘내 파일’이나 ‘파일’ 앱의 다운로드 폴더에 있어요.',
-  'upload.whereIphone': '‘파일’ 앱의 다운로드 폴더나, Safari 다운로드 목록에서 찾을 수 있어요.',
+  'upload.whereIphone': '‘파일’ 앱의 다운로드 폴더에 있어요.',
   'upload.noFile': '아직 파일이 없어요',
   'upload.howToGet': '받는 방법',
   'upload.elapsed': '{n}초 경과',
-  'upload.slow': '큰 파일은 1분 넘게 걸리기도 해요. 그동안 화면을 켜 두세요.',
+  'upload.slow': '큰 파일은 1분 넘게 걸리기도 해요. 화면을 켜 두세요.',
   'upload.done': '불러오기 완료',
   'upload.statWatches': '시청 기록',
   'upload.statSubs': '구독 채널',
@@ -716,15 +716,12 @@ const ko = {
 
   // ---- welcome ----
   'welcome.mailTitle': '메일이 왔나요?',
-  'welcome.requestedJustNow':
-    '방금 테이크아웃 내보내기를 요청했어요. Google 메일에서 ‘파일 다운로드’를 눌러 받은 파일을 골라 주세요.',
-  'welcome.requested':
-    '{since}에 테이크아웃 내보내기를 요청했어요. Google 메일에서 ‘파일 다운로드’를 눌러 받은 파일을 골라 주세요.',
+  'welcome.requestedJustNow': '방금 테이크아웃 내보내기를 요청했어요.',
+  'welcome.requested': '{since}에 테이크아웃 내보내기를 요청했어요.',
   'welcome.pickReceived': '받은 파일 고르기',
   'welcome.guideAgain': '가이드 다시 보기',
   'welcome.noMail': '아직 메일이 안 왔어요',
-  'welcome.noMailBody':
-    '작은 내보내기는 보통 몇 분이면 와요. 스팸함도 한번 확인해 보세요. 메일이 오면 이 화면에서 바로 이어서 할 수 있어요.',
+  'welcome.noMailBody': '작은 내보내기는 보통 몇 분이면 와요. 스팸함도 확인해 보세요.',
   'welcome.restart': '처음부터 다시 하기',
   'welcome.title': '진짜 보는 건 몇 개일까요?',
   'welcome.body': '시청 기록으로 채널마다 얼마나 봤는지 알려 드려요.',
@@ -755,20 +752,17 @@ const ko = {
   'guide.steps': '가이드 단계',
   'guide.stepRole': '단계',
   'guide.stepLabel': '{n}단계: {title}',
-  'guide.openBody':
-    'Google 테이크아웃을 열고 YouTube를 볼 때 쓰는 Google 계정으로 로그인하세요. 보통은 이미 로그인되어 있어요.',
+  'guide.openBody': 'YouTube를 보는 Google 계정으로 로그인하세요.',
   'guide.openButton': '테이크아웃 열기',
-  'guide.openNote': '새 탭에서 열려요. 이 탭은 그대로 두고 오가며 따라 하세요.',
+  'guide.openNote': '새 탭에서 열려요. 이 탭과 오가며 따라 하세요.',
   'guide.chooseBody':
     '[[list:모든 YouTube 데이터 포함됨]]을 누르고 ‘모두 선택 해제’를 누른 다음, **구독정보**와 **시청 기록**만 체크하고 ‘확인’을 누르세요.',
-  'guide.chooseNote': '동영상을 빼면 파일이 몇 MB로 작아져요.',
   'guide.formatBody':
-    '[[file:여러 형식]]을 누르고 ‘기록’을 **JSON**으로 바꾼 다음 ‘확인’을 누르세요. 목록 맨 아래쪽에 있어요. 기본값인 HTML은 계정 언어에 따라 날짜를 읽지 못할 수 있어요.',
-  'guide.createBody':
-    '아래 ‘다음 단계’를 누르세요. ‘한 번 내보내기’와 파일 형식 **.zip**은 그대로 두고 ‘내보내기 생성’을 누르면 끝이에요.',
+    '목록 맨 아래 [[file:여러 형식]]을 누르고 ‘기록’을 **JSON**으로 바꾼 다음 ‘확인’을 누르세요.',
+  'guide.createBody': '‘다음 단계’를 누르고 나머지는 그대로 둔 채 ‘내보내기 생성’을 누르세요.',
   'guide.emailBody':
-    '파일이 준비되면 Google이 메일을 보내요. 보통 몇 분 안에 오지만 몇 시간 걸리기도 해요. 메일에서 ‘Google 테이크아웃 요청 관리’를 누르고, 열린 화면에서 ‘다운로드’를 누르면 휴대폰 다운로드 폴더에 저장돼요.',
-  'guide.emailNote': '기다리는 동안 이 화면을 닫아도 돼요. 다시 열면 여기서 이어져요.',
+    'Google이 몇 분에서 몇 시간 안에 메일을 보내요. 메일의 ‘Google 테이크아웃 요청 관리’에서 ‘다운로드’를 누르세요.',
+  'guide.emailNote': '기다리는 동안 닫아도 돼요. 다시 열면 여기서 이어져요.',
   'guide.nav': '가이드 이동',
   'guide.prev': '이전 단계',
   'guide.gotFile': '파일 받았어요',
@@ -878,9 +872,6 @@ const ko = {
     '구독 취소에 넣은 채널은 마지막에 한 번 더 보여 드려요. 실제 취소는 그때 직접 해요.',
   'classic.app.loadingWait': '조금만 기다려주세요!',
   'classic.welcome.title': '안 보는 구독,\n넘기면서 정리해요',
-  'classic.welcome.body':
-    '내 시청 기록으로 채널마다 얼마나 봤는지 보여 드려요. 오른쪽으로 넘기면 유지, 왼쪽으로 넘기면 구독 취소예요.',
-  'classic.welcome.privacy': '시청 기록 파일은 이 기기에서만 열어요. 어디에도 올리지 않아요.',
   'classic.welcome.haveFile': '이미 테이크아웃 파일이 있어요',
 } as const
 
