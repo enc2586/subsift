@@ -19,34 +19,34 @@ describe('design choice', () => {
     vi.unstubAllGlobals()
   })
 
-  it('defaults to arcade, ignoring unknown values', () => {
-    expect(getDesign()).toBe('arcade')
+  it('defaults to classic, ignoring unknown values', () => {
+    expect(getDesign()).toBe('classic')
     store.set(DESIGN_KEY, 'neon')
-    expect(getDesign()).toBe('arcade')
+    expect(getDesign()).toBe('classic')
     expect(isDesign('classic')).toBe(true)
     expect(isDesign('neon')).toBe(false)
   })
 
   it('saves a change and reloads; the default is not stored', () => {
-    setDesign('classic')
-    expect(store.get(DESIGN_KEY)).toBe('classic')
-    expect(getDesign()).toBe('classic')
+    setDesign('arcade')
+    expect(store.get(DESIGN_KEY)).toBe('arcade')
+    expect(getDesign()).toBe('arcade')
     expect(reload).toHaveBeenCalledTimes(1)
 
-    setDesign('arcade')
+    setDesign('classic')
     expect(store.has(DESIGN_KEY)).toBe(false)
     expect(reload).toHaveBeenCalledTimes(2)
   })
 
   it('does nothing when the choice is the current one', () => {
-    setDesign('arcade')
+    setDesign('classic')
     expect(reload).not.toHaveBeenCalled()
   })
 
   it('clearDesign forgets the choice', () => {
-    store.set(DESIGN_KEY, 'classic')
+    store.set(DESIGN_KEY, 'arcade')
     clearDesign()
-    expect(getDesign()).toBe('arcade')
+    expect(getDesign()).toBe('classic')
     expect(reload).not.toHaveBeenCalled()
   })
 
@@ -62,8 +62,8 @@ describe('design choice', () => {
         throw new Error('blocked')
       },
     })
-    expect(getDesign()).toBe('arcade')
-    setDesign('classic')
+    expect(getDesign()).toBe('classic')
+    setDesign('arcade')
     expect(reload).not.toHaveBeenCalled()
     expect(() => clearDesign()).not.toThrow()
   })

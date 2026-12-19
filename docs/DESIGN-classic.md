@@ -1,6 +1,6 @@
 # 디자인 원칙 (클래식)
 
-설정의 "디자인"에서 고를 수 있는 이전 디자인의 기준이다. 컴포넌트는 아케이드와 같은 `src/ui/`를 쓰고(클래식이 다른 곳은 `CLASSIC`과 `[data-design='classic']`로 나눈다, AGENTS.md "코드 규칙"), 토큰은 `src/classic/app.css`에 있다. 아래의 `src/app.css`는 `src/classic/app.css`로 읽는다. 기본 디자인(아케이드)의 기준은 [DESIGN.md](DESIGN.md)다.
+기본 디자인(클래식)의 기준이다. 설정의 "디자인"에서 아케이드로 바꿀 수 있다. 컴포넌트는 아케이드와 같은 `src/ui/`를 쓰고(클래식이 다른 곳은 `CLASSIC`과 `[data-design='classic']`로 나눈다, AGENTS.md "코드 규칙"), 토큰은 `src/classic/app.css`에 있다. 아래의 `src/app.css`는 `src/classic/app.css`로 읽는다. 아케이드의 기준은 [DESIGN.md](DESIGN.md)다.
 
 Subsift 화면을 만들거나 고칠 때 따르는 기준이다. 시각 언어는 shadcn/ui(중립 zinc 팔레트, 얇은 테두리, 절제된 그림자, 버튼 변형), 움직임과 글자는 Apple HIG(_Designing Fluid Interfaces_, _The Details of UI Typography_)를 따른다. 토큰과 공통 요소는 `src/app.css`에 있고, 같은 토큰을 Tailwind 테마로도 내보낸다. 컴포넌트는 그 밖의 색·반경·그림자를 새로 만들지 않는다.
 

@@ -6,7 +6,7 @@
 - **시청 기록 파일은 브라우저 안에서만 엽니다.** 서버로 올리지 않습니다. 서버는 채널·영상 ID로 YouTube 공개 정보(썸네일, 채널 활동, 영상 길이)만 찾아 줍니다.
 - 실제 구독 취소는 맨 마지막에 본인이 직접 합니다.
 - 한국어·영어, 라이트·다크, 홈 화면 추가(PWA).
-- 기획: [docs/SPEC.md](docs/SPEC.md) · 디자인 원칙: [아케이드(기본)](docs/DESIGN.md) · [클래식](docs/DESIGN-classic.md) · 수익화 검토: [docs/MONETIZATION.md](docs/MONETIZATION.md)
+- 기획: [docs/SPEC.md](docs/SPEC.md) · 디자인 원칙: [클래식(기본)](docs/DESIGN-classic.md) · [아케이드](docs/DESIGN.md) · 수익화 검토: [docs/MONETIZATION.md](docs/MONETIZATION.md)
 
 ## 1. 쓰는 법
 

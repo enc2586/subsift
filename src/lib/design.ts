@@ -1,6 +1,6 @@
 /**
  * Which design the app is drawn in, chosen in 설정: 'arcade' (A안 "말랑 아케이드", src/app.css)
- * or 'classic' (the previous shadcn/HIG design, src/classic/app.css). Both use the components in
+ * or 'classic' (the shadcn/HIG design and the default, src/classic/app.css). Both use the components in
  * src/ui, which branch on CLASSIC below where the classic look differs; a few classic-only pieces
  * stay in src/classic. Each design has its own stylesheet and main.ts loads only the chosen one;
  * switching reloads the page.
@@ -12,7 +12,7 @@ export type Design = (typeof DESIGNS)[number]
 
 export const DESIGN_KEY = 'subsift-design'
 
-export const DEFAULT_DESIGN: Design = 'arcade'
+export const DEFAULT_DESIGN: Design = 'classic'
 
 export function isDesign(v: unknown): v is Design {
   return (DESIGNS as readonly unknown[]).includes(v)
