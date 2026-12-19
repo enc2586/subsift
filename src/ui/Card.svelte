@@ -27,6 +27,7 @@
   import Sparkline from './Sparkline.svelte'
   import Timeline from './Timeline.svelte'
   import YouTubeAttribution from './YouTubeAttribution.svelte'
+  import EstimateChip from './EstimateChip.svelte'
 
   interface Props {
     report: ChannelReport
@@ -296,7 +297,7 @@
     </p>
   {/if}
 
-  <p class="derived">{t('derived.note')}</p>
+  <p class="derived"><EstimateChip /></p>
 
   <div class="chart">
     {#if s.totalWatches === 0}

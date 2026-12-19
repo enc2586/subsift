@@ -330,8 +330,9 @@ const en = {
   'insight.videoCount': 'Videos on the channel',
 
   // ---- derived (numbers Subsift computes, not YouTube's; docs/POLICY.md) ----
-  'derived.note': 'Calculated by Subsift from your watch history (not figures from YouTube)',
-  'derived.byline': 'Calculated by Subsift · not YouTube figures',
+  'derived.chip': 'Subsift estimate',
+  'derived.note': 'Estimated from your watch history; not official YouTube figures.',
+  'derived.why': 'Shown per YouTube API policy',
   'derived.reference': 'For reference · not scored',
 
   // ---- common ----

@@ -43,7 +43,7 @@ const ko = {
   'assess.passionLastMonth': '지난달에도 월 {min}회 이상 시청',
   'assess.passionEnded': '열심히 본 마지막 달 {month} ({n}년 넘게 지남)',
   'assess.activeDays': '지난 1년 중 {n}일 시청',
-  'assess.watchTime': '지난 1년 약 {time} 시청 (Subsift 추정)',
+  'assess.watchTime': '지난 1년 약 {time} 시청 (Subsift 추산)',
   'assess.noVideos': '채널에 공개 영상 없음',
   'assess.lastUpload': '채널 마지막 업로드 {ago}',
   'assess.recentNone': '채널 최근 영상 {n}개 중 본 영상 없음',
@@ -204,7 +204,7 @@ const ko = {
 
   // ---- timeline ----
   'timeline.timeLabel':
-    '{from}부터 월별 시청 시간(Subsift 추정, 영상 길이 합계). 숏폼 {short}, 롱폼 {long}. 가장 오래 본 달 {peak} {peakTime}.',
+    '{from}부터 월별 시청 시간(Subsift 추산, 영상 길이 합계). 숏폼 {short}, 롱폼 {long}. 가장 오래 본 달 {peak} {peakTime}.',
   'timeline.empty': '{from}부터 시청 기록이 없어요',
   'timeline.countLabel': '{from}부터 월별 시청. 가장 많이 본 달 {peak}.',
   'timeline.peakValue': '{month} {n}회',
@@ -289,8 +289,8 @@ const ko = {
   'detail.last365': '지난 365일',
   'detail.share': '내 시청 비율 (365일)',
   'detail.rank': '구독 중 순위 (365일)',
-  'detail.timeAll': '시청 시간 (전체, Subsift 추정)',
-  'detail.time365': '시청 시간 (365일, Subsift 추정)',
+  'detail.timeAll': '시청 시간 (전체, Subsift 추산)',
+  'detail.time365': '시청 시간 (365일, Subsift 추산)',
   'detail.openChannel': '채널 열기',
 
   // ---- insight ----
@@ -307,8 +307,9 @@ const ko = {
   'insight.videoCount': '채널 영상 수',
 
   // ---- derived (numbers Subsift computes, not YouTube's; docs/POLICY.md) ----
-  'derived.note': 'Subsift가 내 시청 기록으로 계산했어요 (YouTube 제공 수치 아님)',
-  'derived.byline': 'Subsift 계산 · YouTube 제공 수치 아님',
+  'derived.chip': 'Subsift 추산',
+  'derived.note': '내 시청 기록으로 추산한 값이며, YouTube 공식 수치가 아닙니다.',
+  'derived.why': 'YouTube API 정책에 따른 표시',
   'derived.reference': '참고 · 점수에 넣지 않아요',
 
   // ---- common ----
@@ -538,7 +539,7 @@ const ko = {
   'insights.busiestDay': '가장 많이 본 하루',
   'insights.newChannels': '새로 본 채널 (90일)',
   'insights.top10': '1년 시청의 {pct}가 상위 10개 채널',
-  'insights.yearTime': '1년 시청 시간 (Subsift 추정)',
+  'insights.yearTime': '1년 시청 시간 (Subsift 추산)',
   'insights.coverage': '길이를 아는 {pct}만, 영상 길이 합계',
   'insights.when': '언제 보나요',
   'insights.heatLabel': '요일과 시간대별 시청 횟수',
@@ -560,7 +561,7 @@ const ko = {
   'insights.topVideos': '여러 번 본 영상',
   'insights.times': '{n}번',
   'insights.footnote':
-    '시청 시간은 본 영상의 길이를 더한 Subsift 추정치이며, 실제로 본 시간이 아닙니다. 숏폼은 3분 이하 영상, 세션은 30분 넘게 쉬면 나눕니다.',
+    '시청 시간은 본 영상의 길이를 더한 Subsift 추산치이며, 실제로 본 시간이 아닙니다. 숏폼은 3분 이하 영상, 세션은 30분 넘게 쉬면 나눕니다.',
   'insights.peakLine': '{day} {time}에 가장 많이 봐요',
   'insights.timeMidnight': '밤 {h}시',
   'insights.timeDawn': '새벽 {h}시',

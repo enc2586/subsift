@@ -4,6 +4,7 @@
   import { Axis, Bar, Chart, Layer, Rect, Rule, Text } from 'layerchart/svg'
   import Avatar from './unsub/Avatar.svelte'
   import AdSlot from './AdSlot.svelte'
+  import EstimateChip from './EstimateChip.svelte'
   import Cherry from './Cherry.svelte'
   import FormatSplit from './FormatSplit.svelte'
   import Icon from './Icon.svelte'
@@ -135,7 +136,7 @@
   const channelUrl = (id: string) => `https://www.youtube.com/channel/${encodeURIComponent(id)}`
   const period = $derived(
     ins
-      ? `${ymd(ins.firstAt)} ~ ${ymd(ins.lastAt)} · ${t('unit.days', { n: ins.days })} · ${t('insights.includesAll')} · ${t('derived.byline')}`
+      ? `${ymd(ins.firstAt)} ~ ${ymd(ins.lastAt)} · ${t('unit.days', { n: ins.days })} · ${t('insights.includesAll')}`
       : '',
   )
 
@@ -646,7 +647,7 @@
   {:else if !ins}
     {@render notice(t('insights.empty'), 'surprised')}
   {:else if CLASSIC}
-    <p class="muted period">{period}</p>
+    <p class="muted period">{period} <EstimateChip /></p>
 
     <!-- Headline numbers: one surface, label/value rows split by hairlines. -->
     <Card

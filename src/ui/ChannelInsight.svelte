@@ -7,6 +7,7 @@
   import FormatSplit from './FormatSplit.svelte'
   import Timeline from './Timeline.svelte'
   import YouTubeAttribution from './YouTubeAttribution.svelte'
+  import EstimateChip from './EstimateChip.svelte'
   import { Badge } from '$ui/primitives/badge'
 
   interface Props {
@@ -102,7 +103,7 @@
 {/snippet}
 
 <div class="insight" class:compact>
-  <p class="derived">{t('derived.note')}</p>
+  <p class="derived"><EstimateChip /></p>
   {#if assessment && !compact}
     <section class="verdict {assessment.verdict}" aria-label={t('insight.recommendation')}>
       <p class="vhead">

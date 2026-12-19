@@ -168,7 +168,7 @@ Tailwind v4와 shadcn-svelte를 쓴다. `src/app.css`의 `@theme`이 위 토큰�
 YouTube 데이터(채널 프로필, 손잡이, 구독자 수, 업로드 제목·썸네일, 본 영상 썸네일)를 보여 주는 화면은 YouTube 로고로 출처를 밝히고 YouTube로 링크한다(YouTube 개발자 정책 III.F.2.a, 브랜딩 가이드라인). `src/ui/YouTubeAttribution.svelte`가 그 표시이고 "제공 [로고]"(영어 "Data from [logo]") 모양이다. 접근 가능한 이름은 "YouTube 제공 · YouTube에서 보기"(`attribution.label`, 영어 "Data from YouTube · View on YouTube")다.
 
 - **'제공' 캡션**: 로고 앞에 작은 캡션 `attribution.from`("제공", "Data from")을 둔다(`--text-xs`, `muted`, 한 줄). 캡션이 로고에 이름표를 다는 모양이고, 로고는 따로 선 요소다. "[로고] 제공"처럼 로고가 문장 속 "YouTube"라는 단어를 대신하게 두지 않는다. 캡션과 로고 사이가 로고의 여백(8px, `--space-2`)이다. 캡션까지 링크 안에 있어 누르면 같이 YouTube로 간다.
-- **우리 계산과의 짝**: YouTube 값 옆에는 "제공 [로고]", Subsift가 계산한 묶음에는 `derived.note`("Subsift가 내 시청 기록으로 계산했어요 (YouTube 제공 수치 아님)")를 둔다. 같은 낱말 "제공"이 두 표시를 갈라 준다. 그래서 YouTube 값(손잡이, 구독자 수)은 우리 값(추천, 분류)과 한 줄에 섞지 않는다.
+- **우리 계산과의 짝**: YouTube 값 옆에는 "제공 [로고]", Subsift가 계산한 묶음에는 "Subsift 추산" 칩(`EstimateChip`, 누르면 "YouTube 공식 수치가 아님"과 그 이유)을 둔다. "제공"과 "추산"이 두 표시를 갈라 준다. 그래서 YouTube 값(손잡이, 구독자 수)은 우리 값(추천, 분류)과 한 줄에 섞지 않는다.
 - **로고만 두는 예외**: 없다. 지금 로고를 두는 자리는 모두 캡션이 들어갈 만큼 넓다. 컴포넌트에 로고만 그리는 변형이 없고 `tests/attribution.test.ts`가 캡션이 늘 로고 앞에 있는지 본다. 정말 좁은 자리가 생기면 예외를 여기와 그 테스트에 함께 적는다.
 
 - **Icon.svelte 규칙의 예외**: 이 로고만 `public/brand/`의 PNG 파일(`youtube-logo-light.png` 어두운 글자, `youtube-logo-dark.png` 흰 글자)을 `<img>`로 쓴다. 같은 출처 정적 파일이라 CSP `img-src 'self'`로 충분하고 외부 CDN은 쓰지 않는다. 라이트·다크는 `dark:`로 두 공식 파일 중 하나를 고른다. 다른 브랜드 이미지는 더하지 않는다.

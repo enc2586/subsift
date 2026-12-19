@@ -249,7 +249,7 @@ describe('assess', () => {
     expect(texts).toContain('1년 전보다 증가 (8회 → 20회)')
     expect(texts).toContain('이번 달에도 월 4회 이상 시청')
     expect(texts).toContain('지난 1년 중 15일 시청')
-    expect(texts).toContain('지난 1년 약 5시간 시청 (Subsift 추정)')
+    expect(texts).toContain('지난 1년 약 5시간 시청 (Subsift 추산)')
     expect(texts).toContain('채널 최근 영상 6개 중 3개 시청')
     // Strongest first; the API reference lines after the scored ones.
     const scored = a.reasons.filter((r) => r.source === 'takeout')
@@ -562,7 +562,7 @@ const SEQUENCES = [
   '90d,365d,last,rise,watch-time,peak',
   '90d,365d,last,watch-time',
 ]
-const DIGEST = 'e40a0a32c6f54b9b196abd368931667bc3f41da4c25fab1f09065ed743833246'
+const DIGEST = 'b2164c8c13657ecd48a01fc1b028875db4c74d1066e64c343c9ef604a64ddfab'
 
 describe('assess tiles: which tiles a channel gets', () => {
   const activities: (ChannelReport['activity'] | undefined)[] = [
