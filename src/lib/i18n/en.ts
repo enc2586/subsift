@@ -270,7 +270,8 @@ const en = {
   'summary.soonNote': 'Once it’s ready, it opens right from this tile.',
 
   // ---- attribution ----
-  'attribution.label': 'View on YouTube',
+  'attribution.from': 'Data from',
+  'attribution.label': 'Data from YouTube · View on YouTube',
 
   // ---- card ----
   'card.uploadMeta': '{views} views · {ago}',

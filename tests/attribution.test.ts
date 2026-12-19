@@ -118,6 +118,25 @@ describe('YouTube attribution', () => {
     expect(style).not.toMatch(/filter|opacity|mix-blend|mask|color:/)
   })
 
+  it('always says where the data comes from: a caption before the logo, never the logo alone', () => {
+    // Exception rule (docs/DESIGN.md "YouTube 로고"): none. Every place that shows the logo has
+    // room for the caption, so the component has no logo-only variant and the caption sits
+    // outside any {#if}. The caption labels the logo; the logo is never a word in a sentence.
+    const text = code('ui/YouTubeAttribution.svelte')
+    const markup = text.slice(text.indexOf('</script>'), text.indexOf('<style>'))
+    expect(markup).not.toMatch(/\{#if/)
+    const caption = markup.indexOf("{t('attribution.from')}")
+    expect(caption).toBeGreaterThan(-1)
+    expect(caption).toBeLessThan(markup.indexOf('<img'))
+    // The logo's clear space (the play triangle of a 20px logo) between the caption and the logo.
+    expect(text).toMatch(/gap:\s*var\(--space-2\)/)
+    const ko = readFileSync(`${SRC}lib/i18n/ko.ts`, 'utf8')
+    expect(ko).toContain("'attribution.from': '제공',")
+    expect(ko).toMatch(/'attribution\.label': 'YouTube 제공 · /)
+    // Only the documented props: no prop may hide the caption.
+    expect(text).toMatch(/let \{ channelId, class: cls = '' \}/)
+  })
+
   it('draws the logo at 20px or taller wherever the component is given a class', () => {
     // A caller may add spacing only. A height or width override would resize the logo.
     const calls: string[] = []
