@@ -303,8 +303,6 @@ function activityOf(
         }
       : {}),
     lastUploadAt: e.lastUploadAt,
-    uploads90d: e.uploads90d ?? 0,
-    uploads365d: e.uploads365d ?? 0,
     ...(e.videoCount !== undefined ? { videoCount: e.videoCount } : {}),
     ...(e.subscriberCount !== undefined ? { subscriberCount: e.subscriberCount } : {}),
     asOf,

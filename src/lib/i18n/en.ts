@@ -51,12 +51,12 @@ const en = {
     other: 'Last busy month was {month} (over {n} years ago)',
   },
   'assess.activeDays': 'Watched on {n} days in the past year',
-  'assess.watchTime': 'About {time} watched in the past year',
-  'assess.noVideos': 'No public videos; the channel seems to have stopped',
+  'assess.watchTime': 'About {time} watched in the past year (Subsift estimate)',
+  'assess.noVideos': 'The channel has no public videos',
   'assess.lastUpload': 'Channel last uploaded {ago}',
   'assess.recentNone': 'Watched none of the channel’s {n} latest videos',
   'assess.recentSome': 'Watched {n} of the channel’s {total} latest videos',
-  'assess.shorts': '{pct} of your watches are Shorts',
+  'assess.shorts': '{pct} of your watches are Shorts (3 min or less)',
   'assess.goneAlert': 'Deleted or terminated channel',
   'assess.dormantNoVideos': 'No videos, or all of them deleted',
   'assess.dormantLastUpload': 'Last upload {ago}',
@@ -95,8 +95,8 @@ const en = {
   'hl.recentSub': 'of the latest videos',
   'hl.peak': 'Busiest month',
   'hl.shorts': 'Shorts share',
-  'hl.shortsSub': 'Mostly short videos',
-  'hl.watchTime': 'Total watch time',
+  'hl.shortsSub': 'Mostly videos of 3 min or less',
+  'hl.watchTime': 'Total watch time (est.)',
   'hl.tenure': 'Watching for',
   'hl.tenureValue': { one: '{n} year', other: '{n} years' },
   'hl.tenureSub': 'Still watching',
@@ -224,7 +224,7 @@ const en = {
 
   // ---- timeline ----
   'timeline.timeLabel':
-    'Monthly watch time (sum of video lengths) since {from}. Shorts {short}, long-form {long}. Longest month {peak}, {peakTime}.',
+    'Monthly watch time (Subsift estimate, sum of video lengths) since {from}. Shorts {short}, long-form {long}. Longest month {peak}, {peakTime}.',
   'timeline.empty': 'No watches since {from}',
   'timeline.countLabel': 'Monthly watches since {from}. Busiest month: {peak}.',
   'timeline.peakValue': { one: '{month}, {n} watch', other: '{month}, {n} watches' },
@@ -240,7 +240,7 @@ const en = {
   // ---- suggest ----
   'suggest.never': 'Never watched',
   'suggest.stale': 'Not lately',
-  'suggest.inactive': 'Channel inactive',
+  'suggest.inactive': 'No uploads in the past year',
   'suggest.rare': 'Rarely',
   'suggest.neutral': 'Sometimes',
   'suggest.frequent': 'Often',
@@ -283,8 +283,8 @@ const en = {
   'card.statsLabel': 'Watch stats',
   'card.reasonKeep': 'For keeping:',
   'card.reasonUnsub': 'For unsubscribing:',
-  'card.formatsYear': 'Past year: Shorts {short} · long-form {long}',
-  'card.formatsAll': 'All time: Shorts {short} · long-form {long}',
+  'card.formatsYear': 'Past year: Shorts (3 min or less) {short} · long-form {long}',
+  'card.formatsAll': 'All time: Shorts (3 min or less) {short} · long-form {long}',
   'card.uploads': 'Recent uploads',
   'card.descMore': 'more',
   'card.descLess': 'Show less',
@@ -309,8 +309,8 @@ const en = {
   'detail.last365': 'Last 365 days',
   'detail.share': 'Share of my watching (365 days)',
   'detail.rank': 'Rank in subscriptions (365 days)',
-  'detail.timeAll': 'Watch time (all)',
-  'detail.time365': 'Watch time (365 days)',
+  'detail.timeAll': 'Watch time (all, Subsift estimate)',
+  'detail.time365': 'Watch time (365 days, Subsift estimate)',
   'detail.openChannel': 'Open channel',
 
   // ---- insight ----
@@ -318,14 +318,18 @@ const en = {
   'insight.score': 'Score {score}',
   'insight.scoreLabel': 'Recommendation score',
   'insight.cut': '+{n} or more: Keep · −{n} or less: Unsubscribe',
-  'insight.formats': 'Shorts · long-form',
+  'insight.formats': 'Shorts (3 min or less, by Subsift) · long-form',
   'insight.flow': 'Over time',
   'insight.byYear': 'By year',
   'insight.otherFacts': 'More numbers',
   'insight.share': 'Share of my watching (1 yr)',
   'insight.activeDays': 'Days watched (1 yr)',
-  'insight.uploads': 'Channel uploads (90 days / 1 yr)',
   'insight.videoCount': 'Videos on the channel',
+
+  // ---- derived (numbers Subsift computes, not YouTube's; docs/POLICY.md) ----
+  'derived.note': 'Calculated by Subsift from your watch history (not figures from YouTube)',
+  'derived.byline': 'Calculated by Subsift · not YouTube figures',
+  'derived.reference': 'For reference · not scored',
 
   // ---- common ----
   'common.toSummary': 'Overview',
@@ -592,7 +596,7 @@ const en = {
   'insights.busiestDay': 'Busiest day',
   'insights.newChannels': 'New channels (90 days)',
   'insights.top10': 'Top 10 channels: {pct} of the past year',
-  'insights.yearTime': 'Watch time, past year (est.)',
+  'insights.yearTime': 'Watch time, past year (Subsift estimate)',
   'insights.coverage': 'Sum of known lengths ({pct} of videos)',
   'insights.when': 'When you watch',
   'insights.heatLabel': 'Watches by weekday and hour',
@@ -614,7 +618,7 @@ const en = {
   'insights.topVideos': 'Watched more than once',
   'insights.times': { one: '{n} time', other: '{n} times' },
   'insights.footnote':
-    'Watch time is an estimate from video lengths. A break of over 30 minutes starts a new session.',
+    'Watch time is a Subsift estimate that adds up the lengths of the videos you watched (not the time you actually watched). Shorts are videos of 3 minutes or less. A break of over 30 minutes starts a new session.',
   'insights.peakLine': 'You watch the most on {day} at {time}',
   'insights.timeMidnight': '{h} AM',
   'insights.timeDawn': '{h} AM',
@@ -879,7 +883,7 @@ const en = {
   'crit.never': 'Not a single video from this channel in your watch history.',
   'crit.stale': 'Last watched more than {days} days ago.',
   'crit.inactive':
-    'Watched rarely or sometimes, and no new video in over {days} days. Only when channel details were fetched.',
+    'Watched rarely or sometimes, and no public video in the past {days} days. Includes channels with no public videos at all or whose list can’t be read. Upload dates come from YouTube; only when channel details were fetched.',
   'crit.rare': 'Watched 1 to {n} times in the last 365 days.',
   'crit.neutral': 'Watched now and then, without fitting another group.',
   'crit.frequent':

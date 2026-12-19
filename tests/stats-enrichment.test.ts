@@ -115,13 +115,11 @@ describe('computeStats with enrichment', () => {
         videoDurations: durations,
         asOf: ASOF,
         channels: {
-          [cid('A')]: enr({
-            lastUploadAt: NOW - 3 * DAY,
-            uploads90d: 4,
-            uploads365d: 9,
-            videoCount: 120,
-            subscriberCount: 5000,
-          }),
+          // An entry stored before upload counts were dropped (docs/POLICY.md) still reads.
+          [cid('A')]: {
+            ...enr({ lastUploadAt: NOW - 3 * DAY, videoCount: 120, subscriberCount: 5000 }),
+            ...{ uploads90d: 4, uploads365d: 9 },
+          },
           [cid('B')]: enr(), // not fetched yet
           [cid('C')]: enr({ found: false, lastUploadAt: null }),
         },
@@ -129,8 +127,6 @@ describe('computeStats with enrichment', () => {
     })
     expect(by(r, 'A').activity).toEqual({
       lastUploadAt: NOW - 3 * DAY,
-      uploads90d: 4,
-      uploads365d: 9,
       videoCount: 120,
       subscriberCount: 5000,
       asOf: ASOF,
@@ -166,17 +162,17 @@ describe("'inactive' suggestion", () => {
     ev('F', NOW - 50 * DAY, null),
     ...['H', 'I'].flatMap((c) => [60, 61, 62, 63].map((d) => ev(c, NOW - d * DAY, null))),
   ]
-  const old = enr({ lastUploadAt: ASOF - 400 * DAY, uploads90d: 0, uploads365d: 0 })
+  const old = enr({ lastUploadAt: ASOF - 400 * DAY })
   const channels: Record<string, ChannelEnrichment> = {
     [cid('A')]: old,
     [cid('B')]: enr({ lastUploadAt: null }),
     [cid('C')]: old,
     [cid('D')]: old,
     [cid('E')]: old,
-    [cid('F')]: enr({ lastUploadAt: ASOF - 10 * DAY, uploads90d: 3, uploads365d: 9 }),
+    [cid('F')]: enr({ lastUploadAt: ASOF - 10 * DAY }),
     [cid('G')]: old,
-    [cid('H')]: enr({ lastUploadAt: ASOF - DAY, uploads90d: 1, uploads365d: 1 }),
-    [cid('I')]: enr({ lastUploadAt: ASOF - DAY, uploads90d: 1, uploads365d: 1 }),
+    [cid('H')]: enr({ lastUploadAt: ASOF - DAY }),
+    [cid('I')]: enr({ lastUploadAt: ASOF - DAY }),
   }
   const run = () =>
     computeStats(events, subs, {

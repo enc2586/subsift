@@ -19,13 +19,20 @@ export type CachedChannel = ChannelEnrichment & {
   statsAt?: number
 }
 
-/** Cache entry → the public part (drops bookkeeping fields). */
+/**
+ * Fields older cache entries may still hold that the server no longer sends: upload counts derived
+ * from API data (docs/POLICY.md).
+ */
+const LEGACY_FIELDS = ['uploads90d', 'uploads365d'] as const
+
+/** Cache entry → the public part (drops bookkeeping and legacy fields). */
 export function toEnrichment(c: CachedChannel): ChannelEnrichment {
-  const out: CachedChannel = { ...c }
+  const out: CachedChannel & Partial<Record<(typeof LEGACY_FIELDS)[number], unknown>> = { ...c }
   delete out.v
   delete out.uploadsAt
   delete out.statsAt
-  // uploads90d/365d are counted relative to the uploads fetch time
+  for (const k of LEGACY_FIELDS) delete out[k]
+  // lastUploadAt is compared with the time of the uploads fetch
   out.fetchedAt = c.uploadsAt ?? c.fetchedAt
   return out
 }

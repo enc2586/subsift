@@ -281,6 +281,8 @@
     </p>
   {/if}
 
+  <p class="derived">{t('derived.note')}</p>
+
   <div class="chart">
     {#if s.totalWatches === 0}
       <!-- An empty plot reads as "loading"; say what it means instead. -->
@@ -587,6 +589,14 @@
     font-variant-numeric: tabular-nums;
   }
   .formats span {
+    color: var(--ink-3);
+  }
+
+  /* Whose numbers the tiles are (Subsift's, not YouTube's): one quiet line under them. */
+  .derived {
+    margin: calc(var(--space-2) * -1) 0 0;
+    font-size: var(--text-xs);
+    line-height: var(--leading-compact);
     color: var(--ink-3);
   }
 

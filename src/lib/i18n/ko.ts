@@ -41,12 +41,12 @@ const ko = {
   'assess.passionLastMonth': '지난달에도 월 {min}회 이상 시청',
   'assess.passionEnded': '열심히 본 마지막 달 {month} ({n}년 넘게 지남)',
   'assess.activeDays': '지난 1년 중 {n}일 시청',
-  'assess.watchTime': '지난 1년 약 {time} 시청',
-  'assess.noVideos': '공개 영상이 없어 활동을 멈춘 채널 같아요',
+  'assess.watchTime': '지난 1년 약 {time} 시청 (Subsift 추정)',
+  'assess.noVideos': '채널에 공개 영상이 없어요',
   'assess.lastUpload': '채널 마지막 업로드 {ago}',
   'assess.recentNone': '채널 최근 영상 {n}개 중 본 영상이 없어요',
   'assess.recentSome': '채널 최근 영상 {total}개 중 {n}개 시청',
-  'assess.shorts': '시청의 {pct}가 숏폼',
+  'assess.shorts': '시청의 {pct}가 숏폼(3분 이하)',
   'assess.goneAlert': '삭제됐거나 정지된 채널',
   'assess.dormantNoVideos': '영상이 없거나 모두 삭제된 채널',
   'assess.dormantLastUpload': '마지막 업로드가 {ago}인 채널',
@@ -85,8 +85,8 @@ const ko = {
   'hl.recentSub': '최근 영상 중',
   'hl.peak': '가장 많이 본 달',
   'hl.shorts': '숏폼 시청 비중',
-  'hl.shortsSub': '대부분 짧은 영상',
-  'hl.watchTime': '누적 시청',
+  'hl.shortsSub': '3분 이하 영상 위주',
+  'hl.watchTime': '누적 시청 (추정)',
   'hl.tenure': '함께한 기간',
   'hl.tenureValue': '{n}년',
   'hl.tenureSub': '지금도 시청 중',
@@ -202,7 +202,7 @@ const ko = {
 
   // ---- timeline ----
   'timeline.timeLabel':
-    '{from}부터 월별 시청 시간(영상 길이 합계). 숏폼 {short}, 롱폼 {long}. 가장 오래 본 달 {peak} {peakTime}.',
+    '{from}부터 월별 시청 시간(Subsift 추정, 영상 길이 합계). 숏폼 {short}, 롱폼 {long}. 가장 오래 본 달 {peak} {peakTime}.',
   'timeline.empty': '{from}부터 시청 기록이 없어요',
   'timeline.countLabel': '{from}부터 월별 시청. 가장 많이 본 달 {peak}.',
   'timeline.peakValue': '{month} {n}회',
@@ -215,7 +215,7 @@ const ko = {
   // ---- suggest ----
   'suggest.never': '본 적 없음',
   'suggest.stale': '오래 안 봄',
-  'suggest.inactive': '채널 활동 중단',
+  'suggest.inactive': '지난 1년 업로드 없음',
   'suggest.rare': '뜸함',
   'suggest.neutral': '보통',
   'suggest.frequent': '자주 봄',
@@ -258,8 +258,8 @@ const ko = {
   'card.statsLabel': '시청 통계',
   'card.reasonKeep': '유지 근거:',
   'card.reasonUnsub': '구독 취소 근거:',
-  'card.formatsYear': '지난 1년 숏폼 {short}회 · 롱폼 {long}회',
-  'card.formatsAll': '전체 숏폼 {short}회 · 롱폼 {long}회',
+  'card.formatsYear': '지난 1년 숏폼(3분 이하) {short}회 · 롱폼 {long}회',
+  'card.formatsAll': '전체 숏폼(3분 이하) {short}회 · 롱폼 {long}회',
   'card.uploads': '최근 업로드',
   'card.descMore': '더보기',
   'card.descLess': '접기',
@@ -284,8 +284,8 @@ const ko = {
   'detail.last365': '지난 365일',
   'detail.share': '내 시청 비율 (365일)',
   'detail.rank': '구독 중 순위 (365일)',
-  'detail.timeAll': '시청 시간 (전체)',
-  'detail.time365': '시청 시간 (365일)',
+  'detail.timeAll': '시청 시간 (전체, Subsift 추정)',
+  'detail.time365': '시청 시간 (365일, Subsift 추정)',
   'detail.openChannel': '채널 열기',
 
   // ---- insight ----
@@ -293,14 +293,18 @@ const ko = {
   'insight.score': '점수 {score}',
   'insight.scoreLabel': '추천 점수',
   'insight.cut': '+{n} 이상 유지 · −{n} 이하 구독 취소',
-  'insight.formats': '숏폼 · 롱폼',
+  'insight.formats': '숏폼(3분 이하, Subsift 기준) · 롱폼',
   'insight.flow': '시청 흐름',
   'insight.byYear': '연도별',
   'insight.otherFacts': '그 밖의 수치',
   'insight.share': '내 시청 비중 (1년)',
   'insight.activeDays': '본 날 (1년)',
-  'insight.uploads': '채널 업로드 (90일 / 1년)',
   'insight.videoCount': '채널 영상 수',
+
+  // ---- derived (numbers Subsift computes, not YouTube's; docs/POLICY.md) ----
+  'derived.note': 'Subsift가 내 시청 기록으로 계산했어요 (YouTube 제공 수치 아님)',
+  'derived.byline': 'Subsift 계산 · YouTube 제공 수치 아님',
+  'derived.reference': '참고 · 점수에 넣지 않아요',
 
   // ---- common ----
   'common.toSummary': '요약으로',
@@ -531,7 +535,7 @@ const ko = {
   'insights.busiestDay': '가장 많이 본 하루',
   'insights.newChannels': '새로 본 채널 (90일)',
   'insights.top10': '1년 시청의 {pct}가 상위 10개 채널',
-  'insights.yearTime': '1년 시청 시간 (추정)',
+  'insights.yearTime': '1년 시청 시간 (Subsift 추정)',
   'insights.coverage': '길이를 아는 {pct}만, 영상 길이 합계',
   'insights.when': '언제 보나요',
   'insights.heatLabel': '요일과 시간대별 시청 횟수',
@@ -552,7 +556,8 @@ const ko = {
   'insights.unsubscribedTop': '구독 안 했는데 자주 보는 채널',
   'insights.topVideos': '여러 번 본 영상',
   'insights.times': '{n}번',
-  'insights.footnote': '시청 시간은 영상 길이를 더한 추정치예요. 30분 넘게 쉬면 세션을 나눠요.',
+  'insights.footnote':
+    '시청 시간은 Subsift가 본 영상의 길이를 더한 추정치예요(실제로 본 시간이 아니에요). 숏폼은 3분 이하 영상이에요. 30분 넘게 쉬면 세션을 나눠요.',
   'insights.peakLine': '{day} {time}에 가장 많이 봐요',
   'insights.timeMidnight': '밤 {h}시',
   'insights.timeDawn': '새벽 {h}시',
@@ -816,7 +821,7 @@ const ko = {
   'crit.never': '시청 기록에 이 채널 영상이 한 번도 없어요.',
   'crit.stale': '마지막으로 본 지 {days}일이 넘었어요.',
   'crit.inactive':
-    '뜸하게 보거나 가끔 보는 채널인데, {days}일 넘게 새 영상이 올라오지 않았어요. 채널 정보를 받아 온 경우에만 나눠요.',
+    '뜸하게 보거나 가끔 보는 채널인데, 지난 {days}일 동안 공개 영상이 올라오지 않았어요. 공개 영상이 아예 없거나 목록을 볼 수 없는 채널도 들어가요. 업로드 날짜는 YouTube에서 받아 온 값이고, 채널 정보를 받아 온 경우에만 나눠요.',
   'crit.rare': '지난 365일 동안 1~{n}번 봤어요.',
   'crit.neutral': '다른 분류에 들지 않는, 가끔 보는 채널이에요.',
   'crit.frequent':
