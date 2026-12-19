@@ -364,7 +364,7 @@
     {#if totals.unsub > 0}
       <p class="reassure small">
         <Icon name="undo" size={16} />
-        <span>{t(CLASSIC ? 'classic.plan.reassure' : 'plan.reassure')}</span>
+        <span>{t('plan.reassure')}</span>
       </p>
     {/if}
     <Button block size={CLASSIC ? 'default' : 'lg'} onclick={start} disabled={busy}>

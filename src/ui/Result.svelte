@@ -276,7 +276,6 @@
               <ol class="steps muted">
                 <li>{t('result.howTo1')}</li>
                 <li>{t('result.howTo2')}</li>
-                <li>{t('result.howTo3')}</li>
               </ol>
             </section>
           {/if}

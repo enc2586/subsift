@@ -242,8 +242,7 @@ const ko = {
   'summary.settingsLabel': '설정 열기',
   'summary.compare': '다른 사람과 비교',
   'summary.soonTitle': '준비 중이에요',
-  'summary.soonNote':
-    '다른 사람과 비교는 아직 만들고 있어요. 준비되면 이 타일에서 바로 열 수 있어요.',
+  'summary.soonNote': '준비되면 이 타일에서 바로 열 수 있어요.',
 
   // ---- attribution ----
   'attribution.label': 'YouTube에서 보기',
@@ -327,9 +326,8 @@ const ko = {
   'result.downloadText': '링크 목록 저장 (TXT)',
   'result.downloadCsv': '링크 목록 저장 (CSV)',
   'result.howTo': 'YouTube에서 구독 취소하는 법',
-  'result.howTo1': '"다음 채널 열기"를 누르면 YouTube 앱이나 새 탭에서 채널이 열려요.',
-  'result.howTo2': '"구독중"을 누르고 "구독 취소"를 고른 다음 이 화면으로 돌아오세요.',
-  'result.howTo3': '연 채널은 "열어 봤어요"로 표시되고, 다음 채널로 넘어가요.',
+  'result.howTo1': '"다음 채널 열기"를 누르면 YouTube에서 채널이 열려요.',
+  'result.howTo2': '"구독중" → "구독 취소"를 누르고 이 화면으로 돌아오세요.',
 
   // ---- manual ----
   'manual.next': '다음 채널 열기',
@@ -385,7 +383,7 @@ const ko = {
   'unsubPanel.irreversible': 'YouTube에서 실제로 구독 취소되며 이 앱에서 되돌릴 수 없어요.',
   'unsubPanel.quotaOutTitle': '오늘 쓸 수 있는 YouTube 할당량을 다 썼어요',
   'unsubPanel.quotaOutBody':
-    '남은 {n}개는 내일 이어서 하거나, 지금 YouTube에서 직접 구독 취소할 수 있어요. 직접 하면 할당량을 쓰지 않아요.',
+    '남은 {n}개는 내일 이어서 하거나 지금 YouTube에서 직접 구독 취소할 수 있어요.',
   'unsubPanel.manual': '직접 구독 취소하기',
   'unsubPanel.todayLeft': '오늘은 약 {n}개까지 구독 취소할 수 있어요.',
   'unsubPanel.todayPartial':
@@ -414,7 +412,7 @@ const ko = {
   'flow.label': 'YouTube에서 구독 취소',
   'flow.authTitle': 'Google 계정으로 로그인해 주세요',
   'flow.authBody':
-    'Takeout을 받은 계정을 고르고 YouTube 권한을 허용해 주세요. 그 계정에 채널이 여러 개면 정리하려는 채널을 골라 주세요.',
+    'Takeout을 받은 계정을 고르고 YouTube 권한을 허용해 주세요. 채널이 여러 개면 정리할 채널을 골라 주세요.',
   'flow.signedInAs': '로그인한 채널',
   'flow.noChannel': 'YouTube 채널이 없는 계정',
   'flow.match': '내보낸 구독 {takeout}개 중 {overlap}개가 이 계정에 있어요.',
@@ -495,8 +493,7 @@ const ko = {
   'deck.swipeRight': '오른쪽으로 밀기',
   'deck.swipeUp': '위로 밀기',
   'deck.tap': '누르기',
-  'deck.coachImportant':
-    '왼쪽으로 넘겨도 바로 취소되지 않아요. 다 고른 뒤 결과 화면에서 YouTube 구독을 정리해요.',
+  'deck.coachImportant': '왼쪽으로 넘겨도 바로 취소되지 않아요. 결과 화면에서 한 번 더 확인해요.',
   'deck.coachKeys': '키보드: ← 구독 취소 · → 유지 · ↑ 나중에 · Enter 상세 · ? 도움말',
   'deck.srHint':
     '누르면 상세 보기. 오른쪽으로 밀면 유지, 왼쪽은 구독 취소, 위는 나중에. 키보드: 오른쪽 화살표 유지, 왼쪽 화살표 구독 취소, 위쪽 화살표 나중에, Z로 되돌리기, Enter나 I로 상세 보기, 물음표로 단축키 도움말.',
@@ -621,21 +618,18 @@ const ko = {
   'settings.designArcade': '아케이드',
   'settings.designClassic': '클래식',
   'settings.vibrateOnSwipe': '카드 넘길 때 진동',
-  'settings.vibrationNote': '무음 모드에서는 작동하지 않아요.',
   'settings.checking': '확인 중…',
   'settings.version': '앱 버전',
   'settings.currentVersion': '현재 버전',
   'settings.updating': '업데이트 중…',
   'settings.updateNow': '새 버전으로 업데이트',
   'settings.checkUpdate': '업데이트 확인',
-  'settings.updateAvailable':
-    '새 버전이 있어요 ({version}). 업데이트하면 앱이 다시 시작돼요. 저장된 데이터는 그대로예요.',
+  'settings.updateAvailable': '새 버전이 있어요 ({version}). 저장된 데이터는 그대로예요.',
   'settings.upToDate': '최신 버전이에요.',
   'settings.updateUnknown':
-    '최신 버전을 확인하지 못했어요. 오프라인이거나 서버가 꺼져 있을 수 있어요. 지금 화면이 저장된 사본일 수도 있어요.',
+    '최신 버전을 확인하지 못했어요. 오프라인이거나 서버가 꺼져 있을 수 있어요.',
   'settings.privacy': '개인정보',
-  'settings.privacyNote':
-    '모든 데이터는 이 브라우저(IndexedDB)에만 저장되고 서버로 전송되지 않아요.',
+  'settings.privacyNote': '시청 기록과 결정은 이 브라우저에만 저장돼요.',
   'settings.wipe': '이 기기의 Subsift 데이터 모두 삭제',
 
   // ---- common ----
@@ -658,15 +652,15 @@ const ko = {
   'upload.pickFine': '또는 파일을 여기에 끌어다 놓아도 돼요',
   'upload.hint1': 'Google에서 받은 ',
   'upload.hint2': '으로 시작하는 .zip 파일이에요.',
-  'upload.types': '.zip · .tgz, 압축을 푼 .json · .html · .csv도 돼요',
-  'upload.privacy': '파일은 이 기기에서만 열어요. 어디에도 올리지 않아요.',
+  'upload.types': '.tgz나 압축을 푼 .json · .html · .csv도 돼요',
+  'upload.privacy': '파일은 이 기기에서만 열어요.',
   'upload.where': '파일이 어디 있는지 모르겠어요',
   'upload.whereAndroid': '‘내 파일’이나 ‘파일’ 앱의 다운로드 폴더에 있어요.',
-  'upload.whereIphone': '‘파일’ 앱의 다운로드 폴더나, Safari 다운로드 목록에서 찾을 수 있어요.',
+  'upload.whereIphone': '‘파일’ 앱의 다운로드 폴더에 있어요.',
   'upload.noFile': '아직 파일이 없어요',
   'upload.howToGet': '받는 방법',
   'upload.elapsed': '{n}초 경과',
-  'upload.slow': '큰 파일은 1분 넘게 걸리기도 해요. 그동안 화면을 켜 두세요.',
+  'upload.slow': '큰 파일은 1분 넘게 걸리기도 해요. 화면을 켜 두세요.',
   'upload.done': '불러오기 완료',
   'upload.statWatches': '시청 기록',
   'upload.statSubs': '구독 채널',
@@ -716,15 +710,12 @@ const ko = {
 
   // ---- welcome ----
   'welcome.mailTitle': '메일이 왔나요?',
-  'welcome.requestedJustNow':
-    '방금 테이크아웃 내보내기를 요청했어요. Google 메일에서 ‘파일 다운로드’를 눌러 받은 파일을 골라 주세요.',
-  'welcome.requested':
-    '{since}에 테이크아웃 내보내기를 요청했어요. Google 메일에서 ‘파일 다운로드’를 눌러 받은 파일을 골라 주세요.',
+  'welcome.requestedJustNow': '방금 테이크아웃 내보내기를 요청했어요.',
+  'welcome.requested': '{since}에 테이크아웃 내보내기를 요청했어요.',
   'welcome.pickReceived': '받은 파일 고르기',
   'welcome.guideAgain': '가이드 다시 보기',
   'welcome.noMail': '아직 메일이 안 왔어요',
-  'welcome.noMailBody':
-    '작은 내보내기는 보통 몇 분이면 와요. 스팸함도 한번 확인해 보세요. 메일이 오면 이 화면에서 바로 이어서 할 수 있어요.',
+  'welcome.noMailBody': '작은 내보내기는 보통 몇 분이면 와요. 스팸함도 확인해 보세요.',
   'welcome.restart': '처음부터 다시 하기',
   'welcome.title': '진짜 보는 건 몇 개일까요?',
   'welcome.body': '시청 기록으로 채널마다 얼마나 봤는지 알려 드려요.',
@@ -732,7 +723,7 @@ const ko = {
   'welcome.haveFile': '파일이 이미 있어요',
   'welcome.demoReplay': '데모 다시 보기',
   'welcome.about':
-    'Subsift는 Google Takeout의 YouTube 기록으로 구독 채널을 정리하는 앱이에요. 원하면 Google 계정으로 로그인해 고른 채널의 YouTube 구독을 한 번에 취소할 수 있어요(YouTube 권한 사용).',
+    'Google 계정으로 로그인하면 고른 채널의 YouTube 구독을 한 번에 취소할 수도 있어요(YouTube 권한 사용).',
 
   // ---- demo ----
   'demo.channel1': '주말 요리 연구소',
@@ -755,20 +746,17 @@ const ko = {
   'guide.steps': '가이드 단계',
   'guide.stepRole': '단계',
   'guide.stepLabel': '{n}단계: {title}',
-  'guide.openBody':
-    'Google 테이크아웃을 열고 YouTube를 볼 때 쓰는 Google 계정으로 로그인하세요. 보통은 이미 로그인되어 있어요.',
+  'guide.openBody': 'YouTube를 보는 Google 계정으로 로그인하세요.',
   'guide.openButton': '테이크아웃 열기',
-  'guide.openNote': '새 탭에서 열려요. 이 탭은 그대로 두고 오가며 따라 하세요.',
+  'guide.openNote': '새 탭에서 열려요. 이 탭과 오가며 따라 하세요.',
   'guide.chooseBody':
     '[[list:모든 YouTube 데이터 포함됨]]을 누르고 ‘모두 선택 해제’를 누른 다음, **구독정보**와 **시청 기록**만 체크하고 ‘확인’을 누르세요.',
-  'guide.chooseNote': '동영상을 빼면 파일이 몇 MB로 작아져요.',
   'guide.formatBody':
-    '[[file:여러 형식]]을 누르고 ‘기록’을 **JSON**으로 바꾼 다음 ‘확인’을 누르세요. 목록 맨 아래쪽에 있어요. 기본값인 HTML은 계정 언어에 따라 날짜를 읽지 못할 수 있어요.',
-  'guide.createBody':
-    '아래 ‘다음 단계’를 누르세요. ‘한 번 내보내기’와 파일 형식 **.zip**은 그대로 두고 ‘내보내기 생성’을 누르면 끝이에요.',
+    '목록 맨 아래 [[file:여러 형식]]을 누르고 ‘기록’을 **JSON**으로 바꾼 다음 ‘확인’을 누르세요.',
+  'guide.createBody': '‘다음 단계’를 누르고 나머지는 그대로 둔 채 ‘내보내기 생성’을 누르세요.',
   'guide.emailBody':
-    '파일이 준비되면 Google이 메일을 보내요. 보통 몇 분 안에 오지만 몇 시간 걸리기도 해요. 메일에서 ‘Google 테이크아웃 요청 관리’를 누르고, 열린 화면에서 ‘다운로드’를 누르면 휴대폰 다운로드 폴더에 저장돼요.',
-  'guide.emailNote': '기다리는 동안 이 화면을 닫아도 돼요. 다시 열면 여기서 이어져요.',
+    'Google이 몇 분에서 몇 시간 안에 메일을 보내요. 메일의 ‘Google 테이크아웃 요청 관리’에서 ‘다운로드’를 누르세요.',
+  'guide.emailNote': '기다리는 동안 닫아도 돼요. 다시 열면 여기서 이어져요.',
   'guide.nav': '가이드 이동',
   'guide.prev': '이전 단계',
   'guide.gotFile': '파일 받았어요',
@@ -811,8 +799,8 @@ const ko = {
   'plan.recommended': '추천',
   'plan.all': '전부 넘기기',
   'plan.custom': '직접 설정',
-  'plan.recommendedHint': '애매한 채널만 넘겨 보고, 나머지는 알아서 나눠 둘게요.',
-  'plan.allHint': '구독한 채널을 모두 한 장씩 넘겨요.',
+  'plan.recommendedHint': '애매한 채널만 넘기고 나머지는 알아서 나눠요.',
+  'plan.allHint': '모든 채널을 한 장씩 넘겨요.',
   'plan.customHint': '분류마다 어떻게 할지 골라 주세요.',
   'plan.of': '구독 {n}개 중',
   'plan.heroSome': '{n}장만 넘기면 돼요',
@@ -827,7 +815,7 @@ const ko = {
   'plan.count': '{n}개',
   'plan.actionFor': "'{name}' 채널을 어떻게 할까요?",
   'plan.criteriaOf': "'{name}' 기준 보기",
-  'plan.reassure': '구독 취소로 넣은 채널은 마지막에 한 번 더 보여 드려요.',
+  'plan.reassure': '구독 취소는 마지막에 한 번 더 확인하고 해요.',
   'plan.start': '카드 {n}장 넘기기',
   'plan.startNone': '결과 보기',
 
@@ -851,16 +839,12 @@ const ko = {
   'crit.watches': '시청',
 
   // ---- result ----
-  'result.autoNote':
-    '{n}개는 정리 방식에 따라 미리 넣었어요. 아니다 싶으면 그 채널을 눌러 유지로 바꾸세요.',
+  'result.autoNote': '{n}개는 정리 방식에 따라 미리 넣었어요.',
 
   // ---- classic: the previous design (src/classic/). Its own copy of keys the arcade design dropped
   // or reworded, under the original key with `classic.` in front. ----
   'classic.summary.progress': '{done} / {total} 완료',
-  'classic.summary.siftDesc': '카드를 넘기면서 빠르게 구독 목록을 정리해요',
   'classic.summary.siftReady': '{n}개 구독이 기다려요',
-  'classic.summary.compareDesc': '다른 사람들과 내 시청 패턴을 비교해요',
-  'classic.summary.insightsDesc': '언제, 어떤 채널을 많이 보는지 봐요',
   'classic.result.title': '정리 결과',
   'classic.result.pileCount': '{n}개',
   'classic.picks.view': '보기 방식',
@@ -874,13 +858,8 @@ const ko = {
   'classic.plan.toKeep': '유지에 넣기',
   'classic.plan.heroSome': '카드 {n}장만 넘기면 돼요',
   'classic.plan.heroAll': '카드 {n}장을 모두 넘겨요',
-  'classic.plan.reassure':
-    '구독 취소에 넣은 채널은 마지막에 한 번 더 보여 드려요. 실제 취소는 그때 직접 해요.',
   'classic.app.loadingWait': '조금만 기다려주세요!',
   'classic.welcome.title': '안 보는 구독,\n넘기면서 정리해요',
-  'classic.welcome.body':
-    '내 시청 기록으로 채널마다 얼마나 봤는지 보여 드려요. 오른쪽으로 넘기면 유지, 왼쪽으로 넘기면 구독 취소예요.',
-  'classic.welcome.privacy': '시청 기록 파일은 이 기기에서만 열어요. 어디에도 올리지 않아요.',
   'classic.welcome.haveFile': '이미 테이크아웃 파일이 있어요',
 } as const
 
