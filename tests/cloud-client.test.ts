@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ChannelEnrichment } from '../src/lib/analysis'
-import { getCloudConfig, planLookups, runLookups } from '../src/lib/cloud'
+import { cloudUnreachable, getCloudConfig, planLookups, runLookups } from '../src/lib/cloud'
 import type { WatchEvent } from '../src/lib/types'
 
 const json = (body: unknown, status = 200) =>
@@ -54,6 +54,29 @@ describe('getCloudConfig', () => {
         ads: { enabled: true, provider: 'adsense', frameOrigin: 'http://x' },
       })) as typeof fetch)
     expect(c?.ads.enabled).toBe(false)
+  })
+})
+
+describe('cloudUnreachable', () => {
+  const html = (async () =>
+    new Response('<!doctype html>', {
+      headers: { 'content-type': 'text/html' },
+    })) as unknown as typeof fetch
+  const down = (async () => {
+    throw new TypeError('fetch failed')
+  }) as unknown as typeof fetch
+  const origin = 'https://app.example.com'
+
+  it('a public build without a server says so (Pages SPA fallback, outage)', async () => {
+    expect(cloudUnreachable(await getCloudConfig(html), origin)).toBe(true)
+    expect(cloudUnreachable(await getCloudConfig(down), origin)).toBe(true)
+  })
+  it('other builds run without a server quietly', async () => {
+    expect(cloudUnreachable(await getCloudConfig(html), '')).toBe(false)
+  })
+  it('a server that answers is fine', async () => {
+    const ok = (async () => json({ version: 1 })) as typeof fetch
+    expect(cloudUnreachable(await getCloudConfig(ok), origin)).toBe(false)
   })
 })
 

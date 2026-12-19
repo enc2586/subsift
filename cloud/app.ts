@@ -6,7 +6,7 @@ import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { compress } from 'hono/compress'
-import { cspHeader } from '../build/csp.ts'
+import { HSTS_VALUE, securityHeaders as appSecurityHeaders } from '../build/security-headers.ts'
 import {
   CHANNEL_ID_RE,
   CLOUD_API_VERSION,
@@ -130,7 +130,7 @@ export function createApp(deps: AppDeps): Hono<Env> {
 
   const app = new Hono<Env>()
   const hsts: Record<string, string> = config.hsts
-    ? { 'Strict-Transport-Security': 'max-age=31536000' }
+    ? { 'Strict-Transport-Security': HSTS_VALUE }
     : {}
 
   app.use(compress())
@@ -156,15 +156,11 @@ export function createApp(deps: AppDeps): Hono<Env> {
     })
   })
 
-  const securityHeaders: Record<string, string> = {
-    'Content-Security-Policy': cspHeader({ adFrameOrigin: ads.enabled ? ads.frameOrigin : '' }),
-    'X-Content-Type-Options': 'nosniff',
-    'Referrer-Policy': 'no-referrer',
-    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
-    // Google sign-in opens a popup that talks back to the page.
-    'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
-    ...hsts,
-  }
+  // The same headers the build writes to dist/_headers for Cloudflare Pages.
+  const securityHeaders = appSecurityHeaders({
+    adFrameOrigin: ads.enabled ? ads.frameOrigin : '',
+    hsts: config.hsts,
+  })
   app.use(async (c, next) => {
     await next()
     for (const [name, value] of Object.entries(securityHeaders)) c.res.headers.set(name, value)

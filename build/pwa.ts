@@ -16,6 +16,8 @@ function isShell(path: string): boolean {
   if (path === 'sw.js' || path === 'version.json' || path.endsWith('.map')) return false
   // Link-preview image: only crawlers fetch it.
   if (path === 'og.png') return false
+  // Cloudflare Pages reads these and never serves them (build/hosting.ts).
+  if (path === '_headers' || path === '_redirects' || path === '_routes.json') return false
   // Pretendard ships ~90 unicode-range subsets (~3 MB). Precaching them all would cost a phone
   // user megabytes on the first visit; the worker caches the ones a page actually uses instead.
   // Jua's .woff fallbacks are never fetched by a browser that reads woff2.

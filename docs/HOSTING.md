@@ -92,6 +92,92 @@ HTTPS가 꼭 필요하다(PWA, Google 로그인). 운영에서는 `PUBLIC_ORIGIN
 
 `TRUST_PROXY=1`은 **프록시가 정확히 한 겹**이고 서버에 직접 접속할 길이 없을 때만 쓴다. CDN을 프록시 앞에 하나 더 두면 모든 사용자가 CDN 주소 하나로 묶인다. 프록시는 `Host` 헤더를 그대로 넘겨야 한다(출처 검사와 광고 호스트 구분에 쓴다).
 
+### Cloudflare Pages + 백엔드 VM
+
+공개 서비스는 이 구성으로 올린다. 사용자 도메인(아래 예에서 `app.example.com`)의 Cloudflare Pages가 정적 앱을 내려주고, `/api/*`만 Pages Function이 Cloudflare Tunnel을 거쳐 백엔드 VM의 `cloud/`로 넘긴다.
+
+```
+브라우저 ── https://app.example.com
+   ├─ 정적 파일(index.html, assets/, sw.js …) ── Cloudflare Pages (dist/, 보안 헤더는 dist/_headers)
+   └─ /api/* ── Pages Function (functions/api/[[path]].ts)
+                  └─ https://api-origin.example.com (Tunnel 공개 호스트, Cloudflare Access 서비스 토큰으로 막음)
+                       └─ 백엔드 VM의 cloudflared ── 127.0.0.1:8787 (cloud/)
+```
+
+앱은 상대 경로 `api/v1/*`만 부르고 CSP가 `connect-src 'self'`라서 API는 앱과 같은 원본에 있어야 한다. Pages의 `_redirects`는 다른 호스트로 프록시하지 못하므로 Function이 넘긴다. Function이 없으면 Pages가 `api/v1/config`에 `index.html`을 돌려주고, 운영 빌드의 앱은 "서버에 연결하지 못했어요"를 띄운다.
+
+**고른 구성과 대안**
+
+| 안 | 구조 | 장점 | 단점 |
+| --- | --- | --- | --- |
+| **(a) 이 구성** | 정적은 Pages, `/api/*`는 Pages Function → Tunnel → VM | VM이 멈춰도 앱이 열리고 기기 안 분석·덱·결과는 돈다. Pages의 미리보기와 되돌리기를 쓴다. VM에 들어오는 포트가 없다 | 프록시 Function과 `_headers`가 필요하다. Function 호출 수 한도(무료 요금제 하루 10만 건)를 API 요청이 쓴다. 클라이언트 주소는 Function이 따로 넘겨야 한다 |
+| (b) Tunnel만 | Cloudflare → Tunnel → VM의 `cloud/`가 앱과 API를 함께 | 코드 변경이 가장 적다. 보안 헤더를 서버가 붙인다 | VM이 멈추면 처음 오는 사람은 앱을 못 연다. 미리보기·즉시 되돌리기가 없다 |
+| (c) API를 다른 원본에 | 앱은 Pages, API는 `api.example.com` | Pages와 VM이 완전히 나뉜다 | CORS, `credentials`, CSP `connect-src`, 로그인 뒤 돌아올 절대 주소, 쿠키 정책을 다 바꿔야 하고 같은 출처만 부른다는 개인정보 제약(SPEC)과 어긋난다 |
+
+(a)를 고른 이유는 서버가 멈춰도 앱의 핵심(기기 안 처리)이 살아 있고, 배포를 Pages에서 되돌릴 수 있어서다. 급하면 (b)로 먼저 열 수 있고, 그때의 VM 설정은 (a)에서도 거의 그대로 쓴다.
+
+**저장소에 있는 것**
+
+- `functions/api/[[path]].ts`: `/api/*` 프록시. 경로와 쿼리만 `API_ORIGIN`으로 옮기고, 리디렉션을 따라가지 않으며(로그인의 302는 브라우저가 따라간다), `Set-Cookie`·`Location`을 그대로 돌려준다. 브라우저가 보낸 주소 헤더(`X-Forwarded-For`, `X-Real-IP`, `Forwarded`, `True-Client-IP`, `cf-*`)와 `x-subsift-*`를 지우고, Cloudflare가 준 `CF-Connecting-IP`를 `x-subsift-client-ip`로, `PROXY_SECRET`을 `x-subsift-proxy`로, Access 서비스 토큰을 `cf-access-client-id`·`cf-access-client-secret`으로 붙인다. `API_ORIGIN`이 없으면 503(JSON)이다. 동작은 `tests/pages-proxy.test.ts`가 확인한다.
+- `dist/_headers`: 빌드가 `build/security-headers.ts`로 만든다. `cloud/`가 붙이는 것과 같은 CSP(`frame-ancestors` 포함), HSTS, `Referrer-Policy`, `Permissions-Policy`, COOP, `nosniff`를 모든 경로에 붙이고, Pages 기본값 `Access-Control-Allow-Origin: *`를 뗀다. `assets/*`는 1년 캐시, `*.pages.dev` 주소는 `noindex`다. Function 응답에는 `_headers`가 붙지 않으므로 API 응답 헤더는 `cloud/`가 붙인 그대로다.
+
+**Pages 프로젝트**
+
+| 항목 | 값 |
+| --- | --- |
+| 빌드 명령 / 출력 폴더 | `npm run build` / `dist` (저장소 루트의 `functions/`는 Pages가 알아서 올린다) |
+| 빌드 환경 변수 | `NODE_VERSION=24`, `SUBSIFT_PUBLIC_ORIGIN=https://app.example.com`, `VITE_CONTACT_URL=…` |
+| Production 변수 | `API_ORIGIN=https://api-origin.example.com` |
+| Production 비밀(Secret) | `PROXY_SECRET`, `ACCESS_CLIENT_ID`, `ACCESS_CLIENT_SECRET` |
+| Preview | `API_ORIGIN`을 넣지 않는다. 미리보기가 운영 서버와 할당량을 쓰지 않고 API에 503을 준다 |
+| 사용자 도메인 | `app.example.com`. 운영 `*.pages.dev` 주소는 사용자 도메인으로 보낸다(Bulk Redirect) |
+
+`PROXY_SECRET`은 충분히 긴 임의 값(`openssl rand -hex 32`)이고 VM의 `PROXY_SECRET`과 같아야 한다. 비밀 값은 저장소, 이슈, 로그에 넣지 않는다.
+
+**Tunnel과 Access**
+
+```yaml
+# 백엔드 VM의 cloudflared 설정(터널 토큰으로 설치한 경우 대시보드의 Public Hostname에 같은 값)
+ingress:
+  - hostname: api-origin.example.com
+    service: http://127.0.0.1:8787
+    originRequest:
+      httpHostHeader: app.example.com
+  - service: http_status:404
+```
+
+- `api-origin.example.com`에 Cloudflare Access 애플리케이션을 만들고 정책은 Service Auth(서비스 토큰 하나)만 둔다. 그 토큰의 ID와 비밀이 Pages의 `ACCESS_CLIENT_ID`·`ACCESS_CLIENT_SECRET`이다.
+- `httpHostHeader`는 서버의 출처 검사와 광고 호스트 구분이 사용자 도메인을 보게 한다(`PUBLIC_ORIGIN`을 넣으면 출처 검사는 그것으로도 통과한다).
+- 백엔드 VM은 들어오는 포트를 열지 않는다. `cloud/`는 `127.0.0.1`에만 묶고, 관리 접속은 tailnet으로만 한다.
+
+**백엔드 VM의 `cloud/` 환경 변수**
+
+```bash
+HOST=127.0.0.1
+PORT=8787
+PUBLIC_ORIGIN=https://app.example.com
+HSTS=1
+TRUST_PROXY=0
+DATA_DIR=/data
+```
+
+**클라이언트 주소는 아직 서버가 읽지 않는다.** 서버는 지금 `x-subsift-client-ip`와 `x-subsift-proxy`를 보지 않는다. `TRUST_PROXY=0`이면 모든 요청이 `cloudflared`의 주소(`127.0.0.1`) 하나로 보여, `RATE_PER_MINUTE`와 `CLIENT_DAILY_UNITS`가 사용자마다가 아니라 서비스 전체의 상한이 된다. `TRUST_PROXY=1`로 바꿔도 `X-Forwarded-For`는 Function이 지운 뒤 Cloudflare가 Tunnel 앞에서 다시 채우는 값이라, 터널 호스트가 앱과 같은 zone인지 등 구성에 따라 Worker 주소 하나가 되거나 달라지고 믿을 근거가 없다. 서버가 `PROXY_SECRET`을 확인하고 그때만 `x-subsift-client-ip`를 믿게 바꾸기 전에는 공개하지 않는다.
+
+**Google OAuth**
+
+승인된 리디렉션 URI는 `https://app.example.com/api/v1/auth/callback` 하나다. JavaScript 원본은 비워 둔다.
+
+**배포 뒤 확인**
+
+```bash
+curl -sI https://app.example.com/                   # CSP(frame-ancestors 포함), HSTS, COOP, Permissions-Policy 있음, Access-Control-Allow-Origin 없음
+curl -s https://app.example.com/api/v1/config       # JSON (HTML이면 Function이나 Tunnel 설정을 본다)
+curl -sI https://api-origin.example.com/api/v1/health   # 서비스 토큰 없이는 Access가 막음(403 또는 로그인 화면)
+curl -sI https://<프로젝트>.pages.dev/              # 사용자 도메인으로 리디렉션
+```
+
+Cloudflare zone에서 스크립트를 넣거나 응답을 바꾸는 기능(Rocket Loader, Email Address Obfuscation, Zaraz, Web Analytics)은 끈다. CSP에 막히거나 외부 요청 허용 목록을 벗어난다. `/api/*`는 캐시하지 않고 봇 챌린지에서 뺀다(앱의 `fetch`가 HTML 챌린지를 받으면 연결 실패로 보인다).
+
 ### Docker + 리버스 프록시 (VPS)
 
 ```bash

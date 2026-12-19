@@ -171,6 +171,8 @@ const en = {
   'cloud.rateLimited': "That's all for today. The rest loads next time you open Subsift.",
   'cloud.unavailable': 'Channel details aren’t available right now. Your stats still work',
   'cloud.saveFailed': 'Couldn’t save channel details',
+  'cloud.unreachable':
+    'Couldn’t reach the server. Opened without channel details or bulk unsubscribe',
 
   // ---- since ----
   'since.now': 'just now',

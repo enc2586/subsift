@@ -53,6 +53,20 @@ function parseAds(v: unknown): AdsConfig {
   }
 }
 
+declare const __PUBLIC_ORIGIN__: string
+
+/** The public build's origin (SUBSIFT_PUBLIC_ORIGIN, build/hosting.ts); '' in other builds. */
+export const PUBLIC_ORIGIN: string = typeof __PUBLIC_ORIGIN__ === 'string' ? __PUBLIC_ORIGIN__ : ''
+
+/**
+ * Whether to tell the user the server is not answering. A public build is always served with its
+ * server, so no config there means a broken deployment or an outage (e.g. Cloudflare Pages giving
+ * index.html for api/v1/config). Other builds (dev server, a folder on disk) run without one.
+ */
+export function cloudUnreachable(config: CloudConfig | null, publicOrigin: string): boolean {
+  return config === null && publicOrigin !== ''
+}
+
 /** The hosted server's config, or null when this is not the hosted app (e.g. the dev server). */
 export async function getCloudConfig(
   fetchFn: FetchFn = fetch,

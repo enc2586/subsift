@@ -152,6 +152,7 @@ const ko = {
   'cloud.rateLimited': '오늘 받을 수 있는 만큼 받았어요. 나머지는 다음에 열면 이어서 받아요',
   'cloud.unavailable': '채널 정보를 지금은 받을 수 없어요. 통계는 그대로 볼 수 있어요',
   'cloud.saveFailed': '채널 정보를 저장하지 못했어요',
+  'cloud.unreachable': '서버에 연결하지 못했어요. 채널 정보와 일괄 구독 취소 없이 열었어요',
 
   // ---- since ----
   'since.now': '방금',

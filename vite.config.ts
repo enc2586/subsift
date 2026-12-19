@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 import { cspMeta } from './build/csp.ts'
+import { hosting } from './build/hosting.ts'
 import { serviceWorker } from './build/pwa.ts'
 import { splitClassicCss } from './build/split-classic-css.ts'
 import { version } from './build/version.ts'
@@ -72,7 +73,16 @@ function seo(): Plugin {
 export default defineConfig({
   // Relative URLs so the build works from any folder (e.g. https://host/subsift/).
   base: './',
-  plugins: [tailwindcss(), svelte(), csp(), seo(), version(), splitClassicCss(), serviceWorker()],
+  plugins: [
+    tailwindcss(),
+    svelte(),
+    csp(),
+    seo(),
+    version(),
+    splitClassicCss(),
+    hosting(),
+    serviceWorker(),
+  ],
   resolve: {
     // shadcn-svelte primitives (src/ui/primitives) import through these; see components.json.
     alias: {
