@@ -280,13 +280,16 @@
     {/each}
   </dl>
 
-  {#if lean}
-    <p class="formats">
-      <Badge variant={lean === 'even' ? 'default' : lean}>{t(LEAN_SHORT[lean])}</Badge>
-    </p>
-  {/if}
-
-  <p class="derived"><EstimateChip /></p>
+  <!-- Subsift's own reading of the numbers above, on one line: the Shorts lean and the chip that
+       says these are Subsift's estimates, not YouTube's figures. -->
+  <p class="formats">
+    {#if lean}
+      <span class="lean">
+        <Badge variant={lean === 'even' ? 'default' : lean}>{t(LEAN_SHORT[lean])}</Badge>
+      </span>
+    {/if}
+    <EstimateChip />
+  </p>
 
   <div class="chart">
     {#if s.totalWatches === 0}
@@ -457,8 +460,8 @@
   .source {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
+    /* The icon follows the handle and subscriber count like a word, not pushed to the far edge. */
+    gap: var(--space-1);
     min-width: 0;
     margin-top: calc(var(--gap) * -0.5);
   }
@@ -587,14 +590,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-1) var(--space-3);
-  }
-
-  /* Whose numbers the tiles are (Subsift's, not YouTube's): one quiet line under them. */
-  .derived {
-    margin: calc(var(--space-2) * -1) 0 0;
-    font-size: var(--text-xs);
-    line-height: var(--leading-compact);
-    color: var(--ink-3);
   }
 
   /* The chart takes the room the card has left, and is never shorter than its own parts (a legend
@@ -728,7 +723,7 @@
     }
   }
   @container card (max-height: 300px) {
-    .formats,
+    .lean,
     .yt-facts {
       display: none;
     }
