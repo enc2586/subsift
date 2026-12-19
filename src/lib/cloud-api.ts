@@ -45,17 +45,6 @@ export const CLOUD_PATHS = {
   health: 'api/v1/health',
 } as const
 
-/**
- * Headers the same-origin proxy in front of the server (functions/api/, Cloudflare Pages) adds.
- * It removes any the browser sent first, so only the proxy can set them.
- */
-export const PROXY_HEADERS = {
-  /** The visitor's address as Cloudflare saw it (CF-Connecting-IP at the Pages Function). */
-  clientIp: 'x-subsift-client-ip',
-  /** The shared secret (PROXY_SECRET) that tells the server a request came through the proxy. */
-  secret: 'x-subsift-proxy',
-} as const
-
 /** Most IDs accepted in one request. The server answers 400 above this. */
 export const MAX_CHANNEL_IDS = 50
 export const MAX_VIDEO_IDS = 200

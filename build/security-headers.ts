@@ -33,8 +33,8 @@ export function securityHeaders(o: SecurityHeaderOptions): Record<string, string
 export const PAGES_HEADERS_LIMITS = { rules: 100, lineLength: 2000 }
 
 /**
- * The text of dist/_headers. Pages always serves HTTPS, so HSTS is on. Pages Functions responses
- * (functions/api/) don't get these rules; the API keeps the headers the cloud/ server sent.
+ * The text of dist/_headers. Pages always serves HTTPS, so HSTS is on. The API is on its own host
+ * (the cloud/ server behind a Tunnel), which sends its own headers.
  */
 export function pagesHeaders(o: { adFrameOrigin?: string } = {}): string {
   const block = (pattern: string, lines: string[]) =>
