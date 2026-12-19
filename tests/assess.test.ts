@@ -156,7 +156,7 @@ describe('assess', () => {
   it('never watched → unsubscribe', () => {
     const a = assess(report(baseStats()), NOW, DEFAULT_THRESHOLDS, 10)
     expect(a.verdict).toBe('unsub')
-    expect(a.reasons[0].text).toContain('영상이 없어요')
+    expect(a.reasons[0].text).toContain('영상 없음')
   })
 
   it('a channel YouTube no longer has → unsubscribe, however much it was watched', () => {
@@ -178,7 +178,7 @@ describe('assess', () => {
       10,
     )
     expect(a.verdict).toBe('unsub')
-    expect(a.reasons.find((r) => r.pinned)?.text).toContain('찾을 수 없어요')
+    expect(a.reasons.find((r) => r.pinned)?.text).toContain('찾을 수 없음')
   })
 
   it('stale + passion long gone + inactive channel → unsubscribe, numbers in the reasons', () => {
@@ -246,7 +246,7 @@ describe('assess', () => {
     const texts = a.reasons.map((r) => r.text)
     expect(texts).toContain('지난 90일 9회 시청')
     expect(texts).toContain('구독 10개 중 시청 1위 (상위 10%)')
-    expect(texts).toContain('1년 전보다 늘었어요 (8회 → 20회)')
+    expect(texts).toContain('1년 전보다 증가 (8회 → 20회)')
     expect(texts).toContain('이번 달에도 월 4회 이상 시청')
     expect(texts).toContain('지난 1년 중 15일 시청')
     expect(texts).toContain('지난 1년 약 5시간 시청 (Subsift 추정)')
@@ -281,8 +281,8 @@ describe('assess', () => {
       10,
     )
     expect(a.reasons.map((r) => [r.text, r.points])).toEqual([
-      ['1년 전보다 88% 줄었어요 (25회 → 3회)', -1],
-      ['채널 최근 영상 6개 중 본 영상이 없어요', 0],
+      ['1년 전보다 88% 감소 (25회 → 3회)', -1],
+      ['채널 최근 영상 6개 중 본 영상 없음', 0],
     ])
     expect(a.score).toBe(-1)
     expect(a.verdict).toBe('hold')
@@ -369,7 +369,7 @@ describe('highlights', () => {
     expect(none.highlights.find((h) => h.key === 'inactive')?.value).toBe('영상 없음')
     // Said outright, as a fact, and shown on the card's tiles without a side.
     expect(none.reasons.find((r) => r.pinned)).toMatchObject({
-      text: '채널에 공개 영상이 없어요',
+      text: '채널에 공개 영상 없음',
       points: 0,
       source: 'api',
     })
@@ -562,7 +562,7 @@ const SEQUENCES = [
   '90d,365d,last,rise,watch-time,peak',
   '90d,365d,last,watch-time',
 ]
-const DIGEST = '0d0dd0f9cfd5dc60fa2651ee6eb8ed1ef49e407ff85519d9c26deb84af5f2f2c'
+const DIGEST = 'e40a0a32c6f54b9b196abd368931667bc3f41da4c25fab1f09065ed743833246'
 
 describe('assess tiles: which tiles a channel gets', () => {
   const activities: (ChannelReport['activity'] | undefined)[] = [

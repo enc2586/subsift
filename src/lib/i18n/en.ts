@@ -30,7 +30,7 @@ const en = {
 
   // ---- assess ----
   'assess.noWatches': 'No videos from this channel in your history',
-  'assess.gone': 'Not found on YouTube. It may have been deleted or terminated',
+  'assess.gone': 'Not found on YouTube · may be deleted or terminated',
   'assess.lastWatched': 'Last watched {ago}',
   'assess.watches90d': {
     one: 'Watched once in the last 90 days',
@@ -209,7 +209,7 @@ const en = {
   'split.long': 'Long-form {n}',
   'split.unknown': 'Unknown {n}',
   'split.ratio': 'Shorts share {pct}',
-  'split.noLengths': 'Video lengths are unknown, so Shorts and long-form can’t be told apart.',
+  'split.noLengths': 'Video lengths unknown, so no Shorts / long-form split',
 
   // ---- app ----
   'app.loading': 'Loading…',
@@ -416,11 +416,11 @@ const en = {
   'unsubPanel.quotaLine': 'You can do about {perDay} today. Anything past that continues tomorrow.',
   'unsubPanel.quotaHow': 'How this is counted',
   'unsubPanel.accountLimit': {
-    one: 'One account can unsubscribe from up to {n} channel a day.',
-    other: 'One account can unsubscribe from up to {n} channels a day.',
+    one: 'Up to {n} unsubscribe per account a day',
+    other: 'Up to {n} unsubscribes per account a day',
   },
   'unsubPanel.quota':
-    'This run uses about {quota} units ({list} for the list + {deletes} unsubscribes × {cost}). The default quota is {daily} units a day.',
+    'This run: about {quota} units ({list} for the list + {deletes} unsubscribes × {cost}) · default quota {daily} units a day',
   'unsubPanel.irreversible':
     'This really unsubscribes you on YouTube and can’t be undone in this app.',
   'unsubPanel.quotaOutTitle': 'Today’s YouTube quota is used up',
@@ -602,10 +602,10 @@ const en = {
   'insights.heatLabel': 'Watches by weekday and hour',
   'insights.less': 'Less',
   'insights.more': 'More ({n})',
-  'insights.heatHint': 'Tap a cell to see the count.',
+  'insights.heatHint': 'Tap a cell for the count',
   'insights.monthly': 'Month by month',
   'insights.monthlyLabel': 'Watches per month',
-  'insights.barHint': 'Tap a bar for details.',
+  'insights.barHint': 'Tap a bar for details',
   'insights.asTable': 'Show as table',
   'insights.colMonth': 'Month',
   'insights.colWatches': 'Watches',
@@ -618,7 +618,7 @@ const en = {
   'insights.topVideos': 'Watched more than once',
   'insights.times': { one: '{n} time', other: '{n} times' },
   'insights.footnote':
-    'Watch time is a Subsift estimate that adds up the lengths of the videos you watched (not the time you actually watched). Shorts are videos of 3 minutes or less. A break of over 30 minutes starts a new session.',
+    'Watch time is a Subsift estimate from the lengths of the videos you watched, not the time you actually watched. Shorts: 3 minutes or less. Session: ends after a 30-minute break.',
   'insights.peakLine': 'You watch the most on {day} at {time}',
   'insights.timeMidnight': '{h} AM',
   'insights.timeDawn': '{h} AM',
@@ -680,7 +680,7 @@ const en = {
   'settings.language': 'Language / 언어',
   'settings.languageAuto': 'Automatic',
   'settings.design': 'Design',
-  'settings.designNote': 'Changing it reloads the app.',
+  'settings.designNote': 'Reloads the app',
   'settings.designArcade': 'Arcade',
   'settings.designClassic': 'Classic',
   'settings.vibrateOnSwipe': 'Vibrate when swiping',
@@ -690,12 +690,11 @@ const en = {
   'settings.updating': 'Updating…',
   'settings.updateNow': 'Update to the new version',
   'settings.checkUpdate': 'Check for updates',
-  'settings.updateAvailable': 'A new version is available ({version}). Your saved data stays.',
-  'settings.upToDate': 'You’re up to date.',
-  'settings.updateUnknown':
-    'Couldn’t check for updates. You may be offline or the server may be down.',
+  'settings.updateAvailable': 'New version {version} · saved data stays',
+  'settings.upToDate': 'Up to date',
+  'settings.updateUnknown': 'Couldn’t check for updates · offline or server down',
   'settings.privacy': 'Privacy',
-  'settings.privacyNote': 'Your watch history and decisions are stored only in this browser.',
+  'settings.privacyNote': 'Watch history and decisions stay in this browser only',
   'settings.wipe': 'Delete all Subsift data on this device',
 
   // ---- common ----
@@ -886,15 +885,15 @@ const en = {
   'plan.startNone': 'See result',
 
   // ---- crit ----
-  'crit.never': 'Not a single video from this channel in your watch history.',
-  'crit.stale': 'Last watched more than {days} days ago.',
+  'crit.never': 'Not a single video from this channel in your watch history',
+  'crit.stale': 'Last watched more than {days} days ago',
   'crit.inactive':
-    'Watched rarely or sometimes, and no public video in the past {days} days. Includes channels with no public videos at all or whose list can’t be read. Upload dates come from YouTube; only when channel details were fetched.',
-  'crit.rare': 'Watched 1 to {n} times in the last 365 days.',
-  'crit.neutral': 'Watched now and then, without fitting another group.',
+    'Watched rarely or sometimes, with no public video in the past {days} days. Includes channels with no public videos or an unreadable list. Upload dates come from YouTube, so this applies only once channel details are fetched.',
+  'crit.rare': 'Watched 1 to {n} times in the last 365 days',
+  'crit.neutral': 'Watched now and then, without fitting another group',
   'crit.frequent':
-    'Watched {n} or more times in the last 90 days, or in the top {p}% of your subscriptions over the last year.',
-  'crit.asOf': 'Counted up to the last day of your watch history ({date}).',
+    'Watched {n} or more times in the last 90 days, or in the top {p}% of your subscriptions over the last year',
+  'crit.asOf': 'As of the last day of your watch history ({date})',
   'crit.edit': 'Change in Settings',
   'crit.now': 'Now',
   'crit.daysAgo': '{n}d ago',
