@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import '../src/lib/i18n/core'
 import { cloudSync } from '../src/lib/cloud-sync.svelte'
-import { clearAll, loadImport, saveImport } from '../src/lib/db'
+import { clearAll, loadImport, reopenDb, saveImport } from '../src/lib/db'
 import type { ImportMeta } from '../src/lib/db'
 import type { WatchEvent } from '../src/lib/types'
 import { ch } from './channel-fixture'
@@ -57,6 +57,7 @@ function fakeFetch(onCall?: () => Promise<void>) {
 beforeEach(async () => {
   cloudSync.stop()
   await clearAll()
+  reopenDb()
 })
 
 describe('cloudSync', () => {

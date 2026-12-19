@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   DEFAULT_SETTINGS,
   clearAll,
+  reopenDb,
   deleteDecision,
   getDb,
   getDecisions,
@@ -57,6 +58,7 @@ const events = (n: number): WatchEvent[] =>
 
 beforeEach(async () => {
   await clearAll()
+  reopenDb()
 })
 
 afterEach(() => {
@@ -164,6 +166,11 @@ describe('db', () => {
     await pushHistory({ channelId: 'a', prev: null, next: null })
     await putSettings({ ...DEFAULT_SETTINGS, sortMode: 'name' })
     await clearAll()
+    // Nothing reopens (and so recreates) the database until a new import...
+    await expect(putDecision({ channelId: 'a', decision: 'keep', at: 2 })).rejects.toThrow()
+    expect((await indexedDB.databases()).map((d) => d.name)).not.toContain('subsift')
+    // ...or until asked to.
+    reopenDb()
     expect(await loadImport()).toBeNull()
     expect(await loadEvents()).toEqual([])
     expect((await getDecisions()).size).toBe(0)

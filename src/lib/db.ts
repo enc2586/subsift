@@ -6,6 +6,8 @@ import type { SortMode, Thresholds } from './stats'
 import { RECOMMENDED_PLAN, sanitizePlan } from './sift-plan'
 import type { SiftPlan } from './sift-plan'
 import type { ChannelReport, ParseCounts, WatchEvent } from './types'
+import { LocalizedError, msg } from './i18n/msg'
+import { TAB_ID, announce, onTabMessage, ownsEntry } from './tab-sync'
 
 export type Decision = 'keep' | 'unsub' | 'skip'
 export interface DecisionRecord {
@@ -81,6 +83,8 @@ export interface HistoryEntry {
   prev: DecisionRecord | null
   /** null = the decision was removed (result screen "결정 취소"). */
   next: DecisionRecord | null
+  /** tab-sync TAB_ID of the tab that wrote it (absent in entries from before tabs were recorded). */
+  tab?: string
 }
 
 /** unsubQueue rows are written in M5. */
@@ -130,8 +134,37 @@ export type { SubsiftDB }
 
 let dbPromise: Promise<IDBPDatabase<SubsiftDB>> | null = null
 
-/** Shared connection. Other modules (channel info cache, M5 unsubscribe queue) use it directly. */
+/**
+ * The database was deleted ("모두 삭제", here or in another tab). Opening it again would create an
+ * empty one that a write from a screen still open (or another tab) fills with leftovers, and a
+ * later import would keep those decisions. So getDb() refuses until reopenDb() (a new import) or
+ * the page reloads.
+ */
+let closedByClear = false
+let followingTabs = false
+
+function markCleared(): Promise<void> {
+  closedByClear = true
+  return closeDb()
+}
+
+/** Allows getDb() to open (and create) the database again after a delete. A new import calls it. */
+export function reopenDb(): void {
+  closedByClear = false
+}
+
+/**
+ * Shared connection. Other modules (channel info cache, M5 unsubscribe queue) use it directly.
+ * Rejects after the database was deleted, until reopenDb().
+ */
 export function getDb(): Promise<IDBPDatabase<SubsiftDB>> {
+  if (!followingTabs) {
+    followingTabs = true
+    onTabMessage((action) => {
+      if (action === 'cleared') void markCleared()
+    })
+  }
+  if (closedByClear) return Promise.reject(new LocalizedError(msg('app.dataCleared')))
   dbPromise ??= openDB<SubsiftDB>(DB_NAME, DB_VERSION, {
     upgrade(db, oldVersion) {
       if (oldVersion < 1) {
@@ -147,9 +180,10 @@ export function getDb(): Promise<IDBPDatabase<SubsiftDB>> {
         db.createObjectStore('channelInfo', { keyPath: 'channelId' })
       }
     },
-    blocking() {
-      // Another tab wants to upgrade/delete: release our connection.
-      void closeDb()
+    blocking(_current, next) {
+      // Another tab wants to upgrade or (next null) delete: release our connection. After a
+      // delete, stay closed (see closedByClear).
+      void (next === null ? markCleared() : closeDb())
     },
     terminated() {
       dbPromise = null
@@ -169,6 +203,8 @@ export async function saveImport(
   events: WatchEvent[],
   meta: ImportMeta,
 ): Promise<void> {
+  // A new import is the deliberate way back after "모두 삭제".
+  reopenDb()
   const db = await getDb()
   const tx = db.transaction(['channels', 'events', 'decisions', 'history', 'meta'], 'readwrite')
   const present = new Set(channels.map((c) => c.channelId))
@@ -195,6 +231,7 @@ export async function saveImport(
   }
 
   await Promise.all([...writes, tx.done])
+  announce('imported')
 }
 
 export async function loadImport(): Promise<{
@@ -238,21 +275,42 @@ export async function deleteDecision(channelId: string): Promise<void> {
 
 /**
  * Writes decisions in one transaction; `replace` removes all existing ones first, `dropHistory`
- * empties the undo history in the same transaction. All or nothing.
+ * empties the undo history in the same transaction. All or nothing. Channels unsubscribed on
+ * YouTube (maybe by another tab) keep their decision: their records are skipped, and `replace`
+ * leaves them. Resolves to the number of records skipped.
  */
 export async function putDecisions(
   records: DecisionRecord[],
   replace: boolean,
   dropHistory = false,
-): Promise<void> {
+): Promise<number> {
   const db = await getDb()
-  const tx = db.transaction(['decisions', 'history'], 'readwrite')
+  const tx = db.transaction(['decisions', 'history', 'unsubQueue'], 'readwrite')
   const store = tx.objectStore('decisions')
+  let skipped = 0
   await settle(tx.done, async () => {
-    if (replace) await store.clear()
+    const done = await doneIn(tx.objectStore('unsubQueue'))
+    if (replace) {
+      for (const id of await store.getAllKeys()) if (!done.has(id)) await store.delete(id)
+    }
     if (dropHistory) await tx.objectStore('history').clear()
-    await Promise.all(records.map((r) => store.put(r)))
+    const writes = records.filter((r) => !done.has(r.channelId))
+    skipped = records.length - writes.length
+    await Promise.all(writes.map((r) => store.put(r)))
   })
+  announce('decisions-changed')
+  return skipped
+}
+
+/** Channels unsubscribed on YouTube (queue rows 'done'), read inside a transaction. */
+async function doneIn(queue: { getAll(): Promise<UnsubQueueItem[]> }): Promise<Set<string>> {
+  return new Set((await queue.getAll()).filter((r) => r.status === 'done').map((r) => r.channelId))
+}
+
+/** Same stored decision (null = none). */
+function sameRecord(a: DecisionRecord | null, b: DecisionRecord | null): boolean {
+  if (!a || !b) return a === b
+  return a.decision === b.decision && a.at === b.at && !!a.auto === !!b.auto
 }
 
 /**
@@ -265,52 +323,68 @@ async function settle(done: Promise<void>, writes: () => Promise<unknown>): Prom
 }
 
 /**
- * Sets (or with `next` null removes) one decision and adds its undo history entry, in one
- * transaction: both are kept or neither is.
+ * Sets (or with `next` null removes) one decision and adds its undo history entry (stamped with
+ * this tab's id), in one transaction: both are kept or neither is. Nothing is written for a
+ * channel already unsubscribed on YouTube (maybe by another tab this tab has not heard from):
+ * resolves to false then.
  */
 export async function recordDecision(
   channelId: string,
   next: DecisionRecord | null,
-  entry: Omit<HistoryEntry, 'id'>,
-): Promise<void> {
+  entry: Omit<HistoryEntry, 'id' | 'tab'>,
+): Promise<boolean> {
   const db = await getDb()
-  const tx = db.transaction(['decisions', 'history'], 'readwrite')
+  const tx = db.transaction(['decisions', 'history', 'unsubQueue'], 'readwrite')
+  let written = false
   await settle(tx.done, async () => {
+    if ((await tx.objectStore('unsubQueue').get(channelId))?.status === 'done') return
     const decisions = tx.objectStore('decisions')
     if (next) await decisions.put(next)
     else await decisions.delete(channelId)
-    await tx.objectStore('history').add({ ...entry })
+    await tx.objectStore('history').add({ ...entry, tab: TAB_ID })
+    written = true
   })
+  if (written) announce('decisions-changed')
+  return written
 }
 
 /**
- * Undoes the most recent history entry: removes it and restores the decision it replaced, in one
- * transaction. Entries for which `locked` is true are removed without being undone (counted in
- * `discarded`) and the next older one is undone instead. `entry` is null when none was left.
+ * Undoes this tab's most recent history entry: removes it and restores the decision it replaced,
+ * in one transaction. Entries another open tab wrote are left to that tab (tab-sync ownsEntry;
+ * `live` is liveTabs()). Entries that cannot be undone are removed without being undone (counted
+ * in `discarded`) and the next older one is undone instead: those about channels unsubscribed on
+ * YouTube (`locked`, or a 'done' queue row), and those whose decision was changed since (by
+ * another tab). `entry` is null when none was left.
  */
 export async function undoLast(
   locked: (channelId: string) => boolean,
+  live: ReadonlySet<string> | null = null,
 ): Promise<{ entry: HistoryEntry | null; discarded: number }> {
   const db = await getDb()
-  const tx = db.transaction(['decisions', 'history'], 'readwrite')
+  const tx = db.transaction(['decisions', 'history', 'unsubQueue'], 'readwrite')
   let entry: HistoryEntry | null = null
   let discarded = 0
   await settle(tx.done, async () => {
     const decisions = tx.objectStore('decisions')
+    const done = await doneIn(tx.objectStore('unsubQueue'))
     let cursor = await tx.objectStore('history').openCursor(null, 'prev')
     while (cursor) {
       const e = cursor.value
-      await cursor.delete()
-      if (!locked(e.channelId)) {
-        if (e.prev) await decisions.put(e.prev)
-        else await decisions.delete(e.channelId)
-        entry = e
-        return
+      if (ownsEntry(e.tab, TAB_ID, live)) {
+        await cursor.delete()
+        const current = (await decisions.get(e.channelId)) ?? null
+        if (!locked(e.channelId) && !done.has(e.channelId) && sameRecord(current, e.next)) {
+          if (e.prev) await decisions.put(e.prev)
+          else await decisions.delete(e.channelId)
+          entry = e
+          return
+        }
+        discarded++
       }
-      discarded++
       cursor = await cursor.continue()
     }
   })
+  if (entry || discarded > 0) announce('decisions-changed')
   return { entry, discarded }
 }
 
@@ -344,6 +418,18 @@ export async function historySize(): Promise<number> {
   return db.count('history')
 }
 
+/** History entries this tab may undo (see undoLast; `live` is liveTabs()). */
+export async function undoableCount(live: ReadonlySet<string> | null): Promise<number> {
+  const db = await getDb()
+  let n = 0
+  let cursor = await db.transaction('history').store.openCursor()
+  while (cursor) {
+    if (ownsEntry(cursor.value.tab, TAB_ID, live)) n++
+    cursor = await cursor.continue()
+  }
+  return n
+}
+
 export async function getSettings(): Promise<Settings> {
   const db = await getDb()
   const s: Partial<Settings> & { apiKey?: unknown } = {
@@ -364,8 +450,12 @@ export async function putSettings(s: Settings): Promise<void> {
   await db.put('settings', s, SETTINGS_KEY)
 }
 
-/** Deletes the whole database. */
+/**
+ * Deletes the whole database, and keeps it from being created again until a new import (see
+ * closedByClear). Other tabs close their connection (blocking) and hear 'cleared'.
+ */
 export async function clearAll(): Promise<void> {
-  await closeDb()
+  await markCleared()
   await deleteDB(DB_NAME)
+  announce('cleared')
 }

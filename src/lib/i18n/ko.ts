@@ -192,6 +192,8 @@ const ko = {
   'app.loading': '불러오는 중…',
   'app.loadingWait': '조금만 기다려 주세요',
   'app.loadError': '저장된 데이터를 읽지 못했어요: {error}',
+  'app.dataCleared': '데이터를 모두 지웠어요. 시청 기록을 다시 불러와 주세요.',
+  'app.clearedElsewhere': '다른 탭에서 데이터를 모두 지웠어요.',
 
   // ---- common ----
   'common.shorts': '숏폼',

@@ -9,6 +9,7 @@
  * row shape has no separate note field.
  */
 import { getDb } from './db'
+import { announce } from './tab-sync'
 import { activeI18n, KO } from './i18n/core'
 import type { I18n } from './i18n/core'
 import type { UnsubQueueItem } from './db'
@@ -214,6 +215,8 @@ export async function runQueue(opts: RunOptions): Promise<RunResult> {
 
   const save = async (row: UnsubQueueItem) => {
     await putRow(row)
+    // Other tabs lock the channel too (DeckState.reload reads the done rows).
+    if (row.status === 'done') announce('unsubscribed')
     onProgress?.(row, 'saved')
   }
   const stop = (outcome: RunOutcome, message: string): RunResult => ({

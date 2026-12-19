@@ -2,16 +2,17 @@
 import {
   getDecisions,
   getSettings,
-  historySize,
   loadImport,
   putChannels,
   putDecisions,
   recordDecision,
   undoLast,
+  undoableCount,
 } from './db'
 import type { Decision, DecisionRecord } from './db'
 import { unsubChannels } from './export'
 import { getDoneChannelIds } from './unsub-queue'
+import { liveTabs } from './tab-sync'
 import { buildQueue, countDecisions, mergeQueue } from './deck-logic'
 import type { DeckCounts } from './deck-logic'
 import { assess } from './assess'
@@ -72,7 +73,7 @@ export class DeckState {
     const [decisions, settings, hist, done] = await Promise.all([
       getDecisions(),
       getSettings(),
-      historySize(),
+      liveTabs().then(undoableCount),
       getDoneChannelIds(),
     ])
     const deck = new DeckState(
@@ -158,7 +159,10 @@ export class DeckState {
     return this.#unsubscribed
   }
 
-  /** Called by the unsubscribe runner as each row becomes 'done' (it is persisted there). */
+  /**
+   * Called by the unsubscribe runner as each row becomes 'done' (it is persisted there, and other
+   * tabs are told: they lock it on reload()).
+   */
   markUnsubscribed(channelId: string): void {
     if (this.#unsubscribed.has(channelId)) return
     this.#unsubscribed = new Set(this.#unsubscribed).add(channelId)
@@ -209,7 +213,7 @@ export class DeckState {
   async #restore(): Promise<void> {
     const [decisions, hist, done] = await Promise.all([
       getDecisions(),
-      historySize(),
+      liveTabs().then(undoableCount),
       getDoneChannelIds(),
     ])
     if (this.#pending > 0) {
@@ -227,7 +231,8 @@ export class DeckState {
 
   /**
    * Re-reads decisions, the undo count and unsubscribed channels from IndexedDB, after writes
-   * already queued have finished. For changes made outside this DeckState (another tab).
+   * already queued have finished. For changes made outside this DeckState: App.svelte calls it
+   * when another tab says it changed them (tab-sync).
    */
   reload(): Promise<void> {
     this.#stale = true
@@ -252,7 +257,10 @@ export class DeckState {
     return this.#record(cur.channelId, { channelId: cur.channelId, decision: d, at: Date.now() })
   }
 
-  /** Refused (no-op) for channels already unsubscribed on YouTube. */
+  /**
+   * Refused (no-op) for channels already unsubscribed on YouTube. recordDecision refuses them too,
+   * for an unsubscription in another tab this one has not heard about yet.
+   */
   setDecision(channelId: string, d: Decision | null): Promise<void> {
     if (!this.#byId.has(channelId) || this.#unsubscribed.has(channelId)) return Promise.resolve()
     const next = d ? { channelId, decision: d, at: Date.now() } : null
@@ -264,13 +272,18 @@ export class DeckState {
     // An un-decided channel goes to the front so the user sees it right away.
     this.#applyDecision(channelId, next, next === null)
     this.#historyCount++
-    return this.#enqueue(() => recordDecision(channelId, next, { channelId, prev, next }))
+    return this.#enqueue(async () => {
+      // Locked in the meantime (another tab unsubscribed it on YouTube): re-read what is stored.
+      if (!(await recordDecision(channelId, next, { channelId, prev, next }))) this.#stale = true
+    })
   }
 
   /**
-   * Undoes the most recent decision. History entries about channels already unsubscribed on
-   * YouTube cannot be undone (the real unsubscription is final); they are popped and discarded,
-   * and the next older entry is undone instead. Returns null when nothing undoable is left.
+   * Undoes this tab's most recent decision (decisions of another open tab are that tab's to undo).
+   * History entries about channels already unsubscribed on YouTube cannot be undone (the real
+   * unsubscription is final), nor those whose decision another tab changed since; they are popped
+   * and discarded, and the next older entry is undone instead. Returns null when nothing undoable
+   * is left. See db.ts undoLast.
    */
   undo(): Promise<ChannelReport | null> {
     if (this.#historyCount <= 0) return Promise.resolve(null)
@@ -278,8 +291,13 @@ export class DeckState {
     // One transaction: if it fails, nothing was undone and memory is re-read (see #enqueue).
     // Memory follows inside the job, so a re-read after it sees the same state.
     return this.#enqueue(async () => {
-      const { entry, discarded } = await undoLast((id) => this.#unsubscribed.has(id))
+      const { entry, discarded } = await undoLast(
+        (id) => this.#unsubscribed.has(id),
+        await liveTabs(),
+      )
       this.#historyCount = Math.max(0, this.#historyCount - discarded)
+      // A discarded entry may be about a change this tab has not heard of: re-read afterwards.
+      if (discarded > 0) this.#stale = true
       if (!entry) {
         this.#historyCount = 0
         return null
@@ -312,7 +330,7 @@ export class DeckState {
     const result = { applied: valid.length, ignored: records.length - valid.length }
     const writes = mode === 'replace' ? [...kept, ...valid] : valid
     return this.#enqueue(async () => {
-      await putDecisions(writes, mode === 'replace', true)
+      if ((await putDecisions(writes, mode === 'replace', true)) > 0) this.#stale = true
       return result
     })
   }
@@ -336,7 +354,8 @@ export class DeckState {
     this.#decisions = decisions
     this.#queue = buildQueue(this.#channels, decisions)
     return this.#enqueue(async () => {
-      await putDecisions(records, false)
+      // Some were locked in the meantime (another tab): re-read what is stored.
+      if ((await putDecisions(records, false)) > 0) this.#stale = true
       return records.length
     })
   }

@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { clearAll, getDb, getDecisions, historySize, saveImport } from '../src/lib/db'
+import { clearAll, getDb, getDecisions, historySize, reopenDb, saveImport } from '../src/lib/db'
 import type { ImportMeta, UnsubQueueItem } from '../src/lib/db'
 import { DeckState } from '../src/lib/deck.svelte'
 import {
@@ -77,6 +77,7 @@ const statusOf = async () =>
 
 beforeEach(async () => {
   await clearAll()
+  reopenDb()
 })
 
 describe('youtube-oauth (through the server)', () => {

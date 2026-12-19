@@ -213,6 +213,8 @@ const en = {
   'app.loading': 'Loading…',
   'app.loadingWait': 'Just a moment, please',
   'app.loadError': 'Couldn’t read the saved data: {error}',
+  'app.dataCleared': 'All data was deleted. Import your watch history again.',
+  'app.clearedElsewhere': 'All data was deleted in another tab.',
 
   // ---- common ----
   'common.shorts': 'Shorts',

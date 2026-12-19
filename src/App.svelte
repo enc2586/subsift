@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { channelInfo } from './lib/channel-info.svelte'
-  import { loadImport } from './lib/db'
+  import { loadImport, reopenDb } from './lib/db'
   import { exitFullscreen } from './lib/fullscreen.svelte'
   import type { ImportMeta } from './lib/db'
   import { DeckState } from './lib/deck.svelte'
@@ -24,6 +24,8 @@
   import type { CloudConfig } from './lib/cloud-api'
   import { cloudSync } from './lib/cloud-sync.svelte'
   import { errorText, t } from './lib/i18n.svelte'
+  import { onTabMessage } from './lib/tab-sync'
+  import type { TabAction } from './lib/tab-sync'
 
   type Screen =
     | 'loading'
@@ -162,11 +164,35 @@
     }
     window.addEventListener('hashchange', onhash)
     window.addEventListener('popstate', onhash)
+    const stopTabs = onTabMessage((action) => void followTab(action))
     return () => {
       window.removeEventListener('hashchange', onhash)
       window.removeEventListener('popstate', onhash)
+      stopTabs()
     }
   })
+
+  /** Another tab (or the installed app) changed what is stored: show it here too. */
+  async function followTab(action: TabAction) {
+    if (action === 'reload-deck') {
+      // A failure leaves the deck as it was; its next write re-reads anyway.
+      await deck?.reload().catch(() => undefined)
+    } else if (action === 'reload-import') {
+      // That tab looks up the new channels; this one only reads what it stores.
+      cloudSync.stop()
+      reopenDb()
+      await reload().catch(() => false)
+      if (!deck && !NO_DATA.includes(screen)) go(noDataScreen())
+    } else {
+      // The database is gone and stays closed here (db.ts) until an import.
+      cloudSync.stop()
+      channelInfo.reset()
+      deck = null
+      meta = null
+      if (!NO_DATA.includes(screen)) go(noDataScreen())
+      appToast.show(t('app.clearedElsewhere'))
+    }
+  }
 
   async function imported() {
     cloudSync.stop()

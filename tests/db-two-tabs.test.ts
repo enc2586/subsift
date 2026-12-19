@@ -13,7 +13,9 @@ class FakeChannel {
   static open = new Set<FakeChannel>()
   static queue: (() => void)[] = []
   onmessage: ((e: { data: unknown }) => void) | null = null
-  constructor(readonly name: string) {
+  readonly name: string
+  constructor(name: string) {
+    this.name = name
     FakeChannel.open.add(this)
   }
   postMessage(data: unknown): void {
@@ -58,12 +60,7 @@ async function modules() {
   const db = await import('../src/lib/db')
   const { DeckState } = await import('../src/lib/deck.svelte')
   const unsub = await import('../src/lib/unsub-queue')
-  let sync: typeof import('../src/lib/tab-sync') | null = null
-  try {
-    sync = await import('../src/lib/tab-sync')
-  } catch {
-    // Before the fix there is no tab-sync: the tabs never hear from each other.
-  }
+  const sync = await import('../src/lib/tab-sync')
   return { db, DeckState, unsub, sync }
 }
 
@@ -73,7 +70,7 @@ async function openTab(): Promise<Tab> {
   const deck = await DeckState.load()
   if (!deck) throw new Error('no deck')
   const tab: Tab = { db, unsub, deck, pending: [] }
-  sync?.onTabMessage((action) => {
+  sync.onTabMessage((action) => {
     if (action === 'reload-deck') tab.pending.push(deck.reload())
   })
   return tab
