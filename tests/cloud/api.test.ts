@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { MAX_AGE_MS } from '../../cloud/lookup.ts'
 import { normalizeIp } from '../../cloud/limits.ts'
-import { CHANNEL_TTL_MS, NULL_VIDEO_TTL_MS, pacificDay } from '../../cloud/channel-cache.ts'
+import {
+  CHANNEL_TTL_MS,
+  NULL_VIDEO_TTL_MS,
+  pacificDay,
+  toEnrichment,
+} from '../../cloud/channel-cache.ts'
 import type { ChannelsResponse, CloudConfig, VideosResponse } from '../../src/lib/cloud-api.ts'
 import { channelId, channelIds, NOW, post, setup, videoId, videoIds } from './helpers.ts'
 import type { Setup } from './helpers.ts'
@@ -107,10 +112,11 @@ describe('channels', () => {
       subscriberCount: 12,
       videoCount: 3,
       lastUploadAt: NOW - DAY,
-      uploads90d: 2,
-      uploads365d: 2,
       fetchedAt: NOW,
     })
+    // No counts derived from API data (docs/POLICY.md).
+    expect(c).not.toHaveProperty('uploads90d')
+    expect(c).not.toHaveProperty('uploads365d')
     expect(c.recentUploads?.[0]).toMatchObject({ durationSec: 65, viewCount: 7 })
     expect(c).not.toHaveProperty('uploadsAt')
     expect(c).not.toHaveProperty('v')
@@ -159,6 +165,24 @@ describe('channels', () => {
     expect(stale.channels[channelId(1)].recentUploads).toHaveLength(2)
     s.clock.now = NOW + MAX_AGE_MS
     expect((await channels(s, [channelId(1)])).channels).toEqual({})
+  })
+})
+
+describe('cache entries from before upload counts were dropped', () => {
+  it('drop uploads90d/365d on the way out (docs/POLICY.md)', () => {
+    const legacy = {
+      found: true,
+      lastUploadAt: NOW - DAY,
+      fetchedAt: NOW - 2 * DAY,
+      uploadsAt: NOW - DAY,
+      v: 2,
+      ...{ uploads90d: 3, uploads365d: 12 },
+    }
+    expect(toEnrichment(legacy)).toEqual({
+      found: true,
+      lastUploadAt: NOW - DAY,
+      fetchedAt: NOW - DAY,
+    })
   })
 })
 

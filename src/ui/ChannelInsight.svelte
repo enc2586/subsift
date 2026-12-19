@@ -35,7 +35,9 @@
   const yearSize = (y: { count: number; sec?: number }) => (byTime ? (y.sec ?? 0) : y.count)
   const yearMax = $derived(Math.max(0, ...years.map(yearSize)))
   /** Score breakdown: the card shows the numbers toned; the reasons with their points go here. */
-  const reasons = $derived(assessment?.reasons ?? [])
+  const reasons = $derived(assessment?.reasons.filter((r) => r.source !== 'api') ?? [])
+  /** Channel data from the YouTube API: listed for reference, outside the score. */
+  const references = $derived(assessment?.reasons.filter((r) => r.source === 'api') ?? [])
   /** Gauge from -range to +range; the tinted zones are the verdict cut-offs. */
   const range = $derived(Math.max(VERDICT_CUT * 4, Math.ceil(Math.abs(assessment?.score ?? 0)) + 2))
   const zone = (n: number) => `${(n / (range * 2)) * 100}%`
@@ -86,9 +88,21 @@
       {/each}
     </ul>
   {/if}
+  {#if references.length > 0}
+    <p class="ref-label">{t('derived.reference')}</p>
+    <ul class="reasons">
+      {#each references as r, i (i)}
+        <li>
+          <span class="pts" aria-hidden="true">·</span>
+          <span>{r.text}</span>
+        </li>
+      {/each}
+    </ul>
+  {/if}
 {/snippet}
 
 <div class="insight" class:compact>
+  <p class="derived">{t('derived.note')}</p>
   {#if assessment && !compact}
     <section class="verdict {assessment.verdict}" aria-label={t('insight.recommendation')}>
       <p class="vhead">
@@ -194,19 +208,11 @@
           <dd>{t('unit.days', { n: s.activeDays365d })}</dd>
         </div>
       {/if}
-      {#if a}
+      {#if a?.videoCount !== undefined}
         <div>
-          <dt>{t('insight.uploads')}</dt>
-          <dd>
-            {t('unit.videos', { n: a.uploads90d })} / {t('unit.videos', { n: a.uploads365d })}
-          </dd>
+          <dt>{t('insight.videoCount')}</dt>
+          <dd>{t('unit.videos', { n: a.videoCount })}</dd>
         </div>
-        {#if a.videoCount !== undefined}
-          <div>
-            <dt>{t('insight.videoCount')}</dt>
-            <dd>{t('unit.videos', { n: a.videoCount })}</dd>
-          </div>
-        {/if}
       {/if}
     </dl>
     {#if a}
@@ -233,6 +239,21 @@
     margin: 0 0 var(--space-6);
     color: var(--muted);
     font-size: var(--text-sm);
+  }
+  /* Whose numbers these are: once, above them. */
+  .derived {
+    margin: 0 0 var(--space-3);
+    padding: 0 var(--space-1);
+    color: var(--muted);
+    font-size: var(--text-xs);
+    line-height: var(--leading-snug);
+  }
+  .ref-label {
+    margin: var(--space-3) 0 var(--space-2);
+    color: var(--muted);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    line-height: var(--leading-compact);
   }
 
   /* Verdict: a plain header line; the decision colour is only a small dot. */
@@ -485,6 +506,12 @@
     font-weight: 600;
     line-height: var(--leading-snug);
     letter-spacing: var(--tracking-wide);
+  }
+  :global([data-design='classic']) .derived {
+    padding: 0;
+  }
+  :global([data-design='classic']) .ref-label {
+    font-weight: 600;
   }
   :global([data-design='classic']) .verdict,
   :global([data-design='classic']) .score {

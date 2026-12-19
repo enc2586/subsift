@@ -135,7 +135,7 @@
   const channelUrl = (id: string) => `https://www.youtube.com/channel/${encodeURIComponent(id)}`
   const period = $derived(
     ins
-      ? `${ymd(ins.firstAt)} ~ ${ymd(ins.lastAt)} · ${t('unit.days', { n: ins.days })} · ${t('insights.includesAll')}`
+      ? `${ymd(ins.firstAt)} ~ ${ymd(ins.lastAt)} · ${t('unit.days', { n: ins.days })} · ${t('insights.includesAll')} · ${t('derived.byline')}`
       : '',
   )
 

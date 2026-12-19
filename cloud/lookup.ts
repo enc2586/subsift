@@ -207,8 +207,6 @@ export function createLookup(o: LookupOptions): Lookup {
     store.putChannel(id, {
       ...prev,
       lastUploadAt: times.length ? Math.max(...times) : null,
-      uploads90d: times.filter((x) => x >= t - 90 * DAY_MS).length,
-      uploads365d: times.filter((x) => x >= t - 365 * DAY_MS).length,
       recentUploads: (uploads ?? []).slice(0, RECENT_UPLOADS),
       uploadsAt: t,
     })
@@ -306,8 +304,6 @@ export function createLookup(o: LookupOptions): Lookup {
     if (c.uploadsAt === undefined || now() - c.uploadsAt < MAX_AGE_MS) return c
     const out = { ...c }
     delete out.lastUploadAt
-    delete out.uploads90d
-    delete out.uploads365d
     delete out.recentUploads
     delete out.uploadsAt
     delete out.statsAt

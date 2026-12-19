@@ -122,11 +122,9 @@ export interface MonthlyHistory {
 export interface ChannelActivity {
   /** Unix ms; null = no public uploads. */
   lastUploadAt: number | null
-  uploads90d: number
-  uploads365d: number
   videoCount?: number
   subscriberCount?: number
-  /** Reference time for uploads90d/365d (EnrichmentInput.asOf). */
+  /** Reference time for lastUploadAt (EnrichmentInput.asOf). */
   asOf: number
   /** Of the channel's newest uploads we know (`recentTotal`, max RECENT_UPLOADS), how many I watched. */
   recentWatched?: number
@@ -134,8 +132,9 @@ export interface ChannelActivity {
 }
 
 /**
- * 'inactive' (hosted lookups only): the channel itself has not uploaded for INACTIVE_DAYS (365);
- * replaces 'rare' / 'neutral' (never overrides never/stale/frequent).
+ * 'inactive' (hosted lookups only; shown as "No uploads in the past year"): the channel's newest
+ * public upload is older than INACTIVE_DAYS (365), or it has none; replaces 'rare' / 'neutral'
+ * (never overrides never/stale/frequent).
  */
 export type Suggestion = 'never' | 'stale' | 'inactive' | 'rare' | 'neutral' | 'frequent'
 

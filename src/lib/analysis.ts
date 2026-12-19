@@ -43,9 +43,8 @@ export interface ChannelEnrichment {
    * null = the channel has no public uploads. Absent = not fetched yet.
    */
   lastUploadAt?: number | null
-  /** Uploads within 90 / 365 days before `fetchedAt`, counted from the newest 50 uploads (max 50). */
-  uploads90d?: number
-  uploads365d?: number
+  // No upload counts (uploads90d/365d, removed 2026-12): new numbers computed from API data are
+  // kept out (docs/POLICY.md). Older caches may still carry them; the server drops them.
   /** Unix ms of the API call. */
   fetchedAt: number
 }

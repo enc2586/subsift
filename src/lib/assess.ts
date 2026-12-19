@@ -25,10 +25,17 @@ export const RECOMMEND_KEY = {
   hold: VERDICT_KEY.hold,
 } as const satisfies Record<Verdict, MessageKey>
 
+/**
+ * Where a reason comes from: the person's own watch history (Takeout) or channel data from the
+ * YouTube API. API reasons never carry points (docs/POLICY.md): they are shown as reference only.
+ */
+export type ReasonSource = 'takeout' | 'api'
+
 export interface Reason {
-  /** Points: > 0 speaks for keeping, < 0 for unsubscribing, 0 = context only. */
+  /** Points: > 0 speaks for keeping, < 0 for unsubscribing, 0 = context only. Always 0 for 'api'. */
   points: number
   text: string
+  source: ReasonSource
   /** Always shown on the card, above the other reasons. */
   pinned?: boolean
 }
@@ -139,8 +146,10 @@ export function assess(
   const a = r.activity
   const { t: tr, relative: relativeKo } = l
   const reasons: Reason[] = []
-  const add = (points: number, text: string, pinned?: boolean) =>
-    reasons.push({ points, text, ...(pinned ? { pinned } : {}) })
+  const add = (points: number, text: string) => reasons.push({ points, text, source: 'takeout' })
+  /** Channel data from the YouTube API: shown for reference, never scored (docs/POLICY.md). */
+  const note = (text: string, pinned?: boolean) =>
+    reasons.push({ points: 0, text, source: 'api', ...(pinned ? { pinned } : {}) })
 
   const peak = peakOf(s.history)
   const passion = passionOf(s.history)
@@ -205,25 +214,25 @@ export function assess(
     add(1, tr('assess.watchTime', { time: l.duration(s.watchTime365dSec) }))
   }
 
-  // The channel side.
+  // The channel side (YouTube API): reference lines only, no points.
   if (r.gone) {
-    // Nothing left to watch: the verdict below is unsubscribe whatever the other reasons say.
-    add(-4, tr('assess.gone'), true)
+    // Nothing left to watch: the verdict below is unsubscribe whatever the score says.
+    note(tr('assess.gone'), true)
   } else if (a) {
     const inactive = a.lastUploadAt === null || a.lastUploadAt < a.asOf - INACTIVE_DAYS * DAY
-    if (a.lastUploadAt === null) add(-2, tr('assess.noVideos'), true)
-    else if (inactive) add(-2, tr('assess.lastUpload', { ago: relativeKo(a.lastUploadAt, a.asOf) }))
+    if (a.lastUploadAt === null) note(tr('assess.noVideos'), true)
+    else if (inactive) note(tr('assess.lastUpload', { ago: relativeKo(a.lastUploadAt, a.asOf) }))
     if (!inactive && a.recentTotal !== undefined && a.recentTotal >= 3) {
       const w = a.recentWatched ?? 0
-      if (w === 0) add(-1, tr('assess.recentNone', { n: a.recentTotal }))
-      else if (w >= 2) add(1, tr('assess.recentSome', { total: a.recentTotal, n: w }))
+      if (w === 0) note(tr('assess.recentNone', { n: a.recentTotal }))
+      else if (w >= 2) note(tr('assess.recentSome', { total: a.recentTotal, n: w }))
     }
   }
 
   if (s.totalWatches >= 5 && s.shortsRatio >= 0.8)
     add(0, tr('assess.shorts', { pct: pct(s.shortsRatio) }))
 
-  const score = reasons.reduce((n, x) => n + x.points, 0)
+  const score = reasons.reduce((n, x) => (x.source === 'api' ? n : n + x.points), 0)
   const verdict: Verdict = r.gone
     ? 'unsub'
     : score >= VERDICT_CUT
@@ -231,10 +240,12 @@ export function assess(
       : score <= -VERDICT_CUT
         ? 'unsub'
         : 'hold'
-  // Strongest first; within the same strength, the side of the verdict first.
+  // Strongest first; within the same strength, the side of the verdict first; reference lines from
+  // the API last.
   const side = verdict === 'keep' ? 1 : verdict === 'unsub' ? -1 : 0
   reasons.sort(
     (x, y) =>
+      Number(x.source === 'api') - Number(y.source === 'api') ||
       Math.abs(y.points) - Math.abs(x.points) ||
       Number(Math.sign(y.points) === side) - Number(Math.sign(x.points) === side),
   )
@@ -462,6 +473,7 @@ function highlightsOf(
     }
   }
 
+  // Channel data from the YouTube API: shown as plain facts, never toned for a side (docs/POLICY.md).
   if (a) {
     const inactive = a.lastUploadAt === null || a.lastUploadAt < a.asOf - INACTIVE_DAYS * DAY
     if (a.lastUploadAt === null) {
@@ -469,7 +481,7 @@ function highlightsOf(
         key: 'inactive',
         label: tr('hl.uploads'),
         value: tr('hl.uploadsNone'),
-        tone: 'bad',
+        tone: 'neutral',
         weight: 90,
       })
     } else if (inactive) {
@@ -483,7 +495,7 @@ function highlightsOf(
             ? tr('hl.uploadsYears', { n: years })
             : tr('hl.uploadsMonths', { n: Math.max(1, Math.floor(days / 30)) }),
         sub: tr('hl.uploadsLast', { ago: relativeKo(a.lastUploadAt, a.asOf) }),
-        tone: 'bad',
+        tone: 'neutral',
         weight: 88 + Math.min(years, 5),
       })
     } else if (a.recentTotal !== undefined && a.recentTotal >= 3) {
@@ -494,7 +506,7 @@ function highlightsOf(
           label: tr('hl.recent'),
           value: tr('hl.recentValue', { w, total: a.recentTotal }),
           sub: tr('hl.recentSub'),
-          tone: w === 0 ? 'bad' : 'good',
+          tone: 'neutral',
           weight: w === 0 ? 75 : 50,
         })
       }
