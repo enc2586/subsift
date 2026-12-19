@@ -143,8 +143,8 @@
         <h2 id="outsourcing">7. 개인정보 처리 위탁</h2>
         <ul>
           <li>
-            Cloudflare, Inc.: 앱 파일 배포(Cloudflare Pages), 같은 출처에서 서버로 요청을 넘기는
-            중간 전달(Pages Functions, Cloudflare Tunnel), 공격 차단
+            Cloudflare, Inc.: 앱 파일 배포(Cloudflare Pages), API 주소로 오는 요청을 서버로 넘기는
+            중간 전달(Cloudflare Tunnel), 공격 차단
           </li>
           <li>
             <span class="todo">[호스팅 업체 이름]</span>: 서버(가상 머신) 운영. 채널·영상 ID 조회,
@@ -423,8 +423,8 @@
         <h2 id="en-outsourcing">7. Processors</h2>
         <ul>
           <li>
-            Cloudflare, Inc.: serving the app (Cloudflare Pages), relaying same-origin requests to
-            the server (Pages Functions, Cloudflare Tunnel), blocking attacks
+            Cloudflare, Inc.: serving the app (Cloudflare Pages), relaying requests for the API
+            address to the server (Cloudflare Tunnel), blocking attacks
           </li>
           <li>
             <span class="todo">[hosting provider]</span>: running the server (virtual machine) that
