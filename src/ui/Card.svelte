@@ -10,6 +10,19 @@
     neutral: 'suggest.neutral',
     frequent: 'suggest.frequent',
   } as const satisfies Record<Suggestion, MessageKey>
+
+  /**
+   * The card's one word on a channel: how it was watched (the group), coloured by the
+   * recommendation. Demo cards use it too.
+   */
+  export const TAG_KEY = {
+    never: 'card.tag.never',
+    stale: 'card.tag.stale',
+    inactive: 'card.tag.inactive',
+    rare: 'card.tag.rare',
+    neutral: 'card.tag.neutral',
+    frequent: 'card.tag.frequent',
+  } as const satisfies Record<Suggestion, MessageKey>
 </script>
 
 <script lang="ts">
@@ -18,7 +31,7 @@
   import { SvelteSet } from 'svelte/reactivity'
   import type { UploadedVideo } from '../lib/analysis'
   import { dormancyAlert, RECOMMEND_KEY } from '../lib/assess'
-  import type { Assessment } from '../lib/assess'
+  import type { Assessment, Verdict } from '../lib/assess'
   import type { ChannelReport } from '../lib/types'
   import { CLASSIC } from '../lib/design'
   import { avatarColor, clock, hueOf, initial } from '../lib/format'
@@ -79,9 +92,6 @@
     remoteImages ? report.stats.recentVideos.filter((v) => v.videoId).slice(0, 4) : [],
   )
   const ytThumb = (id: string) => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/mqdefault.jpg`
-  // "0분" under "0회" says nothing; a length only shows once something was watched.
-  const time = (sec: number | undefined) => (sec ? l().shortDuration(sec) : null)
-
   const s = $derived(report.stats)
   /** The channel itself stopped uploading (or has nothing left): said before any number. */
   const dormant = $derived(dormancyAlert(report.activity, l(), !!report.gone || missing))
@@ -96,8 +106,9 @@
       watched.length > 0,
   )
   /**
-   * The numbers of this channel. With an assessment each is toned by the side it speaks for (the
-   * reasons live in these numbers); without one they are plain.
+   * The numbers of this channel, a label and a value each (the details are in the sheet). With an
+   * assessment each is toned by the side it speaks for (the reasons live in these numbers);
+   * without one they are plain.
    */
   const tiles = $derived.by(() => {
     if (assessment) return assessment.tiles
@@ -107,53 +118,45 @@
         key: 'year',
         label: t('tile.365d'),
         value: t('unit.watches', { n: s.watches365d }),
-        sub: time(s.watchTime365dSec),
         tone: 'neutral',
       },
       {
         key: '90d',
         label: t('tile.90d'),
         value: t('unit.watches', { n: s.watches90d }),
-        sub: time(s.watchTime90dSec),
         tone: 'neutral',
       },
       {
         key: 'last',
         label: t('tile.last'),
         value: s.lastWatchedAt === null ? t('tile.never') : relative(s.lastWatchedAt, now),
-        sub: report.activity
-          ? report.activity.lastUploadAt === null
-            ? t('tile.noUploads')
-            : t('tile.uploaded', {
-                ago: relative(report.activity.lastUploadAt, report.activity.asOf),
-              })
-          : null,
         tone: 'neutral',
       },
       {
         key: 'total',
         label: t('tile.all'),
         value: t('unit.watches', { n: s.totalWatches }),
-        sub: time(s.watchTimeSec),
         tone: 'neutral',
       },
-    ] as { key: string; label: string; value: string; sub?: string | null; tone: string }[]
+    ] as { key: string; label: string; value: string; tone: string }[]
   })
-  /** Shorts vs long-form: the last year, else the whole history. Hidden when lengths are unknown. */
-  const split = $derived.by(() => {
+  /**
+   * Shorts vs long-form, as one badge: the last year, else the whole history (the counts are in the
+   * sheet). Hidden when lengths are unknown.
+   */
+  const lean = $derived.by(() => {
     const f = s.formats
     if (!f) return null
     const year = f.short365d + f.long365d > 0
-    const c = year ? { short: f.short365d, long: f.long365d } : { short: f.short, long: f.long }
-    const lean = formatLean(c)
-    return lean && { ...c, lean, year }
+    return formatLean(
+      year ? { short: f.short365d, long: f.long365d } : { short: f.short, long: f.long },
+    )
   })
   const LEAN_SHORT = {
     short: 'card.leanShort',
     long: 'card.leanLong',
     even: 'card.leanEven',
   } as const
-  /** One badge: the verdict when there is an assessment, else the suggestion. */
   /**
    * The card has a fixed height and never scrolls. When the content is taller (phones), the bottom
    * edge fades out instead of cutting through it.
@@ -166,10 +169,12 @@
     return () => ro.disconnect()
   }
   /**
-   * The recommendation line: a status icon and coloured text (red for unsubscribe, green for keep).
-   * Classic: a badge in that tone (plain for hold) at the start of the byline.
+   * One tag under the name: the group in words ("뜸하게 봄"), the recommendation in its colour (red
+   * for unsubscribe, green for keep, plain for hold) and icon, and for screen readers in words.
+   * The verdict wins over the group's own side (a rare channel can still be a keep). Arcade: icon
+   * circle and coloured text; classic: a badge in that tone.
    */
-  type Rec = 'keep' | 'unsub' | 'hold'
+  type Rec = Verdict
   const REC_OF: Record<string, Rec> = {
     keep: 'keep',
     unsub: 'unsub',
@@ -180,9 +185,7 @@
   }
   const REC_ICON = { keep: 'check', unsub: 'x', hold: 'clock' } as const
   const rec = $derived<Rec>(REC_OF[assessment?.verdict ?? report.suggestion] ?? 'hold')
-  const recText = $derived(
-    assessment ? t(RECOMMEND_KEY[assessment.verdict]) : t(SUGGESTION_KEY[report.suggestion]),
-  )
+  const tagText = $derived(t(TAG_KEY[report.suggestion]))
 </script>
 
 <article
@@ -215,28 +218,23 @@
     <div class="head">
       <h2 class={CLASSIC ? 'title' : 'title font-display'} title={report.title}>{report.title}</h2>
       {#if CLASSIC}
-        <p class="byline">
-          <Badge
-            variant={rec === 'hold' ? undefined : rec}
-            class="{assessment ? 'verdict' : 'suggestion'} relative ml-4 flex-none"
-          >
-            {recText}
+        <p class="tag">
+          <Badge variant={rec === 'hold' ? undefined : rec}>
+            <Icon name={REC_ICON[rec]} size={12} />
+            <span class="sr-only">{t('card.tagSr', { rec: t(RECOMMEND_KEY[rec]) })}</span>
+            {tagText}
           </Badge>
-          {@render parts()}
         </p>
       {:else}
         <p class="rec {rec}">
           <span class="rec-ic"><Icon name={REC_ICON[rec]} size={14} /></span>
-          {recText}
-          {#if assessment}<span class="rec-group">{t(SUGGESTION_KEY[report.suggestion])}</span>{/if}
+          <span class="sr-only">{t('card.tagSr', { rec: t(RECOMMEND_KEY[rec]) })}</span>
+          {tagText}
         </p>
       {/if}
     </div>
   </header>
 
-  {#snippet parts()}
-    {#if assessment}<span class="part">{t(SUGGESTION_KEY[report.suggestion])}</span>{/if}
-  {/snippet}
   {#if fromYouTube}
     <!-- YouTube's own facts on one line, credited at its end: "@handle · 94만명    제공 YouTube". -->
     <div class="source">
@@ -278,22 +276,13 @@
           <span class="label">{h.label}</span>
         </dt>
         <dd>{h.value}</dd>
-        {#if h.sub}<dd class="sub">{h.sub}</dd>{/if}
       </div>
     {/each}
   </dl>
 
-  {#if split}
+  {#if lean}
     <p class="formats">
-      <Badge variant={split.lean === 'even' ? 'default' : split.lean}>
-        {t(LEAN_SHORT[split.lean])}
-      </Badge>
-      <span>
-        {t(split.year ? 'card.formatsYear' : 'card.formatsAll', {
-          short: split.short,
-          long: split.long,
-        })}
-      </span>
+      <Badge variant={lean === 'even' ? 'default' : lean}>{t(LEAN_SHORT[lean])}</Badge>
     </p>
   {/if}
 
@@ -463,14 +452,6 @@
   .rec.keep .rec-ic {
     background: var(--green-soft);
   }
-  /* Where the numbers come from: one line whatever the handle's length (it shrinks to an ellipsis). */
-  /* The group the channel falls in, after the recommendation: ours, so it stays up here, away
-     from YouTube's facts below. */
-  .rec-group {
-    font-size: var(--text-sm);
-    font-weight: 500;
-    color: var(--ink-3);
-  }
   /* YouTube's data row, right under the header that carries its picture: the handle and
      subscribers on the left, the credit at the right edge (8px clear space at least). */
   .source {
@@ -593,19 +574,11 @@
       font-size: var(--text-2xl);
     }
   }
-  .tiles .good dd:not(.sub) {
+  .tiles .good dd {
     color: var(--green-ink);
   }
-  .tiles .bad dd:not(.sub) {
+  .tiles .bad dd {
     color: var(--red-ink);
-  }
-  .tiles dd.sub {
-    margin: var(--space-1) 0 0;
-    font-family: var(--font-sans);
-    font-size: var(--text-xs);
-    font-weight: 500;
-    line-height: var(--leading-compact);
-    color: var(--ink-3);
   }
 
   .formats {
@@ -614,11 +587,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-1) var(--space-3);
-    font-size: var(--text-md);
-    font-variant-numeric: tabular-nums;
-  }
-  .formats span {
-    color: var(--ink-3);
   }
 
   /* Whose numbers the tiles are (Subsift's, not YouTube's): one quiet line under them. */
@@ -755,21 +723,18 @@
     }
   }
   @container card (max-height: 400px) {
-    .chart,
-    .tiles dd.sub {
+    .chart {
       display: none;
     }
   }
   @container card (max-height: 300px) {
     .formats,
-    .rec-group,
-    .yt-facts,
-    :global([data-design='classic']) .part {
+    .yt-facts {
       display: none;
     }
   }
 
-  /* Classic design: a hairline card, a one-line byline with the badge, numbers in a hairline grid,
+  /* Classic design: a hairline card, a badge under the name, numbers in a hairline grid,
      sizes that follow the card's width. */
   :global([data-design='classic']) .card {
     --pad: clamp(1.25rem, 5cqw, 1.75rem);
@@ -792,30 +757,11 @@
     letter-spacing: var(--tracking-tight);
     font-weight: 700;
   }
-  /* One line whatever the handle's length, so the header never grows and the content below it
-     never shifts: the handle shrinks and ends in an ellipsis, the other parts keep their size. */
-  .byline {
+  /* The tag under the name: one badge, never wrapping. */
+  .tag {
     display: flex;
-    align-items: center;
     min-width: 0;
-    white-space: nowrap;
-    /* Every item is indented by the separator's room; the first one is pulled back out. */
-    margin-left: calc(var(--space-4) * -1);
-    clip-path: inset(0 0 0 0.875rem);
-    font-size: var(--text-sm);
     letter-spacing: var(--tracking-wide);
-    color: var(--muted);
-  }
-  .byline > * {
-    position: relative;
-    flex: none;
-    margin-left: var(--space-4);
-  }
-  /* Plain text parts separated by a middle dot (none before the first one after the badge). */
-  .byline .part + .part::before {
-    position: absolute;
-    right: 100%;
-    width: 0.875rem;
   }
   :global([data-design='classic']) .yt-facts {
     letter-spacing: var(--tracking-wide);
@@ -879,10 +825,10 @@
     letter-spacing: var(--tracking-wide);
   }
   /* A little toward the text colour, so the value reads well on both themes. */
-  :global([data-design='classic']) .tiles .good dd:not(.sub) {
+  :global([data-design='classic']) .tiles .good dd {
     color: color-mix(in srgb, var(--keep) 82%, var(--fg));
   }
-  :global([data-design='classic']) .tiles .bad dd:not(.sub) {
+  :global([data-design='classic']) .tiles .bad dd {
     color: color-mix(in srgb, var(--unsub) 82%, var(--fg));
   }
   :global([data-design='classic']) .tiles dd {
@@ -892,12 +838,6 @@
     font-weight: 650;
     line-height: inherit;
     letter-spacing: var(--tracking-snug);
-  }
-  :global([data-design='classic']) .tiles dd.sub {
-    margin: 0;
-    font-size: var(--text-xs);
-    font-weight: 400;
-    letter-spacing: var(--tracking-wide);
   }
   :global([data-design='classic']) .videos h3 {
     font-size: var(--text-xs);

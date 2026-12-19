@@ -17,6 +17,8 @@
   interface DemoCard {
     title: PlainKey
     verdict: 'keep' | 'unsub'
+    /** The card's tag (Card.svelte TAG_KEY): the group in words, coloured by the verdict. */
+    tag: PlainKey
     year: number
     /** Watches per month, oldest first (a tiny bar chart, like the card's). */
     months: number[]
@@ -26,24 +28,26 @@
   const CARDS: DemoCard[] = [
     {
       title: 'demo.channel1',
+      tag: 'card.tag.frequent',
       verdict: 'keep',
       year: 128,
       months: [3, 5, 2, 4, 6, 3, 5, 7, 4, 6, 5, 8],
     },
     {
       title: 'demo.channel2',
+      tag: 'card.tag.stale',
       verdict: 'unsub',
       year: 0,
       months: [4, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     },
     {
       title: 'demo.channel3',
+      tag: 'card.tag.frequent',
       verdict: 'keep',
       year: 31,
       months: [1, 2, 2, 3, 2, 4, 3, 2, 4, 3, 2, 3],
     },
   ]
-  const REC = { keep: 'card.recommendKeep', unsub: 'card.recommendUnsub' } as const
   const STAMP = { keep: 'verdict.keep', unsub: 'verdict.unsub' } as const
   const TILT = { keep: -12, unsub: 12 } as const
   const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
@@ -204,7 +208,7 @@
                   <span class="rec-ic">
                     <Icon name={c.verdict === 'keep' ? 'check' : 'x'} size={14} />
                   </span>
-                  {t(REC[c.verdict])}
+                  {t(c.tag)}
                 </span>
               </span>
             </span>

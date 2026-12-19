@@ -104,6 +104,7 @@ Tailwind v4와 shadcn-svelte를 쓴다. `src/app.css`의 `@theme`이 위 토큰�
 
 - `Button`: `variant` default(주 동작, 화면에 하나)·outline(기본 보조)·secondary·ghost·danger(빨간 글자)·destructive(빨간 면)·link, `size` default(40px)·sm(32px, 도구 막대나 표 같은 좁은 곳)·lg(48px)·icon(40×40). 모든 크기의 터치 영역은 48×48 이상이다, `block`(가로 꽉 채움), `href`면 `<a>`. 루트에 `data-variant`·`data-size`가 붙는다. 버튼처럼 보이기만 하는 요소(파일 입력을 여는 `<label>`, 그림 속 가짜 버튼)는 요소를 바꾸지 말고 `buttonVariants({ variant })`를 class에 쓴다.
 - `Badge`: `variant` default·keep·unsub·skip·short·long·outline. 한 곳에 하나만. `badgeVariants()`도 있다.
+  덱 카드(와 환영 화면 데모 카드)의 이름 아래에는 배지 하나만 둔다. 말은 분류의 시청 패턴(`뜸하게 봄`, `card.tag.*`)이고, variant와 앞의 12px 아이콘은 판정이다(unsub + X, keep + 체크, 보류는 default + 시계). 화면 낭독기에는 숨은 글자로 판정을 먼저 읽는다. 통계 칸은 라벨과 값만 두고, 숏폼·롱폼은 배지 하나로 줄인다(자세한 수치는 상세 시트).
 - `Card`: 얇은 테두리 카드. **카드 안에 카드를 넣지 않는다.** 안쪽 구획은 구분선이나 여백으로 나눈다.
 - `Alert` `variant` default·destructive: 경고 한 줄(아이콘 + 문장). 경고에만 쓴다. 예: 영상이 없거나 3개월 넘게 업로드가 없는 채널(상세 시트). 덱 카드에서는 같은 경고를 카드 양쪽 모서리까지 이어지는 얇은 밴드(`.dormant`, 프리미티브 아님)로 보여 준다.
 - `Input`(기본 `w-full`, 너비는 class로), `NativeSelect`(기기 기본 선택기). 둘 다 높이는 버튼과 같은 40px다. `<input>`에는 `::after`를 붙일 수 없지만 가로로 넓어서 누르기 쉽다. 체크박스·파일 입력은 기본 요소를 쓴다.
