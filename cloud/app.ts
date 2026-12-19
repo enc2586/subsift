@@ -118,7 +118,11 @@ export function createApp(deps: AppDeps): Hono<Env> {
   })
 
   const clientIp = (c: Context): string => {
-    if (config.trustProxy) {
+    if (config.trustProxy === 'cloudflare') {
+      // Cloudflare sets it at its edge and replaces whatever the client sent.
+      const ip = c.req.header('cf-connecting-ip')?.trim()
+      if (ip) return ip
+    } else if (config.trustProxy === 'forwarded') {
       const fly = config.onFly ? c.req.header('fly-client-ip') : undefined
       // The last entry is the one our proxy added; earlier ones are whatever the client sent.
       const forwarded = c.req.header('x-forwarded-for')?.split(',').pop()?.trim()

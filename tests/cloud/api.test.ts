@@ -295,6 +295,41 @@ describe('client address', () => {
     expect(await remaining({ TRUST_PROXY: '1', FLY_APP_NAME: 'x' }, spoofed)).toEqual([200, 200])
   })
 
+  it('TRUST_PROXY=cloudflare reads CF-Connecting-IP and nothing else', async () => {
+    const cf = [{ 'cf-connecting-ip': '198.51.100.1' }, { 'cf-connecting-ip': '198.51.100.2' }]
+    expect(await remaining({ TRUST_PROXY: 'cloudflare' }, cf)).toEqual([200, 200])
+    // Same visitor, whatever else the client put in the request.
+    const same = [
+      { 'cf-connecting-ip': '198.51.100.1', 'x-forwarded-for': '198.51.100.7' },
+      { 'cf-connecting-ip': '198.51.100.1', 'x-forwarded-for': '198.51.100.8' },
+    ]
+    expect(await remaining({ TRUST_PROXY: 'cloudflare' }, same)).toEqual([200, 429])
+    // X-Forwarded-For and Fly-Client-IP mean nothing in this mode; without the header it is the peer.
+    expect(await remaining({ TRUST_PROXY: 'cloudflare' }, two)).toEqual([200, 429])
+    expect(
+      await remaining({ TRUST_PROXY: 'cloudflare', FLY_APP_NAME: 'x' }, [
+        { 'fly-client-ip': '198.51.100.1' },
+        { 'fly-client-ip': '198.51.100.2' },
+      ]),
+    ).toEqual([200, 429])
+    // The default and TRUST_PROXY=1 ignore CF-Connecting-IP.
+    expect(await remaining({}, cf)).toEqual([200, 429])
+    expect(await remaining({ TRUST_PROXY: '1' }, cf)).toEqual([200, 429])
+  })
+
+  it('reads TRUST_PROXY as 0, 1 or cloudflare', async () => {
+    const { loadConfig } = await import('../../cloud/config.ts')
+    const t = (v: string) => loadConfig({ TRUST_PROXY: v })
+    expect(t('').config.app.trustProxy).toBe('off')
+    expect(t('0').config.app.trustProxy).toBe('off')
+    expect(t('1').config.app.trustProxy).toBe('forwarded')
+    expect(t('true').config.app.trustProxy).toBe('forwarded')
+    expect(t('Cloudflare').config.app.trustProxy).toBe('cloudflare')
+    const odd = t('yes')
+    expect(odd.config.app.trustProxy).toBe('off')
+    expect(odd.warnings.join()).toMatch(/TRUST_PROXY/)
+  })
+
   it('counts an IPv6 /64 as one client', () => {
     expect(normalizeIp('2001:db8:0:1::5')).toBe(normalizeIp('2001:0DB8:0000:0001:ffff:1:2:3'))
     expect(normalizeIp('2001:db8:0:2::5')).not.toBe(normalizeIp('2001:db8:0:1::5'))

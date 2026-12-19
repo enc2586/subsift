@@ -30,8 +30,16 @@ export interface AppConfig {
   clientDailyUnits: number
   /** API POSTs one client may make per minute (also the burst size). */
   ratePerMinute: number
-  /** Read the client address from proxy headers. Only behind a proxy that sets them. */
-  trustProxy: boolean
+  /**
+   * Where the client address comes from (TRUST_PROXY):
+   * - 'off' (0, default): the connection's peer.
+   * - 'forwarded' (1): the last X-Forwarded-For entry (Fly-Client-IP on Fly.io), behind exactly
+   *   one reverse proxy that appends it.
+   * - 'cloudflare': CF-Connecting-IP, behind a Cloudflare Tunnel with no other way in (the
+   *   server bound to 127.0.0.1, no open port). Anyone who can reach the server directly could
+   *   forge it.
+   */
+  trustProxy: TrustProxy
   /** Fly.io sets Fly-Client-IP itself; elsewhere a client could forge it. */
   onFly: boolean
   /**
@@ -63,6 +71,17 @@ function httpsUrl(env: Env, name: string, warnings: string[]): string {
   }
   warnings.push(`${name} must be an https: URL; ignored`)
   return ''
+}
+
+export type TrustProxy = 'off' | 'forwarded' | 'cloudflare'
+
+function trustProxyOf(raw: string | undefined, warnings: string[]): TrustProxy {
+  const v = raw?.trim().toLowerCase() ?? ''
+  if (v === '' || v === '0' || v === 'false') return 'off'
+  if (flag(v)) return 'forwarded'
+  if (v === 'cloudflare') return 'cloudflare'
+  warnings.push('TRUST_PROXY must be 0, 1 or cloudflare; using 0')
+  return 'off'
 }
 
 export interface ServerEnvConfig {
@@ -201,7 +220,7 @@ export function loadConfig(env: Env): { config: ServerEnvConfig; warnings: strin
       projectQuota: integer(env, 'PROJECT_QUOTA', 10_000, warnings),
       clientDailyUnits: integer(env, 'CLIENT_DAILY_UNITS', 1500, warnings),
       ratePerMinute: integer(env, 'RATE_PER_MINUTE', 60, warnings) || 60,
-      trustProxy: flag(env.TRUST_PROXY),
+      trustProxy: trustProxyOf(env.TRUST_PROXY, warnings),
       onFly: !!env.FLY_APP_NAME,
       publicOrigin,
       appOrigin,
