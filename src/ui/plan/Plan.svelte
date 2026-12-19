@@ -15,6 +15,7 @@
   import type { DeckState } from '../../lib/deck.svelte'
   import { CLASSIC } from '../../lib/design'
   import { l, t } from '../../lib/i18n.svelte'
+  import { appToast } from '../../lib/app-toast.svelte'
   import type { PlainKey } from '../../lib/i18n.svelte'
   import {
     groupChannels,
@@ -209,6 +210,9 @@
       deck.resort(sortMode, seed)
       await deck.applyPlan($state.snapshot(plan))
       onstarted(deck.done ? 'result' : 'deck')
+    } catch {
+      // Nothing was decided (the deck re-read what is stored): stay here so it can be tried again.
+      appToast.show(t('decision.saveFailed'))
     } finally {
       busy = false
     }

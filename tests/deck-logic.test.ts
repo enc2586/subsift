@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DecisionRecord } from '../src/lib/db'
-import { buildQueue, countDecisions } from '../src/lib/deck-logic'
+import { buildQueue, countDecisions, mergeQueue } from '../src/lib/deck-logic'
 import { ch } from './channel-fixture'
 
 const rec = (channelId: string, decision: DecisionRecord['decision'], at: number) => ({
@@ -33,6 +33,17 @@ describe('buildQueue', () => {
   it('is empty when everything is decided', () => {
     const d = new Map(sorted.map((c) => [c.channelId, rec(c.channelId, 'keep', 1)]))
     expect(buildQueue(sorted, d)).toEqual([])
+  })
+})
+
+describe('mergeQueue', () => {
+  it('keeps queued cards in their order and puts cards that came back first', () => {
+    expect(mergeQueue(['c', 'a', 'd'], ['a', 'b', 'c', 'd'])).toEqual(['b', 'c', 'a', 'd'])
+  })
+
+  it('drops cards that are no longer to show', () => {
+    expect(mergeQueue(['a', 'b', 'c'], ['c', 'a'])).toEqual(['a', 'c'])
+    expect(mergeQueue(['a'], [])).toEqual([])
   })
 })
 

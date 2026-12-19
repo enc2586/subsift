@@ -4,7 +4,8 @@ import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import { captureSignInResult } from './lib/auth'
 import { getDesign } from './lib/design'
 import { applyTheme, getTheme } from './lib/theme'
-import { initLocale } from './lib/i18n.svelte'
+import { initLocale, t } from './lib/i18n.svelte'
+import { appToast } from './lib/app-toast.svelte'
 
 // Before mounting, so the first frame already has the chosen theme, design and language. Korean
 // is in the bundle; another language is one small chunk. Both designs share the components
@@ -21,6 +22,13 @@ const [{ default: App }] = await Promise.all([
   getDesign() === 'classic' ? import('./classic/index') : import('./arcade'),
   initLocale(),
 ])
+
+// Safety net: a promise nobody handled (a save that failed, say) still gets a word on screen
+// instead of failing silently. The browser logs the error itself; nothing is logged here.
+window.addEventListener('unhandledrejection', (e: PromiseRejectionEvent) => {
+  if (e.reason instanceof DOMException && e.reason.name === 'AbortError') return
+  appToast.show(t('common.unexpectedError'))
+})
 
 const app = mount(App, {
   target: document.getElementById('app')!,

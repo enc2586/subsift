@@ -20,6 +20,7 @@
   import type { ChannelReport } from '../lib/types'
   import { count } from '../lib/format'
   import { t } from '../lib/i18n.svelte'
+  import { appToast } from '../lib/app-toast.svelte'
   import type { PlainKey } from '../lib/i18n.svelte'
   import { advance, MOMENTUM, MOVE, project, releaseVelocity } from '../lib/spring'
   import { ease, kick, play, reduced as motionReduced, springFor } from '../lib/motion'
@@ -349,6 +350,8 @@
     clearTimeout(saveTimer)
     saveLabel = t('deck.saveFailed')
     saveState = 'failed'
+    // The status chip is short; the toast says why and what to do.
+    appToast.show(t('decision.saveFailed'))
   }
 
   /** The three stamps a card carries while it leans toward a choice. */
@@ -621,6 +624,9 @@
     announce = `${t(VERB[dir])}: ${card.title}`
     deck.decide(DECISION_OF[dir]).then(saved, (err: unknown) => {
       console.error(err)
+      // The deck has put the card back (nothing was stored): its swipe is not one to undo.
+      const i = dirStack.lastIndexOf(dir)
+      if (i >= 0) dirStack.splice(i, 1)
       saveFailed()
       announce = t('deck.announceSaveFailed', { title: card.title })
     })

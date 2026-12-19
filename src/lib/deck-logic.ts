@@ -31,6 +31,17 @@ export function buildQueue(
   return [...undecided, ...skipped.map((s) => s.id)]
 }
 
+/**
+ * The queue after decisions were re-read from storage (`fresh` is buildQueue of them): cards
+ * already queued keep their order, and cards that came back (a decision that was not saved, or
+ * was removed elsewhere) go to the front so the user sees them right away.
+ */
+export function mergeQueue(current: readonly string[], fresh: readonly string[]): string[] {
+  const queued = new Set(current)
+  const inFresh = new Set(fresh)
+  return [...fresh.filter((id) => !queued.has(id)), ...current.filter((id) => inFresh.has(id))]
+}
+
 export function countDecisions(total: number, decisions: Map<string, DecisionRecord>): DeckCounts {
   let keep = 0
   let unsub = 0

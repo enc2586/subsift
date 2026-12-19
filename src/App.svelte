@@ -17,6 +17,8 @@
   import Summary from './ui/Summary.svelte'
   import Plan from './ui/plan/Plan.svelte'
   import Privacy from './ui/Privacy.svelte'
+  import Toast from './ui/Toast.svelte'
+  import { appToast } from './lib/app-toast.svelte'
   import { ads } from './lib/ads.svelte'
   import { getCloudConfig } from './lib/cloud'
   import type { CloudConfig } from './lib/cloud-api'
@@ -264,6 +266,8 @@
 {:else if screen === 'settings' && deck}
   <Settings {deck} onback={() => go(settingsFrom)} oncleared={cleared} />
 {/if}
+
+<Toast message={appToast.message} onclear={appToast.clear} />
 
 <style>
   .boot {

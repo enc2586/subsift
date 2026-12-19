@@ -123,6 +123,8 @@ const en = {
   'common.networkError': 'Network error',
   'common.networkErrorDetail': 'Network error: {detail}',
   'common.withDetail': '{message} ({detail})',
+  'common.unexpectedError':
+    'Something went wrong. Your last change may not have been saved. Reload to check.',
 
   // ---- import ----
   'import.notJson': 'This isn’t a JSON file.',
@@ -509,6 +511,7 @@ const en = {
 
   // ---- decision ----
   'decision.skip': 'Later',
+  'decision.saveFailed': 'Couldn’t save. Storage may be full. Close other tabs and try again.',
 
   // ---- common ----
   'common.gotIt': 'Got it',
@@ -516,7 +519,7 @@ const en = {
   // ---- deck ----
   'deck.autosaved': 'Saved',
   'deck.saveFailed': 'Couldn’t save',
-  'deck.announceSaveFailed': 'Couldn’t save: {title}',
+  'deck.announceSaveFailed': 'Couldn’t save, so the card is back: {title}',
   'deck.undoFailed': 'Couldn’t undo',
   'deck.undone': 'Undone: {title}',
   'deck.holdHint': 'Not sure? Swipe up to decide later.',

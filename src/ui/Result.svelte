@@ -23,6 +23,7 @@
   import { Card } from '$ui/primitives/card'
   import Header from './Header.svelte'
   import Toast from './Toast.svelte'
+  import { appToast } from '../lib/app-toast.svelte'
   import UnsubscribePanel from './UnsubscribePanel.svelte'
   import ManualList from './unsub/ManualList.svelte'
   import { reducedMotion } from './onboarding/motion.svelte'
@@ -70,12 +71,12 @@
   /** Flipped to 유지 in the manual list: they stay there so they can be flipped back. */
   const flipped = new SvelteSet<string>()
   function toggle(id: string) {
-    if (deck.decisionOf(id)?.decision === 'unsub') {
-      flipped.add(id)
-      void deck.setDecision(id, 'keep')
-    } else {
-      void deck.setDecision(id, 'unsub')
-    }
+    const unsub = deck.decisionOf(id)?.decision === 'unsub'
+    if (unsub) flipped.add(id)
+    // On failure the deck has put the stored decision back; say so.
+    deck.setDecision(id, unsub ? 'keep' : 'unsub').catch(() => {
+      appToast.show(t('decision.saveFailed'))
+    })
   }
   const support = $derived(/^https:\/\//.test(supportUrl) ? supportUrl : '')
 

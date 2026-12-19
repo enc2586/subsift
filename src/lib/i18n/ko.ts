@@ -113,6 +113,8 @@ const ko = {
   'common.networkError': '네트워크 오류',
   'common.networkErrorDetail': '네트워크 오류: {detail}',
   'common.withDetail': '{message} ({detail})',
+  'common.unexpectedError':
+    '문제가 생겼어요. 방금 한 일이 저장되지 않았을 수 있어요. 새로고침해서 확인해 보세요.',
 
   // ---- import ----
   'import.notJson': 'JSON 형식이 아니에요.',
@@ -448,6 +450,8 @@ const ko = {
 
   // ---- decision ----
   'decision.skip': '나중에',
+  'decision.saveFailed':
+    '저장하지 못했어요. 저장 공간이 모자랄 수 있어요. 다른 탭을 닫고 다시 해 보세요.',
 
   // ---- common ----
   'common.gotIt': '알겠어요',
@@ -455,7 +459,7 @@ const ko = {
   // ---- deck ----
   'deck.autosaved': '자동 저장됨',
   'deck.saveFailed': '저장 실패',
-  'deck.announceSaveFailed': '저장하지 못했어요: {title}',
+  'deck.announceSaveFailed': '저장하지 못해서 카드를 되돌렸어요: {title}',
   'deck.undoFailed': '되돌리지 못했어요',
   'deck.undone': '되돌림: {title}',
   'deck.holdHint': "고민되면 위로 올려서 '나중에' 정해도 돼요",

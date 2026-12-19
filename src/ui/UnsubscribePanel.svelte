@@ -64,6 +64,7 @@
   import { SpringValue } from '../lib/spring-value.svelte'
   import { count } from '../lib/format'
   import { errorText, l, t } from '../lib/i18n.svelte'
+  import { appToast } from '../lib/app-toast.svelte'
   import { channelsPossible, etaSeconds, etaView } from '../lib/unsub-estimate'
   import { checkAccount, endingOf } from '../lib/unsub-flow'
   import type { AccountCheck, EndingView } from '../lib/unsub-flow'
@@ -306,12 +307,12 @@
 
   function toggle(id: string) {
     if (busy) return
-    if (unsubSet.has(id)) {
-      flipped.add(id)
-      void deck.setDecision(id, 'keep')
-    } else {
-      void deck.setDecision(id, 'unsub')
-    }
+    const unsub = unsubSet.has(id)
+    if (unsub) flipped.add(id)
+    // On failure the deck has put the stored decision back; say so.
+    deck.setDecision(id, unsub ? 'keep' : 'unsub').catch(() => {
+      appToast.show(t('decision.saveFailed'))
+    })
   }
 
   /** Plan, check and ending stay until the next start() so the closing modal keeps its content. */

@@ -236,12 +236,82 @@ export async function deleteDecision(channelId: string): Promise<void> {
   await db.delete('decisions', channelId)
 }
 
-/** Writes decisions in one transaction; `replace` removes all existing ones first. */
-export async function putDecisions(records: DecisionRecord[], replace: boolean): Promise<void> {
+/**
+ * Writes decisions in one transaction; `replace` removes all existing ones first, `dropHistory`
+ * empties the undo history in the same transaction. All or nothing.
+ */
+export async function putDecisions(
+  records: DecisionRecord[],
+  replace: boolean,
+  dropHistory = false,
+): Promise<void> {
   const db = await getDb()
-  const tx = db.transaction('decisions', 'readwrite')
-  if (replace) await tx.store.clear()
-  await Promise.all([...records.map((r) => tx.store.put(r)), tx.done])
+  const tx = db.transaction(['decisions', 'history'], 'readwrite')
+  const store = tx.objectStore('decisions')
+  await settle(tx.done, async () => {
+    if (replace) await store.clear()
+    if (dropHistory) await tx.objectStore('history').clear()
+    await Promise.all(records.map((r) => store.put(r)))
+  })
+}
+
+/**
+ * Waits for a transaction's writes and for the transaction itself. A write that fails aborts the
+ * transaction (nothing in it is kept) and its error is the one thrown; tx.done is always awaited
+ * so its own rejection is never left unhandled.
+ */
+async function settle(done: Promise<void>, writes: () => Promise<unknown>): Promise<void> {
+  await Promise.all([writes(), done])
+}
+
+/**
+ * Sets (or with `next` null removes) one decision and adds its undo history entry, in one
+ * transaction: both are kept or neither is.
+ */
+export async function recordDecision(
+  channelId: string,
+  next: DecisionRecord | null,
+  entry: Omit<HistoryEntry, 'id'>,
+): Promise<void> {
+  const db = await getDb()
+  const tx = db.transaction(['decisions', 'history'], 'readwrite')
+  await settle(tx.done, async () => {
+    const decisions = tx.objectStore('decisions')
+    if (next) await decisions.put(next)
+    else await decisions.delete(channelId)
+    await tx.objectStore('history').add({ ...entry })
+  })
+}
+
+/**
+ * Undoes the most recent history entry: removes it and restores the decision it replaced, in one
+ * transaction. Entries for which `locked` is true are removed without being undone (counted in
+ * `discarded`) and the next older one is undone instead. `entry` is null when none was left.
+ */
+export async function undoLast(
+  locked: (channelId: string) => boolean,
+): Promise<{ entry: HistoryEntry | null; discarded: number }> {
+  const db = await getDb()
+  const tx = db.transaction(['decisions', 'history'], 'readwrite')
+  let entry: HistoryEntry | null = null
+  let discarded = 0
+  await settle(tx.done, async () => {
+    const decisions = tx.objectStore('decisions')
+    let cursor = await tx.objectStore('history').openCursor(null, 'prev')
+    while (cursor) {
+      const e = cursor.value
+      await cursor.delete()
+      if (!locked(e.channelId)) {
+        if (e.prev) await decisions.put(e.prev)
+        else await decisions.delete(e.channelId)
+        entry = e
+        return
+      }
+      discarded++
+      cursor = await cursor.continue()
+    }
+  })
+  return { entry, discarded }
 }
 
 /** Rewrites the channels store only (events and decisions are untouched). */
@@ -249,11 +319,6 @@ export async function putChannels(channels: ChannelReport[]): Promise<void> {
   const db = await getDb()
   const tx = db.transaction('channels', 'readwrite')
   await Promise.all([...channels.map((c) => tx.store.put(c)), tx.done])
-}
-
-export async function clearHistory(): Promise<void> {
-  const db = await getDb()
-  await db.clear('history')
 }
 
 export async function pushHistory(e: HistoryEntry): Promise<void> {

@@ -1,21 +1,18 @@
 /* eslint-disable svelte/prefer-svelte-reactivity -- Maps are replaced wholesale ($state.raw), never mutated in place */
 import {
-  deleteDecision,
   getDecisions,
   getSettings,
   historySize,
   loadImport,
-  popHistory,
-  pushHistory,
   putChannels,
-  putDecision,
   putDecisions,
-  clearHistory,
+  recordDecision,
+  undoLast,
 } from './db'
 import type { Decision, DecisionRecord } from './db'
 import { unsubChannels } from './export'
 import { getDoneChannelIds } from './unsub-queue'
-import { buildQueue, countDecisions } from './deck-logic'
+import { buildQueue, countDecisions, mergeQueue } from './deck-logic'
 import type { DeckCounts } from './deck-logic'
 import { assess } from './assess'
 import { l } from './i18n.svelte'
@@ -44,6 +41,13 @@ export class DeckState {
   #now: number
   /** Serialises persistence so writes and undo pops hit IndexedDB in call order. */
   #chain: Promise<unknown> = Promise.resolve()
+  /** Jobs queued on #chain that have not settled yet. */
+  #pending = 0
+  /**
+   * Memory may differ from IndexedDB (a write failed, or reload() was asked for): re-read it once
+   * the queue is empty (see #settle).
+   */
+  #stale = false
 
   constructor(
     channels: ChannelReport[],
@@ -160,10 +164,74 @@ export class DeckState {
     this.#unsubscribed = new Set(this.#unsubscribed).add(channelId)
   }
 
+  /**
+   * Queues a write. Memory changes before the write (so the screen answers at once); if the write
+   * fails, memory is re-read from IndexedDB before the promise rejects, so what the screen shows
+   * is what is stored. Writes queued behind a failed one still run; the re-read waits for them.
+   */
   #enqueue<T>(job: () => Promise<T>): Promise<T> {
-    const run = this.#chain.then(job)
+    this.#pending++
+    const run = this.#chain.then(job).then(
+      async (value) => {
+        await this.#settle()
+        return value
+      },
+      async (err: unknown) => {
+        this.#stale = true
+        // The write's own error is the one to report, even if the re-read fails as well.
+        await this.#settle().catch(() => undefined)
+        throw err
+      },
+    )
     this.#chain = run.catch(() => undefined)
     return run
+  }
+
+  /** After a job settles: if memory may be stale and no other job is queued, re-read it. */
+  async #settle(): Promise<void> {
+    this.#pending--
+    if (this.#pending > 0 || !this.#stale) return
+    this.#stale = false
+    try {
+      await this.#restore()
+    } catch (err) {
+      this.#stale = true
+      throw err
+    }
+  }
+
+  /**
+   * Replaces the decisions, the undo count and the unsubscribed set in memory with what IndexedDB
+   * holds, and rebuilds the queue (cards already queued keep their order). Channels, thresholds
+   * and sort order are left alone. If a call changed memory while this was reading, it does not
+   * apply (that call's write is still queued) and leaves #stale set for the next #settle.
+   */
+  async #restore(): Promise<void> {
+    const [decisions, hist, done] = await Promise.all([
+      getDecisions(),
+      historySize(),
+      getDoneChannelIds(),
+    ])
+    if (this.#pending > 0) {
+      this.#stale = true
+      return
+    }
+    // Only channels of this import (saveImport drops the rest; another tab may import anew).
+    for (const id of decisions.keys()) if (!this.#byId.has(id)) decisions.delete(id)
+    this.#decisions = decisions
+    this.#historyCount = hist
+    // An unsubscription is final, and markUnsubscribed may run just before it is stored.
+    this.#unsubscribed = new Set([...this.#unsubscribed, ...done])
+    this.#queue = mergeQueue(this.#queue, buildQueue(this.#channels, decisions))
+  }
+
+  /**
+   * Re-reads decisions, the undo count and unsubscribed channels from IndexedDB, after writes
+   * already queued have finished. For changes made outside this DeckState (another tab).
+   */
+  reload(): Promise<void> {
+    this.#stale = true
+    return this.#enqueue(() => Promise.resolve())
   }
 
   #applyDecision(channelId: string, next: DecisionRecord | null, front: boolean): void {
@@ -196,11 +264,7 @@ export class DeckState {
     // An un-decided channel goes to the front so the user sees it right away.
     this.#applyDecision(channelId, next, next === null)
     this.#historyCount++
-    return this.#enqueue(async () => {
-      if (next) await putDecision(next)
-      else await deleteDecision(channelId)
-      await pushHistory({ channelId, prev, next })
-    })
+    return this.#enqueue(() => recordDecision(channelId, next, { channelId, prev, next }))
   }
 
   /**
@@ -208,30 +272,21 @@ export class DeckState {
    * YouTube cannot be undone (the real unsubscription is final); they are popped and discarded,
    * and the next older entry is undone instead. Returns null when nothing undoable is left.
    */
-  async undo(): Promise<ChannelReport | null> {
-    if (this.#historyCount <= 0) return null
+  undo(): Promise<ChannelReport | null> {
+    if (this.#historyCount <= 0) return Promise.resolve(null)
     this.#historyCount--
-    let discarded = 0
-    const entry = await this.#enqueue(async () => {
-      for (;;) {
-        const e = await popHistory()
-        if (!e) return null
-        if (this.#unsubscribed.has(e.channelId)) {
-          discarded++
-          continue
-        }
-        if (e.prev) await putDecision(e.prev)
-        else await deleteDecision(e.channelId)
-        return e
+    // One transaction: if it fails, nothing was undone and memory is re-read (see #enqueue).
+    // Memory follows inside the job, so a re-read after it sees the same state.
+    return this.#enqueue(async () => {
+      const { entry, discarded } = await undoLast((id) => this.#unsubscribed.has(id))
+      this.#historyCount = Math.max(0, this.#historyCount - discarded)
+      if (!entry) {
+        this.#historyCount = 0
+        return null
       }
+      this.#applyDecision(entry.channelId, entry.prev, true)
+      return this.#byId.get(entry.channelId) ?? null
     })
-    this.#historyCount = Math.max(0, this.#historyCount - discarded)
-    if (!entry) {
-      this.#historyCount = 0
-      return null
-    }
-    this.#applyDecision(entry.channelId, entry.prev, true)
-    return this.#byId.get(entry.channelId) ?? null
   }
 
   /**
@@ -257,8 +312,7 @@ export class DeckState {
     const result = { applied: valid.length, ignored: records.length - valid.length }
     const writes = mode === 'replace' ? [...kept, ...valid] : valid
     return this.#enqueue(async () => {
-      await putDecisions(writes, mode === 'replace')
-      await clearHistory()
+      await putDecisions(writes, mode === 'replace', true)
       return result
     })
   }

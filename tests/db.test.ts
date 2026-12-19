@@ -489,6 +489,18 @@ describe('DeckState when a write fails', () => {
     await expectSameAsDb(deck)
   })
 
+  it('a channel unsubscribed on YouTube stays locked after a failed write', async () => {
+    const deck = await loadDeck()
+    await deck.decide('unsub') // a
+    deck.markUnsubscribed('a')
+    failNextWrite(full())
+    await expect(deck.setDecision('b', 'keep')).rejects.toThrow('full')
+    expect(deck.isUnsubscribed('a')).toBe(true)
+    await deck.setDecision('a', 'keep')
+    expect(deck.decisionOf('a')?.decision).toBe('unsub')
+    expect(await deck.undo()).toBeNull()
+  })
+
   it('reload picks up decisions written to the database by someone else', async () => {
     const deck = await loadDeck()
     await deck.decide('keep') // a
