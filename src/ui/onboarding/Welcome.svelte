@@ -173,7 +173,8 @@
       {:else}
         <h1 class="hero font-display leading-tight tracking-snug">{t('welcome.title')}</h1>
       {/if}
-      <p>{t('welcome.body')}</p>
+      <!-- What the app does with Google data, for anyone (and OAuth review) reading the home page. -->
+      <p>{t('welcome.about')}</p>
     </div>
     <div class="art enter" style:--i="2">
       {#if CLASSIC}<ClassicDemoDeck />{:else}<DemoDeck />{/if}
@@ -215,8 +216,6 @@
         {t(CLASSIC ? 'classic.welcome.haveFile' : 'welcome.haveFile')}
       </Button>
     </div>
-    <!-- What the app does with Google data, for anyone (and OAuth review) reading the home page. -->
-    <p class="about enter" style:--i="4">{t('welcome.about')}</p>
   {/if}
 </main>
 
@@ -304,8 +303,7 @@
   button.privacy:active {
     color: var(--ink);
   }
-  .consent,
-  .about {
+  .consent {
     margin: 0;
     color: var(--ink-3);
     font-size: var(--text-sm);
@@ -318,9 +316,6 @@
   }
   .consent :global(a) {
     color: var(--ink-2);
-  }
-  .about {
-    text-wrap: pretty;
   }
 
   /* Returning */

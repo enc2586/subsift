@@ -718,7 +718,6 @@ const ko = {
   'welcome.noMailBody': '작은 내보내기는 보통 몇 분이면 와요. 스팸함도 확인해 보세요.',
   'welcome.restart': '처음부터 다시 하기',
   'welcome.title': '진짜 보는 건 몇 개일까요?',
-  'welcome.body': '시청 기록으로 채널마다 얼마나 봤는지 알려 드려요.',
   'welcome.privacy': '시청 기록은 이 기기에서만 열어요',
   'welcome.haveFile': '파일이 이미 있어요',
   'welcome.demoReplay': '데모 다시 보기',
@@ -844,6 +843,7 @@ const ko = {
   // ---- classic: the previous design (src/classic/). Its own copy of keys the arcade design dropped
   // or reworded, under the original key with `classic.` in front. ----
   'classic.summary.progress': '{done} / {total} 완료',
+  'classic.summary.siftDesc': '카드를 넘기면서 빠르게 구독 목록을 정리해요',
   'classic.summary.siftReady': '{n}개 구독이 기다려요',
   'classic.result.title': '정리 결과',
   'classic.result.pileCount': '{n}개',

@@ -98,10 +98,6 @@
       </div>
     {/each}
   </div>
-  <p class="legend small muted">
-    <span><Icon name="arrow-left" size={14} /> {t('verdict.unsub')}</span>
-    <span>{t('verdict.keep')} <Icon name="arrow-right" size={14} /></span>
-  </p>
 </div>
 
 <style>
@@ -237,17 +233,6 @@
   }
   .wash :global(svg) {
     stroke-width: 2.25;
-  }
-  .legend {
-    display: flex;
-    justify-content: space-between;
-    width: min(100%, 20rem);
-    margin: 0 auto;
-  }
-  .legend span {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
   }
 
   /*

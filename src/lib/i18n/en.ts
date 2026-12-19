@@ -781,7 +781,6 @@ const en = {
   'welcome.noMailBody': 'Small exports usually arrive within minutes. Check your spam folder too.',
   'welcome.restart': 'Start over',
   'welcome.title': 'How many do you really watch?',
-  'welcome.body': 'Your watch history shows how much you watched each channel.',
   'welcome.privacy': 'Your watch history opens only on this device',
   'welcome.haveFile': 'I already have the file',
   'welcome.demoReplay': 'Replay the demo',
@@ -909,6 +908,7 @@ const en = {
 
   // ---- classic: only the previous design (src/classic/) uses these ----
   'classic.summary.progress': '{done} / {total} done',
+  'classic.summary.siftDesc': 'Swipe through cards to tidy up your subscriptions fast',
   'classic.summary.siftReady': { one: '{n} subscription to go', other: '{n} subscriptions to go' },
   'classic.result.title': 'Results',
   'classic.result.pileCount': { one: '{n} channel', other: '{n} channels' },

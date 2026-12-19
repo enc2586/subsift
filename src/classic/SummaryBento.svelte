@@ -92,6 +92,7 @@
 <div class="bento" {@attach pauseWhenHidden}>
   <section class="bento-tile tappable tile-sift area-sift" aria-labelledby="tile-sift">
     <h2 class="tile-title lead" id="tile-sift">{t('summary.sift')}</h2>
+    <p class="tile-desc muted small">{t('classic.summary.siftDesc')}</p>
     <div class="sift-art" aria-hidden="true">
       <div class="stack">
         {#each SIFT_ART as dir, i (i)}

@@ -226,10 +226,6 @@
       {/each}
     </button>
   </div>
-  <p class="legend" aria-hidden="true">
-    <span><Icon name="arrow-left" size={18} /> {t('verdict.unsub')}</span>
-    <span>{t('verdict.keep')} <Icon name="arrow-right" size={18} /></span>
-  </p>
 </div>
 
 <style>
@@ -418,26 +414,9 @@
     color: var(--red-ink);
     transform: rotate(12deg);
   }
-  .legend {
-    display: flex;
-    justify-content: space-between;
-    width: min(100%, 19.5rem);
-    margin-top: var(--space-2);
-    padding: 0 var(--space-2);
-    color: var(--ink-3);
-    font-size: var(--text-sm);
-    font-weight: 700;
-    line-height: var(--leading-compact);
-  }
-  .legend span {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-  }
   /* Tablets: a bigger deck, so it does not look lost in the column. */
   @media (min-width: 40rem) {
-    .wrap,
-    .legend {
+    .wrap {
       width: min(100%, 24rem);
     }
     .stage {
