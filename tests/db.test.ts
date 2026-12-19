@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   DEFAULT_SETTINGS,
   clearAll,
@@ -21,7 +21,9 @@ import { DeckState } from '../src/lib/deck.svelte'
 import type { WatchEvent } from '../src/lib/types'
 import { unsubLinksText } from '../src/lib/export'
 import { DEFAULT_THRESHOLDS } from '../src/lib/stats'
+import { RECOMMENDED_PLAN } from '../src/lib/sift-plan'
 import { ch } from './channel-fixture'
+import { failNextWrite, resetWriteFailures } from './helpers/idb-failure'
 
 function meta(n: number, eventCount = 0): ImportMeta {
   return {
@@ -55,6 +57,10 @@ const events = (n: number): WatchEvent[] =>
 
 beforeEach(async () => {
   await clearAll()
+})
+
+afterEach(() => {
+  resetWriteFailures()
 })
 
 describe('db', () => {
@@ -369,5 +375,129 @@ describe('DeckState import/export/thresholds', () => {
     expect(reloaded && unsubLinksText(reloaded.channels, reloaded.decisions)).toBe(
       unsubLinksText(deck.channels, deck.decisions),
     )
+  })
+})
+
+describe('DeckState when a write fails', () => {
+  const ids = ['a', 'b', 'c', 'd']
+  const loadDeck = async () => {
+    await saveImport(ids.map(ch), [], meta(4))
+    const deck = await DeckState.load()
+    if (!deck) throw new Error('no deck')
+    return deck
+  }
+  const full = () => new DOMException('full', 'QuotaExceededError')
+  const order = (d: DeckState) => [d.current?.channelId, ...d.upcoming.map((c) => c.channelId)]
+  /** Memory equals what a fresh load from the database would show. */
+  const expectSameAsDb = async (deck: DeckState) => {
+    const db = await getDecisions()
+    expect(new Map(deck.decisions)).toEqual(db)
+    expect(deck.canUndo).toBe((await historySize()) > 0)
+    const fresh = await DeckState.load()
+    expect(fresh?.counts).toEqual(deck.counts)
+  }
+
+  it('a failed write leaves memory and the database the same', async () => {
+    const deck = await loadDeck()
+    failNextWrite(full())
+    await expect(deck.setDecision('a', 'unsub')).rejects.toThrow('full')
+    expect(deck.decisions.get('a')).toBeUndefined()
+    expect((await getDecisions()).get('a')).toBeUndefined()
+    expect(deck.canUndo).toBe(false)
+    expect(await historySize()).toBe(0)
+    await expectSameAsDb(deck)
+  })
+
+  it('a failed history write takes the decision back too', async () => {
+    const deck = await loadDeck()
+    failNextWrite(full(), 'history')
+    await expect(deck.setDecision('a', 'unsub')).rejects.toThrow('full')
+    expect(deck.decisionOf('a')).toBeUndefined()
+    expect((await getDecisions()).get('a')).toBeUndefined()
+    expect(deck.canUndo).toBe(false)
+    expect(await historySize()).toBe(0)
+  })
+
+  it('a failed swipe brings the card back and later swipes still save', async () => {
+    const deck = await loadDeck()
+    await deck.decide('keep') // a
+    failNextWrite(full())
+    await expect(deck.decide('unsub')).rejects.toThrow('full') // b
+    expect(deck.current?.channelId).toBe('b')
+    expect(deck.decisionOf('b')).toBeUndefined()
+    await expectSameAsDb(deck)
+    await deck.decide('unsub')
+    expect((await getDecisions()).get('b')?.decision).toBe('unsub')
+    expect((await deck.undo())?.channelId).toBe('b')
+    expect((await deck.undo())?.channelId).toBe('a')
+    expect(deck.canUndo).toBe(false)
+  })
+
+  it('a failure while later writes are queued ends with memory equal to the database', async () => {
+    const deck = await loadDeck()
+    failNextWrite(full())
+    const first = deck.decide('keep') // a: fails
+    const second = deck.decide('unsub') // b: saved
+    await expect(first).rejects.toThrow('full')
+    await second
+    expect(deck.decisionOf('a')).toBeUndefined()
+    expect(deck.decisionOf('b')?.decision).toBe('unsub')
+    expect(order(deck)[0]).toBe('a')
+    await expectSameAsDb(deck)
+  })
+
+  it('a failed undo keeps the decision and its history entry', async () => {
+    const deck = await loadDeck()
+    await deck.decide('keep') // a
+    await deck.decide('unsub') // b
+    failNextWrite(full(), 'decisions')
+    await expect(deck.undo()).rejects.toThrow('full')
+    expect(await historySize()).toBe(2)
+    expect((await getDecisions()).get('b')?.decision).toBe('unsub')
+    expect(deck.decisionOf('b')?.decision).toBe('unsub')
+    expect(deck.canUndo).toBe(true)
+    await expectSameAsDb(deck)
+    expect((await deck.undo())?.channelId).toBe('b')
+    expect((await deck.undo())?.channelId).toBe('a')
+    expect(deck.canUndo).toBe(false)
+  })
+
+  for (const mode of ['replace', 'merge'] as const) {
+    it(`a failed importDecisions (${mode}) keeps the old decisions and the undo history`, async () => {
+      const deck = await loadDeck()
+      await deck.decide('keep') // a
+      failNextWrite(full())
+      await expect(
+        deck.importDecisions([{ channelId: 'b', decision: 'unsub', at: 5 }], mode),
+      ).rejects.toThrow('full')
+      expect([...deck.decisions.keys()]).toEqual(['a'])
+      expect([...(await getDecisions()).keys()]).toEqual(['a'])
+      expect(deck.canUndo).toBe(true)
+      expect(await historySize()).toBe(1)
+      await expectSameAsDb(deck)
+    })
+  }
+
+  it('a failed applyPlan decides nothing', async () => {
+    const deck = await loadDeck()
+    failNextWrite(full())
+    const plan = { ...RECOMMENDED_PLAN, never: 'unsub' } as const
+    await expect(deck.applyPlan(plan)).rejects.toThrow('full')
+    expect(deck.decisions.size).toBe(0)
+    expect((await getDecisions()).size).toBe(0)
+    expect(deck.counts.remaining).toBe(4)
+    await expectSameAsDb(deck)
+  })
+
+  it('reload picks up decisions written to the database by someone else', async () => {
+    const deck = await loadDeck()
+    await deck.decide('keep') // a
+    await putDecision({ channelId: 'c', decision: 'unsub', at: 9 })
+    await deleteDecision('a')
+    await deck.reload()
+    expect(deck.decisionOf('a')).toBeUndefined()
+    expect(deck.decisionOf('c')?.decision).toBe('unsub')
+    expect(order(deck)).toEqual(['a', 'b', 'd'])
+    await expectSameAsDb(deck)
   })
 })
