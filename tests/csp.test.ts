@@ -117,3 +117,63 @@ describe('build public origin', () => {
     expect(publicOrigin(undefined)).toBe('')
   })
 })
+
+describe('API origin', () => {
+  it('adds only that origin to connect-src, in the meta tag and the header', async () => {
+    const { cspDirectives, cspHeader, cspMeta } = await import('../build/csp.ts')
+    const api = 'https://api.app.example.com'
+    expect(cspDirectives({ apiOrigin: api })['connect-src']).toEqual(["'self'", api])
+    expect(cspMeta({ apiOrigin: api })).toContain(`connect-src 'self' ${api};`)
+    expect(cspHeader({ apiOrigin: api })).toContain(`connect-src 'self' ${api};`)
+    expect({ ...cspDirectives({ apiOrigin: api }), 'connect-src': [] }).toEqual({
+      ...cspDirectives(),
+      'connect-src': [],
+    })
+    expect(cspMeta()).toBe(cspMeta({ apiOrigin: '' }))
+  })
+
+  it('drops anything but one https origin (or loopback http)', async () => {
+    const { cspDirectives } = await import('../build/csp.ts')
+    for (const bad of ['http://api.example.com', 'https://a.com https://b.com', "'unsafe-eval'"])
+      expect(cspDirectives({ apiOrigin: bad })['connect-src']).toEqual(["'self'"])
+    expect(cspDirectives({ apiOrigin: 'http://localhost:8787' })['connect-src']).toContain(
+      'http://localhost:8787',
+    )
+  })
+
+  it('the build takes an https origin and fails on anything else', async () => {
+    const { apiOrigin, buildApiOrigin } = await import('../build/hosting.ts')
+    expect(apiOrigin(undefined)).toBe('')
+    expect(apiOrigin('  ')).toBe('')
+    expect(apiOrigin('https://api.app.example.com/')).toBe('https://api.app.example.com')
+    for (const bad of [
+      'http://api.app.example.com',
+      'https://api.app.example.com/api',
+      'api.app.example.com',
+      'http://localhost:8787',
+    ])
+      expect(() => apiOrigin(bad)).toThrow(/SUBSIFT_API_ORIGIN/)
+    // A local check of the two-origin setup only, and only plain loopback.
+    expect(apiOrigin('http://localhost:8787', { allowLoopback: true })).toBe(
+      'http://localhost:8787',
+    )
+    expect(() => apiOrigin('http://192.168.0.2:8787', { allowLoopback: true })).toThrow()
+    expect(buildApiOrigin({ SUBSIFT_API_ORIGIN: 'https://api.app.example.com' })).toBe(
+      'https://api.app.example.com',
+    )
+    expect(() => buildApiOrigin({ SUBSIFT_API_ORIGIN: 'http://localhost:8787' })).toThrow()
+    expect(
+      buildApiOrigin({
+        SUBSIFT_API_ORIGIN: 'http://localhost:8787',
+        SUBSIFT_API_ORIGIN_LOOPBACK: '1',
+      }),
+    ).toBe('http://localhost:8787')
+  })
+
+  it('_headers carries the same policy as the meta tag', async () => {
+    const { pagesHeaders } = await import('../build/security-headers.ts')
+    const { cspHeader } = await import('../build/csp.ts')
+    const o = { apiOrigin: 'https://api.app.example.com' }
+    expect(pagesHeaders(o)).toContain(`Content-Security-Policy: ${cspHeader(o)}\n`)
+  })
+})

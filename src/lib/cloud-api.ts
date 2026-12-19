@@ -11,7 +11,8 @@
  * access token stays in the server's memory, and the browser holds only a session cookie. That is
  * what lets the server cap each account's daily unsubscribes and count the project's quota.
  *
- * Paths are relative so the app also works from a sub-folder.
+ * Paths are relative so the app also works from a sub-folder. A build whose API is on its own host
+ * puts that origin in front of them (src/lib/cloud-url.ts).
  */
 import type { ChannelEnrichment } from './analysis'
 

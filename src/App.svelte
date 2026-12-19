@@ -21,6 +21,7 @@
   import { appToast } from './lib/app-toast.svelte'
   import { ads } from './lib/ads.svelte'
   import { cloudUnreachable, getCloudConfig, PUBLIC_ORIGIN } from './lib/cloud'
+  import { API_ORIGIN } from './lib/cloud-url'
   import type { CloudConfig } from './lib/cloud-api'
   import { cloudSync } from './lib/cloud-sync.svelte'
   import { errorText, t } from './lib/i18n.svelte'
@@ -136,7 +137,8 @@
         ]).then(([h, c]) => [h, c] as const)
         cloud = hosted
         if (cloud) ads.config = cloud.ads
-        if (cloudUnreachable(cloud, PUBLIC_ORIGIN)) appToast.show(t('cloud.unreachable'))
+        if (cloudUnreachable(cloud, PUBLIC_ORIGIN || API_ORIGIN))
+          appToast.show(t('cloud.unreachable'))
         const hash = location.hash.slice(1)
         // Always land on a valid screen: a deck needs data, otherwise the onboarding.
         const target: Screen = !has
