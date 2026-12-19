@@ -34,8 +34,19 @@ export interface AppConfig {
   trustProxy: boolean
   /** Fly.io sets Fly-Client-IP itself; elsewhere a client could forge it. */
   onFly: boolean
-  /** e.g. https://subsift.example.com; empty when unknown. */
+  /**
+   * This server's own address as browsers reach it (PUBLIC_ORIGIN), e.g. https://subsift.example.com
+   * or, when the app is hosted elsewhere, https://api.app.example.com. Sign-in's redirect URI and
+   * the cookie flags come from it, and POSTs from it pass the origin check. Empty when unknown
+   * (the request's Host is used).
+   */
   publicOrigin: string
+  /**
+   * The app's origin when it is not this server (APP_ORIGIN), e.g. https://app.example.com on
+   * Cloudflare Pages. The only origin that gets CORS headers, may POST, and where sign-in sends
+   * the browser back. Empty = the app is served from this server; no CORS headers at all.
+   */
+  appOrigin: string
   hsts: boolean
   distDir: string
   ads: AdsConfig
@@ -123,7 +134,18 @@ function parseSlots(
   return out
 }
 
-function parseAds(env: Env, publicOrigin: string, warnings: string[]): AdsConfig {
+/** APP_ORIGIN: an https origin, or http on this machine (a local check of the split setup). */
+function appOriginOf(env: Env, warnings: string[]): string {
+  const raw = env.APP_ORIGIN?.trim()
+  if (!raw) return ''
+  const o = origin(raw)
+  if (o.startsWith('https:') || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)) return o
+  warnings.push('APP_ORIGIN must be an https origin; ignored (no CORS)')
+  return ''
+}
+
+/** `appOrigin`: the page that embeds the ad frame (APP_ORIGIN, else PUBLIC_ORIGIN). */
+function parseAds(env: Env, appOrigin: string, warnings: string[]): AdsConfig {
   const provider = env.ADS_PROVIDER?.trim().toLowerCase() ?? ''
   if (provider === '' || provider === 'none') return ADS_OFF
   const off = (why: string): AdsConfig => {
@@ -136,10 +158,10 @@ function parseAds(env: Env, publicOrigin: string, warnings: string[]): AdsConfig
   const rawFrame = env.ADS_FRAME_ORIGIN?.trim().replace(/\/$/, '') ?? ''
   if (!HTTPS_ORIGIN_RE.test(rawFrame)) return off('ADS_FRAME_ORIGIN must be an https origin')
   const frameOrigin = new URL(rawFrame).origin
-  if (!publicOrigin) return off('PUBLIC_ORIGIN is required (who may embed the ad frame)')
+  if (!appOrigin) return off('PUBLIC_ORIGIN is required (who may embed the ad frame)')
   // The frame must be another origin, or ad scripts could read the app's data.
-  if (new URL(frameOrigin).host === new URL(publicOrigin).host) {
-    return off('ADS_FRAME_ORIGIN must use a different host than PUBLIC_ORIGIN')
+  if (new URL(frameOrigin).host === new URL(appOrigin).host) {
+    return off('ADS_FRAME_ORIGIN must use a different host than the app')
   }
   const client = provider === 'adsense' ? (env.ADS_CLIENT?.trim() ?? '') : ''
   if (provider === 'adsense' && !ADSENSE_CLIENT_RE.test(client)) {
@@ -160,6 +182,7 @@ export function loadConfig(env: Env): { config: ServerEnvConfig; warnings: strin
   const warnings: string[] = []
   const publicOrigin = origin(env.PUBLIC_ORIGIN)
   if (env.PUBLIC_ORIGIN?.trim() && !publicOrigin) warnings.push('PUBLIC_ORIGIN is not a valid URL')
+  const appOrigin = appOriginOf(env, warnings)
   const fake = flag(env.YT_FAKE)
   const config: ServerEnvConfig = {
     port: integer(env, 'PORT', 8787, warnings),
@@ -181,9 +204,10 @@ export function loadConfig(env: Env): { config: ServerEnvConfig; warnings: strin
       trustProxy: flag(env.TRUST_PROXY),
       onFly: !!env.FLY_APP_NAME,
       publicOrigin,
+      appOrigin,
       hsts: flag(env.HSTS),
       distDir: path.resolve(env.DIST_DIR?.trim() || 'dist'),
-      ads: parseAds(env, publicOrigin, warnings),
+      ads: parseAds(env, appOrigin || publicOrigin, warnings),
     },
   }
   if (!config.app.apiKey) warnings.push('YT_API_KEY is not set: enrichment is off')
