@@ -268,9 +268,6 @@
             <span class="tile"><Icon name="vibrate" size={TILE} /></span>
             <span class="text">
               <span id="l-haptics">{t('settings.vibrateOnSwipe')}</span>
-              <span class="hint" id="d-haptics">
-                {t('settings.vibrationNote')}
-              </span>
             </span>
             <input
               class="switch"
@@ -281,7 +278,6 @@
               onchange={changeHaptics}
               disabled={!loaded}
               aria-labelledby="l-haptics"
-              aria-describedby="d-haptics"
             />
           </label>
         </li>

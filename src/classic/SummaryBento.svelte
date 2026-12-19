@@ -92,7 +92,6 @@
 <div class="bento" {@attach pauseWhenHidden}>
   <section class="bento-tile tappable tile-sift area-sift" aria-labelledby="tile-sift">
     <h2 class="tile-title lead" id="tile-sift">{t('summary.sift')}</h2>
-    <p class="tile-desc muted small">{t('classic.summary.siftDesc')}</p>
     <div class="sift-art" aria-hidden="true">
       <div class="stack">
         {#each SIFT_ART as dir, i (i)}
@@ -147,7 +146,7 @@
       <Icon name="chevron-right" size={16} class="chevron" />
     </span>
     <span class="tile-desc muted small" id="tile-insights-desc">
-      {t('classic.summary.insightsDesc')}
+      {t('summary.insightsDesc')}
     </span>
     <span class="heat-art" aria-hidden="true">
       {#each HEAT_ART as h, i (i)}
@@ -172,7 +171,7 @@
       <Icon name="chevron-right" size={16} class="chevron" />
     </span>
     <span class="tile-desc muted small" id="tile-compare-desc">
-      {t('classic.summary.compareDesc')}
+      {t('summary.soonShort')}
     </span>
     <span class="drop-art" aria-hidden="true" style:--cols={DROP_COUNTS.length}>
       <span class="drop-floor"></span>

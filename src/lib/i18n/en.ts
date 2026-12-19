@@ -267,8 +267,7 @@ const en = {
   'summary.settingsLabel': 'Open settings',
   'summary.compare': 'Compare with others',
   'summary.soonTitle': 'Coming soon',
-  'summary.soonNote':
-    "Comparing with others is still being built. Once it's ready, it opens right from this tile.",
+  'summary.soonNote': 'Once it’s ready, it opens right from this tile.',
 
   // ---- attribution ----
   'attribution.label': 'View on YouTube',
@@ -355,9 +354,8 @@ const en = {
   'result.downloadText': 'Save the link list (TXT)',
   'result.downloadCsv': 'Save the link list (CSV)',
   'result.howTo': 'How to unsubscribe on YouTube',
-  'result.howTo1': 'Tap “Open next channel”; it opens in the YouTube app or a new tab.',
-  'result.howTo2': 'Tap “Subscribed”, choose “Unsubscribe”, then come back here.',
-  'result.howTo3': 'Opened channels are marked “Opened” and the button moves on to the next one.',
+  'result.howTo1': 'Tap “Open next channel” to open it on YouTube.',
+  'result.howTo2': 'Tap “Subscribed” → “Unsubscribe”, then come back here.',
 
   // ---- manual ----
   'manual.next': 'Open next channel',
@@ -423,9 +421,8 @@ const en = {
     'This really unsubscribes you on YouTube and can’t be undone in this app.',
   'unsubPanel.quotaOutTitle': 'Today’s YouTube quota is used up',
   'unsubPanel.quotaOutBody': {
-    one: 'Continue the remaining {n} channel tomorrow, or unsubscribe on YouTube yourself now. Doing it yourself uses no quota.',
-    other:
-      'Continue the remaining {n} channels tomorrow, or unsubscribe on YouTube yourself now. Doing it yourself uses no quota.',
+    one: 'Continue the remaining {n} channel tomorrow, or unsubscribe on YouTube yourself now.',
+    other: 'Continue the remaining {n} channels tomorrow, or unsubscribe on YouTube yourself now.',
   },
   'unsubPanel.manual': 'Unsubscribe myself',
   'unsubPanel.todayLeft': {
@@ -457,7 +454,7 @@ const en = {
   'flow.label': 'Unsubscribe on YouTube',
   'flow.authTitle': 'Sign in with Google',
   'flow.authBody':
-    'Pick the account you exported the Takeout from and allow YouTube access. If it has several channels, pick the one you sorted.',
+    'Pick the account you exported the Takeout from and allow YouTube access. If it has several channels, pick the one to sort.',
   'flow.signedInAs': 'Signed in as',
   'flow.noChannel': 'Account without a YouTube channel',
   'flow.match': '{overlap} of your {takeout} exported subscriptions are on this account.',
@@ -557,7 +554,7 @@ const en = {
   'deck.swipeUp': 'Swipe up',
   'deck.tap': 'Tap',
   'deck.coachImportant':
-    'Swiping left doesn’t unsubscribe right away. When you’re done, you clean up your YouTube subscriptions from the results.',
+    'Swiping left doesn’t unsubscribe right away. You confirm once more on the results screen.',
   'deck.coachKeys': 'Keyboard: ← Unsubscribe · → Keep · ↑ Later · Enter Details · ? Help',
   'deck.srHint':
     'Tap for details. Swipe right to keep, left to unsubscribe, up to decide later. Keyboard: right arrow keeps, left arrow unsubscribes, up arrow is later, Z undoes, Enter or I opens details, question mark shows the shortcuts.',
@@ -683,21 +680,18 @@ const en = {
   'settings.designArcade': 'Arcade',
   'settings.designClassic': 'Classic',
   'settings.vibrateOnSwipe': 'Vibrate when swiping',
-  'settings.vibrationNote': 'Doesn’t work in silent mode.',
   'settings.checking': 'Checking…',
   'settings.version': 'App version',
   'settings.currentVersion': 'Current version',
   'settings.updating': 'Updating…',
   'settings.updateNow': 'Update to the new version',
   'settings.checkUpdate': 'Check for updates',
-  'settings.updateAvailable':
-    'A new version is available ({version}). Updating restarts the app; your saved data stays.',
+  'settings.updateAvailable': 'A new version is available ({version}). Your saved data stays.',
   'settings.upToDate': 'You’re up to date.',
   'settings.updateUnknown':
-    'Couldn’t check for updates. You may be offline or the server may be down. This screen may be a saved copy.',
+    'Couldn’t check for updates. You may be offline or the server may be down.',
   'settings.privacy': 'Privacy',
-  'settings.privacyNote':
-    'All data is stored only in this browser (IndexedDB) and never sent to a server.',
+  'settings.privacyNote': 'Your watch history and decisions are stored only in this browser.',
   'settings.wipe': 'Delete all Subsift data on this device',
 
   // ---- common ----
@@ -792,7 +786,7 @@ const en = {
   'welcome.haveFile': 'I already have the file',
   'welcome.demoReplay': 'Replay the demo',
   'welcome.about':
-    'Subsift sorts out your subscribed channels using the YouTube history from Google Takeout. If you want, sign in with your Google account to unsubscribe on YouTube from the channels you picked, all at once (uses YouTube permission).',
+    'Sign in with Google to unsubscribe on YouTube from the channels you picked, all at once (uses YouTube permission).',
 
   // ---- demo ----
   'demo.channel1': 'Weekend Kitchen Lab',
@@ -868,8 +862,8 @@ const en = {
   'plan.recommended': 'Suggested',
   'plan.all': 'Swipe all',
   'plan.custom': 'Custom',
-  'plan.recommendedHint': 'Swipe only the unclear ones. We’ll sort the rest for you.',
-  'plan.allHint': 'Swipe every subscription, one card at a time.',
+  'plan.recommendedHint': 'Swipe only the unclear ones. We’ll sort the rest.',
+  'plan.allHint': 'Swipe every channel, one card at a time.',
   'plan.customHint': 'Choose what happens to each group.',
   'plan.of': 'Out of {n} subscriptions',
   'plan.heroSome': { one: 'Just {n} card to swipe', other: 'Just {n} cards to swipe' },
@@ -884,7 +878,7 @@ const en = {
   'plan.count': '{n}',
   'plan.actionFor': 'What to do with “{name}”',
   'plan.criteriaOf': 'How “{name}” is decided',
-  'plan.reassure': 'Channels you mark Unsubscribe show up once more at the end.',
+  'plan.reassure': 'You confirm once more before anything is unsubscribed.',
   'plan.start': { one: 'Swipe {n} card', other: 'Swipe {n} cards' },
   'plan.startNone': 'See result',
 
@@ -909,16 +903,13 @@ const en = {
 
   // ---- result ----
   'result.autoNote': {
-    one: '{n} channel was added by your sorting choice. Tap a channel to keep it instead.',
-    other: '{n} channels were added by your sorting choice. Tap a channel to keep it instead.',
+    one: '{n} channel was added by your sorting choice.',
+    other: '{n} channels were added by your sorting choice.',
   },
 
   // ---- classic: only the previous design (src/classic/) uses these ----
   'classic.summary.progress': '{done} / {total} done',
-  'classic.summary.siftDesc': 'Swipe through cards to tidy up your subscriptions fast',
   'classic.summary.siftReady': { one: '{n} subscription to go', other: '{n} subscriptions to go' },
-  'classic.summary.compareDesc': 'See how your watch pattern compares with other people’s',
-  'classic.summary.insightsDesc': 'When you watch and which channels you watch most',
   'classic.result.title': 'Results',
   'classic.result.pileCount': { one: '{n} channel', other: '{n} channels' },
   'classic.picks.view': 'View',
@@ -935,8 +926,6 @@ const en = {
   'classic.plan.toKeep': 'Keep',
   'classic.plan.heroSome': { one: 'Just {n} card to swipe', other: 'Just {n} cards to swipe' },
   'classic.plan.heroAll': { one: '{n} card to swipe', other: 'All {n} cards to swipe' },
-  'classic.plan.reassure':
-    'You’ll see every channel marked Unsubscribe again at the end, and unsubscribe there yourself.',
   'classic.app.loadingWait': 'Just a moment, please!',
   'classic.welcome.title': 'Swipe away the\nsubscriptions you never watch',
   'classic.welcome.haveFile': 'I already have a Takeout file',
