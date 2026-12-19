@@ -373,10 +373,14 @@
       >
         {report.title}
       </h2>
-      <p class="label">{handle ? `${handle} · ` : ''}{t(SUGGESTION_KEY[report.suggestion])}</p>
+      <p class="label">{t(SUGGESTION_KEY[report.suggestion])}</p>
       {#if fromYouTube}
-        <!-- The sheet's header stays put while the body scrolls: the logo covers all of it. -->
-        <YouTubeAttribution channelId={report.channelId} class="mt-2" />
+        <!-- The sheet's header stays put while the body scrolls: the credit covers all of it. It
+             shares a line with the handle, YouTube's own fact about the channel. -->
+        <div class="source">
+          {#if handle}<span class="yt-handle" title={handle}>{handle}</span>{/if}
+          <YouTubeAttribution channelId={report.channelId} />
+        </div>
       {/if}
     </div>
     <Button
@@ -686,6 +690,24 @@
     color: var(--ink-3);
     font-size: var(--text-md);
     font-weight: 600;
+  }
+  /* YouTube's line: the handle, then the credit at the edge (8px clear space at least). */
+  .source {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-width: 0;
+    margin-top: var(--space-2);
+  }
+  .yt-handle {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+    line-height: var(--leading-compact);
   }
 
   .desc-box {

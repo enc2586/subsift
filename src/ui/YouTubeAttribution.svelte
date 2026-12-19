@@ -6,9 +6,12 @@
    * group, not per item. The files in public/brand/ are YouTube's own and are never recoloured,
    * redrawn or drawn smaller than 20px tall (docs/DESIGN.md "YouTube 로고").
    *
+   * A short caption comes first ("제공" / "Data from"), then the logo as a standalone element: the
+   * caption labels the logo and the logo is never a word inside a sentence. Between the two sits
+   * the logo's clear space (the play triangle, 8px); on the other sides that space is the caller's.
+   *
    * Without `channelId` it links to the YouTube home page; with one, to that channel's page.
-   * The 48px touch target is an invisible ::after, so the logo itself stays small. Clear space
-   * (at least the play triangle, 8px) is the caller's: keep other content that far away.
+   * The 48px touch target is an invisible ::after, so the logo itself stays small.
    */
   import { t } from '../lib/i18n.svelte'
 
@@ -34,6 +37,7 @@
   onclick={keep}
   onpointerdown={keep}
 >
+  <span class="yt-caption text-muted-foreground" aria-hidden="true">{t('attribution.from')}</span>
   <!-- YouTube's own light-theme (dark wordmark) and dark-theme (white wordmark) files. -->
   <img
     class="dark:hidden"
@@ -58,8 +62,18 @@
     position: relative;
     display: inline-flex;
     align-items: center;
+    /* The logo's clear space: the play triangle of a 20px logo is 8px. */
+    gap: var(--space-2);
     flex: none;
+    text-decoration: none;
     -webkit-touch-callout: none;
+  }
+  /* A caption, not a heading: the smallest text, quiet (muted, set in the markup), on one line. */
+  .yt-caption {
+    font-size: var(--text-xs);
+    line-height: var(--leading-compact);
+    font-weight: 500;
+    white-space: nowrap;
   }
   /* The invisible 48px target; the logo itself stays 20px tall. */
   .yt-attribution::after {

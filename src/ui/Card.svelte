@@ -227,6 +227,7 @@
         <p class="rec {rec}">
           <span class="rec-ic"><Icon name={REC_ICON[rec]} size={14} /></span>
           {recText}
+          {#if assessment}<span class="rec-group">{t(SUGGESTION_KEY[report.suggestion])}</span>{/if}
         </p>
       {/if}
     </div>
@@ -234,20 +235,22 @@
 
   {#snippet parts()}
     {#if assessment}<span class="part">{t(SUGGESTION_KEY[report.suggestion])}</span>{/if}
-    {#if handle}<span class="part handle" title={handle}><span>{handle}</span></span>{/if}
-    {#if subscriberCount !== undefined}
-      <span class="part subs">
-        {#if t('card.subscribersSr')}<span class="sr-only">
-            {t('card.subscribersSr')}
-          </span>{/if}{t('card.subscribers', { n: l().compact(subscriberCount) })}
-      </span>
-    {/if}
   {/snippet}
-  {#if !CLASSIC}
-    <p class="meta">{@render parts()}</p>
-  {/if}
   {#if fromYouTube}
-    <div class="source"><YouTubeAttribution channelId={report.channelId} /></div>
+    <!-- YouTube's own facts on one line, credited at its end: "@handle · 94만명    제공 YouTube". -->
+    <div class="source">
+      <p class="yt-facts">
+        {#if handle}<span class="part handle" title={handle}><span>{handle}</span></span>{/if}
+        {#if subscriberCount !== undefined}
+          <span class="part subs">
+            {#if t('card.subscribersSr')}<span class="sr-only">
+                {t('card.subscribersSr')}
+              </span>{/if}{t('card.subscribers', { n: l().compact(subscriberCount) })}
+          </span>
+        {/if}
+      </p>
+      <YouTubeAttribution channelId={report.channelId} />
+    </div>
   {/if}
 
   {#if dormant}
@@ -460,24 +463,31 @@
     background: var(--green-soft);
   }
   /* Where the numbers come from: one line whatever the handle's length (it shrinks to an ellipsis). */
-  .meta {
+  /* The group the channel falls in, after the recommendation: ours, so it stays up here, away
+     from YouTube's facts below. */
+  .rec-group {
+    font-size: var(--text-sm);
+    font-weight: 500;
+    color: var(--ink-3);
+  }
+  /* YouTube's data row, right under the header that carries its picture: the handle and
+     subscribers on the left, the credit at the right edge (8px clear space at least). */
+  .source {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-width: 0;
+    margin-top: calc(var(--gap) * -0.5);
+  }
+  .yt-facts {
     display: flex;
     align-items: center;
     min-width: 0;
-    margin-top: calc(var(--space-1) * -1);
     white-space: nowrap;
     font-size: var(--text-sm);
     line-height: var(--leading-compact);
     color: var(--ink-3);
-  }
-  .meta:empty {
-    display: none;
-  }
-  /* YouTube's logo, once, right under the header that carries its picture, handle and numbers. */
-  .source {
-    display: flex;
-    align-items: center;
-    margin-top: calc(var(--gap) * -0.5);
   }
   .part {
     flex: none;
@@ -488,7 +498,7 @@
     width: 1.25rem;
     text-align: center;
   }
-  .meta > .handle {
+  .yt-facts > .handle {
     display: flex;
     flex: 0 1 auto;
     min-width: 0;
@@ -751,7 +761,8 @@
   }
   @container card (max-height: 300px) {
     .formats,
-    .meta,
+    .rec-group,
+    .yt-facts,
     :global([data-design='classic']) .part {
       display: none;
     }
@@ -805,9 +816,11 @@
     right: 100%;
     width: 0.875rem;
   }
-  .byline > .handle {
-    flex: 0 1 auto;
-    min-width: 0;
+  :global([data-design='classic']) .yt-facts {
+    letter-spacing: var(--tracking-wide);
+  }
+  :global([data-design='classic']) .yt-facts .part + .part::before {
+    width: 0.875rem;
   }
   /* The channel stopped uploading: a thin band through the card, past its padding to both edges,
      sitting closer to the header than the usual gap. */

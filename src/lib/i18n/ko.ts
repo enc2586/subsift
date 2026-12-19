@@ -247,7 +247,8 @@ const ko = {
   'summary.soonNote': '준비되면 이 타일에서 바로 열 수 있어요.',
 
   // ---- attribution ----
-  'attribution.label': 'YouTube에서 보기',
+  'attribution.from': '제공',
+  'attribution.label': 'YouTube 제공 · YouTube에서 보기',
 
   // ---- card ----
   'card.uploadMeta': '조회수 {views}회 · {ago}',
