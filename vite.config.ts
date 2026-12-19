@@ -5,6 +5,7 @@ import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 import { cspMeta } from './build/csp.ts'
 import { hosting } from './build/hosting.ts'
+import { legalPages } from './build/legal.ts'
 import { serviceWorker } from './build/pwa.ts'
 import { splitClassicCss } from './build/split-classic-css.ts'
 import { version } from './build/version.ts'
@@ -78,6 +79,8 @@ export default defineConfig({
     svelte(),
     csp(),
     seo(),
+    // /terms and /privacy (adds their pages to the inputs below); a public build needs a contact.
+    legalPages(),
     version(),
     splitClassicCss(),
     hosting(),

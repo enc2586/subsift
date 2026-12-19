@@ -9,8 +9,12 @@
 
 ## 2. OAuth 동의 화면
 
+개인용(테스트 모드)과 공개용(프로덕션)이 다릅니다. 공개 서비스는 아래 [공개용](#공개용-프로덕션-oauth-확인) 절을 따릅니다.
+
+### 개인용 (테스트 모드)
+
 1. **API 및 서비스 → OAuth 동의 화면**(Google 인증 플랫폼)에서 사용자 유형 **외부**를 고릅니다.
-2. 앱 이름과 이메일만 채우면 됩니다. 범위(scope)는 따로 추가하지 않아도 됩니다.
+2. 앱 이름과 이메일을 채웁니다. 테스트 모드에서는 범위를 등록하지 않아도 앱이 요청하는 범위(`https://www.googleapis.com/auth/youtube`)로 로그인됩니다. 등록해 두어도 됩니다.
 3. 게시 상태는 **테스트(Testing)** 로 둡니다. **테스트 사용자**에 본인 Google 계정을 추가합니다. 테스트 사용자가 아니면 로그인 단계에서 `access_denied`가 납니다.
 
 테스트 모드에서는 "Google에서 확인하지 않은 앱" 경고가 나옵니다. 본인이 만든 앱이므로 **계속**을 누르면 됩니다.
@@ -28,6 +32,48 @@
 리디렉션 URI를 바꾸면 반영까지 몇 분 걸릴 수 있습니다. `redirect_uri_mismatch` 오류가 나면 주소창의 원본(포트 포함) 뒤에 `/api/v1/auth/callback`을 붙인 값과 등록한 값이 정확히 같은지 확인하세요. 서버는 `PUBLIC_ORIGIN`이 있으면 그 값을, 없으면 요청의 `Host`를 씁니다(`localhost`·`127.0.0.1`은 `http`, 나머지는 `https`).
 
 보안 비밀은 서버 환경에만 둡니다. 저장소에 넣지 않습니다(`GOCSPX-…` 형식은 pre-commit guard가 막습니다).
+
+## 공개용 (프로덕션, OAuth 확인)
+
+공개 서비스의 일괄 구독 취소는 민감한 범위 `https://www.googleapis.com/auth/youtube`를 씁니다. Google 확인(verification)을 받기 전에는 "확인하지 않은 앱" 경고가 나오고 누적 사용자 100명에서 새 로그인이 막힙니다. **확인이 끝날 때까지 공개 서비스의 `OAUTH_CLIENT_ID`는 비워 둡니다**(일괄 취소 버튼이 숨고 링크 목록 방식만 남습니다. [MONETIZATION.md](MONETIZATION.md)의 결론과 같습니다).
+
+### 동의 화면
+
+1. 사용자 유형 **외부**, 게시 상태 **프로덕션**.
+2. 앱 이름 `Subsift`(이름에 YouTube·Google을 넣지 않습니다), 사용자 지원 메일, 개발자 연락처. 연락처는 늘 최신으로 둡니다(Google이 확인 요청과 정책 위반을 이 메일로 알립니다).
+3. **앱 도메인**: 홈페이지 `PUBLIC_ORIGIN/`, 개인정보 처리방침 `PUBLIC_ORIGIN/privacy`, 서비스 약관 `PUBLIC_ORIGIN/terms`. 세 주소 모두 JavaScript 없이 열리고(`index.html`의 `<noscript>` 설명, `privacy.html`, `terms.html`), 홈은 처리방침에 같은 주소로 링크합니다.
+4. **승인된 도메인**: `PUBLIC_ORIGIN`의 도메인. [Search Console](https://search.google.com/search-console)에서 소유 확인을 먼저 합니다(GCP 프로젝트의 소유자·편집자 계정으로). `*.pages.dev`는 소유를 증명할 수 없으니 사용자 도메인을 씁니다.
+5. **범위(데이터 액세스)**: `https://www.googleapis.com/auth/youtube`를 등록합니다. 코드가 요청하는 범위(`cloud/google-auth.ts`의 `YOUTUBE_SCOPE`)와 등록한 범위가 다르면 확인 중에도 "확인하지 않은 앱" 화면이 나옵니다.
+6. 로고는 넣지 않아도 됩니다. 넣으면 브랜드 확인(brand verification)을 따로 받습니다.
+
+### 확인 신청 체크리스트
+
+- [ ] Search Console 소유 확인, 승인된 도메인
+- [ ] `/`·`/privacy`·`/terms`가 운영 도메인에서 JavaScript 없이 열림. `privacy.html`·`terms.html`의 자리표시자(`[운영자 이름]` 등)를 모두 채우고 `VITE_CONTACT_URL`을 넣어 빌드함
+- [ ] 처리방침에 Limited Use 문장과 Google API 서비스 사용자 데이터 정책 링크
+- [ ] 동의 화면 범위에 `.../auth/youtube` 등록
+- [ ] 아래 범위 근거와 시연 영상
+- [ ] 확인을 받은 뒤 **리디렉션 URI·JavaScript 원본 추가, 앱 이름 변경은 재확인 대상**입니다. Pages 미리보기 주소를 리디렉션 URI로 넣지 않습니다.
+
+### 범위 근거 (제출용 초안, 영어)
+
+> Subsift lets a user unsubscribe, in one confirmed batch, from the YouTube channels they picked after reviewing their own Google Takeout history. The server calls `channels.list?mine=true` to show which channel is signed in, `subscriptions.list?mine=true` to map the picked channel IDs to subscription IDs, and `subscriptions.delete` for each picked channel after the user presses Confirm. `subscriptions.delete` accepts only `youtube`, `youtube.force-ssl` or `youtubepartner`; `youtube.readonly` cannot delete, so `youtube` is the narrowest scope that works. We request no refresh token (`access_type=online`), keep the access token in server memory only, and revoke it when the run ends.
+
+`youtube.readonly`로는 구독을 취소할 수 없으므로([subscriptions.delete](https://developers.google.com/youtube/v3/docs/subscriptions/delete)) `youtube`가 동작하는 가장 좁은 범위입니다.
+
+### 시연 영상 대본
+
+가짜 데이터만 씁니다. 심사용 Google 계정에는 취소해도 되는 테스트 구독만 둡니다. 화면 언어는 영어로 바꿔 둡니다(환영 화면의 언어 선택).
+
+1. 운영 도메인의 홈(`/`)을 엽니다. 앱 설명 단락과 "Privacy Policy"·"Terms of Service" 링크를 보여 주고, 링크를 눌러 `/privacy`를 잠깐 보여 줍니다.
+2. "Get started" 위의 동의 문장을 보여 주고 "I already have a Takeout file"을 누릅니다.
+3. 가짜 Takeout(`tests/fixtures/takeout-en.zip`)을 불러옵니다.
+4. 요약 → 정리 방식 → 덱에서 카드 몇 장을 넘기고 결과 화면으로 갑니다.
+5. 결과 화면의 일괄 구독 취소 버튼과 그 아래 처리방침 링크를 보여 주고 버튼을 누릅니다.
+6. Google 계정 선택 → **동의 화면 전체**(앱 이름, 요청하는 범위 "Manage your YouTube account"가 보이게) → 허용.
+7. 앱으로 돌아와 확인 대화상자에 구독 취소할 채널이 나오는 것을 보여 주고 **확인**을 누릅니다.
+8. 실행과 결과(취소된 채널 수)를 보여 줍니다.
+9. [Google 계정 → 서드파티 연결](https://myaccount.google.com/connections)에서 Subsift의 권한을 철회할 수 있음을 보여 줍니다.
 
 ## 동작
 

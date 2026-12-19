@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>개인정보 처리방침 · Subsift</title>
+    <link rel="stylesheet" href="/src/legal/legal.css" />
+  </head>
+  <!--
+    Static page, no JavaScript (OAuth and YouTube API review read it as is). Raise CONSENT_VERSION
+    in src/lib/consent.ts and data-consent-version below whenever what it says changes. Text in
+    class="todo" is a placeholder the operator fills in before publishing (Linear DEV-25).
+    If the deployment changes (who relays or hosts what), change this page and privacy.* in
+    src/lib/i18n together.
+  -->
+  <body data-consent-version="1">
+    <header class="top">
+      <a href="./"><img src="/favicon.svg" alt="" width="24" height="24" />Subsift</a>
+      <nav>
+        <a href="./terms">이용약관</a>
+        <a href="#en" lang="en">English</a>
+      </nav>
+    </header>
+    <main>
+      <article id="ko" lang="ko">
+        <h1>개인정보 처리방침</h1>
+        <p class="meta">
+          제1판 · 시행일 <span class="todo">[시행일]</span> · 운영자
+          <span class="todo">[운영자 이름]</span>
+        </p>
+        <p>
+          <span class="todo">[운영자 이름]</span>(이하 "운영자")은 Subsift(이하 "서비스")를 쓰는
+          분의 개인정보를 「개인정보 보호법」에 따라 처리하고, 이를 안전하게 지키기 위해 이
+          처리방침을 둬요. Subsift는 Google Takeout으로 받은 YouTube 시청 기록으로 구독 채널마다
+          얼마나 봤는지 보여 주고, 원하면 고른 채널의 YouTube 구독을 한 번에 취소하게 돕는
+          웹앱이에요.
+        </p>
+        <div class="box">
+          <strong>요약</strong>
+          <ul>
+            <li>시청 기록 파일은 브라우저 안에서만 열고, 결과는 이 기기에만 저장해요.</li>
+            <li>서버에는 썸네일과 영상 길이를 찾으려고 채널 ID와 영상 ID만 보내요.</li>
+            <li>
+              Google 로그인(선택)으로 받은 권한은 서버 메모리에만 두고, 고른 채널의 구독을 취소하는
+              데에만 써요.
+            </li>
+          </ul>
+        </div>
+
+        <h2 id="purpose">1. 개인정보의 처리 목적</h2>
+        <ul>
+          <li>
+            시청 통계와 정리 화면: 이 기기 안에서만 시청 기록을 읽고 채널별 통계를 계산해요(서버로
+            보내지 않아요).
+          </li>
+          <li>채널 정보 보강: 채널 프로필, 최근 업로드, 영상 길이를 YouTube에서 찾아 보여 줘요.</li>
+          <li>
+            일괄 구독 취소(선택): Google 계정으로 로그인한 분의 구독 목록을 읽고, 확인 창에서 직접
+            승인한 채널의 구독을 취소해요.
+          </li>
+          <li>서비스 보호: 과도한 요청을 막고 하루 사용량 상한을 지켜요.</li>
+        </ul>
+
+        <h2 id="items">2. 처리하는 개인정보 항목</h2>
+        <h3>이 기기 안에만 있는 것 (운영자가 받지 않아요)</h3>
+        <ul>
+          <li>
+            Takeout 파일에서 읽은 시청 기록(채널, 영상 ID, 시청 시각)과 구독 목록, 정리 결정, 설정
+          </li>
+        </ul>
+        <h3>서버로 가는 것</h3>
+        <ul>
+          <li>채널 ID, 영상 ID(언제, 몇 번 봤는지는 보내지 않아요)</li>
+          <li>접속 IP 주소(서버는 바로 변형한 값만 메모리에 둬요), 요청 주소, 브라우저 정보</li>
+          <li>
+            일괄 구독 취소를 쓸 때: 로그인 세션 쿠키, Google 액세스 토큰, 계정의 채널 ID와 구독
+            목록, 계정 채널 ID를 변형한 값(HMAC)과 그날 구독 취소한 개수
+          </li>
+        </ul>
+        <p>이름, 이메일 주소, 전화번호처럼 직접 입력받는 정보는 없어요.</p>
+
+        <h2 id="children">3. 만 14세 미만 아동</h2>
+        <p>
+          서비스는 회원 가입이 없고, 만 14세 미만 아동의 개인정보를 일부러 받지 않아요.
+          <span class="todo">[확인 필요: 만 14세 미만 이용과 법정대리인 동의 처리 방식]</span>
+        </p>
+
+        <h2 id="retention">4. 보유 기간</h2>
+        <ul>
+          <li>이 기기의 데이터: 사용자가 지울 때까지 기기에 남아요(운영자는 갖고 있지 않아요).</li>
+          <li>
+            서버 캐시: YouTube에 공개된 채널·영상 정보만 최대 30일 두고, 누가 어떤 ID를 물었는지는
+            남기지 않아요.
+          </li>
+          <li>접속 IP를 변형한 값: 서버 메모리에만, 늦어도 하루 안에 지워져요.</li>
+          <li>
+            Google 액세스 토큰과 구독 목록: 서버 메모리에만, 구독 취소가 끝나거나 화면을 떠나면
+            토큰을 철회하고 지워요(토큰 자체도 약 1시간 뒤 만료돼요).
+          </li>
+          <li>계정 채널 ID의 HMAC과 구독 취소 개수: 하루 상한을 지키려고 그날 하루만 둬요.</li>
+          <li>
+            Cloudflare가 전달하며 처리하는 정보: 운영자는 요청 로그를 쌓는 Cloudflare 기능을 켜지
+            않아요. Cloudflare 자체의 보관은 Cloudflare 개인정보 처리방침을 따라요.
+          </li>
+        </ul>
+
+        <h2 id="destruction">5. 파기 절차와 방법</h2>
+        <ul>
+          <li>
+            이 기기의 데이터는 설정의 "이 기기의 Subsift 데이터 모두 삭제"로 바로 지울 수 있어요.
+            브라우저의 사이트 데이터 삭제로도 지워져요.
+          </li>
+          <li>
+            서버는 6시간마다 보유 기간이 지난 캐시와 하루 상한 기록을 지우고, 메모리에만 있는 정보는
+            서버가 다시 시작되면 사라져요.
+          </li>
+          <li>
+            기기 데이터를 지워도 YouTube 계정과 구독은 바뀌지 않아요. 이미 YouTube에서 취소한 구독은
+            되돌려지지 않아요.
+          </li>
+          <li>개인정보 삭제 요청은 받은 날부터 7일 안에 처리해요.</li>
+        </ul>
+
+        <h2 id="third-party">6. 개인정보의 제3자 제공</h2>
+        <p>
+          운영자는 개인정보를 제3자에게 팔거나 제공하지 않아요. 다만 기능을 쓰려면 다음 정보가
+          Google로 가요.
+        </p>
+        <ul>
+          <li>
+            Google LLC(YouTube Data API): 서버가 채널 ID·영상 ID로 공개 정보를 조회하고, 일괄 구독
+            취소 때는 액세스 토큰으로 구독 목록 조회와 구독 취소를 요청해요.
+          </li>
+          <li>
+            Google LLC(이미지 서버 yt3.ggpht.com, *.googleusercontent.com, i.ytimg.com): 채널
+            프로필과 영상 썸네일은 브라우저가 Google에서 바로 불러와서, Google은 그 요청의 접속 IP와
+            브라우저 정보를 봐요.
+          </li>
+        </ul>
+
+        <h2 id="outsourcing">7. 개인정보 처리 위탁</h2>
+        <ul>
+          <li>
+            Cloudflare, Inc.: 앱 파일 배포(Cloudflare Pages), 같은 출처에서 서버로 요청을 넘기는
+            중간 전달(Pages Functions, Cloudflare Tunnel), 공격 차단
+          </li>
+          <li>
+            <span class="todo">[호스팅 업체 이름]</span>: 서버(가상 머신) 운영. 채널·영상 ID 조회,
+            일괄 구독 취소 처리
+          </li>
+        </ul>
+
+        <h2 id="transfer">8. 개인정보의 국외 이전</h2>
+        <p>서비스를 쓰면 아래와 같이 개인정보가 국외로 이전돼요.</p>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>이전받는 자</th>
+                <th>국가</th>
+                <th>시기와 방법</th>
+                <th>항목</th>
+                <th>목적과 보유 기간</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Cloudflare, Inc. (privacyquestions@cloudflare.com)</td>
+                <td>미국 및 Cloudflare 데이터센터가 있는 국가</td>
+                <td>앱을 열고 서버에 요청할 때마다 네트워크로</td>
+                <td>접속 IP, 요청 주소와 헤더, 채널·영상 ID, 세션 쿠키</td>
+                <td>전달과 공격 차단. Cloudflare 개인정보 처리방침의 기간</td>
+              </tr>
+              <tr>
+                <td>Google LLC</td>
+                <td>미국</td>
+                <td>서버가 YouTube Data API를 부를 때, 브라우저가 이미지를 불러올 때 네트워크로</td>
+                <td>채널·영상 ID, 액세스 토큰, 구독 취소할 채널, 접속 IP(이미지)</td>
+                <td>YouTube 정보 조회와 구독 취소. Google 개인정보처리방침의 기간</td>
+              </tr>
+              <tr>
+                <td><span class="todo">[호스팅 업체 이름]</span></td>
+                <td><span class="todo">[서버 소재 국가]</span></td>
+                <td>서버에 요청할 때마다 네트워크로</td>
+                <td>2항의 "서버로 가는 것"</td>
+                <td>서버 운영. 4항의 보유 기간</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          국외 이전을 원하지 않으면 서비스를 쓰지 않으면 돼요. 이 경우 서비스를 이용할 수 없어요.
+          일괄 구독 취소만 원하지 않으면 Google 로그인을 하지 않으면 돼요.
+        </p>
+
+        <h2 id="security">9. 안전성 확보 조치</h2>
+        <ul>
+          <li>시청 기록은 서버로 보내지 않고 기기 안에서만 처리해요.</li>
+          <li>모든 통신은 HTTPS로 암호화해요.</li>
+          <li>
+            액세스 토큰은 서버 메모리에만 두고 브라우저로 보내지 않아요. 로그인 세션은 HttpOnly
+            쿠키로만 알아봐요.
+          </li>
+          <li>
+            IP와 계정 ID는 변형한 값(HMAC)만 쓰고, 로그에 ID·IP·요청 내용·토큰을 남기지 않아요.
+          </li>
+          <li>
+            앱 페이지는 콘텐츠 보안 정책(CSP)으로 같은 출처 스크립트만 실행하고, 광고는 다른 출처의
+            분리된 창에서만 불러와요.
+          </li>
+        </ul>
+
+        <h2 id="cookies">10. 자동 수집 장치의 설치·운영과 거부</h2>
+        <ul>
+          <li>
+            쿠키: 일괄 구독 취소 로그인 때만 로그인 확인용 쿠키(subsift_signin, 10분)와 세션
+            쿠키(subsift_session, 토큰이 만료될 때까지)를 써요. 광고 창 안에서는 광고 제공자가
+            쿠키를 쓸 수 있어요.
+          </li>
+          <li>
+            브라우저 저장소(localStorage, IndexedDB): 시청 기록 분석 결과, 정리 결정, 설정, 이
+            처리방침에 동의한 판과 시각을 이 기기에만 저장해요.
+          </li>
+          <li>서비스 워커 캐시: 앱을 빠르게, 오프라인에서도 열려고 앱 파일만 저장해요.</li>
+          <li>
+            거부 방법: 브라우저 설정에서 쿠키와 사이트 데이터를 막거나 지울 수 있어요. 막으면 저장과
+            일괄 구독 취소가 동작하지 않을 수 있어요. 방문 분석 도구는 쓰지 않아요.
+          </li>
+        </ul>
+
+        <h2 id="rights">11. 정보주체의 권리와 행사 방법</h2>
+        <p>
+          개인정보의 열람, 정정, 삭제, 처리 정지를 요청할 수 있어요. 이 기기의 정보는 앱에서 바로
+          보고 지울 수 있고, 그 밖의 요청은 13항의 문의처로 보내 주세요. Google 계정에 준 권한은
+          <a href="https://myaccount.google.com/permissions" rel="noopener noreferrer"
+            >Google 계정 접근 권한 관리</a
+          >에서 언제든 철회할 수 있어요.
+        </p>
+
+        <h2 id="automated">12. 자동화된 결정</h2>
+        <p>
+          "유지"와 "구독 취소" 추천은 이 기기 안에서 시청 기록으로 계산하는 참고값이에요. 구독
+          취소는 사용자가 확인 창에서 직접 승인해야만 실행돼요.
+          <span class="todo">[확인 필요: 「개인정보 보호법」 제37조의2 해당 여부]</span>
+        </p>
+
+        <h2 id="officer">13. 개인정보 보호책임자와 문의처</h2>
+        <ul>
+          <li>보호책임자: <span class="todo">[보호책임자 이름]</span></li>
+          <li>
+            문의처:
+            <!--subsift:contact-->
+          </li>
+        </ul>
+
+        <h2 id="remedy">14. 권익 침해 구제 방법</h2>
+        <ul>
+          <li>개인정보침해신고센터: 국번 없이 118, privacy.kisa.or.kr</li>
+          <li>개인정보분쟁조정위원회: 1833-6972, www.kopico.go.kr</li>
+          <li>대검찰청: 국번 없이 1301, www.spo.go.kr</li>
+          <li>경찰청: 국번 없이 182, ecrm.police.go.kr</li>
+        </ul>
+
+        <h2 id="youtube">15. YouTube API 서비스</h2>
+        <p>
+          Subsift는 YouTube API 서비스를 사용해요. Subsift는 YouTube나 Google이 만들거나 보증하는
+          서비스가 아니에요. YouTube API로 받은 정보의 처리는
+          <a href="https://policies.google.com/privacy" rel="noopener noreferrer"
+            >Google 개인정보처리방침</a
+          >도 적용돼요. Google 계정에 준 권한은
+          <a
+            href="https://security.google.com/settings/security/permissions"
+            rel="noopener noreferrer"
+            >Google 보안 설정</a
+          >에서 철회할 수 있어요.
+        </p>
+
+        <h2 id="limited-use">16. Google API 사용자 데이터 정책</h2>
+        <p>
+          Subsift가 Google API에서 받은 정보를 쓰고 다른 앱으로 넘기는 방식은 제한적 사용(Limited
+          Use) 요구사항을 포함한
+          <a
+            href="https://developers.google.com/terms/api-services-user-data-policy"
+            rel="noopener noreferrer"
+            >Google API 서비스 사용자 데이터 정책</a
+          >을 따라요. 구독 목록은 고른 채널의 구독을 취소하는 데에만 쓰고, 광고나 다른 목적에 쓰거나
+          사람에게 보여 주거나 팔지 않아요.
+        </p>
+
+        <h2 id="changes">17. 처리방침의 변경</h2>
+        <p>
+          이 처리방침을 바꾸면 판 번호를 올리고, 시행 7일 전부터 이 페이지와 앱에서 알려요. 판이
+          바뀌면 앱이 다시 동의를 물어요.
+        </p>
+        <ul>
+          <li>제1판: 시행일 <span class="todo">[시행일]</span></li>
+        </ul>
+      </article>
+
+      <article id="en" lang="en">
+        <h1>Privacy Policy</h1>
+        <p class="meta">
+          Version 1 · Effective <span class="todo">[effective date]</span> · Operator
+          <span class="todo">[operator name]</span>
+        </p>
+        <p>
+          This policy explains how <span class="todo">[operator name]</span> ("we") handles personal
+          information in Subsift ("the service"). Subsift shows how much you watched each subscribed
+          channel, using the YouTube history from your Google Takeout, and, if you want, helps you
+          unsubscribe on YouTube from the channels you picked, all at once. The Korean version above
+          prevails if the two differ.
+        </p>
+        <div class="box">
+          <strong>In short</strong>
+          <ul>
+            <li>Your watch history file is opened in your browser and stays on this device.</li>
+            <li>
+              The server receives only channel IDs and video IDs, to find thumbnails and lengths.
+            </li>
+            <li>
+              The permission from Google sign-in (optional) stays in server memory and is used only
+              to unsubscribe from the channels you picked.
+            </li>
+          </ul>
+        </div>
+
+        <h2 id="en-purpose">1. Purposes</h2>
+        <ul>
+          <li>Statistics and sorting: computed on this device only, never sent to the server.</li>
+          <li>Channel details: channel pictures, recent uploads and video lengths from YouTube.</li>
+          <li>
+            Bulk unsubscribe (optional): read the signed-in account's subscriptions and unsubscribe
+            from the channels you approve in the confirmation dialog.
+          </li>
+          <li>Protecting the service: rate limits and a daily cap per account.</li>
+        </ul>
+
+        <h2 id="en-items">2. Information processed</h2>
+        <h3>Only on this device (we never receive it)</h3>
+        <ul>
+          <li>
+            Watch history read from Takeout (channels, video IDs, times), subscriptions, your
+            decisions and settings
+          </li>
+        </ul>
+        <h3>Sent to the server</h3>
+        <ul>
+          <li>Channel IDs and video IDs (never when or how often you watched)</li>
+          <li>
+            Your IP address (the server keeps only a transformed value in memory), the requested
+            address and browser information
+          </li>
+          <li>
+            For bulk unsubscribe: a session cookie, a Google access token, the account's channel ID
+            and subscriptions, an HMAC of the account's channel ID and how many channels it
+            unsubscribed that day
+          </li>
+        </ul>
+        <p>We never ask for your name, email address or phone number.</p>
+
+        <h2 id="en-children">3. Children</h2>
+        <p>
+          There are no accounts, and we do not knowingly collect information from children under 14.
+          <span class="todo">[to confirm: handling of users under 14 and guardian consent]</span>
+        </p>
+
+        <h2 id="en-retention">4. Retention</h2>
+        <ul>
+          <li>Data on this device: until you delete it (we do not hold it).</li>
+          <li>
+            Server cache: only public channel and video information from YouTube, up to 30 days; it
+            does not record who asked for which ID.
+          </li>
+          <li>Transformed IP address: in server memory only, gone within a day.</li>
+          <li>
+            Google access token and subscription list: in server memory only; the token is revoked
+            when the run ends or you leave the screen (it also expires after about an hour).
+          </li>
+          <li>HMAC of the account's channel ID and the day's count: for that day only.</li>
+          <li>
+            What Cloudflare processes in transit: we do not turn on Cloudflare features that store
+            request logs; Cloudflare's own retention follows its privacy policy.
+          </li>
+        </ul>
+
+        <h2 id="en-destruction">5. Deletion</h2>
+        <ul>
+          <li>
+            "Delete all Subsift data on this device" in Settings erases this device's data at once;
+            clearing site data in the browser does too.
+          </li>
+          <li>
+            Every 6 hours the server deletes expired cache entries and daily-cap records. What is
+            only in memory is gone when the server restarts.
+          </li>
+          <li>
+            Deleting device data does not change your YouTube account or subscriptions. Unsubscribes
+            already done on YouTube are not undone.
+          </li>
+          <li>We handle deletion requests within 7 days.</li>
+        </ul>
+
+        <h2 id="en-third-party">6. Sharing with third parties</h2>
+        <p>
+          We do not sell or give personal information to anyone. To work, the service sends to
+          Google:
+        </p>
+        <ul>
+          <li>
+            Google LLC (YouTube Data API): the server looks up public information by channel and
+            video ID and, for bulk unsubscribe, lists subscriptions and unsubscribes with the access
+            token.
+          </li>
+          <li>
+            Google LLC (image servers yt3.ggpht.com, *.googleusercontent.com, i.ytimg.com): your
+            browser loads channel pictures and thumbnails straight from Google, so Google sees the
+            IP address and browser information of those requests.
+          </li>
+        </ul>
+
+        <h2 id="en-outsourcing">7. Processors</h2>
+        <ul>
+          <li>
+            Cloudflare, Inc.: serving the app (Cloudflare Pages), relaying same-origin requests to
+            the server (Pages Functions, Cloudflare Tunnel), blocking attacks
+          </li>
+          <li>
+            <span class="todo">[hosting provider]</span>: running the server (virtual machine) that
+            looks up IDs and runs bulk unsubscribe
+          </li>
+        </ul>
+
+        <h2 id="en-transfer">8. International transfers</h2>
+        <p>
+          Using the service transfers information to Cloudflare, Inc. (United States and countries
+          with Cloudflare data centers: IP address, request address and headers, channel and video
+          IDs, session cookie, on every request), Google LLC (United States: channel and video IDs,
+          access token, channels to unsubscribe, IP address for images, when the server calls the
+          YouTube Data API or your browser loads images) and
+          <span class="todo">[hosting provider]</span> (<span class="todo">[server country]</span>:
+          what is sent to the server, on every request). Each keeps it as described in section 4 or
+          in its own privacy policy. If you do not want this, do not use the service; to avoid only
+          the bulk unsubscribe part, do not sign in with Google.
+        </p>
+
+        <h2 id="en-security">9. Security</h2>
+        <ul>
+          <li>Your watch history is processed on this device and never sent to the server.</li>
+          <li>All traffic uses HTTPS.</li>
+          <li>
+            Access tokens stay in server memory and never reach the browser; the session is an
+            HttpOnly cookie.
+          </li>
+          <li>
+            IP addresses and account IDs are used only as HMACs; logs never contain IDs, IPs,
+            request bodies or tokens.
+          </li>
+          <li>
+            A Content Security Policy allows only same-origin scripts; ads load only in a separate
+            frame on another origin.
+          </li>
+        </ul>
+
+        <h2 id="en-cookies">10. Cookies and browser storage</h2>
+        <ul>
+          <li>
+            Cookies: only for bulk unsubscribe, a sign-in check cookie (subsift_signin, 10 minutes)
+            and a session cookie (subsift_session, until the token expires). Inside the ad frame the
+            ad provider may use cookies.
+          </li>
+          <li>
+            Browser storage (localStorage, IndexedDB): analysis results, decisions, settings and the
+            version of this policy you agreed to and when, on this device only.
+          </li>
+          <li>Service worker cache: the app's own files, so it opens fast and offline.</li>
+          <li>
+            To refuse: block or clear cookies and site data in your browser settings; saving and
+            bulk unsubscribe may then stop working. We use no visitor analytics.
+          </li>
+        </ul>
+
+        <h2 id="en-rights">11. Your rights</h2>
+        <p>
+          You can ask to see, correct, delete or stop the processing of your information. Data on
+          this device can be viewed and deleted in the app; send other requests to the contact in
+          section 13. You can revoke the permission given to Subsift at any time in
+          <a href="https://myaccount.google.com/permissions" rel="noopener noreferrer"
+            >your Google Account</a
+          >.
+        </p>
+
+        <h2 id="en-automated">12. Automated decisions</h2>
+        <p>
+          The "Keep" and "Unsubscribe" suggestions are computed on this device from your watch
+          history, as a hint. Nothing is unsubscribed until you approve it in the confirmation
+          dialog.
+        </p>
+
+        <h2 id="en-officer">13. Privacy officer and contact</h2>
+        <ul>
+          <li>Privacy officer: <span class="todo">[privacy officer name]</span></li>
+          <li>
+            Contact:
+            <!--subsift:contact-->
+          </li>
+        </ul>
+
+        <h2 id="en-remedy">14. Remedies</h2>
+        <p>
+          In Korea you can also contact the Personal Information Infringement Report Center (118,
+          privacy.kisa.or.kr) or the Personal Information Dispute Mediation Committee (1833-6972,
+          www.kopico.go.kr).
+        </p>
+
+        <h2 id="en-youtube">15. YouTube API Services</h2>
+        <p>
+          Subsift uses YouTube API Services. Subsift is not made or endorsed by YouTube or Google.
+          The
+          <a href="https://policies.google.com/privacy" rel="noopener noreferrer"
+            >Google Privacy Policy</a
+          >
+          also applies to information obtained through YouTube API Services. You can revoke access
+          in
+          <a
+            href="https://security.google.com/settings/security/permissions"
+            rel="noopener noreferrer"
+            >Google security settings</a
+          >.
+        </p>
+
+        <h2 id="en-limited-use">16. Google API Services User Data Policy</h2>
+        <p>
+          Subsift's use and transfer of information received from Google APIs to any other app will
+          adhere to the
+          <a
+            href="https://developers.google.com/terms/api-services-user-data-policy"
+            rel="noopener noreferrer"
+            >Google API Services User Data Policy</a
+          >, including the Limited Use requirements. Your subscription list is used only to
+          unsubscribe from the channels you picked; it is never used for ads or other purposes,
+          shown to people, or sold.
+        </p>
+
+        <h2 id="en-changes">17. Changes</h2>
+        <p>
+          When this policy changes, the version goes up and we announce it here and in the app at
+          least 7 days before it takes effect. The app then asks for your agreement again.
+        </p>
+        <ul>
+          <li>Version 1: effective <span class="todo">[effective date]</span></li>
+        </ul>
+      </article>
+    </main>
+  </body>
+</html>

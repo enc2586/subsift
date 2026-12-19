@@ -225,7 +225,7 @@ const ko = {
   'nav.result': '결과 보기',
   'nav.home': '홈으로',
   'nav.settings': '설정',
-  'nav.privacy': '개인정보와 이용 안내',
+  'nav.privacy': '개인정보 처리방침',
 
   // ---- summary ----
   'summary.subtitle': '요약',
@@ -672,7 +672,15 @@ const ko = {
     '제외: Music {music} · 광고 {ads} · 시청 외 활동 {nonWatch} · 채널 불명 {unknown}',
   'upload.pickAnother': '다른 파일 고르기',
 
+  // ---- consent ----
+  'consent.line': '시작하면 {terms}과 {privacy}에 동의하는 것으로 봐요(YouTube 서비스 약관 포함).',
+  'consent.terms': '이용약관',
+  'consent.privacy': '개인정보 처리방침',
+  'consent.signin': 'Google 로그인 뒤 구독 목록을 다루는 방법은 {privacy}에 있어요.',
+
   // ---- privacy ----
+  'privacy.intro':
+    '이 화면은 요약이에요. 전체 내용은 아래의 개인정보 처리방침과 이용약관 문서에 있어요.',
   'privacy.linkTerms': 'YouTube 서비스 약관',
   'privacy.linkPolicy': 'Google 개인정보처리방침',
   'privacy.linkPermissions': 'Google 계정 접근 권한 관리',
@@ -685,6 +693,12 @@ const ko = {
     '썸네일, 채널 활동, 영상 길이를 보여 주려고 채널 ID와 영상 ID만 서버에 보내요. 언제 봤는지, 몇 번 봤는지는 보내지 않아요. 서버는 이 ID로 YouTube에 공개된 정보를 찾아서 돌려주고 그 공개 정보만 최대 30일 동안 캐시해요. 누가 어떤 ID를 물었는지는 기록하지 않아요.',
   'privacy.serverIp':
     '과도한 요청을 막으려고 접속 IP를 변형한 값을 서버 메모리에 잠시 두고 디스크나 로그에는 남기지 않아요.',
+  'privacy.relayTitle': '중간 전달 (Cloudflare)',
+  'privacy.relay':
+    '앱 파일과 서버로 가는 요청은 Cloudflare를 거쳐 전달돼요. Cloudflare는 요청을 전달하고 공격을 막으려고 접속 IP, 요청 주소, 브라우저 정보를 처리해요. 운영자는 요청 내용을 따로 쌓아 두는 Cloudflare 로그 기능을 켜지 않아요.',
+  'privacy.imagesTitle': '썸네일 이미지',
+  'privacy.images':
+    '채널 프로필과 영상 썸네일은 브라우저가 YouTube(Google)의 이미지 서버에서 바로 불러와요. 그래서 Google은 이미지를 요청한 접속 IP와 브라우저 정보를 볼 수 있어요.',
   'privacy.googleTitle': 'Google 로그인 (선택)',
   'privacy.google':
     '"구독 취소"를 앱 안에서 한 번에 하려면 Google 계정으로 로그인해야 해요. 로그인하면 Google이 서버에 권한(액세스 토큰)을 주고, 서버가 내 구독 목록을 읽고 내가 고른 채널의 구독을 취소해요. 그 밖에는 쓰지 않아요. 토큰과 구독 목록은 서버 메모리에만 두고 디스크나 로그에는 남기지 않으며, 구독 취소가 끝나거나 화면을 떠나면 토큰을 폐기해요. 이 기기에는 로그인 상태를 알리는 쿠키만 남아요. 구독 취소는 확인 창에서 직접 승인해야만 실행돼요. 한 계정이 하루에 쓸 수 있는 양을 지키려고, 계정의 채널 ID를 변형한 값과 그날 구독 취소한 개수만 서버에 하루 동안 저장해요.',
@@ -714,6 +728,8 @@ const ko = {
   'welcome.privacy': '시청 기록은 이 기기에서만 열어요',
   'welcome.haveFile': '파일이 이미 있어요',
   'welcome.demoReplay': '데모 다시 보기',
+  'welcome.about':
+    'Subsift는 Google Takeout의 YouTube 기록으로 구독 채널을 정리하는 앱이에요. 원하면 Google 계정으로 로그인해 고른 채널의 YouTube 구독을 한 번에 취소할 수 있어요(YouTube 권한 사용).',
 
   // ---- demo ----
   'demo.channel1': '주말 요리 연구소',

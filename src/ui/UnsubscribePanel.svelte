@@ -34,6 +34,7 @@
   import { Button } from '$ui/primitives/button'
   import { cn } from '$lib/utils'
   import Icon from './Icon.svelte'
+  import LegalText from './LegalText.svelte'
   import Avatar from './unsub/Avatar.svelte'
   import Confetti from './unsub/Confetti.svelte'
   import Picks from './unsub/Picks.svelte'
@@ -63,7 +64,7 @@
   import { SHEET } from '../lib/spring'
   import { SpringValue } from '../lib/spring-value.svelte'
   import { count } from '../lib/format'
-  import { errorText, l, t } from '../lib/i18n.svelte'
+  import { errorText, l, slot, t } from '../lib/i18n.svelte'
   import { appToast } from '../lib/app-toast.svelte'
   import { channelsPossible, etaSeconds, etaView } from '../lib/unsub-estimate'
   import { checkAccount, endingOf } from '../lib/unsub-flow'
@@ -784,8 +785,12 @@
               })}
         </Button>
       </div>
+      <!-- Sign-in hands the subscription list to the server: the policy is one tap away. -->
+      <p class={CLASSIC ? 'muted small px-1 break-keep' : 'note break-keep'}>
+        {#if !CLASSIC}{t('picks.note')}<br />{/if}
+        <LegalText text={t('consent.signin', { privacy: slot('privacy') })} />
+      </p>
       {#if !CLASSIC}
-        <p class="note">{t('picks.note')}</p>
         {#if onmanual}
           <Button variant="outline" block size="lg" onclick={onmanual} disabled={busy}>
             {t('picks.manualOpen')}

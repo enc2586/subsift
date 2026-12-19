@@ -1,4 +1,5 @@
-// The built SPA from dist/. Routing is by URL hash, so there is no fallback to index.html.
+// The built SPA from dist/. Routing is by URL hash, so there is no fallback to index.html. The
+// static documents (terms.html, privacy.html) also answer without the extension.
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { cspMeta } from '../build/csp.ts'
@@ -64,6 +65,9 @@ export async function serveStatic(
   if (decoded.includes('\0') || decoded.includes('\\')) return text(400, '잘못된 요청이에요.')
   let rel = path.posix.normalize(decoded).replace(/^\/+/, '')
   if (rel === '' || rel.endsWith('/')) rel += 'index.html'
+  // Pages without the extension: /terms and /privacy are the documents' public URLs (as on
+  // Cloudflare Pages).
+  if (!path.posix.extname(rel) && !(await read(path.join(dist, rel)))) rel += '.html'
   const file = path.join(dist, rel)
   // dev.html is the developer's table page, not part of the app.
   const hidden = !file.startsWith(dist + path.sep) || rel === 'dev.html'

@@ -8,6 +8,8 @@ import {
   KO,
   LocalizedError,
   msg,
+  slot,
+  slotParts,
 } from '../src/lib/i18n/core'
 import type { Catalog, Message, MessageKey } from '../src/lib/i18n/core'
 import ko from '../src/lib/i18n/ko'
@@ -165,6 +167,17 @@ describe('boldParts', () => {
       { text: '.', bold: false },
     ])
     expect(boldParts('<b>x</b>')).toEqual([{ text: '<b>x</b>', bold: false }])
+  })
+})
+
+describe('slotParts', () => {
+  it('finds where each slot param went, without HTML', () => {
+    const i = createI18n('ko', ko)
+    const text = i.t('consent.line', { terms: slot('terms'), privacy: slot('privacy') })
+    const parts = slotParts(text)
+    expect(parts.filter((p) => 'slot' in p)).toEqual([{ slot: 'terms' }, { slot: 'privacy' }])
+    expect(parts[0]).toEqual({ text: '시작하면 ' })
+    expect(slotParts('<a>x</a>')).toEqual([{ text: '<a>x</a>' }])
   })
 })
 

@@ -250,7 +250,7 @@ const en = {
   'nav.result': 'Results',
   'nav.home': 'Home',
   'nav.settings': 'Settings',
-  'nav.privacy': 'Privacy and terms',
+  'nav.privacy': 'Privacy Policy',
 
   // ---- summary ----
   'summary.subtitle': 'Overview',
@@ -734,7 +734,16 @@ const en = {
     'Excluded: Music {music} · ads {ads} · non-watch activity {nonWatch} · unknown channel {unknown}',
   'upload.pickAnother': 'Choose another file',
 
+  // ---- consent ----
+  'consent.line':
+    'By starting, you agree to the {terms} and the {privacy} (including the YouTube Terms of Service).',
+  'consent.terms': 'Terms of Service',
+  'consent.privacy': 'Privacy Policy',
+  'consent.signin': 'How your subscriptions are handled after Google sign-in: {privacy}.',
+
   // ---- privacy ----
+  'privacy.intro':
+    'This screen is a summary. The full text is in the Privacy Policy and Terms of Service below.',
   'privacy.linkTerms': 'YouTube Terms of Service',
   'privacy.linkPolicy': 'Google Privacy Policy',
   'privacy.linkPermissions': 'Manage Google account access',
@@ -747,6 +756,12 @@ const en = {
     'To show thumbnails, channel activity and video lengths, only channel IDs and video IDs are sent to the server — never when or how often you watched. The server looks up what YouTube makes public for those IDs, returns it, and caches only that public information for up to 30 days. It doesn’t record who asked for which ID.',
   'privacy.serverIp':
     'To prevent abuse, a transformed version of your IP address is kept briefly in server memory, never on disk or in logs.',
+  'privacy.relayTitle': 'Relay (Cloudflare)',
+  'privacy.relay':
+    'The app’s files and requests to the server pass through Cloudflare. To deliver them and block attacks, Cloudflare processes your IP address, the requested address and browser information. The operator does not turn on Cloudflare logging features that keep request contents.',
+  'privacy.imagesTitle': 'Thumbnail images',
+  'privacy.images':
+    'Channel pictures and video thumbnails are loaded by your browser straight from YouTube’s (Google’s) image servers, so Google can see the IP address and browser information of that request.',
   'privacy.googleTitle': 'Google sign-in (optional)',
   'privacy.google':
     'To unsubscribe in bulk from inside the app, you sign in with Google. Google then gives the server a permission (an access token), and the server uses it only to read your subscriptions and unsubscribe from the channels you picked. The token and your subscription list stay in the server’s memory, never on disk or in logs, and the token is revoked when the run ends or you leave the screen. This device keeps only a cookie that says you are signed in. Nothing is unsubscribed until you approve it in the confirmation dialog. To hold each account to its daily share, the server stores a transformed version of the account’s channel ID and how many channels it unsubscribed that day, for one day.',
@@ -776,6 +791,8 @@ const en = {
   'welcome.privacy': 'Your watch history opens only on this device',
   'welcome.haveFile': 'I already have the file',
   'welcome.demoReplay': 'Replay the demo',
+  'welcome.about':
+    'Subsift sorts out your subscribed channels using the YouTube history from Google Takeout. If you want, sign in with your Google account to unsubscribe on YouTube from the channels you picked, all at once (uses YouTube permission).',
 
   // ---- demo ----
   'demo.channel1': 'Weekend Kitchen Lab',

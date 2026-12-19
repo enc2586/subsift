@@ -26,6 +26,7 @@
   import { errorText, t } from './lib/i18n.svelte'
   import { onTabMessage } from './lib/tab-sync'
   import type { TabAction } from './lib/tab-sync'
+  import { gateScreen, loadConsent, needsConsent, saveConsent } from './lib/consent'
 
   type Screen =
     | 'loading'
@@ -44,6 +45,19 @@
   const NO_DATA: Screen[] = ['welcome', 'guide', 'upload', 'privacy']
 
   let screen = $state<Screen>('loading')
+  /** Agreed to the current terms and privacy policy (lib/consent). Until then only the welcome. */
+  let agreed = $state(!needsConsent(loadConsent()))
+  /** The screen a request lands on: feature screens wait for the agreement. */
+  const gate = (s: Screen): Screen => gateScreen(s, agreed)
+
+  /** The welcome's first press is the agreement; with data already here it goes to the summary. */
+  function agreeAnd(next: Screen) {
+    if (!agreed) {
+      saveConsent(Date.now())
+      agreed = true
+    }
+    go(deck && next === 'guide' ? 'summary' : next)
+  }
   let deck = $state.raw<DeckState | null>(null)
   let meta = $state.raw<ImportMeta | null>(null)
   let loadError = $state('')
@@ -100,7 +114,8 @@
     go('settings')
   }
 
-  function go(next: Screen) {
+  function go(to: Screen) {
+    const next = gate(to)
     screen = next
     const want = HASHED.includes(next) ? `#${next}` : ''
     // Onboarding entries are marked so their in-app back can use the browser's (see back()).
@@ -139,29 +154,31 @@
         if (cloudUnreachable(cloud, PUBLIC_ORIGIN)) appToast.show(t('cloud.unreachable'))
         const hash = location.hash.slice(1)
         // Always land on a valid screen: a deck needs data, otherwise the onboarding.
-        const target: Screen = !has
-          ? noDataScreen(hash)
-          : hash === 'deck' && !deck?.done
-            ? 'deck'
-            : hash === 'result' || hash === 'insights' || hash === 'plan'
-              ? hash
-              : 'summary'
+        const target: Screen = gate(
+          !has
+            ? noDataScreen(hash)
+            : hash === 'deck' && !deck?.done
+              ? 'deck'
+              : hash === 'result' || hash === 'insights' || hash === 'plan' || hash === 'privacy'
+                ? hash
+                : 'summary',
+        )
         screen = target
         history.replaceState(null, '', `#${target}`)
         void syncCloud()
       } catch (e) {
         loadError = errorText(e)
-        screen = noDataScreen()
+        screen = gate(noDataScreen())
       }
     })()
 
     const onhash = () => {
       const h = screenOf(location.hash.slice(1)) as Screen
       if (screen === 'loading' || !HASHED.includes(h)) return
-      if (!deck) screen = noDataScreen(h)
+      if (!deck) screen = gate(noDataScreen(h))
       // With data the onboarding is behind us; its old history entries lead to the summary.
-      else if (h === 'welcome' || h === 'guide') screen = 'summary'
-      else screen = h
+      else if (h === 'welcome' || h === 'guide') screen = gate('summary')
+      else screen = gate(h)
     }
     window.addEventListener('hashchange', onhash)
     window.addEventListener('popstate', onhash)
@@ -190,7 +207,8 @@
       channelInfo.reset()
       deck = null
       meta = null
-      if (!NO_DATA.includes(screen)) go(noDataScreen())
+      agreed = !needsConsent(loadConsent())
+      if (!NO_DATA.includes(screen) || !agreed) go(noDataScreen())
       appToast.show(t('app.clearedElsewhere'))
     }
   }
@@ -207,6 +225,8 @@
     channelInfo.reset()
     deck = null
     meta = null
+    // "모두 삭제" also removed the agreement (Settings), so the welcome asks again.
+    agreed = !needsConsent(loadConsent())
     go(noDataScreen())
   }
 </script>
@@ -241,8 +261,9 @@
   {/if}
   {#if screen === 'welcome'}
     <Welcome
-      onguide={() => go('guide')}
-      onupload={() => go('upload')}
+      {agreed}
+      onguide={() => agreeAnd('guide')}
+      onupload={() => agreeAnd('upload')}
       onprivacy={() => go('privacy')}
     />
   {:else if screen === 'privacy'}

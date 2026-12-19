@@ -4,6 +4,7 @@
   import type { UpdateStatus } from '../lib/app-update'
   import { DEFAULT_SETTINGS, clearAll, getSettings, putSettings } from '../lib/db'
   import { clearProgress } from '../lib/onboarding'
+  import { clearConsent, PRIVACY_URL, TERMS_URL } from '../lib/consent'
   import type { DeckState } from '../lib/deck.svelte'
   import { DEFAULT_THRESHOLDS, suggest } from '../lib/stats'
   import type { SortMode, Thresholds } from '../lib/stats'
@@ -153,6 +154,7 @@
     clearDesign()
     await setLocalePref('auto').catch(() => undefined)
     clearProgress()
+    clearConsent()
     oncleared()
   }
 </script>
@@ -326,6 +328,15 @@
   <section class="section enter" style:--i={4}>
     <h2 class="section-title">{t('settings.privacy')}</h2>
     <ul class="list">
+      {#each [['consent.privacy', PRIVACY_URL, 'lock'], ['consent.terms', TERMS_URL, 'file']] as const as [label, href, icon] (href)}
+        <li>
+          <a class="row-action" {href} target="_blank" rel="noopener">
+            <span class="tile"><Icon name={icon} size={TILE} /></span>
+            <span class="text">{t(label)}</span>
+            <Icon name="external" size={16} class="chevron" />
+          </a>
+        </li>
+      {/each}
       <li>
         <button class="row-action danger" onclick={wipe}>
           <span class="tile"><Icon name="trash" size={TILE} /></span>

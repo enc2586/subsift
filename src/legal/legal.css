@@ -1,0 +1,156 @@
+/*
+ * The static documents /terms and /privacy (terms.html, privacy.html). They open without
+ * JavaScript, for people and for OAuth / API review, so this is plain CSS: no Tailwind, no app
+ * tokens, system fonts (nothing to download first). Colors follow the classic design's zinc
+ * palette; dark mode follows the system.
+ */
+:root {
+  color-scheme: light dark;
+  --bg: #fafafa;
+  --fg: #18181b;
+  --muted: #52525b;
+  --line: #e4e4e7;
+  --card: #ffffff;
+  --accent: #2563eb;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #09090b;
+    --fg: #fafafa;
+    --muted: #a1a1aa;
+    --line: #27272a;
+    --card: #18181b;
+    --accent: #60a5fa;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family:
+    system-ui,
+    -apple-system,
+    'Apple SD Gothic Neo',
+    'Malgun Gothic',
+    'Noto Sans KR',
+    sans-serif;
+  font-size: 1rem;
+  line-height: 1.7;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+a {
+  color: var(--accent);
+  text-underline-offset: 0.2em;
+}
+.top {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 0.5rem max(1rem, env(safe-area-inset-right)) 0.5rem max(1rem, env(safe-area-inset-left));
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.top a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  color: inherit;
+  font-weight: 650;
+  text-decoration: none;
+}
+.top nav {
+  display: flex;
+  gap: 1rem;
+}
+.top nav a {
+  color: var(--accent);
+  font-weight: 500;
+}
+main {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 1rem max(1rem, env(safe-area-inset-right)) 4rem max(1rem, env(safe-area-inset-left));
+}
+article + article {
+  margin-top: 4rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--line);
+}
+h1 {
+  margin: 1rem 0 0.25rem;
+  font-size: 1.875rem;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+h2 {
+  margin: 2.25rem 0 0.5rem;
+  font-size: 1.25rem;
+  line-height: 1.35;
+}
+h3 {
+  margin: 1.25rem 0 0.25rem;
+  font-size: 1.0625rem;
+}
+p,
+ul,
+ol {
+  margin: 0.5rem 0;
+}
+ul,
+ol {
+  padding-left: 1.25rem;
+}
+li + li {
+  margin-top: 0.25rem;
+}
+.meta {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.box {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+.todo {
+  padding: 0 0.25em;
+  border-radius: 0.25rem;
+  background: color-mix(in srgb, #f59e0b 22%, transparent);
+}
+.scroll {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  min-width: 34rem;
+  margin: 0.75rem 0;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+th,
+td {
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+th {
+  background: var(--card);
+  font-weight: 650;
+}
