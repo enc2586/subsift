@@ -1,6 +1,7 @@
 <script lang="ts">
   import Header from './Header.svelte'
   import Icon from './Icon.svelte'
+  import { PRIVACY_URL, TERMS_URL } from '../lib/consent'
   import { CLASSIC } from '../lib/design'
   import { t } from '../lib/i18n.svelte'
   import type { PlainKey } from '../lib/i18n.svelte'
@@ -11,7 +12,10 @@
   const contact = (import.meta.env.VITE_CONTACT_URL as string | undefined)?.trim() ?? ''
   const safeContact = /^(mailto:|https:\/\/)/.test(contact) ? contact : ''
 
+  /** The full documents first: this screen is their summary. */
   const LINKS = [
+    ['consent.privacy', PRIVACY_URL],
+    ['consent.terms', TERMS_URL],
     ['privacy.linkTerms', 'https://www.youtube.com/t/terms'],
     ['privacy.linkPolicy', 'https://policies.google.com/privacy'],
     ['privacy.linkPermissions', 'https://myaccount.google.com/permissions'],
@@ -20,6 +24,8 @@
   const SECTIONS: [PlainKey, PlainKey[]][] = [
     ['privacy.localTitle', ['privacy.local']],
     ['privacy.serverTitle', ['privacy.server', 'privacy.serverIp']],
+    ['privacy.relayTitle', ['privacy.relay']],
+    ['privacy.imagesTitle', ['privacy.images']],
     ['privacy.googleTitle', ['privacy.google', 'privacy.googleLimitedUse']],
     ['privacy.adsTitle', ['privacy.ads']],
     ['privacy.ytTitle', ['privacy.yt']],
@@ -29,6 +35,8 @@
 <main class="screen">
   <Header title={t('nav.privacy')} back={onback} />
 
+  <p class="intro enter">{t('privacy.intro')}</p>
+
   {#each SECTIONS as [title, paras], i (title)}
     <section class="section prose enter" style:--i={i}>
       <h2 class={CLASSIC ? undefined : 'font-display text-22 leading-snug'}>{t(title)}</h2>
@@ -36,10 +44,15 @@
     </section>
   {/each}
 
-  <ul class="list enter" style:--i={5}>
+  <ul class="list enter" style:--i={SECTIONS.length}>
     {#each LINKS as [label, href] (href)}
       <li>
-        <a class="row-action" {href} target="_blank" rel="noopener noreferrer">
+        <a
+          class="row-action"
+          {href}
+          target="_blank"
+          rel={href.startsWith('./') ? 'noopener' : 'noopener noreferrer'}
+        >
           <span>{t(label)}</span>
           <Icon name="external" size={16} class="chevron" />
         </a>
@@ -57,6 +70,13 @@
 </main>
 
 <style>
+  .intro {
+    margin: 0;
+    padding: 0 var(--space-1);
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+    line-height: var(--leading-normal);
+  }
   .prose h2 {
     margin: 0;
     padding: 0 var(--space-1);
