@@ -11,7 +11,8 @@
  * access token stays in the server's memory, and the browser holds only a session cookie. That is
  * what lets the server cap each account's daily unsubscribes and count the project's quota.
  *
- * Paths are relative so the app also works from a sub-folder.
+ * Paths are relative so the app also works from a sub-folder. A build whose API is on its own host
+ * puts that origin in front of them (src/lib/cloud-url.ts).
  */
 import type { ChannelEnrichment } from './analysis'
 
@@ -43,17 +44,6 @@ export const CLOUD_PATHS = {
   unsubscribe: 'api/v1/unsub/delete',
   /** GET → { ok: true } (load balancer health check) */
   health: 'api/v1/health',
-} as const
-
-/**
- * Headers the same-origin proxy in front of the server (functions/api/, Cloudflare Pages) adds.
- * It removes any the browser sent first, so only the proxy can set them.
- */
-export const PROXY_HEADERS = {
-  /** The visitor's address as Cloudflare saw it (CF-Connecting-IP at the Pages Function). */
-  clientIp: 'x-subsift-client-ip',
-  /** The shared secret (PROXY_SECRET) that tells the server a request came through the proxy. */
-  secret: 'x-subsift-proxy',
 } as const
 
 /** Most IDs accepted in one request. The server answers 400 above this. */

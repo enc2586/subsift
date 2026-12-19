@@ -257,6 +257,57 @@ describe('sign-in', () => {
   })
 })
 
+describe('the app on another origin (APP_ORIGIN)', () => {
+  const API = 'https://api.app.example.com'
+  const APP = 'https://app.example.com'
+  const split = () => setup({ PUBLIC_ORIGIN: API, APP_ORIGIN: APP })
+
+  it('signs in on the API host and sends the browser back to the app', async () => {
+    const s = split()
+    const { start, consent, back } = await s.signIn()
+    expect(consent.searchParams.get('redirect_uri')).toBe(`${API}/api/v1/auth/callback`)
+    expect(back).toBe(`${APP}/?signin=ok#result`)
+    // Host-only cookies on the API host: no Domain, so the app's host never gets them.
+    for (const c of start.headers.getSetCookie()) {
+      expect(c).not.toMatch(/Domain=/i)
+      expect(c).toMatch(/HttpOnly/)
+      expect(c).toMatch(/Secure/)
+      expect(c).toMatch(/SameSite=Lax/)
+      expect(c).toMatch(/Path=\/api\/v1\//)
+    }
+  })
+
+  it('sends every way back to the app, never to an address from the request', async () => {
+    const s = setup({ PUBLIC_ORIGIN: API, APP_ORIGIN: APP, OAUTH_CLIENT_SECRET: '' })
+    const start = await s.request('/api/v1/auth/start?backTo=https://evil.example', {
+      headers: { Host: 'evil.example', Referer: 'https://evil.example/' },
+    })
+    expect(start.headers.get('location')).toBe(`${APP}/?signin=failed#result`)
+    const t = split()
+    const back = await t.request('/api/v1/auth/callback?state=nope&code=x')
+    expect(back.headers.get('location')).toBe(`${APP}/?signin=failed#result`)
+  })
+
+  it('takes POSTs with the session cookie from the app and refuses other sites', async () => {
+    const s = split()
+    await s.signIn()
+    const ok = await s.postJson('/api/v1/unsub/subscriptions', {}, { Origin: APP })
+    expect(ok.status).toBe(200)
+    expect(ok.headers.get('access-control-allow-origin')).toBe(APP)
+    expect(ok.headers.get('access-control-allow-credentials')).toBe('true')
+    const evil = await s.postJson(
+      '/api/v1/unsub/subscriptions',
+      {},
+      { Origin: 'https://evil.example' },
+    )
+    expect(evil.status).toBe(403)
+    expect(evil.headers.get('access-control-allow-origin')).toBeNull()
+    const signOut = await s.postJson('/api/v1/auth/signout', {}, { Origin: APP })
+    expect(signOut.status).toBe(200)
+    expect((await account(s)).signedIn).toBe(false)
+  })
+})
+
 describe('bulk unsubscribe', () => {
   it('lists the subscriptions page by page and counts a unit a page', async () => {
     const s = setup()

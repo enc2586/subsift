@@ -24,6 +24,7 @@ import type {
   VideosResponse,
 } from './cloud-api'
 import type { WatchEvent } from './types'
+import { cloudInit, cloudUrl } from './cloud-url'
 
 export type FetchFn = typeof fetch
 
@@ -59,12 +60,13 @@ declare const __PUBLIC_ORIGIN__: string
 export const PUBLIC_ORIGIN: string = typeof __PUBLIC_ORIGIN__ === 'string' ? __PUBLIC_ORIGIN__ : ''
 
 /**
- * Whether to tell the user the server is not answering. A public build is always served with its
- * server, so no config there means a broken deployment or an outage (e.g. Cloudflare Pages giving
- * index.html for api/v1/config). Other builds (dev server, a folder on disk) run without one.
+ * Whether to tell the user the server is not answering. A public build (its public or API origin
+ * set) always has a server, so no config there means a broken deployment or an outage (the API
+ * host down, a CORS mistake, Cloudflare Pages giving index.html for api/v1/config). Other builds
+ * (dev server, a folder on disk) run without one.
  */
-export function cloudUnreachable(config: CloudConfig | null, publicOrigin: string): boolean {
-  return config === null && publicOrigin !== ''
+export function cloudUnreachable(config: CloudConfig | null, hostedOrigin: string): boolean {
+  return config === null && hostedOrigin !== ''
 }
 
 /** The hosted server's config, or null when this is not the hosted app (e.g. the dev server). */
@@ -75,7 +77,10 @@ export async function getCloudConfig(
   const ctl = new AbortController()
   const timer = setTimeout(() => ctl.abort(), timeoutMs)
   try {
-    const res = await fetchFn(CLOUD_PATHS.config, { signal: ctl.signal, cache: 'no-store' })
+    const res = await fetchFn(
+      cloudUrl(CLOUD_PATHS.config),
+      cloudInit({ signal: ctl.signal, cache: 'no-store' }),
+    )
     if (!res.ok || !/json/i.test(res.headers.get('content-type') ?? '')) return null
     const j: unknown = await res.json()
     if (!isObj(j) || j.version !== CLOUD_API_VERSION) return null
@@ -110,12 +115,15 @@ export class CloudError extends Error {
 async function post<T>(path: string, ids: string[], fetchFn: FetchFn, signal?: AbortSignal) {
   let res: Response
   try {
-    res = await fetchFn(path, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ids }),
-      signal,
-    })
+    res = await fetchFn(
+      cloudUrl(path),
+      cloudInit({
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ids }),
+        signal,
+      }),
+    )
   } catch (e) {
     if (signal?.aborted) throw e
     throw new CloudError('unavailable', 'network error')
@@ -324,7 +332,7 @@ export function cloudErrorMessage(code: CloudErrorCode): Msg {
 /** Today's quota estimate (api/v1/quota), or null when the server has none or is unreachable. */
 export async function getQuota(fetchFn: FetchFn = fetch): Promise<QuotaStatus | null> {
   try {
-    const res = await fetchFn(CLOUD_PATHS.quota, { cache: 'no-store' })
+    const res = await fetchFn(cloudUrl(CLOUD_PATHS.quota), cloudInit({ cache: 'no-store' }))
     if (!res.ok) return null
     const j: unknown = await res.json()
     if (!isObj(j) || j.version !== CLOUD_API_VERSION) return null

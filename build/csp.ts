@@ -10,7 +10,8 @@ export const CSP_DIRECTIVES: Record<string, string[]> = {
   'default-src': ["'self'"],
   'script-src': ["'self'"],
   // Our own server only: lookups and bulk unsubscribe both go through it, and Google sign-in is
-  // a page navigation, not a request. 'self' also covers the Vite dev server's HMR WebSocket.
+  // a page navigation, not a request. 'self' also covers the Vite dev server's HMR WebSocket. A
+  // build whose API is on its own host (CspOptions.apiOrigin) adds that one origin.
   'connect-src': ["'self'"],
   // Channel avatars (yt3.ggpht.com, *.googleusercontent.com) and video thumbnails (i.ytimg.com).
   'img-src': [
@@ -47,13 +48,26 @@ export interface CspOptions {
    * to frame-src so the sandboxed ad iframe may load; nothing else about the policy changes.
    */
   adFrameOrigin?: string
+  /**
+   * Origin of the operator's API when it is not the app's own (SUBSIFT_API_ORIGIN, build/hosting.ts),
+   * e.g. https://api.app.example.com. Added to connect-src; nothing else changes.
+   */
+  apiOrigin?: string
 }
+
+const HTTPS_ORIGIN_RE = /^https:\/\/[a-z0-9.-]+(:\d+)?$/i
+/** Plain http on this machine only: a local check of the two-origin setup (build/hosting.ts). */
+const LOOPBACK_ORIGIN_RE = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i
 
 /** Directives with the options applied. Unknown origins are dropped rather than trusted. */
 export function cspDirectives(opts: CspOptions = {}): Record<string, string[]> {
   const d: Record<string, string[]> = { ...CSP_DIRECTIVES }
   const origin = opts.adFrameOrigin?.trim()
-  if (origin && /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(origin)) d['frame-src'] = [origin]
+  if (origin && HTTPS_ORIGIN_RE.test(origin)) d['frame-src'] = [origin]
+  const api = opts.apiOrigin?.trim()
+  if (api && (HTTPS_ORIGIN_RE.test(api) || LOOPBACK_ORIGIN_RE.test(api))) {
+    d['connect-src'] = [...CSP_DIRECTIVES['connect-src'], api]
+  }
   return d
 }
 

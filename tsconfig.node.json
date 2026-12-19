@@ -24,7 +24,6 @@
     "build/**/*.ts",
     "scripts/**/*.ts",
     "cloud/**/*.ts",
-    "functions/**/*.ts",
     "tests/**/*.ts"
   ]
 }

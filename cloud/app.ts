@@ -36,6 +36,12 @@ import { mountUnsub } from './unsub.ts'
 
 const MAX_BODY_BYTES = 16 * 1024
 
+/** What the app on APP_ORIGIN uses: GET and POST, with a JSON body. */
+export const CORS_METHODS = 'GET, POST'
+export const CORS_HEADERS = 'Content-Type'
+/** Chrome caps a cached preflight at 2 hours. */
+export const CORS_MAX_AGE_S = 7200
+
 export interface AppDeps {
   config: AppConfig
   store: Store
@@ -62,10 +68,13 @@ function requestHost(c: Context): string {
   return host.toLowerCase().replace(/:(80|443)$/, '')
 }
 
-/** Browsers send Origin with every POST; a different site's page must not use this API. */
-function originAllowed(origin: string | undefined, host: string, publicOrigin: string): boolean {
+/**
+ * Browsers send Origin with every POST; a different site's page must not use this API. Allowed:
+ * this server's own host, PUBLIC_ORIGIN, and APP_ORIGIN (the app hosted elsewhere).
+ */
+function originAllowed(origin: string | undefined, host: string, allowed: string[]): boolean {
   if (origin === undefined) return true
-  if (publicOrigin && origin === publicOrigin) return true
+  if (allowed.some((o) => o && origin === o)) return true
   try {
     return new URL(origin).host.toLowerCase() === host
   } catch {
@@ -90,6 +99,8 @@ export function createApp(deps: AppDeps): Hono<Env> {
   const socketAddress = deps.socketAddress ?? peerAddress
   const ads = config.ads
   const adHost = ads.enabled ? new URL(ads.frameOrigin).host : ''
+  /** The page that embeds the ad frame: the app. */
+  const embedder = config.appOrigin || config.publicOrigin
   const enrichment = !!config.apiKey
 
   const limits = createClientLimits({
@@ -107,7 +118,11 @@ export function createApp(deps: AppDeps): Hono<Env> {
   })
 
   const clientIp = (c: Context): string => {
-    if (config.trustProxy) {
+    if (config.trustProxy === 'cloudflare') {
+      // Cloudflare sets it at its edge and replaces whatever the client sent.
+      const ip = c.req.header('cf-connecting-ip')?.trim()
+      if (ip) return ip
+    } else if (config.trustProxy === 'forwarded') {
       const fly = config.onFly ? c.req.header('fly-client-ip') : undefined
       // The last entry is the one our proxy added; earlier ones are whatever the client sent.
       const forwarded = c.req.header('x-forwarded-for')?.split(',').pop()?.trim()
@@ -143,12 +158,9 @@ export function createApp(deps: AppDeps): Hono<Env> {
     if (!known || (c.req.method !== 'GET' && c.req.method !== 'HEAD')) {
       return c.text('Not found', 404, { ...hsts, 'X-Content-Type-Options': 'nosniff' })
     }
-    return c.html(adFrameHtml(ads, placement as AdPlacement, config.publicOrigin), 200, {
+    return c.html(adFrameHtml(ads, placement as AdPlacement, embedder), 200, {
       ...hsts,
-      'Content-Security-Policy': adFrameCsp(
-        ads.provider as 'adsense' | 'adfit',
-        config.publicOrigin,
-      ),
+      'Content-Security-Policy': adFrameCsp(ads.provider as 'adsense' | 'adfit', embedder),
       // Ad networks check which site the frame is on.
       'Referrer-Policy': 'strict-origin-when-cross-origin',
       'X-Content-Type-Options': 'nosniff',
@@ -192,6 +204,34 @@ export function createApp(deps: AppDeps): Hono<Env> {
     log(`${c.req.method} ${path} ${c.res.status} ${ms}ms ids=${c.get('idCount') ?? 0}`)
   })
 
+  // The app on another origin (APP_ORIGIN, e.g. Cloudflare Pages) reads the API with CORS and its
+  // cookie. That one origin, exactly; others get no CORS headers, so their pages can send simple
+  // requests but not read the answers (and POSTs are refused by sameOrigin below). Error answers
+  // (4xx, 429, 500 via onError) get the headers too, so the app can tell them apart.
+  if (config.appOrigin) {
+    const allowed = config.appOrigin
+    app.use('/api/*', async (c, next) => {
+      const fromApp = c.req.header('origin') === allowed
+      if (fromApp && c.req.method === 'OPTIONS' && c.req.header('access-control-request-method')) {
+        return c.body(null, 204, {
+          'Access-Control-Allow-Origin': allowed,
+          'Access-Control-Allow-Credentials': 'true',
+          'Access-Control-Allow-Methods': CORS_METHODS,
+          'Access-Control-Allow-Headers': CORS_HEADERS,
+          'Access-Control-Max-Age': String(CORS_MAX_AGE_S),
+          Vary: 'Origin, Access-Control-Request-Method, Access-Control-Request-Headers',
+        })
+      }
+      await next()
+      c.res.headers.append('Vary', 'Origin')
+      if (!fromApp) return
+      c.res.headers.set('Access-Control-Allow-Origin', allowed)
+      c.res.headers.set('Access-Control-Allow-Credentials', 'true')
+      // The app waits out a 429 for as long as the server says.
+      c.res.headers.set('Access-Control-Expose-Headers', 'Retry-After')
+    })
+  }
+
   app.get(`/${CLOUD_PATHS.health}`, (c) => c.json({ ok: true }))
   app.get(`/${CLOUD_PATHS.config}`, (c) => {
     const body: CloudConfig = {
@@ -211,7 +251,7 @@ export function createApp(deps: AppDeps): Hono<Env> {
 
   const sameOrigin = async (c: Context, next: () => Promise<void>) => {
     const origin = c.req.header('origin')
-    if (!originAllowed(origin, requestHost(c), config.publicOrigin)) {
+    if (!originAllowed(origin, requestHost(c), [config.publicOrigin, config.appOrigin])) {
       return c.json({ error: 'forbidden_origin' }, 403)
     }
     return next()
@@ -234,8 +274,8 @@ export function createApp(deps: AppDeps): Hono<Env> {
     return c.json(body)
   })
 
-  /** The app's origin as the browser sees it. */
-  const appOrigin = (c: Context): string => {
+  /** This server's origin as the browser sees it (where the API and sign-in live). */
+  const serverOrigin = (c: Context): string => {
     if (config.publicOrigin) return config.publicOrigin
     const host = requestHost(c)
     const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host)
@@ -249,7 +289,7 @@ export function createApp(deps: AppDeps): Hono<Env> {
     now,
     log,
     unitsLeft,
-    origin: appOrigin,
+    serverOrigin,
     throttle: (c) => limits.request(limits.key(clientIp(c))),
     sameOrigin,
   })
@@ -303,6 +343,14 @@ export function createApp(deps: AppDeps): Hono<Env> {
 
   app.all('/api', (c) => c.json({ error: 'not_found' }, 404))
   app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404))
+
+  // The app lives on APP_ORIGIN; this host is the API only. Its root points people there, and it
+  // does not serve a second copy of the app (another origin with its own IndexedDB).
+  if (config.appOrigin) {
+    const home = `${config.appOrigin}/`
+    app.get('/', (c) => c.redirect(home))
+    app.all('*', (c) => c.text('Not found', 404))
+  }
 
   app.all('*', (c) =>
     serveStatic(c.req.method, new URL(c.req.url).pathname, {

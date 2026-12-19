@@ -63,8 +63,8 @@ export interface UnsubDeps {
   log: (line: string) => void
   /** Units of the project's quota left today (lookups and unsubscribe together). */
   unitsLeft: () => number
-  /** The app's origin as the browser sees it (redirect URI, cookie flags). */
-  origin: (c: Context) => string
+  /** This server's origin as the browser sees it (redirect URI, cookie flags). */
+  serverOrigin: (c: Context) => string
   /** Per-client request limit; 0 = allowed, else seconds to wait. */
   throttle: (c: Context) => number
   /** Refuses POSTs from other sites' pages. */
@@ -74,14 +74,19 @@ export interface UnsubDeps {
 const isLocal = (origin: string) =>
   /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin)
 
-/** Where the browser lands after sign-in: the result screen, told how it went. */
-const backTo = (result: SignInResult) => `/?${SIGN_IN_PARAM}=${result}#result`
+/**
+ * Where the browser lands after sign-in: the app's result screen, told how it went. The app is on
+ * this server, or on APP_ORIGIN (a fixed setting, so this never sends anyone elsewhere).
+ */
+const backToApp = (appOrigin: string) => (result: SignInResult) =>
+  `${appOrigin}/?${SIGN_IN_PARAM}=${result}#result`
 
 /** Our own estimate says the project's quota is gone (YouTube was not asked). */
 class OutOfQuota extends Error {}
 
 export function mountUnsub<E extends Env>(app: Hono<E>, d: UnsubDeps): void {
   const { config, store, now } = d
+  const backTo = backToApp(config.appOrigin)
   const states = new Map<string, { verifier: string; at: number }>()
   const sessions = new Map<string, Session>()
   const accountKey = (channelId: string) =>
@@ -94,7 +99,7 @@ export function mountUnsub<E extends Env>(app: Hono<E>, d: UnsubDeps): void {
     for (const [k, s] of sessions) if (s.expiresAt <= t) sessions.delete(k)
   }
   const cookieOpts = (c: Context, maxAgeSec: number) => {
-    const origin = d.origin(c)
+    const origin = d.serverOrigin(c)
     return {
       path: '/api/v1/',
       httpOnly: true,
@@ -103,7 +108,7 @@ export function mountUnsub<E extends Env>(app: Hono<E>, d: UnsubDeps): void {
       maxAge: Math.max(0, Math.floor(maxAgeSec)),
     }
   }
-  const redirectUri = (c: Context) => `${d.origin(c)}/${CLOUD_PATHS.signInCallback}`
+  const redirectUri = (c: Context) => `${d.serverOrigin(c)}/${CLOUD_PATHS.signInCallback}`
   const leftToday = (s: Session) =>
     Math.max(0, config.unsubPerDay - store.accountDeletes(day(), s.account))
 

@@ -179,3 +179,36 @@ describe('rate limit retry', () => {
     expect(r.durations[vid(1)]).toBe(5)
   })
 })
+
+describe('API on its own host', () => {
+  it('relative paths and plain options without an API origin', async () => {
+    const { cloudInit, cloudUrl } = await import('../src/lib/cloud-url')
+    expect(cloudUrl('api/v1/config', '')).toBe('api/v1/config')
+    const init = { method: 'POST' }
+    expect(cloudInit(init, '')).toBe(init)
+  })
+
+  it('absolute URLs and CORS with the cookie with one', async () => {
+    const { cloudInit, cloudUrl } = await import('../src/lib/cloud-url')
+    const api = 'https://api.app.example.com'
+    expect(cloudUrl('api/v1/channels', api)).toBe('https://api.app.example.com/api/v1/channels')
+    expect(cloudInit({ method: 'POST', cache: 'no-store' }, api)).toEqual({
+      method: 'POST',
+      cache: 'no-store',
+      mode: 'cors',
+      credentials: 'include',
+    })
+  })
+
+  it('every request to the server goes through cloudUrl', async () => {
+    const { readFileSync } = await import('node:fs')
+    for (const f of ['cloud.ts', 'auth.ts', 'youtube-oauth.ts']) {
+      const src = readFileSync(new URL(`../src/lib/${f}`, import.meta.url), 'utf8')
+      expect(src.match(/fetchFn\(/g)?.length, f).toBeGreaterThan(0)
+      expect(src.match(/fetchFn\((?!\s*cloudUrl\()/g), f).toBeNull()
+      expect(src.match(/cloudUrl\([^)]*\),(?!\s*cloudInit\()/g), f).toBeNull()
+    }
+    const auth = readFileSync(new URL('../src/lib/auth.ts', import.meta.url), 'utf8')
+    expect(auth).toContain('go(cloudUrl(CLOUD_PATHS.signIn))')
+  })
+})

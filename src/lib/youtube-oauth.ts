@@ -6,6 +6,7 @@
 import { CLOUD_API_VERSION, CLOUD_PATHS, DELETE_COST } from './cloud-api'
 import type { SubscriptionsResponse, UnsubError, UnsubscribeResponse } from './cloud-api'
 import { activeI18n } from './i18n/core'
+import { cloudInit, cloudUrl } from './cloud-url'
 
 export { DELETE_COST }
 
@@ -86,12 +87,15 @@ async function post(
 ): Promise<unknown> {
   let res: Response
   try {
-    res = await fetchFn(path, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-      signal,
-    })
+    res = await fetchFn(
+      cloudUrl(path),
+      cloudInit({
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+        signal,
+      }),
+    )
   } catch (err) {
     if (signal?.aborted) throw err
     throw new YouTubeApiError(

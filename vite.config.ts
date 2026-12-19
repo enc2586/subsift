@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 import { cspMeta } from './build/csp.ts'
-import { hosting } from './build/hosting.ts'
+import { buildApiOrigin, hosting } from './build/hosting.ts'
 import { legalPages } from './build/legal.ts'
 import { serviceWorker } from './build/pwa.ts'
 import { splitClassicCss } from './build/split-classic-css.ts'
@@ -16,8 +16,12 @@ import { version } from './build/version.ts'
  */
 function csp(): Plugin {
   const CHARSET = '<meta charset="UTF-8" />'
-  // Hosted builds with ads set SUBSIFT_AD_FRAME_ORIGIN so the meta policy allows the ad frame.
-  const policy = cspMeta({ adFrameOrigin: process.env.SUBSIFT_AD_FRAME_ORIGIN })
+  // Hosted builds with ads set SUBSIFT_AD_FRAME_ORIGIN so the meta policy allows the ad frame, and
+  // builds whose API is on its own host set SUBSIFT_API_ORIGIN (build/hosting.ts).
+  const policy = cspMeta({
+    adFrameOrigin: process.env.SUBSIFT_AD_FRAME_ORIGIN,
+    apiOrigin: buildApiOrigin(),
+  })
   const tag = `<meta http-equiv="Content-Security-Policy" content="${policy}" />`
   return {
     name: 'subsift:csp',

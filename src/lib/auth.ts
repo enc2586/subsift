@@ -1,7 +1,8 @@
 /**
  * Google sign-in for bulk unsubscribe, browser side.
  *
- * Sign-in is the server's code flow (cloud/unsub.ts): the app navigates to `api/v1/auth/start`,
+ * Sign-in is the server's code flow (cloud/unsub.ts): the app navigates to `api/v1/auth/start`
+ * (on the API's own host when it has one, src/lib/cloud-url.ts),
  * Google's consent page sends the browser to the server's callback, and the server sends it back
  * to the result screen with `?signin=ok|denied|scope|failed`. The access token stays on the
  * server; this page only holds an HttpOnly session cookie it cannot read. What the user was doing
@@ -10,6 +11,7 @@
 
 import { CLOUD_API_VERSION, CLOUD_PATHS, SIGN_IN_PARAM } from './cloud-api'
 import type { SignInResult, UnsubAccount } from './cloud-api'
+import { cloudInit, cloudUrl } from './cloud-url'
 import { LocalizedError, msg } from './i18n/msg'
 import type { MessageKey } from './i18n/core'
 
@@ -110,7 +112,7 @@ export function startSignIn(
   } catch {
     // Without storage the return lands on the result screen and the user presses start again.
   }
-  go(CLOUD_PATHS.signIn)
+  go(cloudUrl(CLOUD_PATHS.signIn))
 }
 
 // ---- Session ------------------------------------------------------------------------------------
@@ -119,7 +121,7 @@ export function startSignIn(
 export async function getAccount(fetchFn: FetchFn = defaultFetch): Promise<UnsubAccount> {
   let j: Partial<UnsubAccount> | null = null
   try {
-    const res = await fetchFn(CLOUD_PATHS.account, { cache: 'no-store' })
+    const res = await fetchFn(cloudUrl(CLOUD_PATHS.account), cloudInit({ cache: 'no-store' }))
     if (res.ok) j = (await res.json()) as Partial<UnsubAccount>
   } catch {
     // fall through
@@ -145,7 +147,7 @@ export async function getAccount(fetchFn: FetchFn = defaultFetch): Promise<Unsub
 export async function signOut(fetchFn: FetchFn = defaultFetch): Promise<void> {
   stopSignOutOnLeave()
   try {
-    await fetchFn(CLOUD_PATHS.signOut, { method: 'POST', keepalive: true })
+    await fetchFn(cloudUrl(CLOUD_PATHS.signOut), cloudInit({ method: 'POST', keepalive: true }))
   } catch {
     // The session ends with the token within the hour anyway.
   }

@@ -46,8 +46,9 @@ Node 24 이상이 필요하다. 빌드 단계 없이 TypeScript를 바로 실행
 | `PROJECT_QUOTA` | `10000` | YouTube 프로젝트의 하루 할당량 전체(조회 + 구독 취소). 앱이 보여 주는 "오늘 약 n개까지 구독 취소할 수 있어요"의 출발점. 증설을 받았으면 그 값으로 |
 | `CLIENT_DAILY_UNITS` | `1500` | 클라이언트 하나가 하루에 쓰는 할당량 |
 | `RATE_PER_MINUTE` | `60` | 클라이언트 하나의 분당 API 요청 수. 넘으면 429 |
-| `TRUST_PROXY` | `0` | `1`이면 `X-Forwarded-For`의 **마지막** 값을 클라이언트 주소로 쓴다. Fly.io에서는 `Fly-Client-IP`를 쓴다 |
-| `PUBLIC_ORIGIN` | 없음 | 사용자가 여는 주소(경로 없이). `Origin` 검사와 광고 프레임에 쓴다 |
+| `TRUST_PROXY` | `0` | 클라이언트 주소를 어디서 읽을지. `0`은 연결 주소, `1`은 `X-Forwarded-For`의 **마지막** 값(Fly.io에서는 `Fly-Client-IP`), `cloudflare`는 `CF-Connecting-IP`(Cloudflare Tunnel 뒤에서만, 아래 "Cloudflare Pages + 백엔드 VM") |
+| `PUBLIC_ORIGIN` | 없음 | 브라우저가 **이 서버**를 부르는 주소(경로 없이). 로그인 리디렉션 URI, 쿠키의 `Secure`, `Origin` 검사에 쓴다. 앱과 API가 한 서버면 앱 주소와 같다 |
+| `APP_ORIGIN` | 없음 | 앱을 이 서버가 아닌 곳(Cloudflare Pages)에서 내려줄 때 그 앱의 주소. 이 원본 하나에만 CORS 헤더(쿠키 포함)를 주고 POST를 받으며, 로그인 뒤 여기로 돌려보낸다. 광고 프레임을 품는 쪽도 이것이다. 있으면 이 서버는 API만 내려준다. 없으면 CORS 헤더를 보내지 않는다 |
 | `HSTS` | `0` | `1`이면 `Strict-Transport-Security`를 보낸다 |
 | `YT_FAKE` | `0` | `1`이면 가짜 데이터로 답한다. 캐시는 메모리에만 둔다. **운영에 쓰지 않는다** |
 | `ADS_PROVIDER` | 없음 | `adsense`, `adfit`, `none` |
@@ -62,6 +63,7 @@ Node 24 이상이 필요하다. 빌드 단계 없이 TypeScript를 바로 실행
 | 변수 | 예 | 설명 |
 | --- | --- | --- |
 | `SUBSIFT_PUBLIC_ORIGIN` | `https://subsift.example.com` | 링크 미리보기(`og:image`, `og:url`, canonical)를 절대 주소로 넣는다. 없으면 미리보기 이미지가 빠진다 |
+| `SUBSIFT_API_ORIGIN` | `https://api.app.example.com` | API가 앱과 다른 호스트일 때 그 원본. 앱이 `api/v1/*`를 그 원본으로 CORS(쿠키 포함) 요청하고, CSP `connect-src`에 그 원본이 더해진다. `https://` 원본이 아니면 빌드가 실패한다. 없으면 같은 출처 |
 | `VITE_CONTACT_URL` | `mailto:hello@example.com` | 운영자 문의처. 앱의 개인정보 화면과 `/privacy`·`/terms` 문서에 들어간다(`mailto:`나 `https://`만). **`SUBSIFT_PUBLIC_ORIGIN`이 있는 빌드에서 비어 있거나 형식이 틀리면 빌드가 실패한다**(`build/legal.ts`) |
 
 Docker에서는 `docker build --build-arg SUBSIFT_PUBLIC_ORIGIN=… --build-arg VITE_CONTACT_URL=… .`로 넣는다. 링크 미리보기 이미지는 `node scripts/make-og.ts`로 다시 만든다.
@@ -88,95 +90,133 @@ YouTube Data API 기본 할당량은 **프로젝트당 하루 10,000 units**이�
 
 ## 배포
 
-HTTPS가 꼭 필요하다(PWA, Google 로그인). 운영에서는 `PUBLIC_ORIGIN`, `HSTS=1`, `TRUST_PROXY=1`을 설정한다.
+HTTPS가 꼭 필요하다(PWA, Google 로그인). 운영에서는 `PUBLIC_ORIGIN`, `HSTS=1`, `TRUST_PROXY`(리버스 프록시 한 겹이면 `1`, Cloudflare Tunnel이면 `cloudflare`)를 설정한다.
 
 `TRUST_PROXY=1`은 **프록시가 정확히 한 겹**이고 서버에 직접 접속할 길이 없을 때만 쓴다. CDN을 프록시 앞에 하나 더 두면 모든 사용자가 CDN 주소 하나로 묶인다. 프록시는 `Host` 헤더를 그대로 넘겨야 한다(출처 검사와 광고 호스트 구분에 쓴다).
 
 ### Cloudflare Pages + 백엔드 VM
 
-공개 서비스는 이 구성으로 올린다. 사용자 도메인(아래 예에서 `app.example.com`)의 Cloudflare Pages가 정적 앱을 내려주고, `/api/*`만 Pages Function이 Cloudflare Tunnel을 거쳐 백엔드 VM의 `cloud/`로 넘긴다.
+공개 서비스는 이 구성으로 올린다. 사용자 도메인(아래 예에서 `app.example.com`)의 Cloudflare Pages가 정적 앱을 내려주고, API는 하위 도메인 `api.app.example.com`이 Cloudflare Tunnel을 거쳐 백엔드 VM의 `cloud/`로 받는다. 앱은 그 원본을 CORS로 부른다.
 
 ```
-브라우저 ── https://app.example.com
-   ├─ 정적 파일(index.html, assets/, sw.js …) ── Cloudflare Pages (dist/, 보안 헤더는 dist/_headers)
-   └─ /api/* ── Pages Function (functions/api/[[path]].ts)
-                  └─ https://api-origin.example.com (Tunnel 공개 호스트, Cloudflare Access 서비스 토큰으로 막음)
-                       └─ 백엔드 VM의 cloudflared ── 127.0.0.1:8787 (cloud/)
+브라우저 ── https://app.example.com ── Cloudflare Pages (dist/, 보안 헤더는 dist/_headers)
+   │
+   └─ fetch(credentials: 'include') ── https://api.app.example.com (Tunnel 공개 호스트)
+                                          └─ 백엔드 VM의 cloudflared ── 127.0.0.1:8787 (cloud/)
 ```
 
-앱은 상대 경로 `api/v1/*`만 부르고 CSP가 `connect-src 'self'`라서 API는 앱과 같은 원본에 있어야 한다. Pages의 `_redirects`는 다른 호스트로 프록시하지 못하므로 Function이 넘긴다. Function이 없으면 Pages가 `api/v1/config`에 `index.html`을 돌려주고, 운영 빌드의 앱은 "서버에 연결하지 못했어요"를 띄운다.
+빌드 값 `SUBSIFT_API_ORIGIN=https://api.app.example.com`이 있으면 앱이 `api/v1/*`를 그 원본의 절대 주소로 부르고(`src/lib/cloud-url.ts`, `mode: 'cors'`, `credentials: 'include'`), CSP의 `connect-src`에 그 원본 하나가 더해진다(meta와 `dist/_headers` 모두). 값이 없으면 지금처럼 같은 출처의 상대 경로다. 개인용 서버, `npm run cloud`, 검토용 서버는 그대로 같은 출처로 돈다. `https://` 원본이 아닌 값이면 빌드가 실패한다.
 
 **고른 구성과 대안**
 
 | 안 | 구조 | 장점 | 단점 |
 | --- | --- | --- | --- |
-| **(a) 이 구성** | 정적은 Pages, `/api/*`는 Pages Function → Tunnel → VM | VM이 멈춰도 앱이 열리고 기기 안 분석·덱·결과는 돈다. Pages의 미리보기와 되돌리기를 쓴다. VM에 들어오는 포트가 없다 | 프록시 Function과 `_headers`가 필요하다. Function 호출 수 한도(무료 요금제 하루 10만 건)를 API 요청이 쓴다. 클라이언트 주소는 Function이 따로 넘겨야 한다 |
+| (a) 같은 출처 프록시 | 정적은 Pages, `/api/*`는 Pages Function → Tunnel → VM | CORS가 없고 CSP가 `'self'`만이다 | 모든 API 요청이 Function 호출 한도(무료 요금제 하루 10만 건)를 쓰고 홉이 하나 늘어난다. 방문자 주소가 Function에서 한 번 바뀌어서, 서버가 믿으려면 비밀 헤더와 Access 서비스 토큰이 더 필요하다 |
 | (b) Tunnel만 | Cloudflare → Tunnel → VM의 `cloud/`가 앱과 API를 함께 | 코드 변경이 가장 적다. 보안 헤더를 서버가 붙인다 | VM이 멈추면 처음 오는 사람은 앱을 못 연다. 미리보기·즉시 되돌리기가 없다 |
-| (c) API를 다른 원본에 | 앱은 Pages, API는 `api.example.com` | Pages와 VM이 완전히 나뉜다 | CORS, `credentials`, CSP `connect-src`, 로그인 뒤 돌아올 절대 주소, 쿠키 정책을 다 바꿔야 하고 같은 출처만 부른다는 개인정보 제약(SPEC)과 어긋난다 |
+| **(c) 이 구성** | 앱은 Pages, API는 `api.app.example.com` → Tunnel → VM | Function 호출 한도와 홉이 없다. Cloudflare가 방문자 주소를 `CF-Connecting-IP`로 바로 넘긴다. VM이 멈춰도 앱이 열리고 기기 안 분석·덱·결과는 돈다. Pages의 미리보기와 되돌리기를 쓴다. VM에 들어오는 포트가 없다 | CORS와 프리플라이트(POST마다 한 번, 2시간 캐시)가 생긴다. CSP `connect-src`에 원본 하나가 더해진다. 로그인 뒤 돌아갈 주소와 쿠키를 API 호스트 기준으로 맞춰야 한다 |
 
-(a)를 고른 이유는 서버가 멈춰도 앱의 핵심(기기 안 처리)이 살아 있고, 배포를 Pages에서 되돌릴 수 있어서다. 급하면 (b)로 먼저 열 수 있고, 그때의 VM 설정은 (a)에서도 거의 그대로 쓴다.
+(c)를 고른 이유는 API 요청이 Pages Function 한도를 쓰지 않고, 서버가 방문자 주소를 따로 꾸민 헤더 없이 받으며, 서버가 멈춰도 앱의 핵심(기기 안 처리)이 살아 있어서다. 대가는 아래 CORS 설정과 CSP 원본 하나다. 급하면 (b)로 먼저 열 수 있고, 그때의 VM 설정은 여기서도 거의 그대로 쓴다.
 
 **저장소에 있는 것**
 
-- `functions/api/[[path]].ts`: `/api/*` 프록시. 경로와 쿼리만 `API_ORIGIN`으로 옮기고, 리디렉션을 따라가지 않으며(로그인의 302는 브라우저가 따라간다), `Set-Cookie`·`Location`을 그대로 돌려준다. 브라우저가 보낸 주소 헤더(`X-Forwarded-For`, `X-Real-IP`, `Forwarded`, `True-Client-IP`, `cf-*`)와 `x-subsift-*`를 지우고, Cloudflare가 준 `CF-Connecting-IP`를 `x-subsift-client-ip`로, `PROXY_SECRET`을 `x-subsift-proxy`로, Access 서비스 토큰을 `cf-access-client-id`·`cf-access-client-secret`으로 붙인다. `API_ORIGIN`이 없으면 503(JSON)이다. 동작은 `tests/pages-proxy.test.ts`가 확인한다.
-- `dist/_headers`: 빌드가 `build/security-headers.ts`로 만든다. `cloud/`가 붙이는 것과 같은 CSP(`frame-ancestors` 포함), HSTS, `Referrer-Policy`, `Permissions-Policy`, COOP, `nosniff`를 모든 경로에 붙이고, Pages 기본값 `Access-Control-Allow-Origin: *`를 뗀다. `assets/*`는 1년 캐시, `*.pages.dev` 주소는 `noindex`다. Function 응답에는 `_headers`가 붙지 않으므로 API 응답 헤더는 `cloud/`가 붙인 그대로다.
+- `dist/_headers`: 빌드가 `build/security-headers.ts`로 만든다. `cloud/`가 붙이는 것과 같은 CSP(`frame-ancestors` 포함, `SUBSIFT_API_ORIGIN`을 넣은 `connect-src`), HSTS, `Referrer-Policy`, `Permissions-Policy`, COOP, `nosniff`를 모든 경로에 붙이고, Pages 기본값 `Access-Control-Allow-Origin: *`를 뗀다. `assets/*`는 1년 캐시, `*.pages.dev` 주소는 `noindex`다.
+- `cloud/`의 CORS(`APP_ORIGIN`이 있을 때만, `cloud/app.ts`): `Origin`이 `APP_ORIGIN`과 정확히 같을 때만 `Access-Control-Allow-Origin: <그 원본>`, `Access-Control-Allow-Credentials: true`, `Access-Control-Expose-Headers: Retry-After`를 붙인다. 프리플라이트(`OPTIONS`)에는 `GET, POST`, `Content-Type`, `Access-Control-Max-Age: 7200`으로 답한다. `/api/*`의 모든 응답에 `Vary: Origin`이 붙고, 오류·429·500 응답에도 CORS 헤더가 붙어 앱이 이유를 읽는다. 다른 `Origin`에는 CORS 헤더를 보내지 않고, POST는 403(`forbidden_origin`)이다. `APP_ORIGIN`이 없으면 CORS 헤더는 전혀 없다(SPEC 개인정보 제약 9).
+- API 호스트는 API만 내려준다. `APP_ORIGIN`이 있으면 `/`는 `APP_ORIGIN/`로 보내고, 그 밖의 `/api/*` 아닌 경로는 404다. 다른 원본에 앱이 하나 더 생기면 IndexedDB가 따로 생기기 때문이다.
+- 운영 빌드(`SUBSIFT_PUBLIC_ORIGIN`이나 `SUBSIFT_API_ORIGIN`이 있는 빌드)가 `api/v1/config`를 받지 못하면 "서버에 연결하지 못했어요"를 띄운다. API 호스트가 멈췄거나 CORS 설정이 틀렸을 때 바로 보인다.
+
+**쿠키와 로그인**
+
+- 로그인은 페이지 이동이다. 앱이 `https://api.app.example.com/api/v1/auth/start`로 이동하고, Google이 `https://api.app.example.com/api/v1/auth/callback`으로 돌려보내고, 서버가 `https://app.example.com/?signin=…#result`로 보낸다. 돌아갈 주소는 설정 `APP_ORIGIN`에서만 만들고 요청 값(쿼리, `Referer`, `Host`)은 쓰지 않으므로 오픈 리디렉트가 없다.
+- 세션 쿠키 `subsift_session`과 로그인 중 `state` 쿠키 `subsift_signin`은 API 호스트 전용이다(`Domain` 속성 없음, `Path=/api/v1/`, `HttpOnly`, `Secure`, `SameSite=Lax`). 앱 호스트(`app.example.com`)의 페이지와 스크립트는 이 쿠키를 받지도 읽지도 못한다.
+- 그래도 앱의 `fetch`에 쿠키가 실린다. 사이트(site)는 스킴과 등록 도메인(eTLD+1)으로 정하므로 `https://app.example.com`과 `https://api.app.example.com`은 다른 출처(origin)지만 같은 사이트(same-site)다([web.dev "same-site와 same-origin"](https://web.dev/articles/same-site-same-origin)). `SameSite=Lax` 쿠키는 같은 사이트의 요청에 실리고, 브라우저의 서드파티 쿠키 차단(Chrome, Safari ITP)과 Firefox의 사이트별 쿠키 분리은 다른 사이트(cross-site)의 요청에만 걸린다. 다른 출처라서 `credentials: 'include'`와 서버의 `Access-Control-Allow-Credentials: true`·정확한 `Access-Control-Allow-Origin`은 필요하다. 테스트는 `tests/cloud/cors.test.ts`와 `tests/cloud/unsub.test.ts`("the app on another origin")에 있다.
+- **두 호스트는 같은 등록 도메인이어야 한다.** 등록 도메인이 공개 접미사 목록(Public Suffix List)에 있는 곳(`*.pages.dev`, `*.workers.dev` 등)이면 두 호스트가 다른 사이트가 되어 쿠키가 서드파티로 막힌다. 그래서 앱은 `*.pages.dev`가 아니라 사용자 도메인으로 연다.
+- Google 동의 화면에서 돌아오는 콜백은 다른 사이트(`accounts.google.com`)에서 온 최상위 GET 이동이라 `SameSite=Lax`인 `state` 쿠키가 실린다.
 
 **Pages 프로젝트**
 
 | 항목 | 값 |
 | --- | --- |
-| 빌드 명령 / 출력 폴더 | `npm run build` / `dist` (저장소 루트의 `functions/`는 Pages가 알아서 올린다) |
-| 빌드 환경 변수 | `NODE_VERSION=24`, `SUBSIFT_PUBLIC_ORIGIN=https://app.example.com`, `VITE_CONTACT_URL=…` |
-| Production 변수 | `API_ORIGIN=https://api-origin.example.com` |
-| Production 비밀(Secret) | `PROXY_SECRET`, `ACCESS_CLIENT_ID`, `ACCESS_CLIENT_SECRET` |
-| Preview | `API_ORIGIN`을 넣지 않는다. 미리보기가 운영 서버와 할당량을 쓰지 않고 API에 503을 준다 |
+| 빌드 명령 / 출력 폴더 | `npm run build` / `dist` |
+| 빌드 환경 변수 | `NODE_VERSION=24`, `SUBSIFT_PUBLIC_ORIGIN=https://app.example.com`, `SUBSIFT_API_ORIGIN=https://api.app.example.com`, `VITE_CONTACT_URL=…` |
+| Preview 빌드 | `SUBSIFT_API_ORIGIN`을 넣지 않는다. 미리보기는 `*.pages.dev`의 다른 원본이라 서버의 `APP_ORIGIN`과 달라 CORS에서 막히고, 운영 할당량을 쓰지 않는다. 넣지 않으면 같은 출처의 `api/v1/config`가 HTML이라 "서버에 연결하지 못했어요"가 뜬다 |
 | 사용자 도메인 | `app.example.com`. 운영 `*.pages.dev` 주소는 사용자 도메인으로 보낸다(Bulk Redirect) |
 
-`PROXY_SECRET`은 충분히 긴 임의 값(`openssl rand -hex 32`)이고 VM의 `PROXY_SECRET`과 같아야 한다. 비밀 값은 저장소, 이슈, 로그에 넣지 않는다.
+Pages Function은 쓰지 않는다(저장소에 `functions/`가 없다).
 
-**Tunnel과 Access**
+**Tunnel**
 
 ```yaml
 # 백엔드 VM의 cloudflared 설정(터널 토큰으로 설치한 경우 대시보드의 Public Hostname에 같은 값)
 ingress:
-  - hostname: api-origin.example.com
+  - hostname: api.app.example.com
     service: http://127.0.0.1:8787
-    originRequest:
-      httpHostHeader: app.example.com
   - service: http_status:404
 ```
 
-- `api-origin.example.com`에 Cloudflare Access 애플리케이션을 만들고 정책은 Service Auth(서비스 토큰 하나)만 둔다. 그 토큰의 ID와 비밀이 Pages의 `ACCESS_CLIENT_ID`·`ACCESS_CLIENT_SECRET`이다.
-- `httpHostHeader`는 서버의 출처 검사와 광고 호스트 구분이 사용자 도메인을 보게 한다(`PUBLIC_ORIGIN`을 넣으면 출처 검사는 그것으로도 통과한다).
-- 백엔드 VM은 들어오는 포트를 열지 않는다. `cloud/`는 `127.0.0.1`에만 묶고, 관리 접속은 tailnet으로만 한다.
+- API 호스트는 공개 호스트다. Cloudflare Access는 걸지 않는다(브라우저가 바로 부르므로 서비스 토큰을 넣을 곳이 없다). 남용은 서버의 클라이언트별 제한과 할당량이 막는다.
+- 백엔드 VM은 들어오는 포트를 열지 않는다. `cloud/`는 `127.0.0.1`에만 묶고, 관리 접속은 tailnet으로만 한다. 이것이 `TRUST_PROXY=cloudflare`의 전제다(아래).
+- `cloudflared`는 `Host: api.app.example.com`을 그대로 넘긴다. 서버의 출처 검사는 `PUBLIC_ORIGIN`·`APP_ORIGIN`으로 하므로 `httpHostHeader`는 필요 없다.
 
 **백엔드 VM의 `cloud/` 환경 변수**
 
 ```bash
 HOST=127.0.0.1
 PORT=8787
-PUBLIC_ORIGIN=https://app.example.com
+PUBLIC_ORIGIN=https://api.app.example.com   # 이 서버의 주소: 로그인 리디렉션 URI, 쿠키, 출처 검사
+APP_ORIGIN=https://app.example.com          # 앱의 주소: CORS, POST 허용, 로그인 뒤 돌아갈 곳
+TRUST_PROXY=cloudflare                      # 클라이언트 주소를 CF-Connecting-IP에서
 HSTS=1
-TRUST_PROXY=0
 DATA_DIR=/data
 ```
 
-**클라이언트 주소는 아직 서버가 읽지 않는다.** 서버는 지금 `x-subsift-client-ip`와 `x-subsift-proxy`를 보지 않는다. `TRUST_PROXY=0`이면 모든 요청이 `cloudflared`의 주소(`127.0.0.1`) 하나로 보여, `RATE_PER_MINUTE`와 `CLIENT_DAILY_UNITS`가 사용자마다가 아니라 서비스 전체의 상한이 된다. `TRUST_PROXY=1`로 바꿔도 `X-Forwarded-For`는 Function이 지운 뒤 Cloudflare가 Tunnel 앞에서 다시 채우는 값이라, 터널 호스트가 앱과 같은 zone인지 등 구성에 따라 Worker 주소 하나가 되거나 달라지고 믿을 근거가 없다. 서버가 `PROXY_SECRET`을 확인하고 그때만 `x-subsift-client-ip`를 믿게 바꾸기 전에는 공개하지 않는다.
+`PUBLIC_ORIGIN`은 **이 서버**를 브라우저가 부르는 주소다. 앱과 API가 한 서버에 있을 때(개인용, Docker, Fly.io)는 앱 주소와 같고 `APP_ORIGIN`은 비워 둔다. 앱을 다른 곳(Pages)에서 내려줄 때만 `APP_ORIGIN`에 앱 주소를 넣는다. 광고를 켜면 광고 프레임을 품는 쪽도 `APP_ORIGIN`(없으면 `PUBLIC_ORIGIN`)이다.
+
+**클라이언트 주소 (`TRUST_PROXY=cloudflare`)**
+
+Cloudflare는 방문자 주소를 `CF-Connecting-IP`에 넣고 클라이언트가 보낸 같은 이름의 헤더를 덮어쓴다([Cloudflare HTTP headers](https://developers.cloudflare.com/fundamentals/reference/http-headers/#cf-connecting-ip)). `TRUST_PROXY=cloudflare`이면 서버가 그 값을 클라이언트 주소로 쓰고(없으면 연결 주소), `X-Forwarded-For`와 `Fly-Client-IP`는 보지 않는다. 기본값 `0`은 연결 주소, `1`은 지금처럼 `X-Forwarded-For`의 마지막 값이다. IPv6는 이전처럼 /64로 묶는다.
+
+`TRUST_PROXY=0`으로 두면 모든 요청이 `cloudflared`의 주소(`127.0.0.1`) 하나로 보여, `RATE_PER_MINUTE`와 `CLIENT_DAILY_UNITS`가 사용자마다가 아니라 서비스 전체의 상한이 된다.
+
+**켜면 안 되는 경우:** 서버에 Tunnel 말고 닿는 길이 있으면(`HOST=0.0.0.0`, 열린 포트, 다른 리버스 프록시) 누구나 `CF-Connecting-IP`를 마음대로 넣어 요청마다 다른 클라이언트인 척하고 클라이언트별 상한을 피할 수 있다. Cloudflare도 이 헤더를 믿으려면 Tunnel을 쓰고 직접 접속을 막으라고 한다. zone의 Managed Transform "Remove visitor IP headers"를 켜면 이 헤더가 오지 않아 모두 한 클라이언트가 되니 끈 채로 둔다.
+
+**Cloudflare zone 설정**
+
+- `api.app.example.com`은 캐시하지 않는다(Cache Rule로 Bypass). 서버도 `/api/*`에 `Cache-Control: no-store`를 붙인다.
+- `api.app.example.com`은 봇 챌린지(Bot Fight Mode, Browser Integrity Check, Under Attack, 관리형 챌린지)에서 뺀다. 앱의 `fetch`와 프리플라이트(`OPTIONS`)가 HTML 챌린지를 받으면 연결 실패로 보인다. 대신 그 호스트에 Cloudflare Rate Limiting Rule을 하나 두면 서버 앞에서 한 번 더 거른다(선택).
+- 스크립트를 넣거나 응답을 바꾸는 기능(Rocket Loader, Email Address Obfuscation, Zaraz, Web Analytics)은 끈다. CSP에 막히거나 외부 요청 허용 목록을 벗어난다.
+- SSL/TLS는 Full(strict)이나 Tunnel 기본값 그대로, "Always Use HTTPS"를 켠다.
 
 **Google OAuth**
 
-승인된 리디렉션 URI는 `https://app.example.com/api/v1/auth/callback` 하나다. JavaScript 원본은 비워 둔다.
+승인된 리디렉션 URI는 `https://api.app.example.com/api/v1/auth/callback` 하나다(`PUBLIC_ORIGIN` 뒤에 붙인 값). JavaScript 원본은 비워 둔다. 동의 화면의 승인된 도메인에는 등록 도메인(`example.com`) 하나면 두 호스트가 다 들어간다.
 
 **배포 뒤 확인**
 
 ```bash
-curl -sI https://app.example.com/                   # CSP(frame-ancestors 포함), HSTS, COOP, Permissions-Policy 있음, Access-Control-Allow-Origin 없음
-curl -s https://app.example.com/api/v1/config       # JSON (HTML이면 Function이나 Tunnel 설정을 본다)
-curl -sI https://api-origin.example.com/api/v1/health   # 서비스 토큰 없이는 Access가 막음(403 또는 로그인 화면)
-curl -sI https://<프로젝트>.pages.dev/              # 사용자 도메인으로 리디렉션
+curl -sI https://app.example.com/
+# CSP에 connect-src 'self' https://api.app.example.com, frame-ancestors 'none'. HSTS, COOP 있음. Access-Control-Allow-Origin 없음
+
+curl -s -H 'Origin: https://app.example.com' -D - https://api.app.example.com/api/v1/config
+# 200 JSON, access-control-allow-origin: https://app.example.com, access-control-allow-credentials: true, vary에 Origin
+
+curl -s -X OPTIONS -D - -o /dev/null https://api.app.example.com/api/v1/channels \
+  -H 'Origin: https://app.example.com' \
+  -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type'
+# 204, access-control-allow-methods: GET, POST, access-control-allow-headers: Content-Type, access-control-max-age: 7200
+
+curl -s -X OPTIONS -D - -o /dev/null https://api.app.example.com/api/v1/channels \
+  -H 'Origin: https://evil.example' -H 'Access-Control-Request-Method: POST'
+# access-control-allow-origin 없음
+
+curl -s -X POST -H 'Origin: https://evil.example' -H 'Content-Type: application/json' \
+  -d '{"ids":[]}' https://api.app.example.com/api/v1/channels
+# 403 {"error":"forbidden_origin"}
+
+curl -sI https://api.app.example.com/            # 302 → https://app.example.com/
+curl -sI https://<프로젝트>.pages.dev/           # 사용자 도메인으로 리디렉션
 ```
 
-Cloudflare zone에서 스크립트를 넣거나 응답을 바꾸는 기능(Rocket Loader, Email Address Obfuscation, Zaraz, Web Analytics)은 끈다. CSP에 막히거나 외부 요청 허용 목록을 벗어난다. `/api/*`는 캐시하지 않고 봇 챌린지에서 뺀다(앱의 `fetch`가 HTML 챌린지를 받으면 연결 실패로 보인다).
+브라우저에서는 앱을 열고 개발자 도구 **Network**에서 `api.app.example.com`으로 가는 요청이 200이고 Console에 CORS·CSP 오류가 없는지 본다. 일괄 구독 취소를 켰으면 로그인 뒤 결과 화면으로 돌아와 계정 이름이 보이는지 본다(세션 쿠키가 실린다는 뜻).
 
 ### Docker + 리버스 프록시 (VPS)
 
@@ -290,7 +330,7 @@ curl https://subsift.example.com/api/v1/config     # enrichment, bulkUnsubscribe
 
 알아 둘 것:
 
-- 프레임은 `{type: 'subsift-ad', slot, filled}`를 `PUBLIC_ORIGIN`에만 `postMessage`한다. 앱은 `filled: false`면 자리를 접는다.
+- 프레임은 `{type: 'subsift-ad', slot, filled}`를 앱 원본(`APP_ORIGIN`, 없으면 `PUBLIC_ORIGIN`)에만 `postMessage`한다. 앱은 `filled: false`면 자리를 접는다.
 - 프레임의 CSP는 광고사의 도메인만 허용한다([cloud/ads.ts](../cloud/ads.ts)). 광고사가 도메인을 바꾸면 광고가 비어 보일 수 있으니 콘솔의 CSP 오류를 보고 고친다. 실제 광고 계정으로는 아직 확인하지 않았다.
 - **신청 전에 광고사 정책을 확인한다.** AdSense는 광고 코드를 iframe에 넣는 것과 콘텐츠 없는 화면의 광고를 제한하므로, 이 격리 구조가 승인되지 않을 수 있다. 승인 때문에 광고를 앱 원본에 직접 넣으면 광고 스크립트가 시청 기록을 읽을 수 있게 되므로 그렇게 하지 않는다.
 - AdSense가 요구하는 `ads.txt`는 최상위 도메인에 둔다. 앱이 최상위 도메인이면 `public/ads.txt`를 만들어 빌드한다.
