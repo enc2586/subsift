@@ -51,6 +51,16 @@ describe('static files', () => {
     expect(asset.headers.get('cache-control')).toBe('public, max-age=31536000, immutable')
   })
 
+  it('serves the static documents without the extension', async () => {
+    const s = site()
+    for (const url of ['/terms', '/terms.html']) {
+      const res = await s.app.request(url)
+      expect(res.status).toBe(200)
+      expect(res.headers.get('content-type')).toBe('text/html; charset=utf-8')
+    }
+    expect((await s.app.request('/terms/')).status).toBe(404)
+  })
+
   it('compresses text and sends HSTS when asked', async () => {
     const s = site({ HSTS: '1' })
     const res = await s.app.request('/assets/app-abc.js', {
@@ -63,7 +73,7 @@ describe('static files', () => {
 
   it('refuses what is not part of the app', async () => {
     const s = site()
-    for (const url of ['/dev.html', '/nope', '/assets', '/%2e%2e%2fpackage.json']) {
+    for (const url of ['/dev.html', '/dev', '/nope', '/assets', '/%2e%2e%2fpackage.json']) {
       expect((await s.app.request(url)).status).toBe(404)
     }
     expect((await s.app.request('/', { method: 'POST' })).status).toBe(405)

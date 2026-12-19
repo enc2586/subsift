@@ -62,7 +62,7 @@ Node 24 이상이 필요하다. 빌드 단계 없이 TypeScript를 바로 실행
 | 변수 | 예 | 설명 |
 | --- | --- | --- |
 | `SUBSIFT_PUBLIC_ORIGIN` | `https://subsift.example.com` | 링크 미리보기(`og:image`, `og:url`, canonical)를 절대 주소로 넣는다. 없으면 미리보기 이미지가 빠진다 |
-| `VITE_CONTACT_URL` | `mailto:hello@example.com` | 개인정보 안내 화면의 "운영자에게 문의" (`mailto:`나 `https://`만) |
+| `VITE_CONTACT_URL` | `mailto:hello@example.com` | 운영자 문의처. 앱의 개인정보 화면과 `/privacy`·`/terms` 문서에 들어간다(`mailto:`나 `https://`만). **`SUBSIFT_PUBLIC_ORIGIN`이 있는 빌드에서 비어 있거나 형식이 틀리면 빌드가 실패한다**(`build/legal.ts`) |
 
 Docker에서는 `docker build --build-arg SUBSIFT_PUBLIC_ORIGIN=… --build-arg VITE_CONTACT_URL=… .`로 넣는다. 링크 미리보기 이미지는 `node scripts/make-og.ts`로 다시 만든다.
 
@@ -177,12 +177,13 @@ curl https://subsift.example.com/api/v1/config     # enrichment, bulkUnsubscribe
 
 1. **OAuth 동의 화면**: 사용자 유형 *외부*, 앱 이름, 지원 메일, 홈페이지, 개인정보 처리방침 URL, 승인된 도메인을 채운다.
 2. **OAuth 클라이언트 ID → 웹 애플리케이션**. **승인된 리디렉션 URI**에 `PUBLIC_ORIGIN/api/v1/auth/callback`을 넣는다. **승인된 JavaScript 원본은 비워 둔다**(브라우저가 토큰을 직접 받지 못하게). 클라이언트 ID와 보안 비밀을 `OAUTH_CLIENT_ID`·`OAUTH_CLIENT_SECRET`에 넣는다(보안 비밀은 `fly secrets set` 같은 비밀 저장소에).
-3. 앱이 요청하는 `https://www.googleapis.com/auth/youtube`는 **민감한 범위**다. 확인(verification)을 받기 전에는 "확인하지 않은 앱" 경고가 나오고 **사용자 100명**까지만 쓸 수 있다. 그보다 많이 받으려면 Google 확인을 신청한다(개인정보 처리방침, 범위를 쓰는 이유, 시연 영상이 필요하고 몇 주 걸릴 수 있다).
+3. 앱이 요청하는 `https://www.googleapis.com/auth/youtube`는 **민감한 범위**다. 확인(verification)을 받기 전에는 "확인하지 않은 앱" 경고가 나오고 **사용자 100명**까지만 쓸 수 있다. 동의 화면 설정(범위 등록 포함), 확인 신청 체크리스트, 범위 근거와 시연 영상 대본은 [OAUTH.md "공개용"](OAUTH.md#공개용-프로덕션-oauth-확인)에 있다. 확인을 받기 전에는 `OAUTH_CLIENT_ID`를 비워 둔다.
 
 ### 공개하기 전에
 
-- 개인정보 처리방침에 다음을 적는다: 기록 파일은 업로드하지 않음, 서버로 가는 것(채널·영상 ID), 일괄 구독 취소 때 서버가 메모리에서 다루는 것(액세스 토큰, 구독 목록)과 하루 동안 저장하는 것(계정 채널 ID의 HMAC, 취소 개수), YouTube API Services 사용, [Google 개인정보처리방침](https://policies.google.com/privacy) 링크, 권한 철회 방법([Google 계정](https://myaccount.google.com/permissions)).
-- 이용약관에 [YouTube 서비스 약관](https://www.youtube.com/t/terms)에 동의한다는 내용을 넣는다(API 서비스 정책 요구 사항).
+- 개인정보 처리방침은 `privacy.html`(`/privacy`), 이용약관은 `terms.html`(`/terms`)이다. JavaScript 없이 열리는 정적 문서이고 한국어 뒤에 영어판이 있다. `class="todo"`인 자리표시자(운영자 이름, 보호책임자, 시행일, 호스팅 업체, 서버 소재 국가, 관할 법원)를 채우고 `VITE_CONTACT_URL`을 넣어 빌드한다. 앱의 `#privacy`는 그 요약이다.
+- 처리방침은 "Cloudflare Pages(정적 앱) + 같은 출처 Pages Function 프록시 → Cloudflare Tunnel → VM의 `cloud/`" 배포를 가정해 위탁·국외 이전·중간 전달을 적었다. **배포 구성(무엇을 누가 전달하고 호스팅하는지)을 바꾸면 `privacy.html`과 `src/lib/i18n`의 `privacy.*` 문구를 같이 고친다.**
+- 두 문서의 내용을 바꾸면 `src/lib/consent.ts`의 `CONSENT_VERSION`과 문서의 `data-consent-version`을 올린다. 앱이 다음 실행 때 다시 동의를 묻는다.
 
 ## 광고 프레임 (선택)
 
