@@ -56,9 +56,8 @@ export interface Highlight {
   key: string
   /** Short tile label. */
   label: string
-  /** Big value; short enough for a ~90px tile. */
+  /** Big value; short enough for a ~90px tile. The tile has no line under it. */
   value: string
-  sub?: string
   /** good = speaks for keeping, bad = for unsubscribing. */
   tone: Tone
   /** Salience; higher = more dramatic. */
@@ -267,14 +266,15 @@ function tilesOf(
   l: I18n,
 ): Highlight[] {
   const s = r.stats
-  const a = r.activity
   const { t: tr, relative: relativeKo } = l
   const times = (n: number) => tr('unit.watches', { n })
-  const timeOf = (sec: number | undefined) => (sec ? l.shortDuration(sec) : undefined)
-  const join = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(' · ') || undefined
-  const tile = (h: Omit<Highlight, 'weight'>): Highlight => ({ ...h, weight: 0 })
-  const tileOf = (key: string, label: string, value: string, tone: Tone, sub?: string) =>
-    tile({ key, label, value, tone, ...(sub ? { sub } : {}) })
+  const tileOf = (key: string, label: string, value: string, tone: Tone): Highlight => ({
+    key,
+    label,
+    value,
+    tone,
+    weight: 0,
+  })
 
   const out: Highlight[] = []
   const stale = s.lastWatchedAt !== null && s.lastWatchedAt < now - t.staleDays * DAY
@@ -290,7 +290,6 @@ function tilesOf(
         : s.watches90d === 0 && seen && !stale
           ? 'bad'
           : 'neutral',
-      timeOf(s.watchTime90dSec),
     ),
   )
   const rare = s.watches365d <= t.rareMax
@@ -303,12 +302,6 @@ function tilesOf(
       tr('tile.365d'),
       times(s.watches365d),
       seen && rare ? 'bad' : busy ? 'good' : 'neutral',
-      join(
-        s.activeDays365d !== undefined && s.activeDays365d > 0
-          ? tr('unit.days', { n: s.activeDays365d })
-          : undefined,
-        timeOf(s.watchTime365dSec),
-      ),
     ),
   )
   const recent = s.lastWatchedAt !== null && s.lastWatchedAt >= now - 30 * DAY && s.watches90d > 1
@@ -318,11 +311,6 @@ function tilesOf(
       tr('tile.last'),
       s.lastWatchedAt === null ? tr('tile.never') : relativeKo(s.lastWatchedAt, now),
       !seen || stale ? 'bad' : recent ? 'good' : 'neutral',
-      a
-        ? a.lastUploadAt === null
-          ? tr('tile.noUploads')
-          : tr('tile.uploaded', { ago: relativeKo(a.lastUploadAt, a.asOf) })
-        : undefined,
     ),
   )
 
@@ -331,15 +319,7 @@ function tilesOf(
   const want = rest.length >= 3 ? 6 : 4
   for (const h of rest) if (out.length < want) out.push(h)
   if (out.length < want) {
-    out.push(
-      tileOf(
-        'all',
-        tr('tile.all'),
-        times(s.totalWatches),
-        seen ? 'neutral' : 'bad',
-        timeOf(s.watchTimeSec),
-      ),
-    )
+    out.push(tileOf('all', tr('tile.all'), times(s.totalWatches), seen ? 'neutral' : 'bad'))
   }
   return out
 }
@@ -378,9 +358,8 @@ function highlightsOf(
   const prev = s.watchesPrev365d
   const out: Highlight[] = []
   const add = (h: Highlight) => out.push(h)
-  const { t: tr, relative: relativeKo } = l
+  const { t: tr } = l
   const times = (n: number) => tr('unit.watches', { n })
-  const timeOf = (sec: number | undefined) => (sec ? l.shortDuration(sec) : undefined)
   let change = false
 
   if (s.totalWatches === 0) {
@@ -388,14 +367,12 @@ function highlightsOf(
       key: 'never',
       label: tr('hl.never'),
       value: times(0),
-      sub: tr('hl.neverSub'),
       tone: 'bad',
       weight: 100,
     })
   }
 
   if (prev !== undefined && trend !== null && s.totalWatches > 0) {
-    const sub = tr('hl.trendSub', { prev, cur: s.watches365d })
     if (prev >= 6 && s.watches365d <= prev * 0.3) {
       const d = Math.round((1 - s.watches365d / prev) * 100)
       change = true
@@ -403,7 +380,6 @@ function highlightsOf(
         key: 'drop',
         label: tr('hl.trend'),
         value: `↓${d}%`,
-        sub,
         tone: 'bad',
         weight: 70 + d / 5,
       })
@@ -414,7 +390,6 @@ function highlightsOf(
         key: 'rise',
         label: tr('hl.trend'),
         value: `↑${d}%`,
-        sub,
         tone: 'good',
         weight: 60,
       })
@@ -428,7 +403,6 @@ function highlightsOf(
         key: 'rank',
         label: tr('hl.rank'),
         value: tr('hl.rankValue', { n: s.rank365d }),
-        sub: tr('hl.rankSub', { pct: pct(s.rank365d / subCount) }),
         tone: 'good',
         weight: s.rank365d <= 3 ? 95 - s.rank365d : 55,
       })
@@ -440,7 +414,6 @@ function highlightsOf(
       key: 'share',
       label: tr('hl.share'),
       value: pct(s.share365d),
-      sub: tr('hl.shareSub'),
       tone: 'good',
       weight: Math.min(80, 50 + s.share365d * 100),
     })
@@ -454,7 +427,6 @@ function highlightsOf(
         key: 'passion',
         label: tr('hl.passion'),
         value: tr('hl.passionValue', { n: streak }),
-        sub: tr('hl.passionSub', { min: PASSION_MIN }),
         tone: 'good',
         weight: 62 + Math.min(streak, 12),
       })
@@ -466,7 +438,6 @@ function highlightsOf(
           ago >= 24
             ? tr('time.yearsAgo', { n: Math.floor(ago / 12) })
             : tr('time.monthsAgo', { n: ago }),
-        sub: l.month(passion.to),
         tone: 'bad',
         weight: 68 + Math.min(ago, 48) / 6,
       })
@@ -494,7 +465,6 @@ function highlightsOf(
           years >= 1
             ? tr('hl.uploadsYears', { n: years })
             : tr('hl.uploadsMonths', { n: Math.max(1, Math.floor(days / 30)) }),
-        sub: tr('hl.uploadsLast', { ago: relativeKo(a.lastUploadAt, a.asOf) }),
         tone: 'neutral',
         weight: 88 + Math.min(years, 5),
       })
@@ -505,7 +475,6 @@ function highlightsOf(
           key: 'recent-uploads',
           label: tr('hl.recent'),
           value: tr('hl.recentValue', { w, total: a.recentTotal }),
-          sub: tr('hl.recentSub'),
           tone: 'neutral',
           weight: w === 0 ? 75 : 50,
         })
@@ -520,7 +489,6 @@ function highlightsOf(
         key: 'peak',
         label: tr('hl.peak'),
         value: l.monthShort(peak.month),
-        sub: times(peak.count),
         tone: 'neutral',
         weight: 30,
       })
@@ -532,7 +500,6 @@ function highlightsOf(
       key: 'shorts',
       label: tr('hl.shorts'),
       value: pct(s.shortsRatio),
-      sub: tr('hl.shortsSub'),
       tone: 'neutral',
       weight: 25,
     })
@@ -543,7 +510,6 @@ function highlightsOf(
       key: 'watch-time',
       label: tr('hl.watchTime'),
       value: l.shortDuration(s.watchTimeSec),
-      sub: times(s.totalWatches),
       tone: 'good',
       weight: 35,
     })
@@ -554,7 +520,6 @@ function highlightsOf(
       key: 'tenure',
       label: tr('hl.tenure'),
       value: tr('hl.tenureValue', { n: Math.floor((now - s.firstWatchedAt) / (365 * DAY)) }),
-      sub: tr('hl.tenureSub'),
       tone: 'good',
       weight: 40,
     })
@@ -562,23 +527,19 @@ function highlightsOf(
 
   // Fallbacks, so there are always at least two.
   if (!change) {
-    const sub = timeOf(s.watchTime365dSec)
     add({
       key: 'year',
       label: tr('hl.year'),
       value: times(s.watches365d),
-      ...(sub ? { sub } : {}),
       tone: 'neutral',
       weight: 10,
     })
   }
   if (s.totalWatches > 0) {
-    const sub = timeOf(s.watchTimeSec)
     add({
       key: 'total',
       label: tr('hl.total'),
       value: times(s.totalWatches),
-      ...(sub ? { sub } : {}),
       tone: 'neutral',
       weight: 8,
     })

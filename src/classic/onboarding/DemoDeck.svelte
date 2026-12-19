@@ -14,6 +14,8 @@
   interface DemoCard {
     title: PlainKey
     verdict: 'keep' | 'unsub'
+    /** The card's tag (Card.svelte TAG_KEY): the group in words, coloured by the verdict. */
+    tag: PlainKey
     year: number
     last: () => string
     total: number
@@ -25,6 +27,7 @@
   const CARDS: DemoCard[] = [
     {
       title: 'demo.channel1',
+      tag: 'card.tag.frequent',
       verdict: 'keep',
       year: 48,
       last: () => t('time.daysAgo', { n: 3 }),
@@ -33,6 +36,7 @@
     },
     {
       title: 'demo.channel2',
+      tag: 'card.tag.stale',
       verdict: 'unsub',
       year: 0,
       last: () => t('time.yearsAgo', { n: 2 }),
@@ -41,6 +45,7 @@
     },
     {
       title: 'demo.channel3',
+      tag: 'card.tag.frequent',
       verdict: 'keep',
       year: 31,
       last: () => t('time.yesterday'),
@@ -49,6 +54,7 @@
     },
     {
       title: 'demo.channel4',
+      tag: 'card.tag.rare',
       verdict: 'unsub',
       year: 1,
       last: () => t('time.monthsAgo', { n: 11 }),
@@ -56,7 +62,6 @@
       months: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     },
   ]
-  const CHIP = { keep: 'card.recommendKeep', unsub: 'card.recommendUnsub' } as const
   const WASH = { keep: 'verdict.keep', unsub: 'verdict.unsub' } as const
 </script>
 
@@ -69,7 +74,10 @@
           <span class="avatar channel-avatar" style:--hue={hueOf(c.title)}>{title[0]}</span>
           <div class="who">
             <span class="title">{title}</span>
-            <Badge variant={c.verdict}>{t(CHIP[c.verdict])}</Badge>
+            <Badge variant={c.verdict}>
+              <Icon name={c.verdict === 'keep' ? 'check' : 'x'} size={12} />
+              {t(c.tag)}
+            </Badge>
           </div>
         </div>
         <div class="bars">

@@ -311,7 +311,7 @@ describe('highlights', () => {
     expect(a.highlights.length).toBeGreaterThanOrEqual(2)
   })
 
-  it('sharp drop shows ↓% with the counts; no duplicate 1-year fallback', () => {
+  it('sharp drop shows ↓%; no duplicate 1-year fallback', () => {
     const a = assess(
       report(
         baseStats({ totalWatches: 30, watches365d: 3, watchesPrev365d: 25, lastWatchedAt: NOW }),
@@ -323,7 +323,6 @@ describe('highlights', () => {
     expect(a.highlights[0]).toMatchObject({
       key: 'drop',
       value: '↓88%',
-      sub: '25회 → 3회',
       tone: 'bad',
     })
     expect(keys(a)).not.toContain('year')
@@ -350,7 +349,7 @@ describe('highlights', () => {
       DEFAULT_THRESHOLDS,
       500,
     )
-    expect(a.highlights[0]).toMatchObject({ key: 'rank', value: '2위', sub: '상위 0.4%' })
+    expect(a.highlights[0]).toMatchObject({ key: 'rank', value: '2위' })
   })
 
   it('inactive channel', () => {
@@ -409,7 +408,6 @@ describe('highlights', () => {
     const a = assess(report(baseStats({ totalWatches: 8, history: histOf(counts) })), NOW)
     const h = a.highlights.find((x) => x.key === 'passion-ended')!
     expect(h.value).toBe('2년 전')
-    expect(h.sub).toMatch(/^2023년/)
   })
 
   it('always ≥ 2, sorted by weight, short values', () => {
@@ -562,7 +560,7 @@ const SEQUENCES = [
   '90d,365d,last,rise,watch-time,peak',
   '90d,365d,last,watch-time',
 ]
-const DIGEST = 'b2164c8c13657ecd48a01fc1b028875db4c74d1066e64c343c9ef604a64ddfab'
+const DIGEST = 'f001fd58a193054d2c0ca98a42bc540c6285f2307576c0bdad1054cfc1b37917'
 
 describe('assess tiles: which tiles a channel gets', () => {
   const activities: (ChannelReport['activity'] | undefined)[] = [

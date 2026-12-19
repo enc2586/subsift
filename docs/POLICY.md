@@ -13,7 +13,7 @@ Subsift가 계산한 수치 묶음마다 한 번 "Subsift 추산" 칩(`EstimateC
 
 | 묶음                                  | 자리                                                          |
 | ------------------------------------- | ------------------------------------------------------------- |
-| 덱 카드의 수치 타일                   | 타일과 숏폼·롱폼 줄 아래 한 줄 (`Card.svelte`)                |
+| 덱 카드의 수치 타일                   | 타일과 숏폼·롱폼 배지 아래 한 줄 (`Card.svelte`)              |
 | 상세 시트·덱 옆 패널의 추천과 수치    | 맨 위 한 줄 (`ChannelInsight.svelte`, 상세 시트의 세부 수치도 포함) |
 | 내 시청 통계 (`#insights`)            | 기간 줄 끝 "Subsift 추산" 칩 |
 | 정리 방식의 분류 기준 시트            | 기준일 줄 아래 (`CriteriaSheet.svelte`)                       |
@@ -28,7 +28,7 @@ A: 그대로 두고 이름·표시로 우리 수치임을 밝힌다. B: API 데�
 | "지난 1년 업로드 없음" 분류 (`inactive`, 예전 이름 "채널 활동 중단")               | `lastUploadAt`(null 포함)                                                                         | 사실대로 이름을 바꿔 유지 | 분류와 정리 방식 동작은 그대로. 화면 이름만 "지난 1년 업로드 없음" / "No uploads in the past year". 공개 업로드가 없거나 목록을 볼 수 없는 채널(`lastUploadAt === null`)도 이 이름이 거짓이 아니다 | 원값(마지막 업로드 날짜)을 365일과 비교한 사실이라 새 지표가 아니라고 본다. "활동을 멈췄다"는 추측을 이름에서 뺐다                                         |
 | 채널 업로드 수 (`uploads90d/365d`)                                                 | `playlistItems` 업로드 시각                                                                       | B                         | 서버(`cloud/lookup.ts`)도 앱도 세지 않는다. 최근 업로드 목록(원값)만 보인다. 예전 캐시의 값은 서버가 `toEnrichment`에서 지운다                                                                     | 서버가 API 데이터로 새 수치를 만들어 저장하고 있었다                                                                                                       |
 | 시청 시간 추정 (`watchTime*`, 1년 시청 시간, 연도별 시간, 타일 보조 줄)            | `videos.contentDetails.duration`                                                                  | A                         | 기능 그대로. 이름에 "Subsift 추산"(영어 "Subsift estimate"), 통계 화면 각주에 "본 영상 길이를 더한 추산치, 실제로 본 시간이 아님"                                                                 | 내 시청 기록(Takeout)을 설명하는 값이다. 할당량 증설 신청서에 계산 방식을 적어 감사자의 판단을 받는다                                                      |
-| 숏폼 구분 (`formatOf`, `shortsRatio`, `formats`)                                   | `videos.contentDetails.duration`                                                                  | A                         | 기능 그대로. "숏폼(3분 이하, Subsift 기준)"처럼 기준을 함께 쓴다(분석 제목, 카드 줄, 근거, 통계 각주)                                                                                              | 우리 태그임을 밝히면 허용되는 쪽에 가깝다                                                                                                                  |
+| 숏폼 구분 (`formatOf`, `shortsRatio`, `formats`)                                   | `videos.contentDetails.duration`                                                                  | A                         | 기능 그대로. "숏폼(3분 이하, Subsift 기준)"처럼 기준을 함께 쓴다(분석 제목, 근거, 통계 각주. 덱 카드는 배지 "숏폼 위주"만 두고 기준은 상세 시트의 숏폼·롱폼 표가 밝힌다)                                                                                              | 우리 태그임을 밝히면 허용되는 쪽에 가깝다                                                                                                                  |
 
 ## `inactive`에 대해 알아 둘 것
 
