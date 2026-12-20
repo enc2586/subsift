@@ -109,9 +109,10 @@ Content-Security-Policy: "default-src 'self'; script-src 'self'; connect-src 'se
 
 | 여는 주소       | 승인된 리디렉션 URI                                   |
 | --------------- | ----------------------------------------------------- |
-| Mac에서 직접    | `http://localhost:4180/api/v1/auth/callback` (`cloud/`의 `PORT`) |
 | Tailscale HTTPS | `https://내기기.tailnet이름.ts.net:8443/api/v1/auth/callback` (`serve`가 443이 아니면 포트까지) |
 
+- 개인용으로 로그인을 시험할 때도(Mac에서 열 때 포함) tailnet 주소로 엽니다. `http://localhost:…` 콜백은 등록하지 않습니다. 같은 클라이언트에 공개 서비스 콜백(`https://subsift.enc2586.com/api/v1/auth/callback`)이 같이 있고, 등록된 콜백은 이 둘뿐입니다.
+- 검토용 서버(`YT_FAKE=1`, AGENTS.md "검토용 서버")는 Google 화면 없이 가짜 계정으로 로그인하므로 등록할 필요가 없습니다.
 - 주소창의 원본(포트 포함) 뒤에 `/api/v1/auth/callback`을 붙인 값과 정확히 같아야 합니다. 다르면 Google이 `redirect_uri_mismatch`를 보여 줍니다.
 - 승인된 JavaScript 원본은 등록하지 않습니다. 브라우저가 Google 토큰을 직접 받지 못하게 하려는 것입니다.
 - 서버는 `PUBLIC_ORIGIN`이 있으면 그 값으로, 없으면 요청의 `Host`로 주소를 만듭니다(`localhost`·`127.0.0.1`만 `http`, 나머지는 `https`).
