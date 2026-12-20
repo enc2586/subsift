@@ -87,7 +87,7 @@ const en = {
   'hl.peak': 'Busiest month',
   'hl.shorts': 'Shorts share',
   'hl.watchTime': 'Total watch time (est.)',
-  'hl.tenure': 'Watching for',
+  'hl.tenure': 'Since first watch',
   'hl.tenureValue': { one: '{n} year', other: '{n} years' },
   'hl.year': 'Past year',
   'hl.total': 'All time',
@@ -99,7 +99,7 @@ const en = {
   // ---- parse ----
   'parse.fileError': '{name}: {reason}',
   'parse.fileCorrupt': '{name}: The archive is damaged or was cut off. ({detail})',
-  'parse.gzipRetry': '{name}: The browser’s gzip decoder failed, so it was read another way.',
+  'parse.gzipRetry': '{name}: It didn’t unzip on the first try, so it was read another way.',
   'parse.badJson': '{path} is not valid JSON.',
   'parse.noHistory':
     'Couldn’t find your watch history (watch-history.json or watch-history.html). Check that the Takeout export includes “history” under “YouTube and YouTube Music”.',
@@ -133,14 +133,14 @@ const en = {
   // ---- unsub ----
   'unsub.notSubscribed': 'Already unsubscribed',
   'unsub.quotaStop': {
-    one: 'Today’s quota is used up with {n} channel left. Continue tomorrow (after midnight Pacific time).',
+    one: 'Today’s unsubscribe limit is used up with {n} channel left. Try again after the daily reset (around 5 PM KST).',
     other:
-      'Today’s quota is used up with {n} channels left. Continue tomorrow (after midnight Pacific time).',
+      'Today’s unsubscribe limit is used up with {n} channels left. Try again after the daily reset (around 5 PM KST).',
   },
   'unsub.limitStop': {
-    one: 'This account has done all it can unsubscribe today, with {n} channel left. Continue tomorrow (after midnight Pacific time).',
+    one: 'This account has done all it can unsubscribe today, with {n} channel left. Try again after the daily reset (around 5 PM KST).',
     other:
-      'This account has done all it can unsubscribe today, with {n} channels left. Continue tomorrow (after midnight Pacific time).',
+      'This account has done all it can unsubscribe today, with {n} channels left. Try again after the daily reset (around 5 PM KST).',
   },
   'unsub.authStop':
     'Your sign-in expired. The remaining channels are still queued; sign in again to continue.',
@@ -196,7 +196,7 @@ const en = {
   'split.headline': '{label}: {lean}',
   'split.short': 'Shorts {n}',
   'split.long': 'Long-form {n}',
-  'split.unknown': 'Unknown {n}',
+  'split.unknown': 'Unknown length {n}',
   'split.ratio': 'Shorts share {pct}',
   'split.noLengths': 'Video lengths unknown, so no Shorts / long-form split',
 
@@ -229,7 +229,7 @@ const en = {
   // ---- suggest ----
   'suggest.never': 'Never watched',
   'suggest.stale': 'Not lately',
-  'suggest.inactive': 'No uploads in the past year',
+  'suggest.inactive': 'No uploads in a year',
   'suggest.rare': 'Rarely',
   'suggest.neutral': 'Sometimes',
   'suggest.frequent': 'Often',
@@ -299,11 +299,11 @@ const en = {
   'detail.totalWatches': 'Total watches',
   'detail.uniqueVideos': 'Videos watched',
   'detail.last90': 'Last 90 days',
-  'detail.last365': 'Last 365 days',
-  'detail.share': 'Share of my watching (365 days)',
-  'detail.rank': 'Rank in subscriptions (365 days)',
+  'detail.last365': 'Past year',
+  'detail.share': 'Share of my watching (1 yr)',
+  'detail.rank': 'Rank in subscriptions (1 yr)',
   'detail.timeAll': 'Watch time (all)',
-  'detail.time365': 'Watch time (365 days)',
+  'detail.time365': 'Watch time (1 yr)',
   'detail.openChannel': 'Open channel',
 
   // ---- insight ----
@@ -355,7 +355,7 @@ const en = {
   'manual.progress': '{done} of {total} opened',
   'manual.allOpened': 'All opened.',
   'manual.allOpenedBulk':
-    'All opened. Once quota is back, “Unsubscribe” checks which ones really went and finishes the rest.',
+    'All opened. Tap “Unsubscribe” later to check which ones really went and finish only the rest.',
 
   // ---- result ----
   'result.support': 'Support Subsift',
@@ -408,8 +408,8 @@ const en = {
   'unsubPanel.quota':
     'This run: about {quota} units ({list} for the list + {deletes} unsubscribes × {cost}) · default quota {daily} units a day',
   'unsubPanel.irreversible':
-    'This really unsubscribes you on YouTube and can’t be undone in this app.',
-  'unsubPanel.quotaOutTitle': 'Today’s YouTube quota is used up',
+    'This really unsubscribes you on YouTube. It can’t be undone in this app.',
+  'unsubPanel.quotaOutTitle': 'Today’s unsubscribe limit is used up',
   'unsubPanel.quotaOutBody': {
     one: 'Continue the remaining {n} channel tomorrow, or unsubscribe on YouTube yourself now.',
     other: 'Continue the remaining {n} channels tomorrow, or unsubscribe on YouTube yourself now.',
@@ -420,7 +420,7 @@ const en = {
     other: 'About {n} channels can be unsubscribed today.',
   },
   'unsubPanel.todayPartial': 'About {n} can be done today. Continue the other {rest} after {time}.',
-  'unsubPanel.todayNone': 'Today’s quota is nearly used up. It refills at {time}.',
+  'unsubPanel.todayNone': 'Today’s unsubscribe limit is nearly used up. It refills at {time}.',
   'unsubPanel.etaSoon': 'Almost done',
   'unsubPanel.etaSeconds': 'About {n} sec left',
   'unsubPanel.etaTime': 'About {time} left',
@@ -445,16 +445,16 @@ const en = {
   'flow.authTitle': 'Sign in with Google',
   'flow.authBody':
     'Pick the account you exported the Takeout from and allow YouTube access. If it has several channels, pick the one to sort.',
-  'flow.testerTitle': 'Register your Google account',
+  'flow.testerTitle': 'One-time setup',
   'flow.testerBody':
-    'Subsift is a test version shared among friends, so only Google accounts registered as test users can sign in. Send the email of the Google account you want to sort with the invite code from the operator, and the operator will add you.',
+    'We’re still testing among friends, so only registered Google accounts can sign in. Send the email of the account you want to sort, plus your invite code.',
   'flow.testerEmail': 'Google account email',
   'flow.testerCode': 'Invite code',
-  'flow.testerCodeMissing': 'Enter the invite code you got from the operator.',
+  'flow.testerCodeMissing': 'Enter the code from your invite.',
   'flow.testerCodeWrong': "That invite code isn't right. Try again in a moment.",
   'flow.testerLocked': 'Too many wrong invite codes. Try again in {wait}.',
   'flow.testerNote':
-    "Your email goes only to the operator and is used only to register you as a test user. The server doesn't keep it.",
+    'Your email goes only to the person who invited you, just to add you. The server doesn’t keep it.',
   'flow.testerAsk': 'Register',
   'flow.testerSending': 'Sending…',
   'flow.testerDone': "I'm already registered",
@@ -464,9 +464,9 @@ const en = {
   'flow.testerChange': 'Use another email',
   'flow.testerSentTitle': 'Request sent',
   'flow.testerSentBody':
-    'The operator will let you know once you’re added. Then tap "Sign in with Google".',
+    'We’ll message you once you’re added, then tap “Sign in with Google”. You can close this.',
   'flow.testerWarning':
-    'If Google says "Google hasn\'t verified this app", tap "Advanced", then "Go to Subsift (unsafe)".',
+    'If Google says it hasn’t verified this app, tap “Continue” (or “Advanced” → “Go to Subsift”).',
   'flow.testerSignIn': 'Sign in with Google',
   'flow.signedInAs': 'Signed in as',
   'flow.noChannel': 'Account without a YouTube channel',
@@ -492,12 +492,12 @@ const en = {
     other: 'Unsubscribed from {n} channels on YouTube.',
   },
   'flow.sorryTitle': {
-    one: "Sorry, {n} channel couldn't be unsubscribed",
-    other: "Sorry, {n} channels couldn't be unsubscribed",
+    one: "{n} channel couldn't be unsubscribed",
+    other: "{n} channels couldn't be unsubscribed",
   },
   'flow.sorryDone': { one: '{n} was unsubscribed.', other: '{n} were unsubscribed.' },
   'flow.reasonQuota':
-    "Today's YouTube quota is used up. Please unsubscribe from the rest on YouTube yourself.",
+    'Today’s unsubscribe limit is used up. Please unsubscribe from the rest on YouTube yourself.',
   'flow.reasonLimit':
     'This account has done all it can unsubscribe today. Continue tomorrow, or unsubscribe from the rest on YouTube yourself.',
   'flow.reasonAuth': 'Your sign-in expired. Try again, or unsubscribe on YouTube yourself.',
@@ -512,8 +512,8 @@ const en = {
   'flow.stoppedBody': 'Unsubscribed {done}, {left} left.',
   'flow.save': 'Save',
   'flow.saveListTitle': {
-    one: 'List of the {n} channel you left',
-    other: 'List of the {n} channels you left',
+    one: 'List of the {n} channel you unsubscribed from',
+    other: 'List of the {n} channels you unsubscribed from',
   },
   'flow.saveListHint': 'Links to find them again if you want to resubscribe',
   'flow.shareFailed': "Couldn't share",
@@ -656,7 +656,7 @@ const en = {
   'settings.wipeConfirm': 'Delete all Subsift data on this device? This can’t be undone.',
   'settings.thresholds': 'Suggestion thresholds',
   'settings.staleDays': 'More than {n} days since the last watch',
-  'settings.rareMax': '{n} or fewer watches in the last 365 days',
+  'settings.rareMax': '{n} or fewer watches in the past year',
   'settings.frequent90d': '{n} or more watches in the last 90 days',
   'settings.topPercent': 'Top {n}% of your subscriptions by watches',
   'settings.save': 'Save',
@@ -669,7 +669,7 @@ const en = {
   'settings.defaultMark': 'Default {v}',
   'settings.sheetTitle': '“{group}” threshold',
   'settings.measureStale': 'Time since you last watched',
-  'settings.measureRare': 'Watches in the last 365 days',
+  'settings.measureRare': 'Watches in the past year',
   'settings.measureFrequent90d': 'Watches in the last 90 days',
   'settings.measureTop': 'Rank among your subscriptions by watches (top %)',
   'settings.lower': 'Lower',
@@ -703,7 +703,8 @@ const en = {
   'settings.upToDate': 'Up to date',
   'settings.updateUnknown': 'Couldn’t check for updates · offline or server down',
   'settings.privacy': 'Privacy',
-  'settings.privacyNote': 'Watch history and decisions stay in this browser only',
+  'settings.privacyNote':
+    'Watch history files and decisions stay in this browser · only channel and video IDs are sent for lookups',
   'settings.wipe': 'Delete all Subsift data on this device',
 
   // ---- common ----
@@ -749,17 +750,17 @@ const en = {
 
   // ---- privacy ----
   'privacy.intro':
-    'This screen is a summary. The full text is in the Privacy Policy and Terms of Service below.',
+    'Here’s the short version. The full Privacy Policy and Terms of Service are linked below.',
   'privacy.linkTerms': 'YouTube Terms of Service',
   'privacy.linkPolicy': 'Google Privacy Policy',
   'privacy.linkPermissions': 'Manage Google account access',
   'privacy.contact': 'Contact the operator',
   'privacy.localTitle': 'Your watch history stays on this device',
   'privacy.local':
-    'The Takeout file you choose is read right in the browser, and the results are stored only in this device’s browser storage. The file, your watch history and video titles are never sent to a server. “Delete all Subsift data on this device” in Settings erases everything stored.',
+    'The Takeout file you choose is read right in the browser, and the results are stored only in this device’s browser storage. The file, video titles and watch times are never sent. Only channel and video IDs are sent to look up thumbnails and lengths. “Delete all Subsift data on this device” in Settings erases everything stored.',
   'privacy.serverTitle': 'What the server receives',
   'privacy.server':
-    'To show thumbnails, channel activity and video lengths, only channel IDs and video IDs are sent to the server — never when or how often you watched. The server looks up what YouTube makes public for those IDs, returns it, and caches only that public information for up to 30 days. It doesn’t record who asked for which ID.',
+    'To show thumbnails, channel activity and video lengths, only channel IDs and video IDs from your watch history are sent to the server — never when or how often you watched. The server looks up what YouTube makes public for those IDs, returns it, and caches only that public information for up to 30 days. It doesn’t record who asked for which ID.',
   'privacy.serverIp':
     'To prevent abuse, a transformed version of your IP address is kept briefly in server memory, never on disk or in logs.',
   'privacy.relayTitle': 'Relay (Cloudflare)',
@@ -795,7 +796,7 @@ const en = {
   'welcome.privacy': 'Your watch history opens only on this device',
   'welcome.haveFile': 'I already have the file',
   'welcome.demoReplay': 'Replay the demo',
-  'welcome.body': 'Your watch history shows how much you watched each channel.',
+  'welcome.body': 'Find subscriptions you don’t watch from your history, and swipe to sort them.',
 
   // ---- demo ----
   'demo.channel1': 'Weekend Kitchen Lab',
@@ -895,9 +896,9 @@ const en = {
   'crit.never': 'Not a single video from this channel in your watch history',
   'crit.stale': 'Last watched more than {days} days ago',
   'crit.inactive':
-    'Watched rarely or sometimes, with no public video in the past {days} days. Includes channels with no public videos or an unreadable list. Upload dates come from YouTube, so this applies only once channel details are fetched.',
-  'crit.rare': 'Watched 1 to {n} times in the last 365 days',
-  'crit.neutral': 'Watched now and then, without fitting another group',
+    'Watched rarely or sometimes, with no public video in more than {days} days. Includes channels with no public videos or an unreadable list. Applies only once channel details are fetched.',
+  'crit.rare': 'Watched 1 to {n} times in the past year',
+  'crit.neutral': 'Watched now and then, and not in any group above',
   'crit.frequent':
     'Watched {n} or more times in the last 90 days, or in the top {p}% of your subscriptions over the last year',
   'crit.asOf': 'As of the last day of your watch history ({date})',
@@ -931,12 +932,11 @@ const en = {
   },
   'classic.insights.peak': 'You watch most on {day}s, around {hour}.',
   'classic.insights.max': 'Max {n}',
-  'classic.guide.step': 'Step {n}',
   'classic.plan.toUnsub': 'Unsubscribe',
   'classic.plan.toKeep': 'Keep',
   'classic.plan.heroSome': { one: 'Just {n} card to swipe', other: 'Just {n} cards to swipe' },
   'classic.plan.heroAll': { one: '{n} card to swipe', other: 'All {n} cards to swipe' },
-  'classic.app.loadingWait': 'Just a moment, please!',
+  'classic.app.loadingWait': 'Just a moment, please',
   'classic.welcome.title': 'Swipe away the\nsubscriptions you never watch',
   'classic.welcome.haveFile': 'I already have a Takeout file',
 } satisfies Catalog

@@ -245,7 +245,7 @@ describe('assess', () => {
     expect(texts).toContain('지난 90일 9회 시청')
     expect(texts).toContain('구독 10개 중 시청 1위 (상위 10%)')
     expect(texts).toContain('1년 전보다 증가 (8회 → 20회)')
-    expect(texts).toContain('이번 달에도 월 4회 이상 시청')
+    expect(texts).toContain('이번 달에도 4회 이상 시청')
     expect(texts).toContain('지난 1년 중 15일 시청')
     expect(texts).toContain('지난 1년 약 5시간 시청')
     expect(texts).toContain('채널 최근 영상 6개 중 3개 시청')

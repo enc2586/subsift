@@ -242,7 +242,10 @@
 
         <h2 id="security">9. 안전성 확보 조치</h2>
         <ul>
-          <li>시청 기록은 서버로 보내지 않고 기기 안에서만 처리해요.</li>
+          <li>
+            Takeout 파일과 영상 제목·시청 시각은 기기 안에서만 처리하고, 썸네일·영상 길이 조회에
+            필요한 채널·영상 ID만 서버로 보내요.
+          </li>
           <li>모든 통신은 HTTPS로 암호화해요.</li>
           <li>
             액세스 토큰은 서버 메모리에만 두고 브라우저로 보내지 않아요. 로그인 세션은 HttpOnly
@@ -529,7 +532,10 @@
 
         <h2 id="en-security">9. Security</h2>
         <ul>
-          <li>Your watch history is processed on this device and never sent to the server.</li>
+          <li>
+            Your Takeout file, video titles and watch times are processed on this device only; only
+            the channel and video IDs needed for thumbnails and durations are sent to the server.
+          </li>
           <li>All traffic uses HTTPS.</li>
           <li>
             Access tokens stay in server memory and never reach the browser; the session is an
