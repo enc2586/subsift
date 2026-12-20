@@ -6,6 +6,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, normalize, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { LEGAL_PAGES } from '../../build/legal'
 
 const ROOT = join(import.meta.dirname, '../..')
 
@@ -46,7 +47,22 @@ function copiedInRuntime(): string[] {
   return paths
 }
 
+/** Root-level names the build context lets in (`.dockerignore` is an allow list). */
+function allowedInContext(): string[] {
+  return readFileSync(join(ROOT, '.dockerignore'), 'utf8')
+    .split('\n')
+    .filter((l) => l.startsWith('!'))
+    .map((l) => l.slice(1).trim())
+}
+
 describe('Dockerfile', () => {
+  it('lets every page the app build needs into the build context', () => {
+    const allowed = allowedInContext()
+    for (const page of ['index.html', 'dev.html', ...Object.values(LEGAL_PAGES)]) {
+      expect(allowed, page).toContain(page)
+    }
+  })
+
   it('copies every file outside cloud/ that the server imports', () => {
     const copied = copiedInRuntime()
     const needed = serverFilesOutsideCloud()
