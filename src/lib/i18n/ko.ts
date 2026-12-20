@@ -830,6 +830,8 @@ const ko = {
   'plan.recommendedHint': '애매한 채널만 넘기고 나머지는 알아서 나눠요.',
   'plan.allHint': '모든 채널을 한 장씩 넘겨요.',
   'plan.customHint': '분류마다 어떻게 할지 골라 주세요.',
+  'plan.shortHistory':
+    '시청 기록이 {n}일치예요. 안 본 채널은 이 기간 안에서만 판단해서, 추천은 ‘본 적 없음’과 ‘오래 안 봄’도 직접 고르게 해요.',
   'plan.of': '구독 {n}개 중',
   'plan.heroSome': '{n}장만 넘기면 돼요',
   'plan.heroAll': '{n}장을 모두 넘겨요',

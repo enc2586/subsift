@@ -8,7 +8,7 @@
    * Classic: the bar and the card count follow plain springs, each group shows its outcome until
    * 직접 설정 opens its decision control below a drifting strip of avatars.
    */
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import { slide } from 'svelte/transition'
   import { cubicOut } from 'svelte/easing'
   import { getSettings, putSettings } from '../../lib/db'
@@ -19,10 +19,12 @@
   import type { PlainKey } from '../../lib/i18n.svelte'
   import {
     groupChannels,
+    historyDays,
     PLAN_GROUPS,
+    planFor,
     planTotals,
     presetOf,
-    RECOMMENDED_PLAN,
+    SHORT_HISTORY_DAYS,
     SIFT_ALL_PLAN,
   } from '../../lib/sift-plan'
   import type { GroupAction, PlanPreset, SiftPlan } from '../../lib/sift-plan'
@@ -37,6 +39,7 @@
   import type { IconName } from '../Icon.svelte'
   import Roll from '../Roll.svelte'
   import { reducedMotion } from '../onboarding/motion.svelte'
+  import { Alert, AlertDescription } from '$ui/primitives/alert'
   import { Button } from '$ui/primitives/button'
   import { NativeSelect } from '$ui/primitives/native-select'
   import AvatarRail from './AvatarRail.svelte'
@@ -45,18 +48,26 @@
 
   let {
     deck,
+    firstAt,
     onback,
     onstarted,
     onsettings,
   }: {
     deck: DeckState
+    /** First watch in the imported history (null without any). With `deck.now`, its span. */
+    firstAt: number | null
     onback: () => void
     /** The plan is applied; go to the deck, or to the result when nothing is left to swipe. */
     onstarted: (next: 'deck' | 'result') => void
     onsettings: () => void
   } = $props()
 
-  let plan = $state<SiftPlan>({ ...RECOMMENDED_PLAN })
+  /** Days of history; a short one gets its own recommendation and a note at the top. */
+  const days = $derived(historyDays(firstAt, deck.now))
+  const short = $derived(days < SHORT_HISTORY_DAYS)
+  const recommended = $derived(planFor(days))
+
+  let plan = $state<SiftPlan>({ ...untrack(() => recommended) })
   /** The control's own selection: 'custom' stays open even when edits happen to match a preset. */
   let mode = $state<PlanPreset>('recommended')
   let busy = $state(false)
@@ -66,8 +77,9 @@
 
   onMount(() => {
     void getSettings().then((s) => {
-      plan = s.siftPlan
       mode = presetOf(s.siftPlan)
+      // A saved recommendation follows this history's length.
+      plan = mode === 'recommended' ? { ...recommended } : s.siftPlan
       sortMode = s.sortMode
       seed = s.shuffleSeed
     })
@@ -110,7 +122,7 @@
 
   function choose(next: PlanPreset) {
     mode = next
-    if (next === 'recommended') plan = { ...RECOMMENDED_PLAN }
+    if (next === 'recommended') plan = { ...recommended }
     else if (next === 'all') plan = { ...SIFT_ALL_PLAN }
   }
 
@@ -221,6 +233,13 @@
 
 <main class="screen plan">
   <Header title={t('plan.title')} back={onback} backLabel={t('common.toSummary')} />
+
+  {#if short}
+    <Alert role={undefined} class="enter">
+      <Icon name="info" size={16} />
+      <AlertDescription class="tnum">{t('plan.shortHistory', { n: days })}</AlertDescription>
+    </Alert>
+  {/if}
 
   <section class="choose enter">
     <Segmented options={PRESETS} value={mode} onchange={choose} label={t('plan.presetLabel')} />

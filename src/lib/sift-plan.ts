@@ -29,6 +29,33 @@ export const RECOMMENDED_PLAN: Readonly<SiftPlan> = {
   frequent: 'keep',
 }
 
+/**
+ * The recommendation for a history shorter than SHORT_HISTORY_DAYS: a channel not watched in a
+ * few weeks of history is not one the user never watches, so 본 적 없음 / 오래 안 봄 go to the
+ * deck instead of being unsubscribed up front.
+ */
+export const SHORT_HISTORY_PLAN: Readonly<SiftPlan> = {
+  ...RECOMMENDED_PLAN,
+  never: 'sift',
+  stale: 'sift',
+}
+
+/** A history (first watch to the reference time) shorter than this many days is short. */
+export const SHORT_HISTORY_DAYS = 365
+
+const DAY = 86_400_000
+
+/** Days the watch history covers, first watch to `now` (at least 1); 0 without any watch. */
+export function historyDays(firstAt: number | null, now: number): number {
+  if (firstAt === null) return 0
+  return Math.max(1, Math.ceil((now - firstAt) / DAY))
+}
+
+/** The recommended plan for a history of `spanDays` days. */
+export function planFor(spanDays: number): Readonly<SiftPlan> {
+  return spanDays < SHORT_HISTORY_DAYS ? SHORT_HISTORY_PLAN : RECOMMENDED_PLAN
+}
+
 /** Every channel goes through the deck (the behaviour before plans existed). */
 export const SIFT_ALL_PLAN: Readonly<SiftPlan> = {
   never: 'sift',
@@ -43,9 +70,12 @@ const ACTIONS: readonly GroupAction[] = ['unsub', 'sift', 'keep']
 
 const same = (a: SiftPlan, b: Readonly<SiftPlan>) => PLAN_GROUPS.every((g) => a[g] === b[g])
 
-/** The preset a plan matches, or 'custom'. */
+/**
+ * The preset a plan matches, or 'custom'. Both recommendations count as 'recommended': a plan
+ * saved with a short history is still "the recommendation" when a longer one is imported.
+ */
 export function presetOf(plan: SiftPlan): PlanPreset {
-  if (same(plan, RECOMMENDED_PLAN)) return 'recommended'
+  if (same(plan, RECOMMENDED_PLAN) || same(plan, SHORT_HISTORY_PLAN)) return 'recommended'
   if (same(plan, SIFT_ALL_PLAN)) return 'all'
   return 'custom'
 }

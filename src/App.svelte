@@ -271,7 +271,13 @@
     onprivacy={() => go('privacy')}
   />
 {:else if screen === 'plan' && deck}
-  <Plan {deck} onback={() => go('summary')} onstarted={leavePlan} onsettings={openSettings} />
+  <Plan
+    {deck}
+    firstAt={meta ? meta.firstAt : null}
+    onback={() => go('summary')}
+    onstarted={leavePlan}
+    onsettings={openSettings}
+  />
 {:else if screen === 'deck' && deck && meta}
   <Deck
     {deck}

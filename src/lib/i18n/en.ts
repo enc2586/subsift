@@ -894,6 +894,11 @@ const en = {
   'plan.recommendedHint': 'Swipe only the unclear ones. We’ll sort the rest.',
   'plan.allHint': 'Swipe every channel, one card at a time.',
   'plan.customHint': 'Choose what happens to each group.',
+  'plan.shortHistory': {
+    one: 'Your watch history covers {n} day. Channels were judged only within that time, so the recommendation lets you sift “Never watched” and “Not lately” yourself.',
+    other:
+      'Your watch history covers {n} days. Channels were judged only within that time, so the recommendation lets you sift “Never watched” and “Not lately” yourself.',
+  },
   'plan.of': 'Out of {n} subscriptions',
   'plan.heroSome': { one: 'Just {n} card to swipe', other: 'Just {n} cards to swipe' },
   'plan.heroAll': { one: '{n} card to swipe', other: 'All {n} cards to swipe' },
