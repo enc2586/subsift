@@ -88,10 +88,10 @@ Google에는 테스트 사용자를 추가하는 공개 API가 없어서(IAP OAu
 가짜 데이터만 씁니다. 심사용 Google 계정에는 취소해도 되는 테스트 구독만 둡니다. 화면 언어는 영어로 바꿔 둡니다(환영 화면의 언어 선택).
 
 1. 운영 도메인의 홈(`/`)을 엽니다. 앱 설명 단락과 "Privacy Policy"·"Terms of Service" 링크를 보여 주고, 링크를 눌러 `/privacy`를 잠깐 보여 줍니다.
-2. "Get started" 위의 동의 문장을 보여 주고 "I already have a Takeout file"을 누릅니다.
+2. "I already have a Takeout file"을 누릅니다.
 3. 가짜 Takeout(`tests/fixtures/takeout-en.zip`)을 불러옵니다.
 4. 요약 → 정리 방식 → 덱에서 카드 몇 장을 넘기고 결과 화면으로 갑니다.
-5. 결과 화면의 일괄 구독 취소 버튼과 그 아래 처리방침 링크를 보여 주고 버튼을 누릅니다.
+5. 결과 화면의 일괄 구독 취소 버튼을 누릅니다.
 6. Google 계정 선택 → **동의 화면 전체**(앱 이름, 요청하는 범위 "Manage your YouTube account"가 보이게) → 허용.
 7. 앱으로 돌아와 확인 대화상자에 구독 취소할 채널이 나오는 것을 보여 주고 **확인**을 누릅니다.
 8. 실행과 결과(취소된 채널 수)를 보여 줍니다.

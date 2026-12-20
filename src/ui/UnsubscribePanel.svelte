@@ -37,8 +37,6 @@
   import { Input } from '$ui/primitives/input'
   import { cn } from '$lib/utils'
   import Icon from './Icon.svelte'
-  import LegalText from './LegalText.svelte'
-  import YouTubeAttribution from './YouTubeAttribution.svelte'
   import Avatar from './unsub/Avatar.svelte'
   import Confetti from './unsub/Confetti.svelte'
   import Picks from './unsub/Picks.svelte'
@@ -68,7 +66,7 @@
   import { SHEET } from '../lib/spring'
   import { SpringValue } from '../lib/spring-value.svelte'
   import { count } from '../lib/format'
-  import { errorText, l, slot, t } from '../lib/i18n.svelte'
+  import { errorText, l, t } from '../lib/i18n.svelte'
   import { appToast } from '../lib/app-toast.svelte'
   import { channelsPossible, etaSeconds, etaView } from '../lib/unsub-estimate'
   import { readSent, readTester, requestTester, writeSent, writeTester } from '../lib/tester'
@@ -772,10 +770,6 @@
   const UnsubArt = classicParts.UnsubArt
 </script>
 
-{#snippet credit()}
-  <YouTubeAttribution />
-{/snippet}
-
 {#snippet review()}
   {#if picks.length > 0}
     {#if CLASSIC}
@@ -870,12 +864,8 @@
               })}
         </Button>
       </div>
-      <!-- Sign-in hands the subscription list to the server: the policy is one tap away. -->
-      <p class={CLASSIC ? 'muted small px-1 break-keep' : 'note break-keep'}>
-        {#if !CLASSIC}{t('picks.note')}<br />{/if}
-        <LegalText text={t('consent.signin', { privacy: slot('privacy') })} />
-      </p>
       {#if !CLASSIC}
+        <p class="note">{t('picks.note')}</p>
         {#if onmanual}
           <Button variant="outline" block size="lg" onclick={onmanual} disabled={busy}>
             {t('picks.manualOpen')}
@@ -1099,7 +1089,6 @@
                 </span>
               {/if}
             </div>
-            {#if me?.thumbnailUrl || channelInfo.hasPicture(previewIds)}{@render credit()}{/if}
           </div>
           <div>
             <p class="muted small tnum break-keep">
@@ -1151,7 +1140,6 @@
         {:else if shownPhase === 'running'}
           <div class="flex items-center justify-between gap-3">
             <h2>{t('flow.runningTitle')}</h2>
-            {#if plan && channelInfo.hasPicture(plan.ids)}{@render credit()}{/if}
           </div>
           {#if plan}
             <RunRail ids={plan.ids} at={railAt} {statusOf} {titleOf} {thumbOf} />
@@ -1235,7 +1223,6 @@
                   <p id="keepsake-title" class="keep-title break-keep">
                     {t('flow.saveListTitle', { n: ranDone.length })}
                   </p>
-                  {#if channelInfo.hasPicture(ranDone.slice(0, KEEP_PREVIEW))}{@render credit()}{/if}
                 </div>
                 {#key saveState}
                   <p

@@ -3,9 +3,6 @@
    * The first screen without data. New users see what the app does (a live miniature of the
    * deck), the privacy promise and one way forward. Someone who already asked Google for the
    * export and left to wait for the email sees "메일이 왔나요?" instead.
-   *
-   * The first buttons are also the agreement to the terms and the privacy policy (lib/consent):
-   * the line right above them says so, and App records it on the first press.
    */
   import Icon from '../Icon.svelte'
   import { Button } from '$ui/primitives/button'
@@ -19,23 +16,19 @@
     loadProgress,
     since,
   } from '../../lib/onboarding'
-  import { l, LOCALE_NAMES, LOCALES, locale, setLocalePref, slot, t } from '../../lib/i18n.svelte'
+  import { l, LOCALE_NAMES, LOCALES, locale, setLocalePref, t } from '../../lib/i18n.svelte'
   import type { Locale } from '../../lib/i18n.svelte'
   import DemoDeck from './DemoDeck.svelte'
   // Classic's demo is a different component (a CSS keyframe loop of four cards), kept on its own.
   import { classicParts } from '../../lib/classic-parts'
   import GuideArt from './GuideArt.svelte'
-  import LegalText from '../LegalText.svelte'
   import { reducedMotion } from './motion.svelte'
 
   let {
-    agreed = true,
     onguide,
     onupload,
     onprivacy,
   }: {
-    /** Already agreed to the current terms: the returning screen can skip the consent line. */
-    agreed?: boolean
     onguide: () => void
     onupload: () => void
     onprivacy?: () => void
@@ -122,7 +115,6 @@
       <GuideArt step="email" playing={!reducedMotion.current} />
     </div>
     <div class="actions enter flex flex-col gap-2" style:--i="3">
-      {#if !agreed}{@render consent()}{/if}
       <Button
         block
         size={CLASSIC ? undefined : 'lg'}
@@ -173,8 +165,7 @@
       {:else}
         <h1 class="hero font-display leading-tight tracking-snug">{t('welcome.title')}</h1>
       {/if}
-      <!-- What the app does with Google data, for anyone (and OAuth review) reading the home page. -->
-      <p>{t('welcome.about')}</p>
+      <p>{t('welcome.body')}</p>
     </div>
     <div class="art enter" style:--i="2">
       {#if CLASSIC}<ClassicDemoDeck />{:else}<DemoDeck />{/if}
@@ -196,7 +187,6 @@
           <span>{t('welcome.privacy')}</span>
         </p>
       {/if}
-      {@render consent()}
       <Button
         block
         size={CLASSIC ? undefined : 'lg'}
@@ -218,12 +208,6 @@
     </div>
   {/if}
 </main>
-
-{#snippet consent()}
-  <p class="consent">
-    <LegalText text={t('consent.line', { terms: slot('terms'), privacy: slot('privacy') })} />
-  </p>
-{/snippet}
 
 <style>
   .welcome {
@@ -303,20 +287,6 @@
   button.privacy:active {
     color: var(--ink);
   }
-  .consent {
-    margin: 0;
-    color: var(--ink-3);
-    font-size: var(--text-sm);
-    line-height: var(--leading-normal);
-    word-break: keep-all;
-    overflow-wrap: break-word;
-  }
-  .consent {
-    text-wrap: balance;
-  }
-  .consent :global(a) {
-    color: var(--ink-2);
-  }
 
   /* Returning */
   .waiting {
@@ -387,14 +357,13 @@
     .brand,
     .intro,
     .actions,
-    .about,
     .more,
     .restart {
       grid-column: 1;
     }
     .art {
       grid-column: 2;
-      grid-row: 1 / span 5;
+      grid-row: 1 / span 4;
       align-self: center;
     }
   }
@@ -483,18 +452,6 @@
   }
   :global([data-design='classic']) .more {
     margin-top: calc(var(--space-2) * -1);
-  }
-  :global([data-design='classic']) .consent,
-  :global([data-design='classic']) .about {
-    padding: 0 var(--space-1);
-    color: var(--muted);
-  }
-  :global([data-design='classic']) .consent {
-    margin-bottom: var(--space-1);
-    text-wrap: wrap;
-  }
-  :global([data-design='classic']) .consent :global(a) {
-    color: var(--fg);
   }
   @media (max-height: 700px) {
     :global([data-design='classic']) .welcome {

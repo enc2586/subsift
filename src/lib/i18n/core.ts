@@ -77,23 +77,6 @@ export function boldParts(text: string): { text: string; bold: boolean }[] {
     .filter((p) => p.text !== '')
 }
 
-/** A marker to pass as a `{name}` param so `slotParts` can find where the value goes. */
-export function slot(name: string): string {
-  return `\u0001${name}\u0001`
-}
-
-/**
- * Splits translated text on `slot()` markers so markup can put an element (a link) where the
- * param was, never as HTML: `t('consent.line', { terms: slot('terms') })` →
- * `[{ text: 'By starting, you agree to the ' }, { slot: 'terms' }, …]`.
- */
-export function slotParts(text: string): ({ text: string } | { slot: string })[] {
-  return text
-    .split('\u0001')
-    .map((part, i) => (i % 2 === 1 ? { slot: part } : { text: part }))
-    .filter((p) => !('text' in p) || p.text !== '')
-}
-
 export interface I18n {
   readonly locale: Locale
   /** BCP 47 tag for Intl and `<html lang>`. */

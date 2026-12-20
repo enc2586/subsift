@@ -1,7 +1,7 @@
 <script lang="ts">
   import Header from './Header.svelte'
   import Icon from './Icon.svelte'
-  import { PRIVACY_URL, TERMS_URL } from '../lib/consent'
+  import { PRIVACY_URL, TERMS_URL } from '../lib/legal'
   import { CLASSIC } from '../lib/design'
   import { t } from '../lib/i18n.svelte'
   import type { PlainKey } from '../lib/i18n.svelte'

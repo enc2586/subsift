@@ -43,7 +43,7 @@ const ko = {
   'assess.passionLastMonth': '지난달에도 월 {min}회 이상 시청',
   'assess.passionEnded': '열심히 본 마지막 달 {month} ({n}년 넘게 지남)',
   'assess.activeDays': '지난 1년 중 {n}일 시청',
-  'assess.watchTime': '지난 1년 약 {time} 시청 (Subsift 추산)',
+  'assess.watchTime': '지난 1년 약 {time} 시청',
   'assess.noVideos': '채널에 공개 영상 없음',
   'assess.lastUpload': '채널 마지막 업로드 {ago}',
   'assess.recentNone': '채널 최근 영상 {n}개 중 본 영상 없음',
@@ -193,7 +193,7 @@ const ko = {
 
   // ---- timeline ----
   'timeline.timeLabel':
-    '{from}부터 월별 시청 시간(Subsift 추산, 영상 길이 합계). 숏폼 {short}, 롱폼 {long}. 가장 오래 본 달 {peak} {peakTime}.',
+    '{from}부터 월별 시청 시간(영상 길이 합계). 숏폼 {short}, 롱폼 {long}. 가장 오래 본 달 {peak} {peakTime}.',
   'timeline.empty': '{from}부터 시청 기록이 없어요',
   'timeline.countLabel': '{from}부터 월별 시청. 가장 많이 본 달 {peak}.',
   'timeline.peakValue': '{month} {n}회',
@@ -234,9 +234,6 @@ const ko = {
   'summary.compare': '다른 사람과 비교',
   'summary.soonTitle': '준비 중이에요',
   'summary.soonNote': '준비되면 이 타일에서 바로 열 수 있어요.',
-
-  // ---- attribution ----
-  'attribution.label': 'YouTube에서 보기',
 
   // ---- card ----
   'card.uploadMeta': '조회수 {views}회 · {ago}',
@@ -282,8 +279,8 @@ const ko = {
   'detail.last365': '지난 365일',
   'detail.share': '내 시청 비율 (365일)',
   'detail.rank': '구독 중 순위 (365일)',
-  'detail.timeAll': '시청 시간 (전체, Subsift 추산)',
-  'detail.time365': '시청 시간 (365일, Subsift 추산)',
+  'detail.timeAll': '시청 시간 (전체)',
+  'detail.time365': '시청 시간 (365일)',
   'detail.openChannel': '채널 열기',
 
   // ---- insight ----
@@ -291,19 +288,13 @@ const ko = {
   'insight.score': '점수 {score}',
   'insight.scoreLabel': '추천 점수',
   'insight.cut': '+{n} 이상 유지 · −{n} 이하 구독 취소',
-  'insight.formats': '숏폼(3분 이하, Subsift 기준) · 롱폼',
+  'insight.formats': '숏폼(3분 이하) · 롱폼',
   'insight.flow': '시청 흐름',
   'insight.byYear': '연도별',
   'insight.otherFacts': '그 밖의 수치',
   'insight.share': '내 시청 비중 (1년)',
   'insight.activeDays': '본 날 (1년)',
   'insight.videoCount': '채널 영상 수',
-
-  // ---- derived (numbers Subsift computes, not YouTube's; docs/POLICY.md) ----
-  'derived.chip': 'Subsift 추산',
-  'derived.note': '내 시청 기록으로 추산한 값이며, YouTube 공식 수치가 아닙니다.',
-  'derived.why': 'YouTube API 정책에 따른 표시',
-  'derived.reference': '참고 · 점수에 넣지 않아요',
 
   // ---- common ----
   'common.toSummary': '요약으로',
@@ -555,7 +546,7 @@ const ko = {
   'insights.busiestDay': '가장 많이 본 하루',
   'insights.newChannels': '새로 본 채널 (90일)',
   'insights.top10': '1년 시청의 {pct}가 상위 10개 채널',
-  'insights.yearTime': '1년 시청 시간 (Subsift 추산)',
+  'insights.yearTime': '1년 시청 시간 (추정)',
   'insights.coverage': '길이를 아는 {pct}만, 영상 길이 합계',
   'insights.when': '언제 보나요',
   'insights.heatLabel': '요일과 시간대별 시청 횟수',
@@ -577,7 +568,7 @@ const ko = {
   'insights.topVideos': '여러 번 본 영상',
   'insights.times': '{n}번',
   'insights.footnote':
-    '시청 시간은 본 영상의 길이를 더한 Subsift 추산치이며, 실제로 본 시간이 아닙니다. 숏폼은 3분 이하 영상, 세션은 30분 넘게 쉬면 나눕니다.',
+    '시청 시간은 본 영상의 길이를 더한 추정치이며, 실제로 본 시간이 아닙니다. 숏폼은 3분 이하 영상, 세션은 30분 넘게 쉬면 나눕니다.',
   'insights.peakLine': '{day} {time}에 가장 많이 봐요',
   'insights.timeMidnight': '밤 {h}시',
   'insights.timeDawn': '새벽 {h}시',
@@ -694,10 +685,8 @@ const ko = {
   'upload.pickAnother': '다른 파일 고르기',
 
   // ---- consent ----
-  'consent.line': '시작하면 {terms}과 {privacy}에 동의하는 것으로 봐요(YouTube 서비스 약관 포함).',
   'consent.terms': '이용약관',
   'consent.privacy': '개인정보 처리방침',
-  'consent.signin': 'Google 로그인 뒤 구독 목록을 다루는 방법은 {privacy}에 있어요.',
 
   // ---- privacy ----
   'privacy.intro':
@@ -747,8 +736,7 @@ const ko = {
   'welcome.privacy': '시청 기록은 이 기기에서만 열어요',
   'welcome.haveFile': '파일이 이미 있어요',
   'welcome.demoReplay': '데모 다시 보기',
-  'welcome.about':
-    'Google 계정으로 로그인하면 고른 채널의 YouTube 구독을 한 번에 취소할 수도 있어요(YouTube 권한 사용).',
+  'welcome.body': '시청 기록으로 채널마다 얼마나 봤는지 알려 드려요.',
 
   // ---- demo ----
   'demo.channel1': '주말 요리 연구소',

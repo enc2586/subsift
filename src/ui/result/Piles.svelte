@@ -25,7 +25,6 @@
   import Icon from '../Icon.svelte'
   import Roll from '../Roll.svelte'
   import Avatar from '../unsub/Avatar.svelte'
-  import YouTubeAttribution from '../YouTubeAttribution.svelte'
   import { glide, put } from './motion'
   import type { Point } from './motion'
 
@@ -94,7 +93,6 @@
   const endOf = (p: Piece): Point => (p.kind === 'u' ? TRAY : KEEP_PILE)[p.n]
 
   let cast = $state.raw<Piece[]>([])
-  const fromYouTube = $derived(channelInfo.hasPicture([...red, ...green].map((c) => c.channelId)))
   let ready = $state(false)
   let face = $state<CherryFace>('proud')
   let shownU = $state(untrack(() => unsub))
@@ -257,11 +255,6 @@
 </script>
 
 <section class="piles" aria-label={t('result.pilesLabel', { unsub, keep })}>
-  <!-- Outside the aria-hidden scene so it stays a real link; it sits in the empty corner opposite
-       the 유지 count, on its line (the scene is scaled by `fit`; the icon is not, so it stays 12px). -->
-  {#if fromYouTube}
-    <span class="source" style:top="{40 * fit}px"><YouTubeAttribution /></span>
-  {/if}
   <div class="fit" bind:clientWidth={avail} style:height="{H * fit}px" aria-hidden="true">
     <div class="stage" style:scale={fit} class:ready>
       <p class="label k">
@@ -306,18 +299,12 @@
 
 <style>
   .piles {
-    position: relative;
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
   }
   .fit {
     position: relative;
-  }
-  .source {
-    position: absolute;
-    right: 0;
-    z-index: 3;
   }
   .stage {
     position: relative;

@@ -39,8 +39,6 @@
   import { formatLean } from '../lib/format-split'
   import Sparkline from './Sparkline.svelte'
   import Timeline from './Timeline.svelte'
-  import YouTubeAttribution from './YouTubeAttribution.svelte'
-  import EstimateChip from './EstimateChip.svelte'
 
   interface Props {
     report: ChannelReport
@@ -97,14 +95,6 @@
   const dormant = $derived(dormancyAlert(report.activity, l(), !!report.gone || missing))
   let imgFailed = $state(false)
   const showImg = $derived(!!thumbnailUrl && !imgFailed)
-  /** Anything on this card that comes from YouTube: it then says so (one logo, under the name). */
-  const fromYouTube = $derived(
-    !!thumbnailUrl ||
-      !!handle ||
-      subscriberCount !== undefined ||
-      (uploads?.length ?? 0) > 0 ||
-      watched.length > 0,
-  )
   /**
    * The numbers of this channel, a label and a value each (the details are in the sheet). With an
    * assessment each is toned by the side it speaks for (the reasons live in these numbers);
@@ -235,21 +225,17 @@
     </div>
   </header>
 
-  {#if fromYouTube}
-    <!-- YouTube's own facts on one line, credited at its end: "@handle · 94만명    제공 YouTube". -->
-    <div class="source">
-      <p class="yt-facts">
-        {#if handle}<span class="part handle" title={handle}><span>{handle}</span></span>{/if}
-        {#if subscriberCount !== undefined}
-          <span class="part subs">
-            {#if t('card.subscribersSr')}<span class="sr-only">
-                {t('card.subscribersSr')}
-              </span>{/if}{t('card.subscribers', { n: l().compact(subscriberCount) })}
-          </span>
-        {/if}
-      </p>
-      <YouTubeAttribution channelId={report.channelId} />
-    </div>
+  {#if handle || subscriberCount !== undefined}
+    <p class="yt-facts">
+      {#if handle}<span class="part handle" title={handle}><span>{handle}</span></span>{/if}
+      {#if subscriberCount !== undefined}
+        <span class="part subs">
+          {#if t('card.subscribersSr')}<span class="sr-only">
+              {t('card.subscribersSr')}
+            </span>{/if}{t('card.subscribers', { n: l().compact(subscriberCount) })}
+        </span>
+      {/if}
+    </p>
   {/if}
 
   {#if dormant}
@@ -280,16 +266,11 @@
     {/each}
   </dl>
 
-  <!-- Subsift's own reading of the numbers above, on one line: the Shorts lean and the chip that
-       says these are Subsift's estimates, not YouTube's figures. -->
-  <p class="formats">
-    {#if lean}
-      <span class="lean">
-        <Badge variant={lean === 'even' ? 'default' : lean}>{t(LEAN_SHORT[lean])}</Badge>
-      </span>
-    {/if}
-    <EstimateChip />
-  </p>
+  {#if lean}
+    <p class="lean">
+      <Badge variant={lean === 'even' ? 'default' : lean}>{t(LEAN_SHORT[lean])}</Badge>
+    </p>
+  {/if}
 
   <div class="chart">
     {#if s.totalWatches === 0}
@@ -455,17 +436,9 @@
   .rec.keep .rec-ic {
     background: var(--green-soft);
   }
-  /* YouTube's data row, right under the header that carries its picture: the handle and
-     subscribers on the left, the credit at the right edge (8px clear space at least). */
-  .source {
-    display: flex;
-    align-items: center;
-    /* The icon follows the handle and subscriber count like a word, not pushed to the far edge. */
-    gap: var(--space-1);
-    min-width: 0;
-    margin-top: calc(var(--gap) * -0.5);
-  }
+  /* The handle and subscribers on one line under the header. */
   .yt-facts {
+    margin-top: calc(var(--gap) * -0.5);
     display: flex;
     align-items: center;
     min-width: 0;
@@ -584,12 +557,8 @@
     color: var(--red-ink);
   }
 
-  .formats {
+  .lean {
     margin: 0;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-1) var(--space-3);
   }
 
   /* The chart takes the room the card has left, and is never shorter than its own parts (a legend

@@ -16,7 +16,6 @@
   import type { Sample, SpringParams, SpringState } from '../lib/spring'
   import { SUGGESTION_KEY } from './Card.svelte'
   import ChannelInsight from './ChannelInsight.svelte'
-  import YouTubeAttribution from './YouTubeAttribution.svelte'
 
   interface Props {
     report: ChannelReport
@@ -116,15 +115,6 @@
     return () => ro?.disconnect()
   })
   const showImg = $derived(!!thumbnailUrl && !imgFailed)
-  /** Anything in this sheet that comes from YouTube: it then says so. */
-  const fromYouTube = $derived(
-    !!thumbnailUrl ||
-      !!handle ||
-      !!description ||
-      !!a ||
-      (uploads?.length ?? 0) > 0 ||
-      (remoteImages && s.recentVideos.some((v) => v.videoId)),
-  )
   const titleId = `detail-title-${Math.random().toString(36).slice(2, 8)}`
 
   /**
@@ -374,14 +364,7 @@
         {report.title}
       </h2>
       <p class="label">{t(SUGGESTION_KEY[report.suggestion])}</p>
-      {#if fromYouTube}
-        <!-- The sheet's header stays put while the body scrolls: the credit covers all of it. It
-             shares a line with the handle, YouTube's own fact about the channel. -->
-        <div class="source">
-          {#if handle}<span class="yt-handle" title={handle}>{handle}</span>{/if}
-          <YouTubeAttribution channelId={report.channelId} />
-        </div>
-      {/if}
+      {#if handle}<p class="yt-handle" title={handle}>{handle}</p>{/if}
     </div>
     <Button
       variant="ghost"
@@ -691,16 +674,8 @@
     font-size: var(--text-md);
     font-weight: 600;
   }
-  /* YouTube's line: the handle, then the credit at the edge (8px clear space at least). */
-  .source {
-    display: flex;
-    align-items: center;
-    /* The icon follows the handle like a word, not pushed to the far edge. */
-    gap: var(--space-1);
-    min-width: 0;
-    margin-top: var(--space-2);
-  }
   .yt-handle {
+    margin: var(--space-1) 0 0;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;

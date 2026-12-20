@@ -4,7 +4,6 @@
   import { SvelteSet } from 'svelte/reactivity'
   import { copyText, downloadText, shareLink } from '../lib/download'
   import { getSettings, putSettings } from '../lib/db'
-  import { PRIVACY_URL } from '../lib/consent'
   import type { DecisionRecord } from '../lib/db'
   import { onMount, tick } from 'svelte'
   import { cubicOut } from 'svelte/easing'
@@ -360,13 +359,6 @@
             </button>
           </li>
         {/if}
-        <li>
-          <a class="row-action" href={PRIVACY_URL} target="_blank" rel="noopener">
-            <span class="tool-tile"><Icon name="lock" size={16} /></span>
-            <span class="tool-label">{t('nav.privacy')}</span>
-            <Icon name="external" size={16} class="chevron" />
-          </a>
-        </li>
         {#if support}
           <li>
             <a class="row-action" href={support} target="_blank" rel="noopener noreferrer">

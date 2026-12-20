@@ -200,16 +200,14 @@ describe('assess', () => {
       10,
     )
     expect(a.verdict).toBe('unsub')
-    // The channel's last upload (YouTube API) is listed last, for reference, without points.
-    expect(a.score).toBe(-3 - 1)
-    expect(a.reasons.map((r) => [r.text, r.points, r.source])).toEqual([
-      ['마지막 시청 1년 전', -3, 'takeout'],
+    expect(a.score).toBe(-3 - 2 - 1)
+    expect(a.reasons.map((r) => [r.text, r.points])).toEqual([
+      ['마지막 시청 1년 전', -3],
+      ['채널 마지막 업로드 2년 전', -2],
       [
         expect.stringMatching(/^열심히 본 마지막 달 2023년 \d+월 \(\d+년 넘게 지남\)$/) as string,
         -1,
-        'takeout',
       ],
-      ['채널 마지막 업로드 2년 전', 0, 'api'],
     ])
   })
 
@@ -249,16 +247,14 @@ describe('assess', () => {
     expect(texts).toContain('1년 전보다 증가 (8회 → 20회)')
     expect(texts).toContain('이번 달에도 월 4회 이상 시청')
     expect(texts).toContain('지난 1년 중 15일 시청')
-    expect(texts).toContain('지난 1년 약 5시간 시청 (Subsift 추산)')
+    expect(texts).toContain('지난 1년 약 5시간 시청')
     expect(texts).toContain('채널 최근 영상 6개 중 3개 시청')
-    // Strongest first; the API reference lines after the scored ones.
-    const scored = a.reasons.filter((r) => r.source === 'takeout')
-    const pts = scored.map((r) => Math.abs(r.points))
+    // Strongest first.
+    const pts = a.reasons.map((r) => Math.abs(r.points))
     expect([...pts].sort((x, y) => y - x)).toEqual(pts)
-    expect(a.reasons.slice(scored.length).every((r) => r.source === 'api')).toBe(true)
   })
 
-  it('a sharp drop counts against the channel; ignored new uploads are only a reference', () => {
+  it('a sharp drop and ignored new uploads count against the channel', () => {
     const a = assess(
       report(
         baseStats({
@@ -282,10 +278,10 @@ describe('assess', () => {
     )
     expect(a.reasons.map((r) => [r.text, r.points])).toEqual([
       ['1년 전보다 88% 감소 (25회 → 3회)', -1],
-      ['채널 최근 영상 6개 중 본 영상 없음', 0],
+      ['채널 최근 영상 6개 중 본 영상 없음', -1],
     ])
-    expect(a.score).toBe(-1)
-    expect(a.verdict).toBe('hold')
+    expect(a.score).toBe(-2)
+    expect(a.verdict).toBe('unsub')
   })
 
   it('thin evidence → hold; data from older imports (no v2 fields) still works', () => {
@@ -362,17 +358,14 @@ describe('highlights', () => {
       DEFAULT_THRESHOLDS,
       10,
     )
-    // A plain fact from the YouTube API: shown, but not toned for a side.
-    expect(a.highlights[0]).toMatchObject({ key: 'inactive', value: '2년째 없음', tone: 'neutral' })
+    expect(a.highlights[0]).toMatchObject({ key: 'inactive', value: '2년째 없음', tone: 'bad' })
     const none = assess(report(baseStats({ totalWatches: 3 }), act({ lastUploadAt: null })), NOW)
     expect(none.highlights.find((h) => h.key === 'inactive')?.value).toBe('영상 없음')
-    // Said outright, as a fact, and shown on the card's tiles without a side.
     expect(none.reasons.find((r) => r.pinned)).toMatchObject({
       text: '채널에 공개 영상 없음',
-      points: 0,
-      source: 'api',
+      points: -2,
     })
-    expect(none.tiles.find((x) => x.key === 'inactive')?.tone).toBe('neutral')
+    expect(none.tiles.find((x) => x.key === 'inactive')?.tone).toBe('bad')
   })
 
   it('recent uploads ignored / watched', () => {
@@ -382,13 +375,13 @@ describe('highlights', () => {
     )
     expect(ignored.highlights.find((h) => h.key === 'recent-uploads')).toMatchObject({
       value: '0/6 시청',
-      tone: 'neutral',
+      tone: 'bad',
     })
     const seen = assess(
       report(baseStats({ totalWatches: 3 }), act({ recentTotal: 6, recentWatched: 4 })),
       NOW,
     )
-    expect(seen.highlights.find((h) => h.key === 'recent-uploads')?.tone).toBe('neutral')
+    expect(seen.highlights.find((h) => h.key === 'recent-uploads')?.tone).toBe('good')
   })
 
   it('passion streak counts months up to now (running month may be short)', () => {
@@ -560,7 +553,7 @@ const SEQUENCES = [
   '90d,365d,last,rise,watch-time,peak',
   '90d,365d,last,watch-time',
 ]
-const DIGEST = 'f001fd58a193054d2c0ca98a42bc540c6285f2307576c0bdad1054cfc1b37917'
+const DIGEST = 'f42d964746ce74708f909b4488b72437f3d748302376594b687c20146bafb081'
 
 describe('assess tiles: which tiles a channel gets', () => {
   const activities: (ChannelReport['activity'] | undefined)[] = [
@@ -652,40 +645,6 @@ describe('assess tiles: which tiles a channel gets', () => {
     }
     expect([...seen.keys()].sort()).toEqual(SEQUENCES)
     expect(seen.size).toBe(SEQUENCES.length)
-  })
-
-  // docs/POLICY.md: channel data from the YouTube API never changes the recommendation score.
-  it('api reasons do not change the score: only lastUploadAt differs → same score', () => {
-    const st = baseStats({ totalWatches: 3, watches90d: 1, watches365d: 3, lastWatchedAt: NOW })
-    const OLD = NOW - 800 * DAY
-    const RECENT = NOW - DAY
-    const a = assess(report(st, { lastUploadAt: OLD, asOf: NOW }), NOW, DEFAULT_THRESHOLDS, 10)
-    const b = assess(report(st, { lastUploadAt: RECENT, asOf: NOW }), NOW, DEFAULT_THRESHOLDS, 10)
-    expect(a.score).toBe(b.score)
-    expect(a.verdict).toBe(b.verdict)
-  })
-
-  it('api reasons carry no points and leave score and verdict as without channel data', () => {
-    const variants: ChannelActivity[] = [
-      { lastUploadAt: NOW - 3 * DAY, asOf: NOW, recentTotal: 6, recentWatched: 0 },
-      { lastUploadAt: NOW - 3 * DAY, asOf: NOW, recentTotal: 6, recentWatched: 5 },
-      { lastUploadAt: NOW - 800 * DAY, asOf: NOW },
-      { lastUploadAt: null, asOf: NOW, videoCount: 0 },
-    ]
-    for (const row of grid()) {
-      if (row.activity) continue
-      const base = assess(report(row.stats), NOW, DEFAULT_THRESHOLDS, 10)
-      for (const activity of variants) {
-        const a = assess(report(row.stats, activity), NOW, DEFAULT_THRESHOLDS, 10)
-        expect(a.score, row.name).toBe(base.score)
-        expect(a.verdict, row.name).toBe(base.verdict)
-        for (const r of a.reasons) if (r.source === 'api') expect(r.points, row.name).toBe(0)
-        expect(
-          a.reasons.filter((r) => r.source === 'takeout'),
-          row.name,
-        ).toEqual(base.reasons)
-      }
-    }
   })
 
   it('pins every verdict, score, reason and tile of the grid', () => {

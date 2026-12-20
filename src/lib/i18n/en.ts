@@ -51,7 +51,7 @@ const en = {
     other: 'Last busy month was {month} (over {n} years ago)',
   },
   'assess.activeDays': 'Watched on {n} days in the past year',
-  'assess.watchTime': 'About {time} watched in the past year (Subsift estimate)',
+  'assess.watchTime': 'About {time} watched in the past year',
   'assess.noVideos': 'The channel has no public videos',
   'assess.lastUpload': 'Channel last uploaded {ago}',
   'assess.recentNone': 'Watched none of the channel’s {n} latest videos',
@@ -213,7 +213,7 @@ const en = {
 
   // ---- timeline ----
   'timeline.timeLabel':
-    'Monthly watch time (Subsift estimate, sum of video lengths) since {from}. Shorts {short}, long-form {long}. Longest month {peak}, {peakTime}.',
+    'Monthly watch time (sum of video lengths) since {from}. Shorts {short}, long-form {long}. Longest month {peak}, {peakTime}.',
   'timeline.empty': 'No watches since {from}',
   'timeline.countLabel': 'Monthly watches since {from}. Busiest month: {peak}.',
   'timeline.peakValue': { one: '{month}, {n} watch', other: '{month}, {n} watches' },
@@ -257,9 +257,6 @@ const en = {
   'summary.compare': 'Compare with others',
   'summary.soonTitle': 'Coming soon',
   'summary.soonNote': 'Once it’s ready, it opens right from this tile.',
-
-  // ---- attribution ----
-  'attribution.label': 'View on YouTube',
 
   // ---- card ----
   'card.uploadMeta': '{views} views · {ago}',
@@ -305,8 +302,8 @@ const en = {
   'detail.last365': 'Last 365 days',
   'detail.share': 'Share of my watching (365 days)',
   'detail.rank': 'Rank in subscriptions (365 days)',
-  'detail.timeAll': 'Watch time (all, Subsift estimate)',
-  'detail.time365': 'Watch time (365 days, Subsift estimate)',
+  'detail.timeAll': 'Watch time (all)',
+  'detail.time365': 'Watch time (365 days)',
   'detail.openChannel': 'Open channel',
 
   // ---- insight ----
@@ -314,19 +311,13 @@ const en = {
   'insight.score': 'Score {score}',
   'insight.scoreLabel': 'Recommendation score',
   'insight.cut': '+{n} or more: Keep · −{n} or less: Unsubscribe',
-  'insight.formats': 'Shorts (3 min or less, by Subsift) · long-form',
+  'insight.formats': 'Shorts (3 min or less) · long-form',
   'insight.flow': 'Over time',
   'insight.byYear': 'By year',
   'insight.otherFacts': 'More numbers',
   'insight.share': 'Share of my watching (1 yr)',
   'insight.activeDays': 'Days watched (1 yr)',
   'insight.videoCount': 'Videos on the channel',
-
-  // ---- derived (numbers Subsift computes, not YouTube's; docs/POLICY.md) ----
-  'derived.chip': 'Subsift estimate',
-  'derived.note': 'Estimated from your watch history; not official YouTube figures.',
-  'derived.why': 'Shown per YouTube API policy',
-  'derived.reference': 'For reference · not scored',
 
   // ---- common ----
   'common.toSummary': 'Overview',
@@ -614,7 +605,7 @@ const en = {
   'insights.busiestDay': 'Busiest day',
   'insights.newChannels': 'New channels (90 days)',
   'insights.top10': 'Top 10 channels: {pct} of the past year',
-  'insights.yearTime': 'Watch time, past year (Subsift estimate)',
+  'insights.yearTime': 'Watch time, past year (est.)',
   'insights.coverage': 'Sum of known lengths ({pct} of videos)',
   'insights.when': 'When you watch',
   'insights.heatLabel': 'Watches by weekday and hour',
@@ -753,11 +744,8 @@ const en = {
   'upload.pickAnother': 'Choose another file',
 
   // ---- consent ----
-  'consent.line':
-    'By starting, you agree to the {terms} and the {privacy} (including the YouTube Terms of Service).',
   'consent.terms': 'Terms of Service',
   'consent.privacy': 'Privacy Policy',
-  'consent.signin': 'How your subscriptions are handled after Google sign-in: {privacy}.',
 
   // ---- privacy ----
   'privacy.intro':
@@ -807,8 +795,7 @@ const en = {
   'welcome.privacy': 'Your watch history opens only on this device',
   'welcome.haveFile': 'I already have the file',
   'welcome.demoReplay': 'Replay the demo',
-  'welcome.about':
-    'Sign in with Google to unsubscribe on YouTube from the channels you picked, all at once (uses YouTube permission).',
+  'welcome.body': 'Your watch history shows how much you watched each channel.',
 
   // ---- demo ----
   'demo.channel1': 'Weekend Kitchen Lab',
