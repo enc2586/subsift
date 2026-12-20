@@ -160,6 +160,14 @@ subsift.example.com {
 - 실패한 이미지를 다시 시도하려면 `rm .failed-image && ./deploy.sh`.
 - `.env`만 바꿨으면 `docker compose up -d`로 다시 띄운다(이미지가 같으면 `deploy.sh`는 아무것도 하지 않는다).
 
+**지인 테스트 운영**
+
+- **등록 요청**(Discord): 둘째 메시지(프롬프트)를 Mac의 T3 Code에 붙여 넣어 테스트 사용자로 추가하고, 끝나면 지인에게 직접 알린다([OAUTH.md](OAUTH.md) "지인 테스트용" 4항). 처리한 메시지는 지운다.
+- **배포 확인**: `curl https://subsift.example.com/version.json`의 `commit`이 main의 짧은 SHA인지 본다. 안 바뀌었으면 VM에서 `journalctl --user -u subsift-deploy -n 50`과 `cat ~/subsift/.failed-image`.
+- **할당량**: `curl https://subsift.example.com/api/v1/quota`의 `unitsLeft`는 `PROJECT_QUOTA`에서 이 서버가 오늘(태평양 시간) 쓴 양만 뺀 값이다. 같은 프로젝트를 쓰는 다른 서버(개인용 `cloud/`)의 사용량은 Google Cloud 콘솔 → API 및 서비스 → YouTube Data API v3 → 할당량에서 본다. 자주 모자라면 `DAILY_QUOTA`·`UNSUB_PER_DAY`를 조정하고 `docker compose up -d`.
+- **서버 로그**: `docker logs --tail 100 subsift`. 이메일·ID·제목은 남지 않는다.
+- **끝낼 때**: 콘솔의 테스트 사용자와 Discord 메시지를 지운다([OAUTH.md](OAUTH.md) "지인 테스트용" 8항).
+
 ### Cloudflare Pages + 백엔드 VM
 
 방문자가 KT 회선에서 미국 에지로 가는 문제가 풀리면 쓸 수 있는 구성이다(위 표). 사용자 도메인(아래 예에서 `app.example.com`)의 Cloudflare Pages가 정적 앱을 내려주고, API는 하위 도메인 `api.app.example.com`이 Cloudflare Tunnel을 거쳐 백엔드 VM의 `cloud/`로 받는다. 앱은 그 원본을 CORS로 부른다.

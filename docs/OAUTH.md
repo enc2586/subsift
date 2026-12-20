@@ -46,7 +46,7 @@ Google에는 테스트 사용자를 추가하는 공개 API가 없어서(IAP OAu
 1. **API 및 서비스 → 사용자 인증 정보 → 사용자 인증 정보 만들기 → OAuth 클라이언트 ID**.
 2. 애플리케이션 유형: **웹 애플리케이션**.
 3. **승인된 리디렉션 URI**에 앱을 여는 주소(원본) 뒤에 `/api/v1/auth/callback`을 붙여 넣습니다.
-   - Mac에서 `cloud/`를 직접 열 때: `http://localhost:4180/api/v1/auth/callback` (`cloud/.env`의 `PORT`)
+   - 개인용: Mac에서 열 때도 tailnet 주소로 열고 그 콜백만 등록합니다(아래). `http://localhost:4180/api/v1/auth/callback`은 Google이 받아 주지만 등록하지 않습니다. 지금 클라이언트에는 tailnet 콜백과 공개 서비스 콜백만 있습니다([DEPLOY.md](DEPLOY.md) C절).
    - 태블릿 등 다른 기기: **HTTPS 주소만** 됩니다. Google은 `http://192.168.x.x` 같은 LAN IP의 http 주소를 허용하지 않습니다 (`http://localhost`만 예외). 개인용은 `tailscale serve`가 주는 `https://내기기.tailnet이름.ts.net:8443/api/v1/auth/callback`처럼 포트까지 등록합니다([DEPLOY.md](DEPLOY.md) A절). 공개 서비스는 `PUBLIC_ORIGIN`(이 서버의 주소) 뒤에 붙입니다. 앱을 Cloudflare Pages에서 내려주고 API가 하위 도메인에 있으면 API 호스트의 주소입니다(`https://api.app.example.com/api/v1/auth/callback`, [HOSTING.md](HOSTING.md) "Cloudflare Pages + 백엔드 VM").
 4. **승인된 JavaScript 원본은 비워 둡니다.** 원본을 등록하면 그 주소의 페이지에서 누구나 Google 토큰을 브라우저로 직접 받을 수 있어서, 서버의 상한을 거치지 않고 프로젝트 할당량을 쓸 수 있습니다.
 5. 만들어진 **클라이언트 ID**와 **클라이언트 보안 비밀번호**를 `cloud/.env`의 `OAUTH_CLIENT_ID=`, `OAUTH_CLIENT_SECRET=`에 넣고 서버를 다시 시작합니다. `curl http://127.0.0.1:4180/api/v1/config`에서 `"bulkUnsubscribe":true`가 보이면 됩니다. 하나라도 비어 있으면 앱에 일괄 취소 버튼이 나오지 않습니다.
