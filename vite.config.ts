@@ -106,8 +106,10 @@ export default defineConfig({
     // Fonts are never inlined as data: URLs: the CSP allows fonts from 'self' only, and some Jua
     // subsets are under Vite's 4 KB inline limit.
     assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined),
+    // dev.html (the developer's stats table) is not an input: the dev server opens it from the
+    // project root, and builds leave it and its script out.
     rollupOptions: {
-      input: { main: 'index.html', dev: 'dev.html' },
+      input: { main: 'index.html' },
     },
   },
   test: {

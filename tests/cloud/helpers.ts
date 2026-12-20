@@ -137,7 +137,6 @@ export async function makeDist(): Promise<{ dir: string; remove: () => Promise<v
     `<meta http-equiv="Content-Security-Policy" content="${cspMeta()}" />` +
     `<title>Subsift</title></head><body>${'<p>app</p>'.repeat(200)}</body></html>`
   await writeFile(path.join(dir, 'index.html'), html)
-  await writeFile(path.join(dir, 'dev.html'), html)
   await writeFile(path.join(dir, 'terms.html'), html)
   await writeFile(path.join(dir, 'sw.js'), '// sw')
   await writeFile(path.join(dir, 'version.json'), '{}')

@@ -69,8 +69,7 @@ export async function serveStatic(
   // Cloudflare Pages).
   if (!path.posix.extname(rel) && !(await read(path.join(dist, rel)))) rel += '.html'
   const file = path.join(dist, rel)
-  // dev.html is the developer's table page, not part of the app.
-  const hidden = !file.startsWith(dist + path.sep) || rel === 'dev.html'
+  const hidden = !file.startsWith(dist + path.sep)
   let body = hidden ? null : await read(file)
   if (!body) {
     return (await read(path.join(dist, 'index.html')))

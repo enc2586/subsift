@@ -57,7 +57,7 @@ npm run dev
 
 - <http://localhost:5173> 에서 Takeout 파일을 넣으면 됩니다. 개발 서버는 조회 API(`cloud/`)를 띄우지 않으므로 상세 정보와 일괄 구독 취소가 빠집니다. 서버까지 보려면 `npm run build` 후 `YT_FAKE=1 npm run cloud`를 씁니다.
 - 태블릿에서 쓰려면 `npm run dev -- --host` 후 같은 네트워크(또는 Tailscale)에서 PC 주소로 접속합니다.
-- 개발용 통계 표 페이지: <http://localhost:5173/dev.html>
+- 개발용 통계 표 페이지: <http://localhost:5173/dev.html> (개발 서버 전용, 빌드에는 들어가지 않습니다)
 
 ### 배포
 

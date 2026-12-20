@@ -4,7 +4,6 @@
 !package.json
 !package-lock.json
 !index.html
-!dev.html
 !terms.html
 !privacy.html
 !vite.config.ts

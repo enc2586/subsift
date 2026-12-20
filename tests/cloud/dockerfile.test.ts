@@ -58,7 +58,7 @@ function allowedInContext(): string[] {
 describe('Dockerfile', () => {
   it('lets every page the app build needs into the build context', () => {
     const allowed = allowedInContext()
-    for (const page of ['index.html', 'dev.html', ...Object.values(LEGAL_PAGES)]) {
+    for (const page of ['index.html', ...Object.values(LEGAL_PAGES)]) {
       expect(allowed, page).toContain(page)
     }
   })

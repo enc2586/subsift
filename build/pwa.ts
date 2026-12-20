@@ -22,7 +22,6 @@ function isShell(path: string): boolean {
   // user megabytes on the first visit; the worker caches the ones a page actually uses instead.
   // Jua's .woff fallbacks are never fetched by a browser that reads woff2.
   if (/\.woff2?$/.test(path)) return false
-  if (path === 'dev.html' || /^assets\/dev-[\w-]+\.js$/.test(path)) return false
   return true
 }
 
