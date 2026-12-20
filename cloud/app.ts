@@ -27,7 +27,7 @@ import { pacificDay } from './channel-cache.ts'
 import type { FetchFn } from './youtube.ts'
 import { adFrameCsp, adFrameHtml } from './ads.ts'
 import type { AppConfig } from './config.ts'
-import type { Notify } from './discord.ts'
+import type { Discord } from './discord.ts'
 import { createClientLimits } from './limits.ts'
 import { createLookup } from './lookup.ts'
 import type { Spend } from './lookup.ts'
@@ -52,8 +52,8 @@ export interface AppDeps {
   /** The connection's peer address (tests replace it). */
   socketAddress?: (c: Context) => string | undefined
   log?: (line: string) => void
-  /** Operator notices (Discord); none when left out. */
-  notify?: Notify
+  /** The operator's Discord channel, for test-user requests; none when left out. */
+  discord?: Discord
 }
 
 type Env = { Variables: { idCount: number } }
@@ -196,7 +196,6 @@ export function createApp(deps: AppDeps): Hono<Env> {
       CLOUD_PATHS.subscriptions,
       CLOUD_PATHS.unsubscribe,
       CLOUD_PATHS.testers,
-      CLOUD_PATHS.testerStatus,
     ].map((p) => `/${p}`),
   )
   app.use('/api/*', async (c, next) => {
@@ -302,14 +301,19 @@ export function createApp(deps: AppDeps): Hono<Env> {
     sameOrigin,
   })
 
-  if (bulkUnsubscribe && config.oauthTesting && config.testerPasscode) {
+  // Fake mode (YT_FAKE=1) without a webhook takes requests and posts them nowhere.
+  const discord: Discord | undefined =
+    config.discordWebhook && deps.discord
+      ? deps.discord
+      : config.fake
+        ? async () => true
+        : undefined
+  if (bulkUnsubscribe && config.oauthTesting && config.testerPasscode && discord) {
     mountTesters(app, {
-      store,
-      limit: config.testerLimit,
       passcode: config.testerPasscode,
-      fake: config.fake,
+      projectId: config.gcpProjectId,
+      discord,
       now,
-      notify: deps.notify ?? (() => {}),
       client: (c) => limits.key(clientIp(c)),
       throttle: (client) => limits.request(client),
       sameOrigin,

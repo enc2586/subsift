@@ -13,7 +13,7 @@
 export const CONSENT_KEY = 'subsift-consent'
 
 /** Version of /terms and /privacy. Raise it whenever either document changes. */
-export const CONSENT_VERSION = 1
+export const CONSENT_VERSION = 2
 
 /** The static documents, relative to the app (works from a sub-folder too). */
 export const TERMS_URL = './terms'

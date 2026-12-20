@@ -15,7 +15,7 @@
 
 - 서버가 받는 것은 ID 목록뿐이다. 시청 시각, 제목, 기록 파일은 오지 않는다. 다만 **ID 목록만으로도 어떤 채널을 구독하고 어떤 영상을 봤는지 알 수 있으므로** 개인정보 처리방침에 적는다.
 - 일괄 구독 취소를 쓰면 서버가 Google 로그인(code flow)을 맡는다. 액세스 토큰, 그 계정의 구독 목록, 취소할 채널 ID는 서버 메모리에만 있고 실행이 끝나면 토큰을 철회한다. 디스크에는 계정 채널 ID의 HMAC과 그날 취소한 개수만 하루 동안 둔다([OAUTH.md](OAUTH.md)). 이것도 처리방침에 적는다.
-- 지인 테스트(`OAUTH_TESTING=1`)에서는 예외로 **테스트 사용자 등록을 요청한 Google 계정 이메일**을 SQLite에 둔다(상태와 요청 시각, 상태 확인 티켓은 SHA-256 값만 7일). 같은 VM의 등록기가 그 이메일을 Google Cloud 콘솔에 넣는다. 운영자가 `registrar.ts remove`로 지울 때까지 남고, 로그와 Discord 알림에는 들어가지 않는다([OAUTH.md "지인 테스트용"](OAUTH.md#지인-테스트용-테스트-모드로-공개-주소에-올리기)).
+- 지인 테스트(`OAUTH_TESTING=1`)에서는 **테스트 사용자 등록을 요청한 Google 계정 이메일**을 받는다. 디스크와 로그에는 남기지 않고 운영자의 Discord 채널(`DISCORD_WEBHOOK_URL`)로만 보낸다. 같은 요청을 두 번 보내지 않으려고 이메일의 SHA-256만 1시간 메모리에 둔다. Discord가 이전받는 자가 되므로 처리방침에 적는다([OAUTH.md "지인 테스트용"](OAUTH.md#지인-테스트용-테스트-모드로-공개-주소에-올리기)).
 - 로그는 API 요청마다 한 줄(메서드, 경로, 상태, 걸린 시간, ID 개수)이다. ID, IP, 본문은 남기지 않는다. YouTube 오류는 종류와 이유 코드만 남긴다.
 - 클라이언트별 제한은 IP를 프로세스마다 새로 만드는 비밀값으로 HMAC한 값을 메모리에만 둔다. 재시작하면 사라진다. (IPv6는 /64 단위로 묶는다.)
 - **앞단의 로그는 서버가 통제하지 못한다.** 리버스 프록시나 호스팅의 접근 로그에는 IP가 남을 수 있으니 설정을 확인한다.
@@ -39,10 +39,10 @@ Node 24 이상이 필요하다. 빌드 단계 없이 TypeScript를 바로 실행
 | `PORT` / `HOST` | `8787` / `127.0.0.1` | 듣는 주소. 컨테이너에서는 `0.0.0.0` (Dockerfile에 설정됨) |
 | `YT_API_KEY` | 없음 | YouTube Data API 키. 없으면 상세 정보만 꺼지고 앱은 동작한다. 브라우저로 보내지 않는다 |
 | `OAUTH_CLIENT_ID` / `OAUTH_CLIENT_SECRET` | 없음 | 일괄 구독 취소용 OAuth 웹 클라이언트. 둘 다 있어야 켜지고, 보안 비밀은 브라우저로 보내지 않는다([OAUTH.md](OAUTH.md)) |
-| `OAUTH_TESTING` | `0` | `1`이면 OAuth 동의 화면이 "테스트" 상태라고 앱에 알리고, 테스트 사용자 등록 요청(`api/v1/testers`)을 받는다. 등록기(`cloud/registrar.ts`)가 Google Cloud 콘솔에서 추가한다([OAUTH.md](OAUTH.md) "지인 테스트용") |
+| `OAUTH_TESTING` | `0` | `1`이면 OAuth 동의 화면이 "테스트" 상태라고 앱에 알리고, 테스트 사용자 등록 요청(`api/v1/testers`)을 받아 Discord로 보낸다. 추가는 운영자가 콘솔에서 한다([OAUTH.md](OAUTH.md) "지인 테스트용") |
 | `TESTER_PASSCODE` | | `OAUTH_TESTING`일 때 등록 요청에 필요한 참여 코드(링크와 함께 지인에게 준다). 없으면 등록 요청을 받지 않는다. 틀리면 그 클라이언트를 5초부터 두 배씩, 최대 하루 막는다. 비밀 |
-| `TESTER_LIMIT` | `95` | `OAUTH_TESTING`일 때 받는 등록 요청 수 상한(최대 100, Google의 테스트 사용자 상한) |
-| `DISCORD_WEBHOOK_URL` | | 운영자 알림(등록 요청, 등록 완료·실패, 등록기 세션 만료). 건수만 보내고 이메일은 보내지 않는다. 비밀 |
+| `DISCORD_WEBHOOK_URL` | | `OAUTH_TESTING`일 때 등록 요청(이메일과 콘솔에서 추가하는 에이전트용 프롬프트)을 보낼 Discord 웹후크. 없으면 등록 요청을 받지 않는다. 비밀 |
+| `GCP_PROJECT_ID` | | `OAUTH_TESTING`일 때 프롬프트에 넣을 Google Cloud 프로젝트 ID(선택) |
 | `UNSUB_PER_DAY` | `100` | Google 계정 하나가 하루(태평양 시간)에 구독 취소할 수 있는 채널 수 |
 | `SUPPORT_URL` | 없음 | 결과 화면의 후원 링크(`https:`만). 없으면 숨긴다 |
 | `DATA_DIR` | `./data` | SQLite 파일(`cloud.sqlite`) 위치. 쓰기 권한이 필요하다 |

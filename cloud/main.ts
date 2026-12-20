@@ -7,11 +7,10 @@ import { serve } from '@hono/node-server'
 import { pacificDay } from './channel-cache.ts'
 import { createApp } from './app.ts'
 import { loadConfig } from './config.ts'
-import { createNotify } from './discord.ts'
+import { createDiscord } from './discord.ts'
 import { fakeYouTube } from './fake.ts'
 import { MAX_AGE_MS } from './lookup.ts'
 import { openStore } from './store.ts'
-import { TICKET_TTL_MS } from './testers.ts'
 import type { Store } from './store.ts'
 
 const PURGE_EVERY_MS = 6 * 3600_000
@@ -42,7 +41,6 @@ const purge = () => {
   store.purge(Date.now() - MAX_AGE_MS, pacificDay(Date.now() - MAX_AGE_MS))
   // Per-account unsubscribe counts matter for the current Pacific day only.
   store.purgeAccounts(pacificDay(Date.now()))
-  store.purgeTesterTickets(Date.now() - TICKET_TTL_MS)
 }
 purge()
 const purgeTimer = setInterval(purge, PURGE_EVERY_MS)
@@ -53,7 +51,7 @@ const app = createApp({
   store,
   fetch: config.fake ? fakeYouTube() : undefined,
   log,
-  notify: createNotify(config.app.discordWebhook, log),
+  discord: createDiscord(config.app.discordWebhook, log),
 })
 
 const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, ({ port }) => {

@@ -20,17 +20,17 @@ export interface AppConfig {
    */
   oauthTesting: boolean
   /**
-   * With oauthTesting: most test-user requests the server keeps (TESTER_LIMIT). Google allows 100
-   * test users in all, the operator's own included.
-   */
-  testerLimit: number
-  /**
    * With oauthTesting: the code test-user requests must carry (TESTER_PASSCODE), handed out by
    * the operator with the link. Empty = requests are off. A secret.
    */
   testerPasscode: string
-  /** Discord webhook for operator notices (DISCORD_WEBHOOK_URL); empty = none. A secret. */
+  /**
+   * With oauthTesting: the Discord webhook test-user requests go to (DISCORD_WEBHOOK_URL), with a
+   * prompt for adding the email in Google Cloud. Empty = requests are off. A secret.
+   */
   discordWebhook: string
+  /** With oauthTesting: the Google Cloud project the prompt names (GCP_PROJECT_ID); may be empty. */
+  gcpProjectId: string
   /** Channels one Google account may unsubscribe per Pacific day. */
   unsubPerDay: number
   /** Made-up YouTube and Google sign-in (YT_FAKE=1): sign-in skips Google's page. */
@@ -120,6 +120,16 @@ const ADSENSE_CLIENT_RE = /^ca-pub-\d{10,20}$/
 const UNIT_RE = { adsense: /^\d{5,20}$/, adfit: /^DAN-[A-Za-z0-9]{6,40}$/ } as const
 
 const flag = (v: string | undefined) => v === '1' || v?.toLowerCase() === 'true'
+
+/** Google Cloud project ids: 6 to 30 lower-case letters, digits and hyphens, starting with a letter. */
+const PROJECT_ID_RE = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/
+
+function gcpProjectId(raw: string | undefined, warnings: string[]): string {
+  const v = raw?.trim() ?? ''
+  if (!v || PROJECT_ID_RE.test(v)) return v
+  warnings.push('GCP_PROJECT_ID is not a Google Cloud project id; ignored')
+  return ''
+}
 
 function integer(env: Env, name: string, fallback: number, warnings: string[]): number {
   const raw = env[name]?.trim()
@@ -232,9 +242,9 @@ export function loadConfig(env: Env): { config: ServerEnvConfig; warnings: strin
       oauthClientId: fake ? 'fake' : (env.OAUTH_CLIENT_ID?.trim() ?? ''),
       oauthClientSecret: fake ? 'fake' : (env.OAUTH_CLIENT_SECRET?.trim() ?? ''),
       oauthTesting: flag(env.OAUTH_TESTING),
-      testerLimit: Math.min(100, integer(env, 'TESTER_LIMIT', 95, warnings)),
       testerPasscode: env.TESTER_PASSCODE?.trim() ?? '',
       discordWebhook: discordWebhook(env.DISCORD_WEBHOOK_URL, warnings),
+      gcpProjectId: gcpProjectId(env.GCP_PROJECT_ID, warnings),
       unsubPerDay: integer(env, 'UNSUB_PER_DAY', 100, warnings),
       fake,
       supportUrl: httpsUrl(env, 'SUPPORT_URL', warnings),
@@ -260,6 +270,8 @@ export function loadConfig(env: Env): { config: ServerEnvConfig; warnings: strin
   const a = config.app
   if (a.oauthTesting && a.oauthClientId && !a.testerPasscode) {
     warnings.push('TESTER_PASSCODE is not set: test-user requests are off')
+  } else if (a.oauthTesting && a.oauthClientId && !a.discordWebhook && !a.fake) {
+    warnings.push('DISCORD_WEBHOOK_URL is not set: test-user requests are off')
   } else if (a.testerPasscode && a.testerPasscode.length < 8) {
     warnings.push('TESTER_PASSCODE is short; use 8 characters or more')
   }

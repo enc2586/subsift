@@ -456,40 +456,27 @@ const en = {
     'Pick the account you exported the Takeout from and allow YouTube access. If it has several channels, pick the one to sort.',
   'flow.testerTitle': 'Register your Google account',
   'flow.testerBody':
-    'Subsift is a test version shared among friends, so only Google accounts registered as test users can sign in. Enter the email of the Google account you want to sort and the invite code from the operator, and it gets registered automatically.',
+    'Subsift is a test version shared among friends, so only Google accounts registered as test users can sign in. Send the email of the Google account you want to sort with the invite code from the operator, and the operator will add you.',
   'flow.testerEmail': 'Google account email',
   'flow.testerCode': 'Invite code',
   'flow.testerCodeMissing': 'Enter the invite code you got from the operator.',
   'flow.testerCodeWrong': "That invite code isn't right. Try again in a moment.",
   'flow.testerLocked': 'Too many wrong invite codes. Try again in {wait}.',
   'flow.testerNote':
-    'Your email is used only to register you as a test user and is deleted when the test ends or when you ask.',
+    "Your email goes only to the operator and is used only to register you as a test user. The server doesn't keep it.",
   'flow.testerAsk': 'Register',
   'flow.testerSending': 'Sending…',
   'flow.testerDone': "I'm already registered",
   'flow.testerInvalid': 'Check the email address.',
   'flow.testerTooMany': 'Too many requests. Try again in a while.',
-  'flow.testerOffline': "Couldn't reach the server. Try again in a while.",
-  'flow.testerPendingTitle': 'Registering you',
-  'flow.testerPendingBody':
-    'This usually takes a minute or two. It carries on if you close this, and picks up when you come back.',
+  'flow.testerOffline': "Couldn't send the request. Try again in a while.",
   'flow.testerChange': 'Use another email',
-  'flow.testerAddedTitle': "You're registered",
+  'flow.testerSentTitle': 'Request sent',
+  'flow.testerSentBody':
+    'The operator will let you know once you’re added. Then tap "Sign in with Google".',
   'flow.testerWarning':
     'If Google says "Google hasn\'t verified this app", tap "Advanced", then "Go to Subsift (unsafe)".',
   'flow.testerSignIn': 'Sign in with Google',
-  'flow.testerFailedTitle': "Couldn't register you automatically",
-  'flow.testerFailedBody':
-    'The operator has been told. Once they add you by hand, "Check again" shows it right away.',
-  'flow.testerFullTitle': 'All test spots are taken',
-  'flow.testerFullBody':
-    "No more accounts can be added right now. The operator will let you know when there's room.",
-  'flow.testerSlowTitle': 'This is taking longer than usual',
-  'flow.testerSlowBody': 'Registration is still going. Tap "Check again" in a little while.',
-  'flow.testerContact': 'Contact the operator',
-  'flow.testerRecheck': 'Check again',
-  'flow.testerMailSubject': 'Subsift test user request',
-  'flow.testerMailBody': 'Please add me as a Subsift test user.\n\nGoogle account email: ',
   'flow.signedInAs': 'Signed in as',
   'flow.noChannel': 'Account without a YouTube channel',
   'flow.match': '{overlap} of your {takeout} exported subscriptions are on this account.',
@@ -797,7 +784,7 @@ const en = {
   'privacy.google':
     'To unsubscribe in bulk from inside the app, you sign in with Google. Google then gives the server a permission (an access token), and the server uses it only to read your subscriptions and unsubscribe from the channels you picked. The token and your subscription list stay in the server’s memory, never on disk or in logs, and the token is revoked when the run ends or you leave the screen. This device keeps only a cookie that says you are signed in. Nothing is unsubscribed until you approve it in the confirmation dialog. To hold each account to its daily share, the server stores a transformed version of the account’s channel ID and how many channels it unsubscribed that day, for one day.',
   'privacy.googleTester':
-    'For now sign-in is in testing, so only Google accounts added as test users in Google Cloud can sign in. The email you enter to be added is received by the server and used only to add you to that list automatically and to tell you how it went; it is deleted from the server and the Google Cloud list when the test ends or when you ask. Operator notices never include it.',
+    'For now sign-in is in testing, so only Google accounts added as test users in Google Cloud can sign in. The email you enter to be added is not stored by the server; it is passed on only to the operator’s Discord channel and used only to add you to that list. It is removed from the list and from the messages received when the test ends or when you ask.',
   'privacy.googleLimitedUse':
     'Subsift’s use and transfer of information received from Google APIs to any other app will adhere to the Google API Services User Data Policy, including the Limited Use requirements.',
   'privacy.adsTitle': 'Ads',

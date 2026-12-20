@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createNotify, discordWebhook } from '../../cloud/discord.ts'
+import { createDiscord, discordWebhook } from '../../cloud/discord.ts'
 
 const URL_OK = 'https://discord.com/api/webhooks/123456/test-token_x'
 
@@ -14,27 +14,30 @@ describe('Discord notices', () => {
     expect(warnings).toHaveLength(2)
   })
 
-  it('posts the text without pings and logs failures without the URL', async () => {
+  it('posts messages in order without pings, and stops at the first failure', async () => {
     const sent: { url: string; body: unknown }[] = []
     const logs: string[] = []
+    let status = 204
     let fail = false
     const fetchFn = (async (url: string, init: RequestInit) => {
       sent.push({ url, body: JSON.parse(String(init.body)) })
       if (fail) throw new TypeError('network')
-      return new Response(null, { status: 204 })
+      return new Response(null, { status })
     }) as unknown as typeof fetch
-    const notify = createNotify(URL_OK, (l) => logs.push(l), fetchFn)
-    notify('새 요청')
+    const discord = createDiscord(URL_OK, (l) => logs.push(l), fetchFn)
+    expect(await discord(['first', 'second'])).toBe(true)
+    expect(sent).toEqual([
+      { url: URL_OK, body: { content: 'first', allowed_mentions: { parse: [] } } },
+      { url: URL_OK, body: { content: 'second', allowed_mentions: { parse: [] } } },
+    ])
+    status = 429
+    expect(await discord(['a', 'b'])).toBe(false)
+    expect(sent).toHaveLength(3)
     fail = true
-    notify('again')
-    await new Promise((r) => setTimeout(r, 0))
-    expect(sent[0]).toEqual({
-      url: URL_OK,
-      body: { content: '새 요청', allowed_mentions: { parse: [] } },
-    })
-    expect(logs).toEqual(['discord: TypeError'])
+    expect(await discord(['c'])).toBe(false)
+    expect(logs).toEqual(['discord: HTTP 429', 'discord: TypeError'])
     // No webhook: nothing is sent.
-    createNotify('', () => {}, fetchFn)('x')
-    expect(sent).toHaveLength(2)
+    expect(await createDiscord('', () => {}, fetchFn)(['x'])).toBe(false)
+    expect(sent).toHaveLength(4)
   })
 })

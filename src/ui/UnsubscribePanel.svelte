@@ -5,7 +5,7 @@
    * Inline: the channels picked for unsubscribing (grid or list, tap to keep instead) and the start
    * button, which sticks to the bottom of the screen while the list is longer than it. The run
    * itself happens in a modal: (while Google sign-in is in "Testing", a first step that sends the
-   * Google account email to the server and waits until it is a test user, lib/tester.ts) → Google
+   * Google account email to the operator, who adds it as a test user by hand, lib/tester.ts) → Google
    * sign-in (with the which-account hint) → the account
    * check (is this the Takeout's account?) → confirm → progress → an ending. When channels are
    * left (quota, the account's daily share, errors, expired sign-in) the ending apologises and
@@ -71,17 +71,7 @@
   import { errorText, l, slot, t } from '../lib/i18n.svelte'
   import { appToast } from '../lib/app-toast.svelte'
   import { channelsPossible, etaSeconds, etaView } from '../lib/unsub-estimate'
-  import {
-    POLL_FOR_MS,
-    POLL_MS,
-    readTester,
-    readTicket,
-    requestTester,
-    testerRequestHref,
-    testerStatus,
-    writeTester,
-    writeTicket,
-  } from '../lib/tester'
+  import { readSent, readTester, requestTester, writeSent, writeTester } from '../lib/tester'
   import { MAX_EMAIL_LENGTH, MAX_PASSCODE_LENGTH, normalizeEmail } from '../lib/cloud-api'
   import { checkAccount, endingOf } from '../lib/unsub-flow'
   import type { AccountCheck, EndingView } from '../lib/unsub-flow'
@@ -118,28 +108,14 @@
     testing?: boolean
   } = $props()
 
-  /**
-   * The register step's own stage: the email form, then where the request stands (the server's
-   * TesterState; slow = still pending when the step stopped asking).
-   */
-  type Reg = 'form' | 'sending' | 'pending' | 'added' | 'failed' | 'full' | 'slow'
+  /** The register step's own stage: the email form, then "sent" until the operator says it is in. */
+  type Reg = 'form' | 'sending' | 'sent'
   let reg: Reg = $state('form')
   let regEmail = $state('')
   let regCode = $state('')
   let regError = $state('')
   /** Which field regError is about. */
   let regErrorOn: 'email' | 'code' = $state('email')
-  let pollTimer: ReturnType<typeof setTimeout> | undefined
-  let pollUntil = 0
-
-  /** Operator contact, set at build time (VITE_CONTACT_URL: mailto: or https:). */
-  const contact = (import.meta.env.VITE_CONTACT_URL as string | undefined)?.trim() ?? ''
-  const testerHref = $derived(
-    testerRequestHref(contact, {
-      subject: t('flow.testerMailSubject'),
-      body: t('flow.testerMailBody') + (normalizeEmail(regEmail) ?? ''),
-    }),
-  )
 
   const PREVIEW = 8
   /** localStorage: when a run last hit quotaExceeded (Unix ms). Holds for that quota day only. */
@@ -296,7 +272,6 @@
   }
 
   onDestroy(() => {
-    stopPolling()
     controller?.abort()
     void endSession()
   })
@@ -426,62 +401,13 @@
     if (testing && !readTester(localStorage)) {
       phase = 'register'
       regError = ''
-      const ticket = readTicket(localStorage)
-      reg = ticket ? 'pending' : 'form'
-      if (ticket) follow(ticket)
+      reg = readSent(localStorage) ? 'sent' : 'form'
       return
     }
     await signIn(retry)
   }
 
   // ---- Test-user registration ----
-
-  function stopPolling() {
-    clearTimeout(pollTimer)
-    pollTimer = undefined
-  }
-
-  // Closing the step stops asking; opening it again picks the ticket up.
-  $effect(() => {
-    if (phase !== 'register') stopPolling()
-  })
-
-  /** Asks how the request behind `ticket` stands until it settles or POLL_FOR_MS pass. */
-  function follow(ticket: string) {
-    if (!ticket) return changeEmail()
-    stopPolling()
-    reg = 'pending'
-    pollUntil = Date.now() + POLL_FOR_MS
-    void poll(ticket)
-  }
-
-  async function poll(ticket: string) {
-    const r = await testerStatus(ticket)
-    if (phase !== 'register' || reg !== 'pending') return
-    if (r.status === 'added') {
-      writeTicket(localStorage, '')
-      writeTester(localStorage, true)
-      reg = 'added'
-      return
-    }
-    if (r.status === 'unknown' || r.status === 'full') {
-      // Expired or removed: start over with the email.
-      writeTicket(localStorage, '')
-      reg = 'form'
-      return
-    }
-    // Failed stays on the ticket: the operator may still add it by hand.
-    if (r.status === 'failed') {
-      reg = 'failed'
-      return
-    }
-    // Pending, or no answer this time: ask again.
-    if (Date.now() >= pollUntil) {
-      reg = 'slow'
-      return
-    }
-    pollTimer = setTimeout(() => void poll(ticket), POLL_MS)
-  }
 
   async function submitEmail(e: SubmitEvent) {
     e.preventDefault()
@@ -508,22 +434,16 @@
           : t('flow.testerLocked', { wait: l().duration(Math.ceil(wait / 60) * 60) }),
       )
     } else if (r.status === 'rate_limited') regError = t('flow.testerTooMany')
-    else if (r.status === 'unavailable' || r.status === 'unknown')
-      regError = t('flow.testerOffline')
-    else if (r.status === 'full') reg = 'full'
-    else if (r.status === 'added') {
-      writeTester(localStorage, true)
-      reg = 'added'
-    } else if (r.ticket) {
-      writeTicket(localStorage, r.ticket)
-      follow(r.ticket)
-    } else regError = t('flow.testerOffline')
+    else if (r.status === 'unavailable') regError = t('flow.testerOffline')
+    else {
+      writeSent(localStorage, true)
+      reg = 'sent'
+    }
   }
 
-  /** Another email: forget the request in progress. */
+  /** Another email: back to the form. */
   function changeEmail() {
-    stopPolling()
-    writeTicket(localStorage, '')
+    writeSent(localStorage, false)
     regError = ''
     reg = 'form'
   }
@@ -531,7 +451,7 @@
   /** Registered (or already was): this device remembers it, then on to Google. */
   function registered() {
     if (phase !== 'register') return
-    stopPolling()
+    writeSent(localStorage, false)
     writeTester(localStorage, true)
     void signIn(lastRetry)
   }
@@ -1116,63 +1036,13 @@
                 {reg === 'sending' ? t('flow.testerSending') : t('flow.testerAsk')}
               </Button>
             </div>
-          {:else if reg === 'pending'}
-            <div class="flow-center" role="status" aria-live="polite">
-              <span class="spinner" aria-hidden="true"></span>
-              <h2>{t('flow.testerPendingTitle')}</h2>
-              <p class="muted">{t('flow.testerPendingBody')}</p>
-            </div>
-            <div class="modal-actions">
-              <Button bind:ref={focusTarget} variant="outline" onclick={changeEmail}>
-                {t('flow.testerChange')}
-              </Button>
-            </div>
-          {:else if reg === 'added'}
-            <div class="flow-center" role="status">
-              <h2>{t('flow.testerAddedTitle')}</h2>
-              <p class="muted">{t('flow.testerWarning')}</p>
-            </div>
-            <div class="modal-actions">
-              <Button bind:ref={focusTarget} onclick={registered}>{t('flow.testerSignIn')}</Button>
-            </div>
           {:else}
-            <!-- failed, full, slow -->
-            <h2 class="pr-10">
-              {t(
-                reg === 'failed'
-                  ? 'flow.testerFailedTitle'
-                  : reg === 'full'
-                    ? 'flow.testerFullTitle'
-                    : 'flow.testerSlowTitle',
-              )}
-            </h2>
-            <p class="muted">
-              {t(
-                reg === 'failed'
-                  ? 'flow.testerFailedBody'
-                  : reg === 'full'
-                    ? 'flow.testerFullBody'
-                    : 'flow.testerSlowBody',
-              )}
-            </p>
+            <h2 class="pr-10">{t('flow.testerSentTitle')}</h2>
+            <p class="muted">{t('flow.testerSentBody')}</p>
+            <p class="muted small">{t('flow.testerWarning')}</p>
             <div class="modal-actions">
-              {#if testerHref && reg !== 'slow'}
-                <Button
-                  variant="outline"
-                  href={testerHref}
-                  target={testerHref.startsWith('https:') ? '_blank' : undefined}
-                  rel="noopener noreferrer"
-                >
-                  {t('flow.testerContact')}
-                </Button>
-              {/if}
-              {#if reg === 'full'}
-                <Button bind:ref={focusTarget} onclick={closeFlow}>{t('common.close')}</Button>
-              {:else}
-                <Button bind:ref={focusTarget} onclick={() => follow(readTicket(localStorage))}>
-                  {t('flow.testerRecheck')}
-                </Button>
-              {/if}
+              <Button variant="outline" onclick={changeEmail}>{t('flow.testerChange')}</Button>
+              <Button bind:ref={focusTarget} onclick={registered}>{t('flow.testerSignIn')}</Button>
             </div>
           {/if}
         {:else if shownPhase === 'auth' || shownPhase === 'listing'}
