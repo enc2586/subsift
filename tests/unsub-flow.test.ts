@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { checkAccount, endingOf, MATCH_RATIO, mostlyMissing } from '../src/lib/unsub-flow'
+import {
+  checkAccount,
+  confirmSummary,
+  endingOf,
+  MATCH_RATIO,
+  mostlyMissing,
+} from '../src/lib/unsub-flow'
+import type { DecisionRecord } from '../src/lib/db'
 import type { RunResult } from '../src/lib/unsub-queue'
 import {
   captureSignInResult,
@@ -244,5 +251,27 @@ describe('sign-in round trip', () => {
       perDay: 100,
     })
     await expect(getAccount(answer('<html>', 502))).rejects.toMatchObject({ reason: 'failed' })
+  })
+})
+
+describe('confirmSummary', () => {
+  const rec = (channelId: string, auto: boolean): DecisionRecord => ({
+    channelId,
+    decision: 'unsub',
+    at: 1,
+    ...(auto ? { auto: true as const } : {}),
+  })
+  const decisions = new Map(
+    [rec('a', true), rec('b', false), rec('c', true), rec('d', true)].map((r) => [r.channelId, r]),
+  )
+
+  it.each([
+    [[], { total: 0, auto: 0 }],
+    [['b'], { total: 1, auto: 0 }],
+    [['a', 'b', 'c'], { total: 3, auto: 2 }],
+    [['a', 'c', 'd'], { total: 3, auto: 3 }],
+    [['a', 'x'], { total: 2, auto: 1 }], // no record: not auto
+  ])('%o → %o', (ids, want) => {
+    expect(confirmSummary(ids, decisions)).toEqual(want)
   })
 })

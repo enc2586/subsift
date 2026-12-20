@@ -4,6 +4,7 @@ import {
   RECOMMENDED_PLAN,
   SHORT_HISTORY_PLAN,
   SIFT_ALL_PLAN,
+  countAuto,
   groupChannels,
   historyDays,
   planDecisions,
@@ -169,5 +170,17 @@ describe('short histories', () => {
       thresholds: { ...DEFAULT_THRESHOLDS, staleDays: 90 },
     })
     expect(within.channels.some((c) => c.suggestion === 'stale')).toBe(false)
+  })
+})
+
+describe('countAuto', () => {
+  it('counts the plan-made records among the ids', () => {
+    const out = planDecisions(channels, new Map([['n1', rec('n1', 'unsub')]]), RECOMMENDED_PLAN, 1)
+    const d = new Map<string, DecisionRecord>([
+      ['n1', rec('n1', 'unsub')],
+      ...out.map((r) => [r.channelId, r] as const),
+    ])
+    expect(countAuto(['n1', 's1', 'i1', 'r1'], d)).toBe(2)
+    expect(countAuto([], d)).toBe(0)
   })
 })

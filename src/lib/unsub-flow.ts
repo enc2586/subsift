@@ -2,6 +2,8 @@
  * Pure decisions of the bulk-unsubscribe flow: whether the signed-in account looks like the one
  * the Takeout came from, and which ending a finished run gets. No DOM, no IndexedDB.
  */
+import type { DecisionRecord } from './db'
+import { countAuto } from './sift-plan'
 import type { RunResult } from './unsub-queue'
 
 export type AccountVerdict =
@@ -116,4 +118,19 @@ export function endingOf(r: RunResult): EndingView {
   const reason =
     r.outcome === 'quota' || r.outcome === 'limit' || r.outcome === 'auth' ? r.outcome : 'errors'
   return { ending: 'sorry', done: r.done, left, reason }
+}
+
+export interface ConfirmSummary {
+  /** Channels the run will unsubscribe from. */
+  total: number
+  /** Of those, put in by the sift plan (`auto: true`) instead of picked by hand. */
+  auto: number
+}
+
+/** What the bulk-unsubscribe confirm step says about the channels it is about to run. */
+export function confirmSummary(
+  ids: readonly string[],
+  decisions: ReadonlyMap<string, Pick<DecisionRecord, 'auto'>>,
+): ConfirmSummary {
+  return { total: ids.length, auto: countAuto(ids, decisions) }
 }

@@ -152,3 +152,13 @@ export function planDecisions(
   }
   return out
 }
+
+/** How many of `ids` hold a decision the plan put in (`auto: true`) rather than a swipe. */
+export function countAuto(
+  ids: Iterable<string>,
+  decisions: ReadonlyMap<string, Pick<DecisionRecord, 'auto'>>,
+): number {
+  let n = 0
+  for (const id of ids) if (decisions.get(id)?.auto) n++
+  return n
+}

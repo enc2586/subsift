@@ -433,6 +433,7 @@ const en = {
   'picks.startYt': { one: 'Unsubscribe {n} on YouTube', other: 'Unsubscribe {n} on YouTube' },
   'picks.note': 'You sign in with Google, then confirm once more',
   'picks.manualOpen': 'Open them one by one',
+  'picks.auto': 'Sorting choice',
   'picks.rowSub': { one: '{n} watch in the past year', other: '{n} watches in the past year' },
 
   // ---- result ----
@@ -477,6 +478,10 @@ const en = {
   'flow.matchTargets': '{found} of the {n} channels to unsubscribe from are on this account.',
   'flow.targetsFound':
     '{found} of the {n} channels to unsubscribe from are on this account’s list.',
+  'flow.autoPicked': {
+    one: '{n} of them was added by your sorting choice, not picked by hand.',
+    other: '{n} of them were added by your sorting choice, not picked by hand.',
+  },
   'flow.missingTitle': {
     one: '{n} channel to unsubscribe from is not on this account’s list',
     other: '{n} channels to unsubscribe from are not on this account’s list',

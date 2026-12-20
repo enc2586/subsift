@@ -8,6 +8,7 @@
   import { onMount, tick } from 'svelte'
   import { cubicOut } from 'svelte/easing'
   import { slide } from 'svelte/transition'
+  import { countAuto } from '../lib/sift-plan'
   import type { DeckState } from '../lib/deck.svelte'
   import {
     decisionsToJson,
@@ -130,7 +131,12 @@
   )
   let stage: ReturnType<typeof Piles> | undefined = $state()
   /** Put in by the sift plan rather than swiped (still undoable here, one by one). */
-  const autoCount = $derived(list.filter((c) => deck.decisionOf(c.channelId)?.auto).length)
+  const autoCount = $derived(
+    countAuto(
+      list.map((c) => c.channelId),
+      deck.decisions,
+    ),
+  )
 
   let toast = $state('')
   let pending = $state.raw<DecisionRecord[] | null>(null)

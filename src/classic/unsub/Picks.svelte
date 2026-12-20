@@ -3,7 +3,8 @@
    * Review before the bulk run: every channel picked for unsubscribing, as a grid of avatars or a
    * list. Tapping one flips it between 구독 취소 and 유지 (a real decision change); flipped ones
    * stay in place so they can be flipped back. 구독 취소 is the default here, so it stays neutral;
-   * only 유지 is marked (the keep mark and a dimmed face).
+   * only 유지 is marked (the keep mark and a dimmed face). Channels the sift plan put in carry a
+   * small "정리 방식" line (`isAuto`).
    */
   import { onMount } from 'svelte'
   import { flip } from 'svelte/animate'
@@ -22,12 +23,15 @@
   let {
     channels,
     isUnsub,
+    isAuto = () => false,
     ontoggle,
     view,
     disabled = false,
   }: {
     channels: ChannelReport[]
     isUnsub: (id: string) => boolean
+    /** The decision came from the sift plan (`auto: true`), not a swipe. */
+    isAuto?: (id: string) => boolean
     ontoggle: (id: string) => void
     view: 'grid' | 'list'
     disabled?: boolean
@@ -81,6 +85,9 @@
           {@render avatar(ch, '3.5rem')}
           <span class="pick-name">{ch.title}</span>
           {@render state(on)}
+          {#if on && isAuto(ch.channelId)}
+            <span class="pick-auto small">{t('picks.auto')}</span>
+          {/if}
         </button>
       </li>
     {/each}
@@ -99,7 +106,12 @@
           onclick={() => toggle(ch.channelId)}
         >
           {@render avatar(ch, '2.5rem')}
-          <span class="pick-name pick-fill">{ch.title}</span>
+          <span class="pick-fill flex flex-col">
+            <span class="pick-name">{ch.title}</span>
+            {#if on && isAuto(ch.channelId)}
+              <span class="pick-auto small">{t('picks.auto')}</span>
+            {/if}
+          </span>
           {@render state(on)}
         </button>
       </li>
@@ -188,6 +200,9 @@
   }
   .pick-row .pick-mark {
     justify-content: flex-end;
+  }
+  .pick-auto {
+    color: var(--muted);
   }
   .pick-mark.keep {
     color: var(--keep);

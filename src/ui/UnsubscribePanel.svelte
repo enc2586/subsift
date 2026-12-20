@@ -71,7 +71,7 @@
   import { channelsPossible, etaSeconds, etaView } from '../lib/unsub-estimate'
   import { readSent, readTester, requestTester, writeSent, writeTester } from '../lib/tester'
   import { MAX_EMAIL_LENGTH, MAX_PASSCODE_LENGTH, normalizeEmail } from '../lib/cloud-api'
-  import { checkAccount, endingOf, mostlyMissing } from '../lib/unsub-flow'
+  import { checkAccount, confirmSummary, endingOf, mostlyMissing } from '../lib/unsub-flow'
   import type { AccountCheck, EndingView } from '../lib/unsub-flow'
   import {
     getQueue,
@@ -166,6 +166,8 @@
   let working = $state<string | null>(null)
   /** The run being confirmed / executed. */
   let plan = $state.raw<{ ids: string[]; retry: boolean; subsCount: number } | null>(null)
+  /** The confirm step names how many of the run's channels the sift plan put in. */
+  const summary = $derived(plan ? confirmSummary(plan.ids, deck.decisions) : null)
   let progress = $state({ index: 0, total: 0 })
   let cancelling = $state(false)
   let quotaOut = $state(readQuotaOut())
@@ -767,6 +769,8 @@
     return () => io.disconnect()
   }
   // Classic-only (src/classic): set by the classic entry, empty in the arcade design.
+  /** Put in by the sift plan, not picked by hand: marked in the review. */
+  const isAuto = (id: string) => !!deck.decisionOf(id)?.auto
   const ClassicPicks = classicParts.Picks
   const UnsubArt = classicParts.UnsubArt
 </script>
@@ -793,6 +797,7 @@
       <ClassicPicks
         channels={picks}
         isUnsub={(id) => unsubSet.has(id)}
+        {isAuto}
         ontoggle={toggle}
         {view}
         disabled={busy}
@@ -807,6 +812,7 @@
       <Picks
         channels={picks}
         isUnsub={(id) => unsubSet.has(id)}
+        {isAuto}
         ontoggle={toggle}
         disabled={busy}
       />
@@ -1124,6 +1130,9 @@
               {/if}
             </div>
           </div>
+          {#if summary && summary.auto > 0}
+            <p class="small tnum break-keep">{t('flow.autoPicked', { n: summary.auto })}</p>
+          {/if}
           <div>
             <p class="muted small tnum break-keep">
               {confirmPossible !== null

@@ -394,6 +394,7 @@ const ko = {
   'picks.startYt': 'YouTube에서 {n}개 구독 취소하기',
   'picks.note': 'Google 로그인 후 한 번 더 확인해요',
   'picks.manualOpen': '하나씩 직접 열기',
+  'picks.auto': '정리 방식',
   'picks.rowSub': '지난 1년 {n}회',
 
   // ---- result ----
@@ -435,6 +436,7 @@ const ko = {
   'flow.match': '구독 취소로 고르지 않은 구독 {kept}개 중 {found}개가 이 계정에 있어요.',
   'flow.matchTargets': '구독 취소할 {n}개 중 {found}개가 이 계정에 있어요.',
   'flow.targetsFound': '구독 취소할 {n}개 중 {found}개가 이 계정 구독 목록에 있어요.',
+  'flow.autoPicked': '그중 {n}개는 직접 고르지 않고 정리 방식으로 넣었어요.',
   'flow.missingTitle': '구독 취소할 채널 중 {n}개가 이 계정 구독 목록에 없어요',
   'flow.missingBody':
     '목록에 없는 채널은 요청 없이 ‘이미 구독 중이 아니에요’로 기록돼요. 직접 구독 취소한 채널이 아니라면 테이크아웃을 받은 계정인지 확인해 주세요.',
