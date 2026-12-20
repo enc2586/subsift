@@ -763,9 +763,9 @@ const en = {
     'To show thumbnails, channel activity and video lengths, only channel IDs and video IDs from your watch history are sent to the server — never when or how often you watched. The server looks up what YouTube makes public for those IDs, returns it, and caches only that public information for up to 30 days. It doesn’t record who asked for which ID.',
   'privacy.serverIp':
     'To prevent abuse, a transformed version of your IP address is kept briefly in server memory, never on disk or in logs.',
-  'privacy.relayTitle': 'Relay (Cloudflare)',
-  'privacy.relay':
-    'The app’s files and requests to the server pass through Cloudflare. To deliver them and block attacks, Cloudflare processes your IP address, the requested address and browser information. The operator does not turn on Cloudflare logging features that keep request contents.',
+  'privacy.hostingTitle': 'Server (Oracle Cloud, Korea)',
+  'privacy.hosting':
+    'The app’s files and the server run on a virtual machine at Oracle Cloud in Chuncheon, Korea, operated directly by the operator. No other relay service sits in between. Access logs on the server’s front end are off; connection error records may include an IP address and are deleted oldest first once they reach a size cap.',
   'privacy.imagesTitle': 'Thumbnail images',
   'privacy.images':
     'Channel pictures and video thumbnails are loaded by your browser straight from YouTube’s (Google’s) image servers, so Google can see the IP address and browser information of that request.',

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BUILD, buildLabel, checkForUpdate, parseBuildInfo } from '../src/lib/app-update'
 import type { BuildInfo } from '../src/lib/app-update'
+import { buildInfo } from '../build/version'
 
 const cur: BuildInfo = { id: 'abc1234-x1', commit: 'abc1234', builtAt: 1_000 }
 const reply = (body: unknown, ok = true) =>
@@ -67,5 +68,10 @@ describe('build identity', () => {
     expect(buildLabel({ id: 'i', commit: 'abc1234+', builtAt: t })).toBe(
       'abc1234+ · 2026-12-12 09:05',
     )
+  })
+  it('takes the commit from SUBSIFT_COMMIT when given (Docker builds have no .git)', () => {
+    const info = buildInfo(36, { SUBSIFT_COMMIT: '0123456789abcdef' })
+    expect(info).toEqual({ id: '0123456-10', commit: '0123456', builtAt: 36 })
+    expect(buildInfo(36, { SUBSIFT_COMMIT: 'not-a-sha' }).commit).not.toBe('not-a-s')
   })
 })

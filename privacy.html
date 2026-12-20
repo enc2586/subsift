@@ -24,16 +24,13 @@
     <main>
       <article id="ko" lang="ko">
         <h1>개인정보 처리방침</h1>
-        <p class="meta">
-          제1판 · 시행일 <span class="todo">[시행일]</span> · 운영자
-          <span class="todo">[운영자 이름]</span>
-        </p>
+        <p class="meta">제1판 · 시행일 2026년 12월 20일 · 운영자 최홍제</p>
         <p>
-          <span class="todo">[운영자 이름]</span>(이하 "운영자")은 Subsift(이하 "서비스")를 쓰는
-          분의 개인정보를 「개인정보 보호법」에 따라 처리하고, 이를 안전하게 지키기 위해 이
-          처리방침을 둬요. Subsift는 Google Takeout으로 받은 YouTube 시청 기록으로 구독 채널마다
-          얼마나 봤는지 보여 주고, 원하면 고른 채널의 YouTube 구독을 한 번에 취소하게 돕는
-          웹앱이에요. 지금은 운영자가 초대한 지인에게만 무료로 제공하는 테스트 서비스예요.
+          최홍제(이하 "운영자")은 Subsift(이하 "서비스")를 쓰는 분의 개인정보를 「개인정보
+          보호법」에 따라 처리하고, 이를 안전하게 지키기 위해 이 처리방침을 둬요. Subsift는 Google
+          Takeout으로 받은 YouTube 시청 기록으로 구독 채널마다 얼마나 봤는지 보여 주고, 원하면 고른
+          채널의 YouTube 구독을 한 번에 취소하게 돕는 웹앱이에요. 지금은 운영자가 초대한 지인에게만
+          무료로 제공하는 테스트 서비스예요.
         </p>
         <div class="box">
           <strong>요약</strong>
@@ -103,8 +100,9 @@
 
         <h2 id="children">3. 만 14세 미만 아동</h2>
         <p>
-          서비스는 회원 가입이 없고, 만 14세 미만 아동의 개인정보를 일부러 받지 않아요.
-          <span class="todo">[확인 필요: 만 14세 미만 이용과 법정대리인 동의 처리 방식]</span>
+          서비스는 회원 가입이 없고, 만 14세 미만 아동의 개인정보를 일부러 받지 않아요. 만 14세
+          미만은 테스트 사용자 등록(이메일 보내기)과 Google 로그인을 쓰지 말아 주세요. 만 14세 미만
+          아동의 이메일을 받은 것을 알게 되면 법정대리인의 동의를 받지 않은 것으로 보고 바로 지워요.
         </p>
 
         <h2 id="retention">4. 보유 기간</h2>
@@ -125,8 +123,8 @@
             두고, 테스트가 끝나거나 삭제를 요청하면 두 곳에서 모두 지워요. 서버에는 남기지 않아요.
           </li>
           <li>
-            Cloudflare가 전달하며 처리하는 정보: 운영자는 요청 로그를 쌓는 Cloudflare 기능을 켜지
-            않아요. Cloudflare 자체의 보관은 Cloudflare 개인정보 처리방침을 따라요.
+            서버 앞단(리버스 프록시)의 기록: 접근 로그는 켜지 않아요. 연결 오류 기록에 접속 IP가
+            남을 수 있고, 용량 상한(30MB)에 닿으면 오래된 것부터 지워져요.
           </li>
         </ul>
 
@@ -171,12 +169,9 @@
         <h2 id="outsourcing">7. 개인정보 처리 위탁</h2>
         <ul>
           <li>
-            Cloudflare, Inc.: 앱 파일 배포(Cloudflare Pages), API 주소로 오는 요청을 서버로 넘기는
-            중간 전달(Cloudflare Tunnel), 공격 차단
-          </li>
-          <li>
-            <span class="todo">[호스팅 업체 이름]</span>: 서버(가상 머신) 운영. 채널·영상 ID 조회,
-            일괄 구독 취소 처리
+            Oracle Corporation(Oracle Cloud Infrastructure): 서버(가상 머신, 대한민국 춘천 리전)
+            제공. 운영자가 그 위에서 앱 파일 배포, 채널·영상 ID 조회, 일괄 구독 취소를 직접
+            처리해요.
           </li>
           <li>
             Discord Inc.: 테스트 사용자 등록 요청(Google 계정 이메일)을 운영자에게 전달하고 보관
@@ -184,7 +179,10 @@
         </ul>
 
         <h2 id="transfer">8. 개인정보의 국외 이전</h2>
-        <p>서비스를 쓰면 아래와 같이 개인정보가 국외로 이전돼요.</p>
+        <p>
+          서버는 대한민국(Oracle Cloud 춘천 리전)에 있어요. 서비스를 쓰면 아래와 같이 개인정보가
+          국외로 이전돼요.
+        </p>
         <div class="scroll">
           <table>
             <thead>
@@ -198,13 +196,6 @@
             </thead>
             <tbody>
               <tr>
-                <td>Cloudflare, Inc. (privacyquestions@cloudflare.com)</td>
-                <td>미국 및 Cloudflare 데이터센터가 있는 국가</td>
-                <td>앱을 열고 서버에 요청할 때마다 네트워크로</td>
-                <td>접속 IP, 요청 주소와 헤더, 채널·영상 ID, 세션 쿠키</td>
-                <td>전달과 공격 차단. Cloudflare 개인정보 처리방침의 기간</td>
-              </tr>
-              <tr>
                 <td>Google LLC</td>
                 <td>미국</td>
                 <td>
@@ -217,13 +208,6 @@
                 <td>
                   YouTube 정보 조회, 구독 취소, 테스트 사용자 등록. Google 개인정보처리방침의 기간
                 </td>
-              </tr>
-              <tr>
-                <td><span class="todo">[호스팅 업체 이름]</span></td>
-                <td><span class="todo">[서버 소재 국가]</span></td>
-                <td>서버에 요청할 때마다 네트워크로</td>
-                <td>2항의 "서버로 가는 것"</td>
-                <td>서버 운영. 4항의 보유 기간</td>
               </tr>
               <tr>
                 <td>Discord Inc. (privacy@discord.com)</td>
@@ -290,13 +274,14 @@
         <h2 id="automated">12. 자동화된 결정</h2>
         <p>
           "유지"와 "구독 취소" 추천은 이 기기 안에서 시청 기록과 채널 공개 정보로 계산하는
-          참고값이에요. 구독 취소는 사용자가 확인 창에서 직접 승인해야만 실행돼요.
-          <span class="todo">[확인 필요: 「개인정보 보호법」 제37조의2 해당 여부]</span>
+          참고값이에요. 구독 취소는 사용자가 확인 창에서 직접 승인해야만 실행돼요. 완전히 자동화된
+          시스템만으로 권리나 의무에 중대한 영향을 주는 결정을 하지 않으므로 「개인정보 보호법」
+          제37조의2의 자동화된 결정에 해당하지 않아요.
         </p>
 
         <h2 id="officer">13. 개인정보 보호책임자와 문의처</h2>
         <ul>
-          <li>보호책임자: <span class="todo">[보호책임자 이름]</span></li>
+          <li>보호책임자: 최홍제(운영자)</li>
           <li>
             문의처:
             <!--subsift:contact-->
@@ -340,23 +325,19 @@
         <h2 id="changes">17. 처리방침의 변경</h2>
         <p>이 처리방침을 바꾸면 판 번호를 올리고, 시행 7일 전부터 이 페이지에 알려요.</p>
         <ul>
-          <li>제1판: 시행일 <span class="todo">[시행일]</span></li>
+          <li>제1판: 시행일 2026년 12월 20일</li>
         </ul>
       </article>
 
       <article id="en" lang="en">
         <h1>Privacy Policy</h1>
-        <p class="meta">
-          Version 1 · Effective <span class="todo">[effective date]</span> · Operator
-          <span class="todo">[operator name]</span>
-        </p>
+        <p class="meta">Version 1 · Effective December 20, 2026 · Operator Hongje Choi</p>
         <p>
-          This policy explains how <span class="todo">[operator name]</span> ("we") handles personal
-          information in Subsift ("the service"). Subsift shows how much you watched each subscribed
-          channel, using the YouTube history from your Google Takeout, and, if you want, helps you
-          unsubscribe on YouTube from the channels you picked, all at once. For now it is a free
-          test service offered only to friends the operator invited. The Korean version above
-          prevails if the two differ.
+          This policy explains how Hongje Choi ("we") handles personal information in Subsift ("the
+          service"). Subsift shows how much you watched each subscribed channel, using the YouTube
+          history from your Google Takeout, and, if you want, helps you unsubscribe on YouTube from
+          the channels you picked, all at once. For now it is a free test service offered only to
+          friends the operator invited. The Korean version above prevails if the two differ.
         </p>
         <div class="box">
           <strong>In short</strong>
@@ -433,7 +414,9 @@
         <h2 id="en-children">3. Children</h2>
         <p>
           There are no accounts, and we do not knowingly collect information from children under 14.
-          <span class="todo">[to confirm: handling of users under 14 and guardian consent]</span>
+          Children under 14 should not ask to be registered as a test user (send an email) or sign
+          in with Google. If we learn that we received the email of a child under 14, we treat it as
+          given without a guardian's consent and delete it right away.
         </p>
 
         <h2 id="en-retention">4. Retention</h2>
@@ -455,8 +438,9 @@
             does not keep it.
           </li>
           <li>
-            What Cloudflare processes in transit: we do not turn on Cloudflare features that store
-            request logs; Cloudflare's own retention follows its privacy policy.
+            The server's front end (reverse proxy): access logs are off. Connection error records
+            may include an IP address and are deleted oldest first once they reach a size cap (30
+            MB).
           </li>
         </ul>
 
@@ -502,12 +486,9 @@
         <h2 id="en-outsourcing">7. Processors</h2>
         <ul>
           <li>
-            Cloudflare, Inc.: serving the app (Cloudflare Pages), relaying requests for the API
-            address to the server (Cloudflare Tunnel), blocking attacks
-          </li>
-          <li>
-            <span class="todo">[hosting provider]</span>: running the server (virtual machine) that
-            looks up IDs and runs bulk unsubscribe
+            Oracle Corporation (Oracle Cloud Infrastructure): providing the server (a virtual
+            machine in its Chuncheon, Republic of Korea region), on which the operator serves the
+            app, looks up IDs and runs bulk unsubscribe
           </li>
           <li>
             Discord Inc.: passing test-user requests (Google account email) on to the operator and
@@ -517,17 +498,13 @@
 
         <h2 id="en-transfer">8. International transfers</h2>
         <p>
-          Using the service transfers information to Cloudflare, Inc. (United States and countries
-          with Cloudflare data centers: IP address, request address and headers, channel and video
-          IDs, session cookie, on every request), Google LLC (United States: channel and video IDs,
-          access token, channels to unsubscribe, IP address for images, test-user email, when the
-          server calls the YouTube Data API, the operator registers a test user, or your browser
-          loads images), Discord Inc. (United States: test-user email, when you ask to be
-          registered) and
-          <span class="todo">[hosting provider]</span> (<span class="todo">[server country]</span>:
-          what is sent to the server, on every request). Each keeps it as described in section 4 or
-          in its own privacy policy. If you do not want this, do not use the service; to avoid only
-          the bulk unsubscribe part, do not sign in with Google.
+          The server is in the Republic of Korea (Oracle Cloud, Chuncheon region). Using the service
+          transfers information to Google LLC (United States: channel and video IDs, access token,
+          channels to unsubscribe, IP address for images, test-user email, when the server calls the
+          YouTube Data API, the operator registers a test user, or your browser loads images) and
+          Discord Inc. (United States: test-user email, when you ask to be registered). Each keeps
+          it as described in section 4 or in its own privacy policy. If you do not want this, do not
+          use the service; to avoid only the bulk unsubscribe part, do not sign in with Google.
         </p>
 
         <h2 id="en-security">9. Security</h2>
@@ -588,7 +565,7 @@
 
         <h2 id="en-officer">13. Privacy officer and contact</h2>
         <ul>
-          <li>Privacy officer: <span class="todo">[privacy officer name]</span></li>
+          <li>Privacy officer: Hongje Choi (the operator)</li>
           <li>
             Contact:
             <!--subsift:contact-->
@@ -637,7 +614,7 @@
           days before it takes effect.
         </p>
         <ul>
-          <li>Version 1: effective <span class="todo">[effective date]</span></li>
+          <li>Version 1: effective December 20, 2026</li>
         </ul>
       </article>
     </main>

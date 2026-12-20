@@ -22,7 +22,12 @@ function git(args: string[]): string | null {
   }
 }
 
-export function buildInfo(now = Date.now()): BuildInfo {
+export function buildInfo(now = Date.now(), env = process.env): BuildInfo {
+  // Docker builds have no .git; the Deploy workflow passes the commit instead.
+  const given = env.SUBSIFT_COMMIT?.trim().slice(0, 7)
+  if (given && /^[0-9a-f]{7}$/.test(given)) {
+    return { id: `${given}-${now.toString(36)}`, commit: given, builtAt: now }
+  }
   const head = git(['rev-parse', '--short=7', 'HEAD'])
   // A "+" after the hash means the build includes changes that are not committed yet.
   const dirty = head !== null && !!git(['status', '--porcelain'])
