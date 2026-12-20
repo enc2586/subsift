@@ -257,6 +257,11 @@
 </script>
 
 <section class="piles" aria-label={t('result.pilesLabel', { unsub, keep })}>
+  <!-- Outside the aria-hidden scene so it stays a real link; it sits in the empty corner opposite
+       the 유지 count, on its line (the scene is scaled by `fit`; the icon is not, so it stays 12px). -->
+  {#if fromYouTube}
+    <span class="source" style:top="{40 * fit}px"><YouTubeAttribution /></span>
+  {/if}
   <div class="fit" bind:clientWidth={avail} style:height="{H * fit}px" aria-hidden="true">
     <div class="stage" style:scale={fit} class:ready>
       <p class="label k">
@@ -289,7 +294,6 @@
       {/each}
     </div>
   </div>
-  {#if fromYouTube}<div class="source"><YouTubeAttribution /></div>{/if}
   {#if remaining > 0}
     <p class="left">
       <Icon name="clock" size={16} class="text-yellow-ink" />{t('result.remaining', {
@@ -302,6 +306,7 @@
 
 <style>
   .piles {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
@@ -310,8 +315,9 @@
     position: relative;
   }
   .source {
-    display: flex;
-    justify-content: center;
+    position: absolute;
+    right: 0;
+    z-index: 3;
   }
   .stage {
     position: relative;

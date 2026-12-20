@@ -693,7 +693,7 @@
 </script>
 
 {#snippet credit()}
-  <div class="credit"><YouTubeAttribution /></div>
+  <YouTubeAttribution />
 {/snippet}
 
 {#snippet review()}
@@ -950,17 +950,19 @@
               </div>
             </Alert>
           {/if}
-          <div class="stack" aria-hidden="true">
-            {#each previewIds as id (id)}
-              <Avatar {id} title={titleOf(id)} src={thumbOf(id)} size="2.25rem" />
-            {/each}
-            {#if plan.ids.length > PREVIEW}
-              <span class="channel-avatar stack-more tnum">
-                {t('unsubPanel.more', { n: plan.ids.length - PREVIEW })}
-              </span>
-            {/if}
+          <div class="flex items-center justify-between gap-3">
+            <div class="stack" aria-hidden="true">
+              {#each previewIds as id (id)}
+                <Avatar {id} title={titleOf(id)} src={thumbOf(id)} size="2.25rem" />
+              {/each}
+              {#if plan.ids.length > PREVIEW}
+                <span class="channel-avatar stack-more tnum">
+                  {t('unsubPanel.more', { n: plan.ids.length - PREVIEW })}
+                </span>
+              {/if}
+            </div>
+            {#if me?.thumbnailUrl || channelInfo.hasPicture(previewIds)}{@render credit()}{/if}
           </div>
-          {#if me?.thumbnailUrl || channelInfo.hasPicture(previewIds)}{@render credit()}{/if}
           <div>
             <p class="muted small tnum break-keep">
               {confirmPossible !== null
@@ -1009,10 +1011,12 @@
             </div>
           </div>
         {:else if shownPhase === 'running'}
-          <h2>{t('flow.runningTitle')}</h2>
+          <div class="flex items-center justify-between gap-3">
+            <h2>{t('flow.runningTitle')}</h2>
+            {#if plan && channelInfo.hasPicture(plan.ids)}{@render credit()}{/if}
+          </div>
           {#if plan}
             <RunRail ids={plan.ids} at={railAt} {statusOf} {titleOf} {thumbOf} />
-            {#if channelInfo.hasPicture(plan.ids)}{@render credit()}{/if}
           {/if}
           <div class="flow-center" role="status" aria-live="polite">
             <p
@@ -1077,7 +1081,6 @@
             {/if}
           </div>
           {#if ranDone.length > 0}
-            {#if channelInfo.hasPicture(ranDone.slice(0, KEEP_PREVIEW))}{@render credit()}{/if}
             <div class="keepsake">
               <div class="stack keep-stack" aria-hidden="true">
                 {#each ranDone.slice(0, KEEP_PREVIEW) as id (id)}
@@ -1090,9 +1093,12 @@
                 {/if}
               </div>
               <div class="keep-text">
-                <p id="keepsake-title" class="keep-title break-keep">
-                  {t('flow.saveListTitle', { n: ranDone.length })}
-                </p>
+                <div class="flex items-center gap-1">
+                  <p id="keepsake-title" class="keep-title break-keep">
+                    {t('flow.saveListTitle', { n: ranDone.length })}
+                  </p>
+                  {#if channelInfo.hasPicture(ranDone.slice(0, KEEP_PREVIEW))}{@render credit()}{/if}
+                </div>
                 {#key saveState}
                   <p
                     class={cn(
@@ -1338,9 +1344,6 @@
   }
   .modal-actions.split {
     justify-content: space-between;
-  }
-  .credit {
-    display: flex;
   }
   .account {
     display: flex;

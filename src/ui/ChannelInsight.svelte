@@ -189,7 +189,10 @@
       </ol>
     {/if}
 
-    <h3>{t('insight.otherFacts')}</h3>
+    <div class="flex items-center justify-between gap-3">
+      <h3>{t('insight.otherFacts')}</h3>
+      {#if a}<YouTubeAttribution channelId={report.channelId} />{/if}
+    </div>
     <dl class="facts">
       <div>
         <dt>{t('detail.uniqueVideos')}</dt>
@@ -216,12 +219,6 @@
         </div>
       {/if}
     </dl>
-    {#if a}
-      <!-- The upload number above (the last row) comes from YouTube: credited at its edge. -->
-      <div class="mt-1 flex justify-end">
-        <YouTubeAttribution channelId={report.channelId} />
-      </div>
-    {/if}
   {/if}
 </div>
 

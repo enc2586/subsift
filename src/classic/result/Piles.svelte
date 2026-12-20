@@ -85,21 +85,23 @@
     <span class="pile-seg keep" style:width="{keepW.current}%"></span>
   </div>
   {#if channels.length > 0}
-    <div class="strip" bind:clientWidth={width} aria-hidden="true">
-      {#each shown as ch (ch.channelId)}
-        <Avatar
-          id={ch.channelId}
-          title={ch.title}
-          src={channelInfo.get(ch.channelId)?.thumbnailUrl}
-          size="2.25rem"
-          class="strip-av"
-        />
-      {/each}
-      {#if more > 0}
-        <span class="strip-more tnum">+{more}</span>
-      {/if}
+    <div class="flex items-center gap-2">
+      <div class="strip min-w-0 flex-1" bind:clientWidth={width} aria-hidden="true">
+        {#each shown as ch (ch.channelId)}
+          <Avatar
+            id={ch.channelId}
+            title={ch.title}
+            src={channelInfo.get(ch.channelId)?.thumbnailUrl}
+            size="2.25rem"
+            class="strip-av"
+          />
+        {/each}
+        {#if more > 0}
+          <span class="strip-more tnum">+{more}</span>
+        {/if}
+      </div>
+      {#if fromYouTube}<YouTubeAttribution />{/if}
     </div>
-    {#if fromYouTube}<div class="source"><YouTubeAttribution /></div>{/if}
   {/if}
   {#if remaining > 0}
     <p class="pile-left">
@@ -183,10 +185,6 @@
   .pile-seg.keep {
     margin-left: auto;
     background: color-mix(in srgb, var(--keep) 80%, var(--surface));
-  }
-  .source {
-    display: flex;
-    margin-top: calc(var(--space-1) * -1);
   }
   .strip {
     display: flex;
