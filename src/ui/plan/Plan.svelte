@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * Before the first card: choose which suggestion groups to swipe and which to decide up front.
-   * The suggested plan swipes only 뜸함 / 보통. The split bar follows every change on the
+   * The suggested plan swipes only 뜸하게 봄 / 가끔 봄. The split bar follows every change on the
    * `fill` spring and the card count rolls, each group shows its channels as a row of profiles,
    * and (i) explains the group's rule. Nothing is unsubscribed here: decided groups only fill the lists
    * the result screen shows.

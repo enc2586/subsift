@@ -11,7 +11,8 @@
    * The browser's own arrow sits flush against the right edge, so it is hidden and replaced by
    * a chevron. Its 16px box has 4px of empty space each side; classic's `right-2` puts the drawn
    * stroke 12px from the edge, the same as the text's left padding (`px-3`), and `pr-8` leaves
-   * 12px between the text and the stroke. Arcade matches its Input (`px-4`). `class` goes on the <select>; `chevron={false}` drops the arrow.
+   * 12px between the text and the stroke. Arcade matches its Input (`px-4`). `class` goes on the
+   * <select>; `chevron={false}` drops the arrow.
    */
   let {
     ref = $bindable(null),

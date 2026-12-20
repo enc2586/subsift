@@ -898,7 +898,7 @@ const en = {
   'crit.inactive':
     'Watched rarely or sometimes, with no public video in more than {days} days. Includes channels with no public videos or an unreadable list. Applies only once channel details are fetched.',
   'crit.rare': 'Watched 1 to {n} times in the past year',
-  'crit.neutral': 'Watched now and then, and not in any group above',
+  'crit.neutral': 'Watched now and then, without fitting another group',
   'crit.frequent':
     'Watched {n} or more times in the last 90 days, or in the top {p}% of your subscriptions over the last year',
   'crit.asOf': 'As of the last day of your watch history ({date})',
