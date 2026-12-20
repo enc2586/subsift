@@ -13,6 +13,11 @@ export interface AppConfig {
    */
   oauthClientId: string
   oauthClientSecret: string
+  /**
+   * The OAuth consent screen is in Google's "Testing" status (OAUTH_TESTING=1): only Google
+   * accounts the operator added as test users can sign in, so the app asks to be registered first.
+   */
+  oauthTesting: boolean
   /** Channels one Google account may unsubscribe per Pacific day. */
   unsubPerDay: number
   /** Made-up YouTube and Google sign-in (YT_FAKE=1): sign-in skips Google's page. */
@@ -213,6 +218,7 @@ export function loadConfig(env: Env): { config: ServerEnvConfig; warnings: strin
       apiKey: fake ? 'fake' : (env.YT_API_KEY?.trim() ?? ''),
       oauthClientId: fake ? 'fake' : (env.OAUTH_CLIENT_ID?.trim() ?? ''),
       oauthClientSecret: fake ? 'fake' : (env.OAUTH_CLIENT_SECRET?.trim() ?? ''),
+      oauthTesting: flag(env.OAUTH_TESTING),
       unsubPerDay: integer(env, 'UNSUB_PER_DAY', 100, warnings),
       fake,
       supportUrl: httpsUrl(env, 'SUPPORT_URL', warnings),

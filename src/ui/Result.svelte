@@ -38,6 +38,7 @@
     oncontinue,
     onsettings,
     bulkUnsubscribe = true,
+    testing = false,
     supportUrl = '',
   }: {
     deck: DeckState
@@ -49,6 +50,8 @@
      * hidden (a regular user cannot create a GCP project) and the manual steps are shown instead.
      */
     bulkUnsubscribe?: boolean
+    /** Google sign-in is in "Testing" (CloudConfig oauthTesting). */
+    testing?: boolean
     /** Operator's tip page (hosted config, https: only). */
     supportUrl?: string
   } = $props()
@@ -263,7 +266,12 @@
 
     <div class="result-work">
       {#if bulkUnsubscribe}
-        <UnsubscribePanel {deck} handedOver={manualHelp} onmanual={() => void showManual()} />
+        <UnsubscribePanel
+          {deck}
+          {testing}
+          handedOver={manualHelp}
+          onmanual={() => void showManual()}
+        />
       {/if}
 
       {#if manualMode}

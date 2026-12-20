@@ -38,6 +38,7 @@ Node 24 이상이 필요하다. 빌드 단계 없이 TypeScript를 바로 실행
 | `PORT` / `HOST` | `8787` / `127.0.0.1` | 듣는 주소. 컨테이너에서는 `0.0.0.0` (Dockerfile에 설정됨) |
 | `YT_API_KEY` | 없음 | YouTube Data API 키. 없으면 상세 정보만 꺼지고 앱은 동작한다. 브라우저로 보내지 않는다 |
 | `OAUTH_CLIENT_ID` / `OAUTH_CLIENT_SECRET` | 없음 | 일괄 구독 취소용 OAuth 웹 클라이언트. 둘 다 있어야 켜지고, 보안 비밀은 브라우저로 보내지 않는다([OAUTH.md](OAUTH.md)) |
+| `OAUTH_TESTING` | `0` | `1`이면 OAuth 동의 화면이 "테스트" 상태라고 앱에 알린다. 앱은 첫 Google 로그인 전에 테스트 사용자 등록을 묻는 단계를 보여 준다. 지인 테스트용 배포에 쓴다([OAUTH.md "지인 테스트용"](OAUTH.md#지인-테스트용-테스트-모드로-공개-주소에-올리기)) |
 | `UNSUB_PER_DAY` | `100` | Google 계정 하나가 하루(태평양 시간)에 구독 취소할 수 있는 채널 수 |
 | `SUPPORT_URL` | 없음 | 결과 화면의 후원 링크(`https:`만). 없으면 숨긴다 |
 | `DATA_DIR` | `./data` | SQLite 파일(`cloud.sqlite`) 위치. 쓰기 권한이 필요하다 |
@@ -303,7 +304,7 @@ curl https://subsift.example.com/api/v1/config     # enrichment, bulkUnsubscribe
 
 1. **OAuth 동의 화면**: 사용자 유형 *외부*, 앱 이름, 지원 메일, 홈페이지, 개인정보 처리방침 URL, 승인된 도메인을 채운다.
 2. **OAuth 클라이언트 ID → 웹 애플리케이션**. **승인된 리디렉션 URI**에 `PUBLIC_ORIGIN/api/v1/auth/callback`을 넣는다. **승인된 JavaScript 원본은 비워 둔다**(브라우저가 토큰을 직접 받지 못하게). 클라이언트 ID와 보안 비밀을 `OAUTH_CLIENT_ID`·`OAUTH_CLIENT_SECRET`에 넣는다(보안 비밀은 `fly secrets set` 같은 비밀 저장소에).
-3. 앱이 요청하는 `https://www.googleapis.com/auth/youtube`는 **민감한 범위**다. 확인(verification)을 받기 전에는 "확인하지 않은 앱" 경고가 나오고 **사용자 100명**까지만 쓸 수 있다. 동의 화면 설정(범위 등록 포함), 확인 신청 체크리스트, 범위 근거와 시연 영상 대본은 [OAUTH.md "공개용"](OAUTH.md#공개용-프로덕션-oauth-확인)에 있다. 확인을 받기 전에는 `OAUTH_CLIENT_ID`를 비워 둔다.
+3. 앱이 요청하는 `https://www.googleapis.com/auth/youtube`는 **민감한 범위**다. 확인(verification)을 받기 전에는 "확인하지 않은 앱" 경고가 나오고 **사용자 100명**까지만 쓸 수 있다. 동의 화면 설정(범위 등록 포함), 확인 신청 체크리스트, 범위 근거와 시연 영상 대본은 [OAUTH.md "공개용"](OAUTH.md#공개용-프로덕션-oauth-확인)에 있다. 확인을 받기 전에는 `OAUTH_CLIENT_ID`를 비워 둔다. 지인에게만 열 때는 확인 없이 테스트 모드로 두고 `OAUTH_TESTING=1`을 넣는다([OAUTH.md "지인 테스트용"](OAUTH.md#지인-테스트용-테스트-모드로-공개-주소에-올리기)).
 
 ### 공개하기 전에
 

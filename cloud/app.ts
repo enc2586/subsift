@@ -234,10 +234,12 @@ export function createApp(deps: AppDeps): Hono<Env> {
 
   app.get(`/${CLOUD_PATHS.health}`, (c) => c.json({ ok: true }))
   app.get(`/${CLOUD_PATHS.config}`, (c) => {
+    const bulkUnsubscribe = !!config.oauthClientId && !!config.oauthClientSecret
     const body: CloudConfig = {
       version: CLOUD_API_VERSION,
       enrichment,
-      bulkUnsubscribe: !!config.oauthClientId && !!config.oauthClientSecret,
+      bulkUnsubscribe,
+      ...(bulkUnsubscribe && config.oauthTesting ? { oauthTesting: true } : {}),
       ads,
       ...(config.supportUrl ? { supportUrl: config.supportUrl } : {}),
     }

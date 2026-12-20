@@ -414,6 +414,15 @@ const ko = {
   'flow.authTitle': 'Google 계정으로 로그인해 주세요',
   'flow.authBody':
     'Takeout을 받은 계정을 고르고 YouTube 권한을 허용해 주세요. 채널이 여러 개면 정리할 채널을 골라 주세요.',
+  'flow.testerTitle': '테스트 사용자로 등록돼 있나요?',
+  'flow.testerBody':
+    'Subsift는 지금 지인끼리 쓰는 테스트 버전이라, 운영자가 미리 등록한 Google 계정만 로그인할 수 있어요. 아직이면 구독을 정리할 Google 계정의 이메일을 운영자에게 알려 주세요.',
+  'flow.testerWarning':
+    '로그인 중 "Google에서 확인하지 않은 앱"이 나오면 "고급"을 누른 뒤 "Subsift(으)로 이동"을 눌러 주세요.',
+  'flow.testerAsk': '등록 요청하기',
+  'flow.testerDone': '등록돼 있어요',
+  'flow.testerMailSubject': 'Subsift 테스트 사용자 등록 요청',
+  'flow.testerMailBody': 'Subsift 테스트 사용자로 등록해 주세요.\n\n등록할 Google 계정 이메일: ',
   'flow.signedInAs': '로그인한 채널',
   'flow.noChannel': 'YouTube 채널이 없는 계정',
   'flow.match': '내보낸 구독 {takeout}개 중 {overlap}개가 이 계정에 있어요.',
@@ -700,6 +709,8 @@ const ko = {
   'privacy.googleTitle': 'Google 로그인 (선택)',
   'privacy.google':
     '"구독 취소"를 앱 안에서 한 번에 하려면 Google 계정으로 로그인해야 해요. 로그인하면 Google이 서버에 권한(액세스 토큰)을 주고, 서버가 내 구독 목록을 읽고 내가 고른 채널의 구독을 취소해요. 그 밖에는 쓰지 않아요. 토큰과 구독 목록은 서버 메모리에만 두고 디스크나 로그에는 남기지 않으며, 구독 취소가 끝나거나 화면을 떠나면 토큰을 폐기해요. 이 기기에는 로그인 상태를 알리는 쿠키만 남아요. 구독 취소는 확인 창에서 직접 승인해야만 실행돼요. 한 계정이 하루에 쓸 수 있는 양을 지키려고, 계정의 채널 ID를 변형한 값과 그날 구독 취소한 개수만 서버에 하루 동안 저장해요.',
+  'privacy.googleTester':
+    '지금은 테스트 단계라 운영자가 Google Cloud에 테스트 사용자로 등록한 Google 계정만 로그인할 수 있어요. 등록하려고 운영자에게 직접 알려 준 이메일은 그 목록에 넣는 데에만 쓰고, 테스트가 끝나거나 요청하면 지워요. 앱과 서버는 이메일을 받지 않아요.',
   'privacy.googleLimitedUse':
     'Subsift가 Google API에서 받은 정보를 쓰고 다른 앱으로 넘기는 방식은 제한적 사용(Limited Use) 요구사항을 포함한 Google API 서비스 사용자 데이터 정책을 따라요.',
   'privacy.adsTitle': '광고',

@@ -389,6 +389,17 @@ describe('logging', () => {
   })
 })
 
+describe('OAuth testing status', () => {
+  it('says so only with OAUTH_TESTING=1 and bulk unsubscribe set up', async () => {
+    const oauth = { OAUTH_CLIENT_ID: 'test-client', OAUTH_CLIENT_SECRET: 'test-secret' }
+    const read = async (env: Record<string, string>) =>
+      (await (await setup(env).app.request('/api/v1/config')).json()) as CloudConfig
+    expect((await read({ ...oauth, OAUTH_TESTING: '1' })).oauthTesting).toBe(true)
+    expect((await read(oauth)).oauthTesting).toBeUndefined()
+    expect((await read({ OAUTH_TESTING: '1' })).oauthTesting).toBeUndefined()
+  })
+})
+
 describe('support link', () => {
   it('passes an https SUPPORT_URL through and drops anything else', async () => {
     const on = setup({ SUPPORT_URL: 'https://example.com/tip' })

@@ -26,7 +26,7 @@
     ['privacy.serverTitle', ['privacy.server', 'privacy.serverIp']],
     ['privacy.relayTitle', ['privacy.relay']],
     ['privacy.imagesTitle', ['privacy.images']],
-    ['privacy.googleTitle', ['privacy.google', 'privacy.googleLimitedUse']],
+    ['privacy.googleTitle', ['privacy.google', 'privacy.googleTester', 'privacy.googleLimitedUse']],
     ['privacy.adsTitle', ['privacy.ads']],
     ['privacy.ytTitle', ['privacy.yt']],
   ]

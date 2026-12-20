@@ -454,6 +454,15 @@ const en = {
   'flow.authTitle': 'Sign in with Google',
   'flow.authBody':
     'Pick the account you exported the Takeout from and allow YouTube access. If it has several channels, pick the one to sort.',
+  'flow.testerTitle': 'Is your Google account registered?',
+  'flow.testerBody':
+    "Subsift is a test version shared among friends, so only Google accounts the operator registered in advance can sign in. If yours isn't yet, send the operator the email of the Google account you want to sort.",
+  'flow.testerWarning':
+    'If Google says "Google hasn\'t verified this app", tap "Advanced", then "Go to Subsift (unsafe)".',
+  'flow.testerAsk': 'Ask to be registered',
+  'flow.testerDone': "I'm registered",
+  'flow.testerMailSubject': 'Subsift test user request',
+  'flow.testerMailBody': 'Please add me as a Subsift test user.\n\nGoogle account email: ',
   'flow.signedInAs': 'Signed in as',
   'flow.noChannel': 'Account without a YouTube channel',
   'flow.match': '{overlap} of your {takeout} exported subscriptions are on this account.',
@@ -760,6 +769,8 @@ const en = {
   'privacy.googleTitle': 'Google sign-in (optional)',
   'privacy.google':
     'To unsubscribe in bulk from inside the app, you sign in with Google. Google then gives the server a permission (an access token), and the server uses it only to read your subscriptions and unsubscribe from the channels you picked. The token and your subscription list stay in the server’s memory, never on disk or in logs, and the token is revoked when the run ends or you leave the screen. This device keeps only a cookie that says you are signed in. Nothing is unsubscribed until you approve it in the confirmation dialog. To hold each account to its daily share, the server stores a transformed version of the account’s channel ID and how many channels it unsubscribed that day, for one day.',
+  'privacy.googleTester':
+    'For now sign-in is in testing, so only Google accounts the operator added as test users in Google Cloud can sign in. The email you send the operator to be added is used only for that list and is removed when the test ends or when you ask. The app and the server never receive it.',
   'privacy.googleLimitedUse':
     'Subsift’s use and transfer of information received from Google APIs to any other app will adhere to the Google API Services User Data Policy, including the Limited Use requirements.',
   'privacy.adsTitle': 'Ads',

@@ -309,6 +309,7 @@
     oncontinue={() => go('deck')}
     onsettings={openSettings}
     bulkUnsubscribe={!!cloud?.bulkUnsubscribe}
+    testing={!!cloud?.oauthTesting}
     supportUrl={cloud?.supportUrl ?? ''}
   />
 {:else if screen === 'insights' && deck && meta}

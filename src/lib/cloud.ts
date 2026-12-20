@@ -88,6 +88,7 @@ export async function getCloudConfig(
       version: CLOUD_API_VERSION,
       enrichment: j.enrichment === true,
       bulkUnsubscribe: j.bulkUnsubscribe === true,
+      ...(j.oauthTesting === true ? { oauthTesting: true } : {}),
       ads: parseAds(j.ads),
       ...(typeof j.supportUrl === 'string' && /^https:\/\//.test(j.supportUrl)
         ? { supportUrl: j.supportUrl }

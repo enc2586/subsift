@@ -127,6 +127,11 @@ export interface CloudConfig {
   enrichment: boolean
   /** Bulk unsubscribe is set up (OAuth client and secret). False = the feature is hidden. */
   bulkUnsubscribe: boolean
+  /**
+   * Google sign-in is in "Testing": only accounts the operator registered as test users get in,
+   * so the app asks to be registered before sending anyone to Google. Optional for older servers.
+   */
+  oauthTesting?: boolean
   ads: AdsConfig
   /** Operator's tip/support page (https:), shown after the result. Empty = hidden. Optional for older servers. */
   supportUrl?: string

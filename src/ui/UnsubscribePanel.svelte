@@ -4,7 +4,8 @@
    *
    * Inline: the channels picked for unsubscribing (grid or list, tap to keep instead) and the start
    * button, which sticks to the bottom of the screen while the list is longer than it. The run
-   * itself happens in a modal: Google sign-in (with the which-account hint) → the account
+   * itself happens in a modal: (while Google sign-in is in "Testing", a first step asking to be a
+   * registered test user, lib/tester.ts) → Google sign-in (with the which-account hint) → the account
    * check (is this the Takeout's account?) → confirm → progress → an ending. When channels are
    * left (quota, the account's daily share, errors, expired sign-in) the ending apologises and
    * hands them to the manual steps (`onmanual`). Unsubscribe requests go out only after 확인.
@@ -68,6 +69,7 @@
   import { errorText, l, slot, t } from '../lib/i18n.svelte'
   import { appToast } from '../lib/app-toast.svelte'
   import { channelsPossible, etaSeconds, etaView } from '../lib/unsub-estimate'
+  import { readTester, testerRequestHref, writeTester } from '../lib/tester'
   import { checkAccount, endingOf } from '../lib/unsub-flow'
   import type { AccountCheck, EndingView } from '../lib/unsub-flow'
   import {
@@ -92,13 +94,25 @@
     deck,
     onmanual,
     handedOver = false,
+    testing = false,
   }: {
     deck: DeckState
     /** Hands the rest to the manual steps (quota gone, or channels the API could not do). */
     onmanual?: () => void
     /** The manual steps are showing: hide the review, keep retry and the done list. */
     handedOver?: boolean
+    /** Google sign-in is in "Testing": ask to be a registered test user before the first sign-in. */
+    testing?: boolean
   } = $props()
+
+  /** Operator contact, set at build time (VITE_CONTACT_URL: mailto: or https:). */
+  const contact = (import.meta.env.VITE_CONTACT_URL as string | undefined)?.trim() ?? ''
+  const testerHref = $derived(
+    testerRequestHref(contact, {
+      subject: t('flow.testerMailSubject'),
+      body: t('flow.testerMailBody'),
+    }),
+  )
 
   const PREVIEW = 8
   /** localStorage: when a run last hit quotaExceeded (Unix ms). Holds for that quota day only. */
@@ -142,7 +156,7 @@
     }
   }
 
-  type Phase = 'idle' | 'auth' | 'listing' | 'confirm' | 'running' | 'end' | 'error'
+  type Phase = 'idle' | 'register' | 'auth' | 'listing' | 'confirm' | 'running' | 'end' | 'error'
 
   let loaded = $state(false)
   let phase = $state<Phase>('idle')
@@ -263,7 +277,10 @@
   // the "sign in" step still open.
   $effect(() => {
     const onshow = (e: PageTransitionEvent) => {
-      if (e.persisted && phase === 'auth') phase = 'idle'
+      if (!e.persisted || phase !== 'auth') return
+      phase = 'idle'
+      // Google turns away accounts that are not test users on its own page: ask again next time.
+      if (testing) writeTester(localStorage, false)
     }
     window.addEventListener('pageshow', onshow)
     return () => window.removeEventListener('pageshow', onshow)
@@ -378,6 +395,21 @@
     shareState = 'idle'
     lastRetry = retry
     await endSession()
+    if (testing && !readTester(localStorage)) {
+      phase = 'register'
+      return
+    }
+    await signIn(retry)
+  }
+
+  /** "Registered": this device remembers it, then on to Google. */
+  function registered() {
+    if (phase !== 'register') return
+    writeTester(localStorage, true)
+    void signIn(lastRetry)
+  }
+
+  async function signIn(retry: boolean) {
     phase = 'auth'
     // Let the modal show "sign in with Google" before the page goes.
     await tick()
@@ -907,7 +939,26 @@
   <div class="flow-clip" style:height={measured ? `${height.current}px` : undefined}>
     {#key stepKey}
       <div class="flow-inner" {@attach measure} in:stepIn out:stepOut>
-        {#if shownPhase === 'auth' || shownPhase === 'listing'}
+        {#if shownPhase === 'register'}
+          {@render closeIcon()}
+          <!-- Clear of the close button in the corner. -->
+          <h2 class="pr-10">{t('flow.testerTitle')}</h2>
+          <p class="muted">{t('flow.testerBody')}</p>
+          <p class="muted small">{t('flow.testerWarning')}</p>
+          <div class="modal-actions">
+            {#if testerHref}
+              <Button
+                variant="outline"
+                href={testerHref}
+                target={testerHref.startsWith('https:') ? '_blank' : undefined}
+                rel="noopener noreferrer"
+              >
+                {t('flow.testerAsk')}
+              </Button>
+            {/if}
+            <Button bind:ref={focusTarget} onclick={registered}>{t('flow.testerDone')}</Button>
+          </div>
+        {:else if shownPhase === 'auth' || shownPhase === 'listing'}
           <div class="flow-center" role="status" aria-live="polite">
             <span class="spinner" aria-hidden="true"></span>
             <h2>{shownPhase === 'auth' ? t('flow.authTitle') : t('unsubPanel.listing')}</h2>

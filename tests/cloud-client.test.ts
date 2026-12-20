@@ -44,6 +44,7 @@ describe('getCloudConfig', () => {
       })) as typeof fetch)
     expect(c?.enrichment).toBe(true)
     expect(c?.bulkUnsubscribe).toBe(true)
+    expect(c?.oauthTesting).toBeUndefined()
     expect(c?.ads.enabled).toBe(true)
     expect(Object.keys(c!.ads.slots)).toEqual(['summary'])
   })
