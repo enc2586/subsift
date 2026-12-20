@@ -47,7 +47,7 @@
       size={16}
       class={cn(
         'pointer-events-none absolute top-1/2 -translate-y-1/2 peer-disabled:opacity-45',
-        CLASSIC ? 'right-2 text-muted-foreground' : 'right-4 text-ink-2',
+        CLASSIC ? 'right-2 text-muted-foreground' : 'right-3 text-ink-2',
       )}
     />
   {/if}

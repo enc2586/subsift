@@ -646,7 +646,7 @@ const en = {
   'insights.topVideos': 'Watched more than once',
   'insights.times': { one: '{n} time', other: '{n} times' },
   'insights.footnote':
-    'Watch time is a Subsift estimate from the lengths of the videos you watched, not the time you actually watched. Shorts: 3 minutes or less. Session: ends after a 30-minute break.',
+    'Watch time is an estimate from the lengths of the videos you watched, not the time you actually watched. Shorts: 3 minutes or less. Session: ends after a 30-minute break.',
   'insights.peakLine': 'You watch the most on {day} at {time}',
   'insights.timeMidnight': '{h} AM',
   'insights.timeDawn': '{h} AM',
