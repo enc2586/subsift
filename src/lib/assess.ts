@@ -31,6 +31,8 @@ export interface Reason {
   text: string
   /** Always shown on the card, above the other reasons. */
   pinned?: boolean
+  /** About the channel going quiet (gone, no videos, no uploads): the card's alert says it. */
+  dormant?: boolean
 }
 
 /** A run of months, as month keys (`year * 12 + month0`). */
@@ -138,8 +140,8 @@ export function assess(
   const a = r.activity
   const { t: tr, relative: relativeKo } = l
   const reasons: Reason[] = []
-  const add = (points: number, text: string, pinned?: boolean) =>
-    reasons.push({ points, text, ...(pinned ? { pinned } : {}) })
+  const add = (points: number, text: string, pinned?: boolean, dormant?: boolean) =>
+    reasons.push({ points, text, ...(pinned ? { pinned } : {}), ...(dormant ? { dormant } : {}) })
 
   const peak = peakOf(s.history)
   const passion = passionOf(s.history)
@@ -206,11 +208,12 @@ export function assess(
 
   // The channel side (when enriched via YouTube API).
   if (r.gone) {
-    add(-4, tr('assess.gone'), true)
+    add(-4, tr('assess.gone'), true, true)
   } else if (a) {
     const inactive = a.lastUploadAt === null || a.lastUploadAt < a.asOf - INACTIVE_DAYS * DAY
-    if (a.lastUploadAt === null) add(-2, tr('assess.noVideos'), true)
-    else if (inactive) add(-2, tr('assess.lastUpload', { ago: relativeKo(a.lastUploadAt, a.asOf) }))
+    if (a.lastUploadAt === null) add(-2, tr('assess.noVideos'), true, true)
+    else if (inactive)
+      add(-2, tr('assess.lastUpload', { ago: relativeKo(a.lastUploadAt, a.asOf) }), false, true)
     if (!inactive && a.recentTotal !== undefined && a.recentTotal >= 3) {
       const w = a.recentWatched ?? 0
       if (w === 0) add(-1, tr('assess.recentNone', { n: a.recentTotal }))
@@ -532,6 +535,18 @@ function highlightsOf(
     })
   }
   return out.sort((x, y) => y.weight - x.weight)
+}
+
+/**
+ * The reasons the card shows as chips under the header: the ones that speak for the verdict
+ * (for hold, the strongest either way), strongest first, at most `max`. Context-only reasons and
+ * the ones the card's dormancy alert already says are left out.
+ */
+export function cardReasons(a: Assessment, max = 3): Reason[] {
+  const side = a.verdict === 'keep' ? 1 : a.verdict === 'unsub' ? -1 : 0
+  return a.reasons
+    .filter((r) => r.points !== 0 && !r.dormant && (side === 0 || Math.sign(r.points) === side))
+    .slice(0, max)
 }
 
 /** Months without an upload before the card warns that the channel has gone quiet. */

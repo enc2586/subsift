@@ -28,9 +28,10 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
   import { Badge } from '$ui/primitives/badge'
+  import { cn } from '$lib/utils'
   import { SvelteSet } from 'svelte/reactivity'
   import type { UploadedVideo } from '../lib/analysis'
-  import { dormancyAlert, RECOMMEND_KEY } from '../lib/assess'
+  import { cardReasons, dormancyAlert, RECOMMEND_KEY } from '../lib/assess'
   import type { Assessment, Verdict } from '../lib/assess'
   import type { ChannelReport } from '../lib/types'
   import { CLASSIC } from '../lib/design'
@@ -87,7 +88,7 @@
   const failedThumbs = new SvelteSet<string>()
   /** The newest watches that still have a video: a thumbnail each. */
   const watched = $derived(
-    remoteImages ? report.stats.recentVideos.filter((v) => v.videoId).slice(0, 4) : [],
+    remoteImages ? report.stats.recentVideos.filter((v) => v.videoId).slice(0, 3) : [],
   )
   const ytThumb = (id: string) => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/mqdefault.jpg`
   const s = $derived(report.stats)
@@ -159,10 +160,10 @@
     return () => ro.disconnect()
   }
   /**
-   * One tag under the name: the group in words ("뜸하게 봄"), the recommendation in its colour (red
-   * for unsubscribe, green for keep, plain for hold) and icon, and for screen readers in words.
-   * The verdict wins over the group's own side (a rare channel can still be a keep). Arcade: icon
-   * circle and coloured text; classic: a badge in that tone.
+   * Chips under the header: the recommendation in its colour (red for unsubscribe, green for keep,
+   * plain for hold) and icon, the group in words ("뜸하게 봄"), then the reasons that speak for the
+   * recommendation. The verdict wins over the group's own side (a rare channel can still be a keep).
+   * The row shows as many chips as fit in its lines; the rest are in the detail sheet.
    */
   type Rec = Verdict
   const REC_OF: Record<string, Rec> = {
@@ -176,6 +177,7 @@
   const REC_ICON = { keep: 'check', unsub: 'x', hold: 'clock' } as const
   const rec = $derived<Rec>(REC_OF[assessment?.verdict ?? report.suggestion] ?? 'hold')
   const tagText = $derived(t(TAG_KEY[report.suggestion]))
+  const reasons = $derived(assessment ? cardReasons(assessment) : [])
 </script>
 
 <article
@@ -207,36 +209,45 @@
     </div>
     <div class="head">
       <h2 class={CLASSIC ? 'title' : 'title font-display'} title={report.title}>{report.title}</h2>
-      {#if CLASSIC}
-        <p class="tag">
-          <Badge variant={rec === 'hold' ? undefined : rec}>
-            <Icon name={REC_ICON[rec]} size={12} />
-            <span class="sr-only">{t('card.tagSr', { rec: t(RECOMMEND_KEY[rec]) })}</span>
-            {tagText}
-          </Badge>
-        </p>
-      {:else}
-        <p class="rec {rec}">
-          <span class="rec-ic"><Icon name={REC_ICON[rec]} size={14} /></span>
-          <span class="sr-only">{t('card.tagSr', { rec: t(RECOMMEND_KEY[rec]) })}</span>
-          {tagText}
+      {#if handle || subscriberCount !== undefined}
+        <p class="yt-facts">
+          {#if handle}<span class="part handle" title={handle}><span>{handle}</span></span>{/if}
+          {#if subscriberCount !== undefined}
+            <span class="part subs">
+              {#if t('card.subscribersSr')}<span class="sr-only">
+                  {t('card.subscribersSr')}
+                </span>{/if}{t('card.subscribers', { n: l().compact(subscriberCount) })}
+            </span>
+          {/if}
         </p>
       {/if}
     </div>
   </header>
 
-  {#if handle || subscriberCount !== undefined}
-    <p class="yt-facts">
-      {#if handle}<span class="part handle" title={handle}><span>{handle}</span></span>{/if}
-      {#if subscriberCount !== undefined}
-        <span class="part subs">
-          {#if t('card.subscribersSr')}<span class="sr-only">
-              {t('card.subscribersSr')}
-            </span>{/if}{t('card.subscribers', { n: l().compact(subscriberCount) })}
-        </span>
-      {/if}
-    </p>
-  {/if}
+  <ul class="chips" aria-label={t('card.chipsLabel')}>
+    <li>
+      <Badge variant={rec === 'hold' ? undefined : rec} class="max-w-full">
+        <Icon name={REC_ICON[rec]} size={12} />
+        {t(RECOMMEND_KEY[rec])}
+      </Badge>
+    </li>
+    <li><Badge class="max-w-full">{tagText}</Badge></li>
+    {#each reasons as r, i (i)}
+      <li>
+        <Badge class={cn('max-w-full', !CLASSIC && 'font-bold')}>
+          <Icon
+            name={r.points > 0 ? 'plus' : 'minus'}
+            size={12}
+            class={r.points > 0 ? 'sign good' : 'sign bad'}
+          />
+          <span class="sr-only">
+            {r.points > 0 ? t('card.reasonKeep') : t('card.reasonUnsub')}
+          </span>
+          <span class="truncate">{r.text}</span>
+        </Badge>
+      </li>
+    {/each}
+  </ul>
 
   {#if dormant}
     <p class="dormant" role="note">
@@ -406,40 +417,36 @@
     overflow: hidden;
     overflow-wrap: anywhere;
   }
-  /* Recommendation: a status circle on a soft fill, then coloured text (a status, not a button). */
-  .rec {
-    display: inline-flex;
-    align-items: center;
+  /* Recommendation, group and reasons: chips in rows of one height; the row clips whole lines, so
+     the chips that do not fit are hidden rather than cut. */
+  .chips {
+    --chip-h: 1.5rem;
+    --chip-lines: 2;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
     gap: var(--space-2);
-    font-size: var(--text-md);
-    font-weight: 800;
-    line-height: var(--leading-compact);
-    color: var(--ink-2);
+    max-height: calc(var(--chip-h) * var(--chip-lines) + var(--space-2) * (var(--chip-lines) - 1));
+    overflow: hidden;
   }
-  .rec-ic {
+  .chips li {
+    display: flex;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .chips :global(.sign) {
     flex: none;
-    display: grid;
-    place-items: center;
-    width: 1.375rem;
-    height: 1.375rem;
-    border-radius: 50%;
-    background: var(--tint);
   }
-  .rec.unsub {
-    color: var(--red-ink);
-  }
-  .rec.unsub .rec-ic {
-    background: var(--red-soft);
-  }
-  .rec.keep {
+  .chips :global(.sign.good) {
     color: var(--green-ink);
   }
-  .rec.keep .rec-ic {
-    background: var(--green-soft);
+  .chips :global(.sign.bad) {
+    color: var(--red-ink);
   }
-  /* The handle and subscribers on one line under the header. */
+  /* The handle and subscribers on one line under the name. */
   .yt-facts {
-    margin-top: calc(var(--gap) * -0.5);
     display: flex;
     align-items: center;
     min-width: 0;
@@ -606,7 +613,7 @@
   }
   /* What I watched is a glance, not a list to read: smaller tiles, one line of title. */
   .watched ul {
-    grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .videos li {
     min-width: 0;
@@ -664,14 +671,24 @@
     text-overflow: ellipsis;
   }
 
-  /* Short cards (phone landscape): drop the least important parts so nothing clips. */
+  /* Short cards (tablet and phone landscape): drop the least important parts so nothing clips.
+     What I watched stays longer than the uploads. */
   @container card (max-height: 760px) {
     .watched + .uploads {
       display: none;
     }
+    .chips {
+      --chip-lines: 1;
+    }
   }
   @container card (max-height: 600px) {
-    .videos {
+    .uploads,
+    .lean {
+      display: none;
+    }
+  }
+  @container card (max-height: 460px) {
+    .watched {
       display: none;
     }
   }
@@ -695,7 +712,7 @@
     }
   }
   @container card (max-height: 300px) {
-    .lean,
+    .chips,
     .yt-facts {
       display: none;
     }
@@ -724,11 +741,15 @@
     letter-spacing: var(--tracking-tight);
     font-weight: 700;
   }
-  /* The tag under the name: one badge, never wrapping. */
-  .tag {
-    display: flex;
-    min-width: 0;
+  :global([data-design='classic']) .chips {
+    --chip-h: 1.375rem;
     letter-spacing: var(--tracking-wide);
+  }
+  :global([data-design='classic']) .chips :global(.sign.good) {
+    color: var(--keep);
+  }
+  :global([data-design='classic']) .chips :global(.sign.bad) {
+    color: var(--unsub);
   }
   :global([data-design='classic']) .yt-facts {
     letter-spacing: var(--tracking-wide);

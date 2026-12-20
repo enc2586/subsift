@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import {
   assess,
+  cardReasons,
   dormancyAlert,
   passionOf,
   passionStreak,
@@ -209,6 +210,26 @@ describe('assess', () => {
         -1,
       ],
     ])
+    // The card's chips: the upload reason is the dormancy alert's, so it is left out.
+    expect(cardReasons(a).map((r) => r.points)).toEqual([-3, -1])
+  })
+
+  it('card chips speak for the verdict; hold shows the strongest either way', () => {
+    const base = { score: 0, peak: null, passion: null, trend: null, highlights: [], tiles: [] }
+    const reasons = [
+      { points: -2, text: 'a' },
+      { points: 1, text: 'b' },
+      { points: -1, text: 'c' },
+      { points: 0, text: 'd' },
+      { points: -1, text: 'e' },
+      { points: -1, text: 'f' },
+    ]
+    const texts = (verdict: 'keep' | 'unsub' | 'hold', max?: number) =>
+      cardReasons({ ...base, verdict, reasons }, max).map((r) => r.text)
+    expect(texts('unsub')).toEqual(['a', 'c', 'e'])
+    expect(texts('unsub', 2)).toEqual(['a', 'c'])
+    expect(texts('keep')).toEqual(['b'])
+    expect(texts('hold')).toEqual(['a', 'b', 'c'])
   })
 
   it('frequent, top ranked, still passionate, growing → keep', () => {
@@ -553,7 +574,7 @@ const SEQUENCES = [
   '90d,365d,last,rise,watch-time,peak',
   '90d,365d,last,watch-time',
 ]
-const DIGEST = 'f42d964746ce74708f909b4488b72437f3d748302376594b687c20146bafb081'
+const DIGEST = '377b326b41f89ed6245752fcd13aa055dc0d6576c32678d11f11bfdb885db645'
 
 describe('assess tiles: which tiles a channel gets', () => {
   const activities: (ChannelReport['activity'] | undefined)[] = [
