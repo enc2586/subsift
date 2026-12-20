@@ -95,4 +95,4 @@ export async function setLocalePref(pref: LocalePref): Promise<void> {
 }
 
 export type { I18n, Locale, MessageKey, Msg, PlainKey } from './i18n/core'
-export { boldParts, LOCALE_NAMES, LOCALES, slot, slotParts } from './i18n/core'
+export { boldParts, LOCALE_NAMES, LOCALES } from './i18n/core'

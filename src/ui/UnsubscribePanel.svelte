@@ -37,8 +37,6 @@
   import { Input } from '$ui/primitives/input'
   import { cn } from '$lib/utils'
   import Icon from './Icon.svelte'
-  import LegalText from './LegalText.svelte'
-  import YouTubeAttribution from './YouTubeAttribution.svelte'
   import Avatar from './unsub/Avatar.svelte'
   import Confetti from './unsub/Confetti.svelte'
   import Picks from './unsub/Picks.svelte'
@@ -68,7 +66,7 @@
   import { SHEET } from '../lib/spring'
   import { SpringValue } from '../lib/spring-value.svelte'
   import { count } from '../lib/format'
-  import { errorText, l, slot, t } from '../lib/i18n.svelte'
+  import { errorText, l, t } from '../lib/i18n.svelte'
   import { appToast } from '../lib/app-toast.svelte'
   import { channelsPossible, etaSeconds, etaView } from '../lib/unsub-estimate'
   import { readSent, readTester, requestTester, writeSent, writeTester } from '../lib/tester'
@@ -114,8 +112,8 @@
   let regEmail = $state('')
   let regCode = $state('')
   let regError = $state('')
-  /** Which field regError is about. */
-  let regErrorOn: 'email' | 'code' = $state('email')
+  /** What regError is about: one field, or the request as a whole. */
+  let regErrorOn: 'email' | 'code' | 'form' = $state('form')
 
   const PREVIEW = 8
   /** localStorage: when a run last hit quotaExceeded (Unix ms). Holds for that quota day only. */
@@ -413,7 +411,7 @@
     e.preventDefault()
     if (reg !== 'form') return
     const email = normalizeEmail(regEmail)
-    const refuse = (on: 'email' | 'code', text: string) => {
+    const refuse = (on: typeof regErrorOn, text: string) => {
       regErrorOn = on
       regError = text
     }
@@ -433,8 +431,8 @@
           ? t('flow.testerCodeWrong')
           : t('flow.testerLocked', { wait: l().duration(Math.ceil(wait / 60) * 60) }),
       )
-    } else if (r.status === 'rate_limited') regError = t('flow.testerTooMany')
-    else if (r.status === 'unavailable') regError = t('flow.testerOffline')
+    } else if (r.status === 'rate_limited') refuse('form', t('flow.testerTooMany'))
+    else if (r.status === 'unavailable') refuse('form', t('flow.testerOffline'))
     else {
       writeSent(localStorage, true)
       reg = 'sent'
@@ -772,10 +770,6 @@
   const UnsubArt = classicParts.UnsubArt
 </script>
 
-{#snippet credit()}
-  <YouTubeAttribution />
-{/snippet}
-
 {#snippet review()}
   {#if picks.length > 0}
     {#if CLASSIC}
@@ -870,12 +864,8 @@
               })}
         </Button>
       </div>
-      <!-- Sign-in hands the subscription list to the server: the policy is one tap away. -->
-      <p class={CLASSIC ? 'muted small px-1 break-keep' : 'note break-keep'}>
-        {#if !CLASSIC}{t('picks.note')}<br />{/if}
-        <LegalText text={t('consent.signin', { privacy: slot('privacy') })} />
-      </p>
       {#if !CLASSIC}
+        <p class="note">{t('picks.note')}</p>
         {#if onmanual}
           <Button variant="outline" block size="lg" onclick={onmanual} disabled={busy}>
             {t('picks.manualOpen')}
@@ -999,39 +989,48 @@
               novalidate
               onsubmit={(e) => void submitEmail(e)}
             >
-              <label class="small" for="tester-email">{t('flow.testerEmail')}</label>
-              <Input
-                id="tester-email"
-                bind:ref={focusTarget}
-                bind:value={regEmail}
-                type="email"
-                autocomplete="email"
-                inputmode="email"
-                autocapitalize="off"
-                spellcheck={false}
-                maxlength={MAX_EMAIL_LENGTH}
-                placeholder="name@gmail.com"
-                aria-invalid={regError && regErrorOn === 'email' ? true : undefined}
-                aria-describedby="tester-note"
-                disabled={reg === 'sending'}
-              />
-              <label class="small mt-2" for="tester-code">{t('flow.testerCode')}</label>
-              <Input
-                id="tester-code"
-                bind:value={regCode}
-                type="text"
-                autocomplete="off"
-                autocapitalize="off"
-                spellcheck={false}
-                maxlength={MAX_PASSCODE_LENGTH}
-                aria-invalid={regError && regErrorOn === 'code' ? true : undefined}
-                disabled={reg === 'sending'}
-              />
-              {#if regError}<p class="small text-red-ink" role="alert">{regError}</p>{/if}
-              <p id="tester-note" class="muted small">{t('flow.testerNote')}</p>
+              <div class="field">
+                <label class="small" for="tester-email">{t('flow.testerEmail')}</label>
+                <Input
+                  id="tester-email"
+                  bind:ref={focusTarget}
+                  bind:value={regEmail}
+                  type="email"
+                  autocomplete="email"
+                  inputmode="email"
+                  autocapitalize="off"
+                  spellcheck={false}
+                  maxlength={MAX_EMAIL_LENGTH}
+                  placeholder="name@gmail.com"
+                  aria-invalid={regError && regErrorOn === 'email' ? true : undefined}
+                  aria-describedby={regError && regErrorOn === 'email'
+                    ? 'tester-error tester-note'
+                    : 'tester-note'}
+                  disabled={reg === 'sending'}
+                />
+                {@render regErrorLine('email')}
+                <p id="tester-note" class="muted small">{t('flow.testerNote')}</p>
+              </div>
+              <div class="field">
+                <label class="small" for="tester-code">{t('flow.testerCode')}</label>
+                <Input
+                  id="tester-code"
+                  bind:value={regCode}
+                  type="text"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck={false}
+                  maxlength={MAX_PASSCODE_LENGTH}
+                  aria-invalid={regError && regErrorOn === 'code' ? true : undefined}
+                  aria-describedby={regError && regErrorOn === 'code' ? 'tester-error' : undefined}
+                  disabled={reg === 'sending'}
+                />
+                {@render regErrorLine('code')}
+              </div>
+              {@render regErrorLine('form')}
             </form>
             <div class="modal-actions">
-              <Button variant="outline" onclick={registered}>{t('flow.testerDone')}</Button>
+              <Button variant="ghost" onclick={registered}>{t('flow.testerDone')}</Button>
               <Button type="submit" form="tester-form" disabled={reg === 'sending'}>
                 {reg === 'sending' ? t('flow.testerSending') : t('flow.testerAsk')}
               </Button>
@@ -1039,7 +1038,10 @@
           {:else}
             <h2 class="pr-10">{t('flow.testerSentTitle')}</h2>
             <p class="muted">{t('flow.testerSentBody')}</p>
-            <p class="muted small">{t('flow.testerWarning')}</p>
+            <div class="callout small">
+              <Icon name="info" size={18} />
+              <p>{t('flow.testerWarning')}</p>
+            </div>
             <div class="modal-actions">
               <Button variant="outline" onclick={changeEmail}>{t('flow.testerChange')}</Button>
               <Button bind:ref={focusTarget} onclick={registered}>{t('flow.testerSignIn')}</Button>
@@ -1099,7 +1101,6 @@
                 </span>
               {/if}
             </div>
-            {#if me?.thumbnailUrl || channelInfo.hasPicture(previewIds)}{@render credit()}{/if}
           </div>
           <div>
             <p class="muted small tnum break-keep">
@@ -1151,7 +1152,6 @@
         {:else if shownPhase === 'running'}
           <div class="flex items-center justify-between gap-3">
             <h2>{t('flow.runningTitle')}</h2>
-            {#if plan && channelInfo.hasPicture(plan.ids)}{@render credit()}{/if}
           </div>
           {#if plan}
             <RunRail ids={plan.ids} at={railAt} {statusOf} {titleOf} {thumbOf} />
@@ -1235,7 +1235,6 @@
                   <p id="keepsake-title" class="keep-title break-keep">
                     {t('flow.saveListTitle', { n: ranDone.length })}
                   </p>
-                  {#if channelInfo.hasPicture(ranDone.slice(0, KEEP_PREVIEW))}{@render credit()}{/if}
                 </div>
                 {#key saveState}
                   <p
@@ -1327,6 +1326,12 @@
   </div>
 </dialog>
 
+{#snippet regErrorLine(on: typeof regErrorOn)}
+  {#if regError && regErrorOn === on}
+    <p id="tester-error" class="small text-red-ink" role="alert">{regError}</p>
+  {/if}
+{/snippet}
+
 {#snippet closeIcon()}
   <Button
     variant="ghost"
@@ -1354,8 +1359,9 @@
     position: sticky;
     bottom: -1px;
     z-index: 2;
-    margin-inline: calc(var(--space-4) * -1);
-    padding: var(--space-2) var(--space-4) calc(var(--space-2) + 1px);
+    /* Out to the screen's edges: the same step as .screen's side padding. */
+    margin-inline: calc(var(--space-5) * -1);
+    padding: var(--space-2) var(--space-5) calc(var(--space-2) + 1px);
     border-top: 2px solid transparent;
   }
   .start-bar.stuck {
@@ -1427,6 +1433,14 @@
     color: var(--ink-2);
     font-weight: 700;
     text-align: left;
+    transition:
+      transform 160ms var(--ease-out),
+      opacity 160ms var(--ease-out);
+  }
+  .done-toggle:active {
+    transform: scale(0.985);
+    opacity: 0.6;
+    transition: none;
   }
   .done-toggle :global(.done-chevron) {
     transition: transform var(--dur) var(--ease-out);
@@ -1472,8 +1486,30 @@
   }
   .tester-form {
     display: grid;
+    gap: var(--space-4);
+  }
+  .field {
+    display: grid;
+    gap: var(--space-1);
+  }
+  .field label {
+    font-weight: 600;
+  }
+  /* What to do on Google's warning page: worth reading before leaving, so not faint text. */
+  .callout {
+    display: flex;
+    align-items: flex-start;
     gap: var(--space-2);
-    margin-top: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--tint);
+    color: var(--ink);
+    line-height: var(--leading-normal);
+  }
+  .callout :global(svg) {
+    flex: none;
+    margin-top: var(--space-half);
+    color: var(--ink-2);
   }
   .flow-center {
     display: flex;
@@ -1569,6 +1605,14 @@
     min-height: 48px;
     cursor: pointer;
     list-style: none;
+    transition:
+      transform 160ms var(--ease-out),
+      opacity 160ms var(--ease-out);
+  }
+  .quota-how summary:active {
+    transform: scale(0.97);
+    opacity: 0.6;
+    transition: none;
   }
   .quota-how summary::-webkit-details-marker {
     display: none;
@@ -1629,10 +1673,16 @@
     .quota-how :global(.how-chevron) {
       transition: none;
     }
+    .done-toggle:active,
+    .quota-how summary:active {
+      transform: none;
+    }
   }
 
   /* Classic design */
   :global([data-design='classic']) .start-bar {
+    margin-inline: calc(var(--space-4) * -1);
+    padding-inline: var(--space-4);
     border-top-width: 1px;
   }
   :global([data-design='classic']) .name {

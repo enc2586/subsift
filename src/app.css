@@ -376,6 +376,7 @@
     font-weight: 400;
     font-size: var(--text-30);
     line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-snug);
     text-wrap: balance;
   }
   h2 {
@@ -383,6 +384,7 @@
     font-weight: 400;
     font-size: var(--text-22);
     line-height: var(--leading-snug);
+    letter-spacing: var(--tracking-snug);
     text-wrap: balance;
   }
   h3 {

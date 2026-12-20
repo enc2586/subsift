@@ -8,7 +8,6 @@
   import { Button } from '$ui/primitives/button'
   import { SUGGESTION_KEY } from '../Card.svelte'
   import CriteriaArt from './CriteriaArt.svelte'
-  import EstimateChip from '../EstimateChip.svelte'
 
   let {
     group,
@@ -66,7 +65,6 @@
     </div>
     <p id="crit-rule" class="rule">{rule}</p>
     <p class="muted small">{t('crit.asOf', { date: l().date(asOf) })}</p>
-    <p><EstimateChip /></p>
     <div class="modal-actions">
       <Button variant="outline" onclick={onsettings}>{t('crit.edit')}</Button>
       <Button data-autofocus onclick={onclose}>{t('common.close')}</Button>

@@ -26,6 +26,13 @@
     )
   }
 
+  /** Leaves downward, the way it came; reduced motion only fades. */
+  function leave(node: Element): TransitionConfig {
+    return reducedMotion.current
+      ? fade(node, { duration: 120 })
+      : fly(node, { y: 8, duration: 150, easing: cubicOut })
+  }
+
   /** Classic: rises in from below and leaves the way it came; reduced motion only fades. */
   function rise(node: Element): TransitionConfig {
     return reducedMotion.current
@@ -39,7 +46,7 @@
     {#if CLASSIC}
       <p class="toast" transition:rise>{message}</p>
     {:else}
-      <p class="toast" {@attach arrive} out:fade={{ duration: 120 }}>{message}</p>
+      <p class="toast" {@attach arrive} out:leave>{message}</p>
     {/if}
   {/if}
 </div>

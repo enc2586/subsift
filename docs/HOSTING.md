@@ -313,8 +313,7 @@ curl https://subsift.example.com/api/v1/config     # enrichment, bulkUnsubscribe
 ### 공개하기 전에
 
 - 개인정보 처리방침은 `privacy.html`(`/privacy`), 이용약관은 `terms.html`(`/terms`)이다. JavaScript 없이 열리는 정적 문서이고 한국어 뒤에 영어판이 있다. `class="todo"`인 자리표시자(운영자 이름, 보호책임자, 시행일, 호스팅 업체, 서버 소재 국가, 관할 법원)를 채우고 `VITE_CONTACT_URL`을 넣어 빌드한다. 앱의 `#privacy`는 그 요약이다.
-- 처리방침은 "Cloudflare Pages(정적 앱) + 같은 출처 Pages Function 프록시 → Cloudflare Tunnel → VM의 `cloud/`" 배포를 가정해 위탁·국외 이전·중간 전달을 적었다. **배포 구성(무엇을 누가 전달하고 호스팅하는지)을 바꾸면 `privacy.html`과 `src/lib/i18n`의 `privacy.*` 문구를 같이 고친다.**
-- 두 문서의 내용을 바꾸면 `src/lib/consent.ts`의 `CONSENT_VERSION`과 문서의 `data-consent-version`을 올린다. 앱이 다음 실행 때 다시 동의를 묻는다.
+- 처리방침은 배포 구성에 맞춰 위탁·국외 이전·중간 전달을 적었다. **배포 구성(무엇을 누가 전달하고 호스팅하는지)을 바꾸면 `privacy.html`과 `src/lib/i18n`의 `privacy.*` 문구를 같이 고친다.**
 
 ## 광고 프레임 (선택)
 

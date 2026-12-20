@@ -9,7 +9,6 @@ import {
   publicBuildErrors,
   validContact,
 } from '../build/legal.ts'
-import { CONSENT_VERSION } from '../src/lib/consent'
 
 /**
  * The static documents /terms and /privacy (YouTube Developer Policies III.A.1, III.A.2, Google
@@ -122,10 +121,6 @@ describe('both documents', () => {
       for (const m of html.matchAll(/<(link|img|source|iframe)\b[^>]*>/g)) {
         expect(m[0]).not.toMatch(/(href|src)="(https?:)?\/\//)
       }
-    })
-
-    it(`${name}: carries the consent version`, () => {
-      expect(html).toContain(`data-consent-version="${CONSENT_VERSION}"`)
     })
   }
 })

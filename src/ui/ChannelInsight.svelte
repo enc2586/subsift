@@ -6,8 +6,6 @@
   import { l, t } from '../lib/i18n.svelte'
   import FormatSplit from './FormatSplit.svelte'
   import Timeline from './Timeline.svelte'
-  import YouTubeAttribution from './YouTubeAttribution.svelte'
-  import EstimateChip from './EstimateChip.svelte'
   import { Badge } from '$ui/primitives/badge'
 
   interface Props {
@@ -36,9 +34,7 @@
   const yearSize = (y: { count: number; sec?: number }) => (byTime ? (y.sec ?? 0) : y.count)
   const yearMax = $derived(Math.max(0, ...years.map(yearSize)))
   /** Score breakdown: the card shows the numbers toned; the reasons with their points go here. */
-  const reasons = $derived(assessment?.reasons.filter((r) => r.source !== 'api') ?? [])
-  /** Channel data from the YouTube API: listed for reference, outside the score. */
-  const references = $derived(assessment?.reasons.filter((r) => r.source === 'api') ?? [])
+  const reasons = $derived(assessment?.reasons ?? [])
   /** Gauge from -range to +range; the tinted zones are the verdict cut-offs. */
   const range = $derived(Math.max(VERDICT_CUT * 4, Math.ceil(Math.abs(assessment?.score ?? 0)) + 2))
   const zone = (n: number) => `${(n / (range * 2)) * 100}%`
@@ -89,21 +85,9 @@
       {/each}
     </ul>
   {/if}
-  {#if references.length > 0}
-    <p class="ref-label">{t('derived.reference')}</p>
-    <ul class="reasons">
-      {#each references as r, i (i)}
-        <li>
-          <span class="pts" aria-hidden="true">·</span>
-          <span>{r.text}</span>
-        </li>
-      {/each}
-    </ul>
-  {/if}
 {/snippet}
 
 <div class="insight" class:compact>
-  <p class="derived"><EstimateChip /></p>
   {#if assessment && !compact}
     <section class="verdict {assessment.verdict}" aria-label={t('insight.recommendation')}>
       <p class="vhead">
@@ -189,10 +173,7 @@
       </ol>
     {/if}
 
-    <div class="flex items-center justify-between gap-3">
-      <h3>{t('insight.otherFacts')}</h3>
-      {#if a}<YouTubeAttribution channelId={report.channelId} />{/if}
-    </div>
+    <h3>{t('insight.otherFacts')}</h3>
     <dl class="facts">
       <div>
         <dt>{t('detail.uniqueVideos')}</dt>
@@ -240,29 +221,15 @@
     color: var(--muted);
     font-size: var(--text-sm);
   }
-  /* Whose numbers these are: once, above them. */
-  .derived {
-    margin: 0 0 var(--space-3);
-    padding: 0 var(--space-1);
-    color: var(--muted);
-    font-size: var(--text-xs);
-    line-height: var(--leading-snug);
-  }
-  .ref-label {
-    margin: var(--space-3) 0 var(--space-2);
-    color: var(--muted);
-    font-size: var(--text-xs);
-    font-weight: 700;
-    line-height: var(--leading-compact);
-  }
 
   /* Verdict: a plain header line; the decision colour is only a small dot. */
   .verdict,
   .score {
     margin: 0 0 var(--space-6);
     padding: var(--space-4) var(--space-5) var(--space-5);
-    border: 2px solid var(--line);
+    border: 0;
     border-radius: var(--radius-xl);
+    background: var(--tint);
   }
   .vhead {
     margin: 0 0 var(--space-3);
@@ -507,17 +474,12 @@
     line-height: var(--leading-snug);
     letter-spacing: var(--tracking-wide);
   }
-  :global([data-design='classic']) .derived {
-    padding: 0;
-  }
-  :global([data-design='classic']) .ref-label {
-    font-weight: 600;
-  }
   :global([data-design='classic']) .verdict,
   :global([data-design='classic']) .score {
     padding: 0 0 var(--space-4);
-    border-width: 0 0 1px;
+    border-bottom: 1px solid var(--line);
     border-radius: 0;
+    background: none;
   }
   :global([data-design='classic']) .vhead {
     font-size: var(--text-lg);

@@ -310,11 +310,6 @@
             <div class="page-body" class:fade-in={current && reducedMotion.current}>
               <GuideArt step={s} playing={current && !reducedMotion.current} />
               <div class="text">
-                {#if CLASSIC}
-                  <p class="eyebrow">
-                    <span>{t('classic.guide.step', { n: i + 1 })}</span>
-                  </p>
-                {/if}
                 <h1 class={CLASSIC ? undefined : 'font-display text-30 leading-snug'}>
                   {t(TITLES[s])}
                 </h1>
@@ -541,7 +536,7 @@
     border-top: 2px solid var(--line);
   }
   .fade-in {
-    animation: fade-in var(--dur) ease-out;
+    animation: fade-in var(--dur) var(--ease-out);
   }
   @keyframes fade-in {
     from {
@@ -549,8 +544,7 @@
     }
   }
 
-  /* Classic design: blue text buttons, five thin segments and a step eyebrow; two columns from
-     40rem. */
+  /* Classic design: blue text buttons, one thin segment per step; two columns from 40rem. */
   :global([data-design='classic']) .guide {
     max-width: 52rem;
   }
@@ -581,7 +575,9 @@
   }
   :global([data-design='classic']) .steps {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    /* Four or five steps (deviceGuideSteps): the segments always fill the row. */
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
     gap: var(--space-1);
     padding: var(--space-1) max(1rem, env(safe-area-inset-right)) 0
       max(1rem, env(safe-area-inset-left));
@@ -624,14 +620,6 @@
   :global([data-design='classic']) .chip {
     border: 1px solid var(--border-strong);
     font-weight: 550;
-  }
-  :global([data-design='classic']) .text .eyebrow {
-    font-size: var(--text-sm);
-    font-weight: 600;
-    letter-spacing: var(--tracking-wide);
-    color: var(--accent);
-    line-height: var(--leading-snug);
-    margin-bottom: calc(var(--space-2) * -1);
   }
   :global([data-design='classic']) h1 {
     font-size: var(--text-2xl);

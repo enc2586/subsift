@@ -231,7 +231,7 @@ describe('runQueue', () => {
     const res = await run({ fetchFn: first.fn, ids: ['a', 'b', 'c'] })
     expect(res).toMatchObject({ outcome: 'quota', done: 1, remaining: 2 })
     expect(res.message).toBe(
-      '오늘 할당량을 다 써서 2개가 남았어요. 내일(태평양 시간 자정 이후) 이어서 하세요.',
+      '오늘 구독 취소할 수 있는 양을 다 써서 2개가 남았어요. 한국 시간 오후 5시쯤 다시 채워지면 이어서 해 주세요.',
     )
     expect(first.calls).toHaveLength(2) // no retry on quota
     expect(await statusOf()).toEqual({ a: 'done', b: 'pending', c: 'pending' })

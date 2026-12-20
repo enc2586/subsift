@@ -16,7 +16,6 @@
   import type { Sample, SpringParams, SpringState } from '../lib/spring'
   import { SUGGESTION_KEY } from './Card.svelte'
   import ChannelInsight from './ChannelInsight.svelte'
-  import YouTubeAttribution from './YouTubeAttribution.svelte'
 
   interface Props {
     report: ChannelReport
@@ -116,15 +115,6 @@
     return () => ro?.disconnect()
   })
   const showImg = $derived(!!thumbnailUrl && !imgFailed)
-  /** Anything in this sheet that comes from YouTube: it then says so. */
-  const fromYouTube = $derived(
-    !!thumbnailUrl ||
-      !!handle ||
-      !!description ||
-      !!a ||
-      (uploads?.length ?? 0) > 0 ||
-      (remoteImages && s.recentVideos.some((v) => v.videoId)),
-  )
   const titleId = `detail-title-${Math.random().toString(36).slice(2, 8)}`
 
   /**
@@ -374,14 +364,7 @@
         {report.title}
       </h2>
       <p class="label">{t(SUGGESTION_KEY[report.suggestion])}</p>
-      {#if fromYouTube}
-        <!-- The sheet's header stays put while the body scrolls: the credit covers all of it. It
-             shares a line with the handle, YouTube's own fact about the channel. -->
-        <div class="source">
-          {#if handle}<span class="yt-handle" title={handle}>{handle}</span>{/if}
-          <YouTubeAttribution channelId={report.channelId} />
-        </div>
-      {/if}
+      {#if handle}<p class="yt-handle" title={handle}>{handle}</p>{/if}
     </div>
     <Button
       variant="ghost"
@@ -672,6 +655,7 @@
   h2 {
     font-size: var(--text-2xl);
     line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-snug);
     overflow-wrap: anywhere;
   }
   h2:focus {
@@ -691,16 +675,8 @@
     font-size: var(--text-md);
     font-weight: 600;
   }
-  /* YouTube's line: the handle, then the credit at the edge (8px clear space at least). */
-  .source {
-    display: flex;
-    align-items: center;
-    /* The icon follows the handle like a word, not pushed to the far edge. */
-    gap: var(--space-1);
-    min-width: 0;
-    margin-top: var(--space-2);
-  }
   .yt-handle {
+    margin: var(--space-1) 0 0;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -733,6 +709,21 @@
     min-height: 3rem;
     margin-bottom: var(--space-2);
     padding: var(--space-3) 0;
+    transform-origin: left;
+    transition:
+      transform 160ms var(--ease-out),
+      opacity 160ms var(--ease-out);
+  }
+  /* As wide as the sheet, so it gives less than a button would. */
+  button.desc:active {
+    transform: scale(0.985);
+    opacity: 0.6;
+    transition: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    button.desc:active {
+      transform: none;
+    }
   }
   .desc-closed {
     white-space: nowrap;
@@ -765,6 +756,10 @@
     line-height: var(--leading-compact);
     color: var(--ink-2);
   }
+  /* Nothing above it (no alert, no description): the sheet's padding is the gap. */
+  .inner > h3:first-child {
+    margin-top: 0;
+  }
 
   /* Details: figures as tiles, the first and last watch as the ends of a line. */
   .tiles {
@@ -772,6 +767,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-3);
     margin: 0;
+    font-variant-numeric: tabular-nums;
   }
   .stat {
     display: flex;
@@ -897,6 +893,7 @@
     color: #fff;
     font-size: var(--text-xs);
     font-weight: 700;
+    font-variant-numeric: tabular-nums;
     line-height: var(--leading-snug);
   }
   .vtext {
@@ -921,6 +918,7 @@
     align-items: center;
     gap: var(--space-2);
     font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
     color: var(--ink-3);
   }
 
@@ -933,18 +931,9 @@
   }
 
   /* Classic design: hairline sheet, bold sans figures, smaller grabber and thumbnails */
-  :global([data-design='classic']) .detail::backdrop {
-    animation-timing-function: ease-out;
-  }
   :global([data-design='classic']) .sheet {
     border-width: 1px 1px 0;
     border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    :global([data-design='classic']) .sheet,
-    :global([data-design='classic']) .sheet::backdrop {
-      animation-timing-function: ease-out;
-    }
   }
   :global([data-design='classic']) .grabber {
     width: 2.25rem;
@@ -976,10 +965,6 @@
   :global([data-design='classic']) .span i {
     height: 1px;
     background: var(--border-strong);
-  }
-  :global([data-design='classic']) .uploads a,
-  :global([data-design='classic']) .uploads .row {
-    transition-timing-function: ease-out;
   }
   :global([data-design='classic']) .uploads .thumb {
     border-radius: var(--radius-sm);

@@ -4,7 +4,7 @@
   import type { UpdateStatus } from '../lib/app-update'
   import { DEFAULT_SETTINGS, clearAll, getSettings, putSettings } from '../lib/db'
   import { clearProgress } from '../lib/onboarding'
-  import { clearConsent, PRIVACY_URL, TERMS_URL } from '../lib/consent'
+  import { PRIVACY_URL, TERMS_URL } from '../lib/legal'
   import type { DeckState } from '../lib/deck.svelte'
   import { DEFAULT_THRESHOLDS, suggest } from '../lib/stats'
   import type { SortMode, Thresholds } from '../lib/stats'
@@ -154,7 +154,6 @@
     clearDesign()
     await setLocalePref('auto').catch(() => undefined)
     clearProgress()
-    clearConsent()
     oncleared()
   }
 </script>
@@ -564,8 +563,8 @@
     transform: translateX(1.125rem);
   }
   :global([data-design='classic']) .switch:disabled {
-    opacity: 1;
-    cursor: pointer;
+    opacity: 0.45;
+    cursor: default;
   }
   :global([data-design='classic']) .switch:focus-visible {
     outline: 2px solid var(--accent);

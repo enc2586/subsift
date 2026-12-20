@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * Before the first card: choose which suggestion groups to swipe and which to decide up front.
-   * The suggested plan swipes only 뜸함 / 보통. The split bar follows every change on the
+   * The suggested plan swipes only 뜸하게 봄 / 가끔 봄. The split bar follows every change on the
    * `fill` spring and the card count rolls, each group shows its channels as a row of profiles,
    * and (i) explains the group's rule. Nothing is unsubscribed here: decided groups only fill the lists
    * the result screen shows.
@@ -13,7 +13,6 @@
   import { cubicOut } from 'svelte/easing'
   import { getSettings, putSettings } from '../../lib/db'
   import type { DeckState } from '../../lib/deck.svelte'
-  import { channelInfo } from '../../lib/channel-info.svelte'
   import { CLASSIC } from '../../lib/design'
   import { l, t } from '../../lib/i18n.svelte'
   import { appToast } from '../../lib/app-toast.svelte'
@@ -34,7 +33,6 @@
   import type { Suggestion } from '../../lib/types'
   import { SUGGESTION_KEY } from '../Card.svelte'
   import Header from '../Header.svelte'
-  import YouTubeAttribution from '../YouTubeAttribution.svelte'
   import Icon from '../Icon.svelte'
   import type { IconName } from '../Icon.svelte'
   import Roll from '../Roll.svelte'
@@ -124,10 +122,6 @@
 
   const groups = $derived(groupChannels(deck.channels))
   const visible = $derived(PLAN_GROUPS.filter((g) => groups[g].length > 0))
-  /** The profile strips below show YouTube pictures: the logo credits them once for the screen. */
-  const fromYouTube = $derived(
-    channelInfo.hasPicture(visible.flatMap((g) => groups[g].slice(0, 30).map((c) => c.channelId))),
-  )
   const total = $derived(deck.channels.length)
   const totals = $derived(planTotals(deck.channels, plan, deck.decisions))
   /** The cards the deck will open with, in the chosen order: a preview of what sorting does. */
@@ -282,10 +276,7 @@
   {/if}
 
   <section class="section enter" style:--i="2">
-    <div class="groups-head">
-      <h2 class="section-title">{t('plan.groups')}</h2>
-      {#if fromYouTube}<YouTubeAttribution />{/if}
-    </div>
+    <h2 class="section-title">{t('plan.groups')}</h2>
     <ul class={[CLASSIC && 'list', 'groups']}>
       {#each visible as g (g)}
         {@const name = t(SUGGESTION_KEY[g])}
@@ -477,12 +468,6 @@
   }
 
   /* Reading cards: 2px line, no lip. */
-  .groups-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-  }
   .groups {
     display: flex;
     flex-direction: column;
@@ -526,9 +511,16 @@
     background: transparent;
     color: var(--ink-3);
     cursor: pointer;
+    transition:
+      transform 160ms var(--ease-out),
+      opacity 160ms var(--ease-out),
+      background-color 160ms var(--ease-out);
   }
   .info:active {
+    transform: scale(0.97);
+    background: var(--tint);
     color: var(--ink-2);
+    transition: none;
   }
   .info:focus-visible {
     outline: 3px solid var(--blue);
@@ -595,12 +587,14 @@
     .first-rail {
       animation: none;
     }
+    .info:active {
+      transform: none;
+    }
   }
 
   /* Classic design */
   :global([data-design='classic']) .hint {
     text-wrap: wrap;
-    word-break: normal;
   }
   .hero {
     padding: 0 var(--space-1);
