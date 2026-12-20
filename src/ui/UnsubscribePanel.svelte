@@ -71,7 +71,7 @@
   import { channelsPossible, etaSeconds, etaView } from '../lib/unsub-estimate'
   import { readSent, readTester, requestTester, writeSent, writeTester } from '../lib/tester'
   import { MAX_EMAIL_LENGTH, MAX_PASSCODE_LENGTH, normalizeEmail } from '../lib/cloud-api'
-  import { checkAccount, endingOf } from '../lib/unsub-flow'
+  import { checkAccount, endingOf, mostlyMissing } from '../lib/unsub-flow'
   import type { AccountCheck, EndingView } from '../lib/unsub-flow'
   import {
     getQueue,
@@ -485,6 +485,7 @@
         deck.channels.map((c) => c.channelId),
         list,
         ids,
+        unsubIds,
       )
       plan = { ids, retry, subsCount: list.size }
       phase = 'confirm'
@@ -1073,8 +1074,27 @@
           {#if check.verdict === 'match'}
             <p class="ok small">
               <Icon name="check" size={16} />
-              <span>{t('flow.match', { overlap: check.overlap, takeout: check.takeout })}</span>
+              <span>
+                {check.kept > 0
+                  ? t('flow.match', { found: check.keptFound, kept: check.kept })
+                  : t('flow.matchTargets', { found: check.targetsFound, n: check.targets })}
+              </span>
             </p>
+            {#if mostlyMissing(check)}
+              <Alert>
+                <Icon name="alert" size={16} />
+                <div class="flex flex-col gap-1">
+                  <AlertTitle>
+                    {t('flow.missingTitle', { n: check.targets - check.targetsFound })}
+                  </AlertTitle>
+                  <AlertDescription>{t('flow.missingBody')}</AlertDescription>
+                </div>
+              </Alert>
+            {:else if check.kept > 0}
+              <p class="muted small tnum">
+                {t('flow.targetsFound', { found: check.targetsFound, n: check.targets })}
+              </p>
+            {/if}
           {:else}
             <Alert variant="destructive">
               <Icon name="alert" size={16} />
@@ -1085,7 +1105,9 @@
                 <AlertDescription>
                   {check.verdict === 'empty'
                     ? t('flow.emptyBody')
-                    : t('flow.mismatchBody', { overlap: check.overlap, takeout: check.takeout })}
+                    : check.kept > 0
+                      ? t('flow.mismatchBody', { found: check.keptFound, kept: check.kept })
+                      : t('flow.mismatchTargets', { found: check.targetsFound, n: check.targets })}
                 </AlertDescription>
               </div>
             </Alert>

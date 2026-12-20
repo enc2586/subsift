@@ -430,10 +430,17 @@ const ko = {
   'flow.testerSignIn': 'Google로 로그인',
   'flow.signedInAs': '로그인한 채널',
   'flow.noChannel': 'YouTube 채널이 없는 계정',
-  'flow.match': '내보낸 구독 {takeout}개 중 {overlap}개가 이 계정에 있어요.',
+  'flow.match': '구독 취소로 고르지 않은 구독 {kept}개 중 {found}개가 이 계정에 있어요.',
+  'flow.matchTargets': '구독 취소할 {n}개 중 {found}개가 이 계정에 있어요.',
+  'flow.targetsFound': '구독 취소할 {n}개 중 {found}개가 이 계정 구독 목록에 있어요.',
+  'flow.missingTitle': '구독 취소할 채널 중 {n}개가 이 계정 구독 목록에 없어요',
+  'flow.missingBody':
+    '목록에 없는 채널은 요청 없이 ‘이미 구독 중이 아니에요’로 기록돼요. 직접 구독 취소한 채널이 아니라면 테이크아웃을 받은 계정인지 확인해 주세요.',
   'flow.mismatchTitle': '다른 계정 같아요',
   'flow.mismatchBody':
-    '내보낸 구독 {takeout}개 중 {overlap}개만 이 계정에 있어요. 테이크아웃을 받은 계정으로 다시 로그인해 주세요.',
+    '구독 취소로 고르지 않은 구독 {kept}개 중 {found}개만 이 계정에 있어요. 테이크아웃을 받은 계정으로 다시 로그인해 주세요.',
+  'flow.mismatchTargets':
+    '구독 취소할 {n}개 중 {found}개만 이 계정에 있어요. 테이크아웃을 받은 계정으로 다시 로그인해 주세요.',
   'flow.emptyTitle': '이 계정에는 구독이 없어요',
   'flow.emptyBody': '테이크아웃을 받은 계정이 맞는지 확인하고 다시 로그인해 주세요.',
   'flow.switchAccount': '다른 계정으로 로그인',

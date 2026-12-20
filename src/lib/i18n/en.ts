@@ -470,10 +470,22 @@ const en = {
   'flow.testerSignIn': 'Sign in with Google',
   'flow.signedInAs': 'Signed in as',
   'flow.noChannel': 'Account without a YouTube channel',
-  'flow.match': '{overlap} of your {takeout} exported subscriptions are on this account.',
+  'flow.match':
+    '{found} of the {kept} subscriptions you are not unsubscribing from are on this account.',
+  'flow.matchTargets': '{found} of the {n} channels to unsubscribe from are on this account.',
+  'flow.targetsFound':
+    '{found} of the {n} channels to unsubscribe from are on this account’s list.',
+  'flow.missingTitle': {
+    one: '{n} channel to unsubscribe from is not on this account’s list',
+    other: '{n} channels to unsubscribe from are not on this account’s list',
+  },
+  'flow.missingBody':
+    'Channels not on the list are recorded as “Already unsubscribed” without a request. Unless you unsubscribed from them yourself, check that this is the account you exported the Takeout from.',
   'flow.mismatchTitle': 'This looks like another account',
   'flow.mismatchBody':
-    'Only {overlap} of your {takeout} exported subscriptions are on this account. Sign in again with the account you exported the Takeout from.',
+    'Only {found} of the {kept} subscriptions you are not unsubscribing from are on this account. Sign in again with the account you exported the Takeout from.',
+  'flow.mismatchTargets':
+    'Only {found} of the {n} channels to unsubscribe from are on this account. Sign in again with the account you exported the Takeout from.',
   'flow.emptyTitle': 'This account has no subscriptions',
   'flow.emptyBody':
     'Check that it is the account you exported the Takeout from, then sign in again.',

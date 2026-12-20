@@ -18,41 +18,78 @@ export interface AccountCheck {
   overlap: number
   /** Takeout subscriptions compared (the whole subscription CSV). */
   takeout: number
+  /** Takeout subscriptions without an unsub decision: the ones that should still be there. */
+  kept: number
+  /** Of those, the ones found in this account's list. */
+  keptFound: number
   /** Channels about to be unsubscribed that this account actually subscribes to. */
   targetsFound: number
   targets: number
 }
 
-/** Below this share of shared subscriptions the account is treated as another one. */
+/** Below this share of the compared channels found the account is treated as another one. */
 export const MATCH_RATIO = 0.3
+/** At most this many found channels are required, however long the compared list is. */
+export const MIN_FOUND = 10
+
+/**
+ * Enough of `of` channels were found: at least MATCH_RATIO of them, and at least half of them
+ * up to MIN_FOUND (a handful of shared channels proves little on a short list).
+ */
+function enough(found: number, of: number): boolean {
+  if (of === 0) return true
+  return found / of >= MATCH_RATIO && found >= Math.min(MIN_FOUND, Math.ceil(of / 2))
+}
 
 /**
  * Compares the Takeout's subscription list with the signed-in account's.
  *
  * A wrong account is the one dangerous case: channels it does not subscribe to would be recorded
- * as "already unsubscribed" and locked. The overall overlap decides, not the targets alone:
- * unsubscribing by hand since the export empties the targets but leaves the kept channels.
+ * as "already unsubscribed" and locked. The comparison is measured on the Takeout's side, over
+ * the channels without an unsub decision (`unsubIds`): those should still be subscribed, while
+ * the targets may have been unsubscribed by hand since the export. Measuring on the account's
+ * side would let a nearly empty account pass with one shared channel. When every exported
+ * subscription is an unsub decision, the targets of this run are compared instead.
  */
 export function checkAccount(
   takeoutIds: Iterable<string>,
   subs: ReadonlySet<string>,
   targetIds: readonly string[],
+  unsubIds: Iterable<string> = targetIds,
 ): AccountCheck {
   const ids = new Set(takeoutIds)
+  const unsub = new Set(unsubIds)
+  for (const id of targetIds) unsub.add(id)
   let overlap = 0
-  for (const id of ids) if (subs.has(id)) overlap++
+  let kept = 0
+  let keptFound = 0
+  for (const id of ids) {
+    const found = subs.has(id)
+    if (found) overlap++
+    if (unsub.has(id)) continue
+    kept++
+    if (found) keptFound++
+  }
   const targetsFound = targetIds.filter((id) => subs.has(id)).length
-  const base = { overlap, takeout: ids.size, targetsFound, targets: targetIds.length }
+  const base = {
+    overlap,
+    takeout: ids.size,
+    kept,
+    keptFound,
+    targetsFound,
+    targets: targetIds.length,
+  }
   if (subs.size === 0) return { verdict: 'empty', ...base }
-  // A Takeout without a subscription list gives nothing to compare: fall back to the targets.
-  const share =
-    ids.size > 0
-      ? overlap / Math.min(ids.size, subs.size)
-      : targetIds.length > 0
-        ? targetsFound / targetIds.length
-        : 1
-  const verdict = share < MATCH_RATIO ? 'mismatch' : 'match'
-  return { verdict, ...base }
+  const ok = kept > 0 ? enough(keptFound, kept) : enough(targetsFound, targetIds.length)
+  return { verdict: ok ? 'match' : 'mismatch', ...base }
+}
+
+/**
+ * Most of the targets are missing from the account's list. They would be recorded as already
+ * unsubscribed without a request, so the confirm step warns before the run.
+ */
+export function mostlyMissing(c: AccountCheck): boolean {
+  return c.targets > 0 && c.targetsFound * 2 < c.targets
 }
 
 export type Ending =

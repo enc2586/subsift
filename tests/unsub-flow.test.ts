@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkAccount, endingOf } from '../src/lib/unsub-flow'
+import { checkAccount, endingOf, MATCH_RATIO, mostlyMissing } from '../src/lib/unsub-flow'
 import type { RunResult } from '../src/lib/unsub-queue'
 import {
   captureSignInResult,
@@ -38,6 +38,76 @@ describe('checkAccount', () => {
 
   it('falls back to the targets when the Takeout had no subscription list', () => {
     expect(checkAccount([], subs('UC1', 'UC9'), ['UC1']).verdict).toBe('match')
+  })
+
+  it('flags a small account that shares one channel with a large Takeout', () => {
+    const takeout = range(300)
+    const targets = takeout.slice(100, 200)
+    const r = checkAccount(takeout, subs('UC5', 'UXother'), targets)
+    expect(r).toMatchObject({ verdict: 'mismatch', kept: 200, keptFound: 1 })
+  })
+
+  it('measures the channels without an unsub decision, not only this run', () => {
+    // A retry of 5 failed rows after 280 others were unsubscribed: 15 kept channels remain.
+    const takeout = range(300)
+    const unsub = takeout.slice(0, 285)
+    const failed = unsub.slice(280)
+    const account = subs(...failed, ...takeout.slice(285))
+    expect(checkAccount(takeout, account, failed, unsub)).toMatchObject({
+      verdict: 'match',
+      kept: 15,
+      keptFound: 15,
+    })
+    // Without the decisions the 280 done channels would count as missing.
+    expect(checkAccount(takeout, account, failed).verdict).toBe('mismatch')
+  })
+
+  it('compares the targets when every exported subscription is an unsub decision', () => {
+    const takeout = range(20)
+    expect(checkAccount(takeout, subs(...takeout), takeout).verdict).toBe('match')
+    expect(checkAccount(takeout, subs('UC1', 'UX1'), takeout).verdict).toBe('mismatch')
+  })
+
+  // kept = 100 (takeout 120, targets 20): the ratio decides at exactly MATCH_RATIO.
+  it.each([
+    [29, 'mismatch'],
+    [30, 'match'],
+    [31, 'match'],
+  ] as const)('with %i of 100 kept channels found: %s', (found, verdict) => {
+    expect(MATCH_RATIO).toBe(0.3)
+    const takeout = range(120)
+    const targets = takeout.slice(100)
+    const account = subs(...takeout.slice(0, found), ...range(500, 'UX'))
+    expect(checkAccount(takeout, account, targets).verdict).toBe(verdict)
+  })
+
+  // Short kept lists need half of them, up to 10 channels.
+  it.each([
+    [4, 1, 'mismatch'],
+    [4, 2, 'match'],
+    [30, 9, 'mismatch'],
+    [30, 10, 'match'],
+  ] as const)('with %i kept channels and %i found: %s', (kept, found, verdict) => {
+    const takeout = range(kept + 5)
+    const targets = takeout.slice(kept)
+    const account = subs(...takeout.slice(0, found), 'UXother')
+    expect(checkAccount(takeout, account, targets).verdict).toBe(verdict)
+  })
+})
+
+describe('mostlyMissing', () => {
+  // 10 targets, `found` of them on the account's list next to 20 kept channels.
+  const check = (found: number) => {
+    const takeout = range(30)
+    const targets = takeout.slice(20)
+    return mostlyMissing(checkAccount(takeout, subs(...range(20 + found)), targets))
+  }
+
+  it('warns when fewer than half of the targets are on the list', () => {
+    expect(check(4)).toBe(true)
+    expect(check(5)).toBe(false)
+    expect(check(10)).toBe(false)
+    expect(mostlyMissing(checkAccount(range(5), subs(...range(5)), []))).toBe(false)
   })
 })
 
