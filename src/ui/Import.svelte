@@ -17,6 +17,8 @@
   import type { PlainKey } from '../lib/i18n.svelte'
   import { Button } from '$ui/primitives/button'
   import { Card } from '$ui/primitives/card'
+  import { Alert, AlertDescription, AlertTitle } from '$ui/primitives/alert'
+  import { importHealth } from '../lib/import-health'
   import Cherry from './Cherry.svelte'
   import Roll from './Roll.svelte'
   import { ease, play } from '../lib/motion'
@@ -150,6 +152,8 @@
   function hopIn(el: HTMLElement) {
     play(el, [{ transform: 'translateY(1.5rem)' }, { transform: 'none' }], 'hop')
   }
+  /** Almost nothing was read: warn and offer another file instead of celebrating. */
+  const unreadable = $derived(result !== null && importHealth(result) === 'unreadable')
   const onboarding = $derived(!hasData)
   const back = $derived(hasData ? oncancel : onback)
 </script>
@@ -260,7 +264,41 @@
       </div>
     </Card>
   {:else if result}
-    {#if CLASSIC}
+    {#if unreadable}
+      <div class="flex flex-col gap-3">
+        {#if !CLASSIC}
+          <div class="mascot self-center"><Cherry size={120} face="surprised" /></div>
+        {/if}
+        <Alert>
+          <Icon name="alert" size={16} />
+          <div class="flex flex-col gap-2">
+            <AlertTitle>{t('upload.unreadableTitle')}</AlertTitle>
+            <AlertDescription class="tnum">
+              {t('upload.unreadableBody', { kept: result.counts.kept, total: result.counts.total })}
+            </AlertDescription>
+            {#if onguide}
+              <div class="flex flex-wrap gap-2">
+                <Button variant="outline" onclick={onguide}>{t('upload.unreadableGuide')}</Button>
+              </div>
+            {/if}
+          </div>
+        </Alert>
+        <p class="muted small tnum">
+          {t('upload.doneCounts', { events: result.eventCount, subs: result.subscriptionCount })}
+        </p>
+        <p class="muted small tnum">
+          {t('upload.excluded', {
+            music: result.counts.music,
+            ads: result.counts.ads,
+            nonWatch: result.counts.nonWatch,
+            unknown: result.counts.unknownChannel,
+          })}
+        </p>
+        {#each result.notes as note, i (i)}
+          <p class="muted small">{tm(note)}</p>
+        {/each}
+      </div>
+    {:else if CLASSIC}
       <Card class="block p-5" aria-live="polite">
         <div class="body">
           <div class="done-head">
@@ -318,10 +356,17 @@
       </div>
     {/if}
     <div class="flex flex-col gap-2">
-      <Button block size={CLASSIC ? undefined : 'lg'} onclick={onimported}>
-        {t('common.next')}
-      </Button>
-      <Button variant="ghost" block onclick={reset}>{t('upload.pickAnother')}</Button>
+      {#if unreadable}
+        <Button block size={CLASSIC ? undefined : 'lg'} onclick={reset}>
+          {t('upload.pickAnother')}
+        </Button>
+        <Button variant="ghost" block onclick={onimported}>{t('upload.continueAnyway')}</Button>
+      {:else}
+        <Button block size={CLASSIC ? undefined : 'lg'} onclick={onimported}>
+          {t('common.next')}
+        </Button>
+        <Button variant="ghost" block onclick={reset}>{t('upload.pickAnother')}</Button>
+      {/if}
     </div>
   {/if}
 </main>

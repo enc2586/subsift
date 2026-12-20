@@ -693,6 +693,11 @@ const ko = {
   'upload.doneCounts': '시청 {events}건, 구독 {subs}개',
   'upload.excluded':
     '제외: Music {music} · 광고 {ads} · 시청 외 활동 {nonWatch} · 채널 불명 {unknown}',
+  'upload.unreadableTitle': '시청 기록을 거의 읽지 못했어요',
+  'upload.unreadableBody':
+    '{total}건 중 {kept}건만 읽었어요. 이대로면 대부분의 채널이 ‘본 적 없음’이 돼요. 테이크아웃에서 ‘기록’ 형식을 JSON으로 바꿔 다시 내보내 주세요.',
+  'upload.unreadableGuide': '내보내는 방법 보기',
+  'upload.continueAnyway': '그래도 계속하기',
   'upload.pickAnother': '다른 파일 고르기',
 
   // ---- consent ----

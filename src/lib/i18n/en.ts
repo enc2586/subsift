@@ -756,6 +756,11 @@ const en = {
   'upload.doneCounts': '{events} watches, {subs} subscriptions',
   'upload.excluded':
     'Excluded: Music {music} · ads {ads} · non-watch activity {nonWatch} · unknown channel {unknown}',
+  'upload.unreadableTitle': 'Almost none of your watch history could be read',
+  'upload.unreadableBody':
+    'Only {kept} of {total} entries were read, so most channels would show as never watched. In Takeout, switch “history” to JSON and export again.',
+  'upload.unreadableGuide': 'See how to export',
+  'upload.continueAnyway': 'Continue anyway',
   'upload.pickAnother': 'Choose another file',
 
   // ---- consent ----
