@@ -1103,6 +1103,7 @@
   }
   .heat :global(.ins-tick),
   .bars :global(.ins-tick) {
+    stroke: none;
     font-size: var(--text-xs);
     font-weight: 600;
     fill: var(--ink-3);

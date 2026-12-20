@@ -403,9 +403,11 @@
     stroke-dasharray: 3 3;
     opacity: 0.7;
   }
+  /* No outline: LayerChart's default is pure black in dark mode, and nothing is behind these. */
   .timeline :global(.tl-year) {
     font-size: var(--text-2xs);
     fill: var(--muted);
+    stroke: none;
     font-variant-numeric: tabular-nums;
   }
   .timeline :global(.tl-scale) {
