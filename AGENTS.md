@@ -14,24 +14,26 @@ dirname "$(git rev-parse --path-format=absolute --git-common-dir)"      # 루트
 - **두 값이 다르면** worktree다. 그대로 작업한다.
 - **두 값이 같으면** 루트다. 읽기, 조사, 질문에 답하기만 하고 파일을 고치지 않는다. 고쳐야 하면 먼저 worktree를 만들고 그 안에서만 고친다.
   ```bash
-  git worktree add ~/.t3/worktrees/subsift/<짧은-이름> -b t3/<짧은-이름> main
+  git fetch origin
+  git worktree add ~/.t3/worktrees/subsift/<짧은-이름> -b t3/<짧은-이름> origin/main
   cd ~/.t3/worktrees/subsift/<짧은-이름> && npm run worktree:setup
   ```
   사용자에게 worktree 경로를 알리고, 이후의 편집, 빌드, 테스트는 모두 그 폴더에서 한다. 루트에 이미 미커밋 변경이 있어도 그것을 이어서 고치지 않는다.
 - 예외는 사용자가 **그 스레드에서** 루트에서 고치라고 분명히 말한 경우뿐이다. 그때는 `.git/allow-agent-root-edits` 파일을 만들어야 편집 가드(아래)가 풀린다. 끝나면 지운다. 에이전트가 스스로 판단해 만들지 않는다.
 - 루트에서 편집하면 Claude Code 훅(`.claude/settings.json` → `scripts/guard-root-edit.ts`)이 Edit/Write를 막는다. 셸(`sed -i`, `>`)로 우회하지 않는다. 다른 도구(Kiro 등)에는 이 훅이 없으니 위 확인을 직접 한다.
-- 자기 worktree 브랜치 안의 커밋은 작업을 저장하는 것이라 언제든 해도 된다. main에 합치기와 push는 사용자가 요청할 때만 한다(작업 끝에 묻는 방법은 아래 "작업을 마칠 때").
-- **태블릿에서 보여 줄 때**: 루트 `dist/`는 태블릿용 4180 서버가 내려주는 것이다. worktree 작업을 보여 주려고 루트에서 빌드하지 않는다(루트의 남의 미커밋 변경까지 섞인다). 합치기 전에는 아래 "검토용 서버"를 쓴다. 사용자가 합치라고 하면 main에 `git merge --ff-only`하고, 루트에 다른 미커밋 변경이 없을 때만 루트에서 `npm run build`한다.
+- 자기 worktree 브랜치 안의 커밋과 그 브랜치의 push는 언제든 해도 된다. 작업은 PR로 내고(아래 "작업을 마칠 때"), main에 합치기는 사용자가 요청할 때만 한다.
+- **태블릿에서 보여 줄 때**: 루트 `dist/`는 태블릿용 4180 서버가 내려주는 것이다. worktree 작업을 보여 주려고 루트에서 빌드하지 않는다(루트의 남의 미커밋 변경까지 섞인다). 합치기 전에는 아래 "검토용 서버"를 쓴다. 합친 뒤 루트 갱신은 아래 "합치기"를 따른다.
 
-## 작업을 마칠 때: 보여 주고, 합칠지 묻기
+## 작업을 마칠 때: PR로 내기
 
-파일을 고친 작업은 검사를 모두 통과시키고 worktree 브랜치에 커밋한 뒤, 사용자가 눈으로 확인할 수 있게 하고 나서 합칠지 묻는다. 순서는 **보여 주기 → 묻기**다. 서브에이전트는 하지 않고 메인 세션이 한다.
+파일을 고친 작업은 크기와 상관없이(문서 한 줄도) 검사를 모두 통과시키고 worktree 브랜치에 커밋한 뒤 **PR을 만들어 링크를 준다**. 사용자는 PR을 보고 마음에 안 들면 고치라고 하거나 직접 고친다. 그래서 합칠지 미리 묻지 않는다. 서브에이전트는 PR을 만들지 않고 메인 세션이 한다.
 
 ### 보여 주기
 
-- **화면에 보이는 변경**(배치, 문구, 색, 아이콘): 바뀐 화면의 스크린샷을 답변에 붙인다(`![설명](/절대/경로.png)`). 영향을 받는 방향(태블릿 세로·가로, 폰)과 라이트·다크를 고르고, 고친 것이면 전후를 함께 보인다. 저장소 밖(scratch)의 Playwright 스크립트로 찍는다.
-- **직접 만져 봐야 아는 변경**(제스처, 애니메이션, 화면 흐름, 입력, PWA): 검토용 서버를 띄우고 `tailscale serve` 링크를 준다. 링크에는 무엇을 눌러 보면 되는지 한두 줄을 붙인다. 움직이지 않는 부분은 스크린샷도 함께 준다.
-- **화면에 변화가 없는 작업**(문서, 테스트, 리팩터링, 서버 로직): 억지로 만들지 말고 무엇을 어떻게 확인했는지 적는다.
+- **화면에 보이는 변경**(배치, 문구, 색, 아이콘): 바뀐 화면의 스크린샷을 PR 본문에 넣고(아래 "PR의 스크린샷") 답변에도 붙인다(`![설명](/절대/경로.png)`). 영향을 받는 방향(태블릿 세로·가로, 폰)과 라이트·다크를 고르고, 고친 것이면 전후를 함께 보인다. 저장소 밖(scratch)의 Playwright 스크립트로 찍는다.
+- **직접 만져 봐야 아는 변경**(제스처, 애니메이션, 화면 흐름, 입력, PWA): 검토용 서버를 띄우고 `tailscale serve` 링크를 대화에 준다(PR 본문에는 넣지 않는다). 링크에는 무엇을 눌러 보면 되는지 한두 줄을 붙인다. 움직이지 않는 부분은 스크린샷도 함께 준다.
+- **화면에 변화가 없는 작업**(문서, 테스트, 리팩터링, 서버 로직): 스크린샷을 억지로 만들지 말고 PR 본문에 무엇을 어떻게 확인했는지 적는다.
+- 스크린샷이 복잡하면(실제 데이터가 있어야 보이거나, 화면까지 가는 흐름이 길어 스크립트가 커지는 경우) 건너뛰고 PR 본문에 이유와 확인 방법을 적는다.
 - 스크린샷과 검토용 서버에는 **가짜 데이터**(`tests/fixtures/`)만 쓴다. 실제 데이터로 봐야 하면 먼저 묻는다.
 
 ### 검토용 서버
@@ -52,14 +54,42 @@ tailscale serve --bg --https=$PORT http://127.0.0.1:$PORT   # 링크: tailscale 
 
 - macOS 앱 버전이면 `tailscale`은 `/Applications/Tailscale.app/Contents/MacOS/Tailscale`이다.
 - 링크는 대화에만 쓰고 저장소(커밋 메시지 포함)에는 tailnet 이름을 넣지 않는다.
-- 결정이 난 뒤(합치기든 보류든 더 볼 것이 없으면) `tailscale serve --https=$PORT off`와 `kill <PID>`로 끈다. `tailscale serve reset`은 태블릿 서버까지 끊으니 쓰지 않는다. `tailscale funnel`도 쓰지 않는다.
+- PR이 합쳐지거나 닫힌 뒤(더 볼 것이 없으면) `tailscale serve --https=$PORT off`와 `kill <PID>`로 끈다. `tailscale serve reset`은 태블릿 서버까지 끊으니 쓰지 않는다. `tailscale funnel`도 쓰지 않는다.
 
-### 합칠지 묻기
+### PR 만들기
 
-- 스크린샷·링크·변경 요약을 **먼저** 보낸 다음, 선택 대화상자(Claude Code는 `AskUserQuestion`)로 묻는다. 대화상자만 보일 수 있으니 질문에 무엇을 합치는지 한 줄로 적는다. 그런 도구가 없으면 답변 끝에 글로 묻는다.
-- 선택지: `main에 합치기`, `합치고 push`, `고칠 게 있어요`, `보류`. 직접 입력은 도구가 알아서 붙인다.
-- 합치기를 고른 것이 그 작업에 대한 합치기 요청이다(`합치고 push`는 push까지). 답이 없거나 창을 닫았으면 합치지 않는다. 이후에 커밋이 더 생기면 다시 묻는다.
-- 합치기는 main에 `git merge --ff-only`로 한다. main이 앞서 있으면 worktree에서 rebase하고 검사를 다시 돌린 뒤 합친다. 충돌을 풀어야 했으면 다시 묻는다.
+```bash
+# worktree에서, 검사를 모두 통과시키고 커밋한 뒤
+git fetch origin && git rebase origin/main   # 뒤처졌으면. 다시 검사
+git push -u origin t3/<짧은-이름>
+gh pr create --base main --title "<커밋 제목처럼 영어 한 줄>" --body-file "$SP/pr-body.md"
+```
+
+- 기준은 `origin/main`이다. 로컬 main에 push하지 않은 커밋이 있어도 PR에 섞지 않는다.
+- 본문은 한국어로 쓴다: 무엇을 왜 바꿨는지, 돌린 검사, 스크린샷(또는 건너뛴 이유), 직접 만져 볼 것. tailnet 이름, 실제 데이터, 개인 메일은 넣지 않는다(저장소가 public이다).
+- 답변에는 PR 링크, 한두 줄 요약, 스크린샷, 검토용 서버 링크(띄웠으면)를 준다.
+- 고칠 게 있다고 하면 같은 브랜치에 커밋을 더해 push한다. PR이 따라 바뀐다. 새 PR을 만들지 않는다. 스크린샷이 달라졌으면 다시 찍어 본문을 고친다(`gh pr edit --body-file`).
+
+### PR의 스크린샷
+
+GitHub CLI로는 PR에 이미지를 바로 올릴 수 없다. 그래서 PR마다 이미지 전용 고아 브랜치 `pr-assets-<짧은-이름>`에 올리고 본문에서 그 주소를 쓴다.
+
+```bash
+git worktree add --orphan -b pr-assets-<짧은-이름> "$SP/pr-assets"
+cp "$SP"/shots/*.png "$SP/pr-assets/"
+cd "$SP/pr-assets" && git add *.png && git commit -m "Screenshots for <짧은-이름>" && git push -u origin pr-assets-<짧은-이름>
+# 본문: ![설명](https://raw.githubusercontent.com/<owner>/<repo>/pr-assets-<짧은-이름>/<파일>.png)
+```
+
+- 가짜 데이터로 찍은 것만 올린다. public 저장소라 누구나 볼 수 있다.
+- CI는 `pr-assets-*` 브랜치를 건너뛴다(`.github/workflows/ci.yml`).
+- PR이 합쳐지거나 닫히면 `git worktree remove "$SP/pr-assets"`, `git branch -d pr-assets-<짧은-이름>`(거부되면 사용자에게 알린다), `git push origin --delete pr-assets-<짧은-이름>`으로 지운다.
+
+### 합치기
+
+- PR은 사용자가 GitHub에서 합치거나, 합치라고 하면 에이전트가 합친다. 에이전트는 스스로 판단해 합치지 않는다.
+- 에이전트가 합칠 때는 브랜치를 `origin/main` 위로 rebase하고 검사를 다시 돌린 뒤 `git push origin t3/<짧은-이름>:main`으로 fast-forward한다(PR은 merged로 닫힌다). 충돌을 풀어야 했으면 push하고 다시 보여 준다.
+- 합친 뒤 루트 main이 `origin/main`의 조상이고 루트에 미커밋 변경이 없을 때만 루트에서 `git pull --ff-only`와 `npm run build`를 한다(태블릿 4180 서버). 아니면 건드리지 말고 알린다.
 
 ## 프로젝트
 
@@ -169,11 +199,11 @@ node --env-file=cloud/.env cloud/main.ts   # 개인용: cloud/.env에 PORT=4180 
 - 큰 작업은 서브에이전트에게 나눠 맡긴다. 기본은 Sonnet이고, 까다로운 파싱이나 제스처 UI처럼 복잡한 작업만 Opus를 쓴다. 공유하는 타입·API 계약은 먼저 정하고, 에이전트마다 겹치지 않는 파일을 맡긴 뒤 통합 검증은 메인 세션이 직접 한다.
 - 작은 수정이나 한두 파일짜리 작업은 서브에이전트 없이 직접 한다(에이전트는 매번 맥락을 처음부터 다시 읽느라 비싸다).
 - 에이전트 스레드는 worktree에서 작업한다(`~/.t3/worktrees/subsift/…`, 맨 위 "파일을 고치기 전에"). T3 프로젝트 기본값은 worktree 모드이고 worktree를 만들면 `npm run worktree:setup`이 자동으로 돈다. 그래도 local 모드로 만든 스레드는 루트에서 시작하니 위치 확인을 건너뛰지 않는다. 루트 체크아웃(`~/Developer/subsift`)은 사람이 쓰고, 태블릿용 4180 서버가 그 `dist/`를 내려준다. 저장소 안(`.claude/worktrees/` 등)에 worktree를 만들지 않는다. 새 worktree에서는 먼저 `npm run worktree:setup`을 실행한다. `node_modules`를 심링크로 공유하지 않는다(`node_modules/.vite`의 Vite 캐시와 프로세스 락은 체크아웃마다 따로 있어야 한다).
-- 작업이 main에 합쳐지면 그 worktree와 브랜치를 바로 지운다(`git worktree remove <경로>`, `git branch -d <브랜치>`). 미커밋 변경이 남았거나 main에 없는 커밋이 있으면 지우지 말고 사용자에게 알린다. `--force`와 `git branch -D`는 쓰지 않는다.
+- 작업이 main에 합쳐지면 그 worktree와 브랜치를 바로 지운다(`git worktree remove <경로>`, `git branch -d <브랜치>`, `git push origin --delete <브랜치>`). 미커밋 변경이 남았거나 main에 없는 커밋이 있으면 지우지 말고 사용자에게 알린다. `--force`와 `git branch -D`는 쓰지 않는다.
 - 여러 세션이 같은 Mac과 같은 저장소를 쓴다. 그래서 다음은 하지 않는다.
   - `git stash`: stash 스택은 worktree끼리도 하나를 같이 쓴다. 루트에서는 다른 세션의 미커밋 변경까지 가져가서, 실제로 두 번 작업이 사라졌다. 변경 전 기준선과 비교하려면 `git worktree add <scratch 경로> HEAD`로 깨끗한 폴더를 따로 만든다.
   - `git add -A`, `git add .`, `git commit -a`: 자기가 고친 경로만 지정해서 올린다. 내가 만들지 않은 변경이나 untracked 파일은 고치지도 커밋하지도 않는다.
   - `pkill -f`·`killall`처럼 이름으로 프로세스를 끄는 것: 다른 세션의 브라우저와 서버까지 끈다. 자기가 띄운 PID만 끈다.
 - 서브에이전트는 맡은 범위의 Vitest, `npm run check`, lint만 돌린다. 통합 검증은 메인 세션이 한다.
 - 확인용 임시 스크립트(스크린샷용 Playwright 스크립트 포함)는 저장소 밖(scratch)에 둔다.
-- main에 커밋하기·합치기와 push는 사용자가 요청할 때만 한다. 자기 worktree 브랜치 안의 커밋은 요청 없이 해도 된다(미커밋 변경을 남겨 두지 않기 위해서다). 커밋 메시지 끝에는 attribution 줄을 붙인다.
+- main에 커밋하기·합치기와 main push는 사용자가 요청할 때만 한다. 자기 worktree 브랜치의 커밋·push와 PR 만들기는 요청 없이 한다(미커밋 변경을 남겨 두지 않고, 사용자가 PR로 검토하기 위해서다). 커밋 메시지 끝에는 attribution 줄을 붙인다.

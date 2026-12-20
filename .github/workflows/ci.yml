@@ -1,6 +1,7 @@
 name: CI
 on:
   push:
+    branches-ignore: ['pr-assets-*']
   pull_request:
 permissions:
   contents: read
