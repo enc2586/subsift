@@ -21,14 +21,31 @@
 
 ### 지인 테스트용 (테스트 모드로 공개 주소에 올리기)
 
-Cloudflare Pages + 백엔드 VM([HOSTING.md](HOSTING.md))에 올리되, OAuth 확인을 받지 않고 운영자가 초대한 지인에게만 일괄 구독 취소를 열 때입니다.
+Cloudflare Pages + 백엔드 VM([HOSTING.md](HOSTING.md))에 올리되, OAuth 확인을 받지 않고 운영자가 초대한 지인에게만 일괄 구독 취소를 열 때입니다. 지인이 앱에 Google 계정 이메일을 적으면 서버가 받아 대기열에 넣고, 같은 VM의 등록기(`cloud/registrar.ts`)가 Google Cloud 콘솔에서 테스트 사용자로 추가합니다.
 
-1. 동의 화면은 위 개인용과 같이 **외부**, 게시 상태 **테스트**로 둡니다. 테스트 사용자는 최대 100명입니다.
-2. 서버에 `OAUTH_TESTING=1`을 넣습니다. `api/v1/config`가 `"oauthTesting":true`를 알리고, 앱은 처음 "YouTube에서 구독 취소"를 누를 때 Google로 보내기 전에 **"테스트 사용자로 등록돼 있나요?"** 단계를 한 번 보여 줍니다. 여기서 "등록 요청하기"는 빌드 값 `VITE_CONTACT_URL`이 `mailto:`면 제목과 본문을 채운 메일 초안을, `https:`면 그 주소를 엽니다. 사용자가 "등록돼 있어요"를 누르면 그 기기는 기억하고(localStorage `subsift-tester`) 다음부터 이 단계를 건너뜁니다.
-3. 지인이 알려 준 Google 계정 이메일을 **OAuth 동의 화면 → 대상(Audience) → 테스트 사용자**에 추가합니다. 앱과 서버는 이메일을 받지도 저장하지도 않습니다. 이메일은 운영자의 메일·메시지와 Google Cloud 목록에만 있습니다.
-4. 테스트 사용자가 아닌 계정은 Google 화면에서 "액세스 차단됨"(403 `access_denied`)으로 막히고 앱으로 돌아오지 않습니다. 브라우저의 뒤로 가기로 돌아오면 앱이 기억을 지우고 다음에 등록 단계를 다시 보여 줍니다.
-5. 지인에게는 "Google에서 확인하지 않은 앱" 경고가 나옵니다. 등록 단계가 "고급 → Subsift(으)로 이동"을 누르라고 안내합니다.
-6. 테스트를 끝내거나 지인이 요청하면 테스트 사용자 목록과 받은 메일에서 그 이메일을 지웁니다(처리방침 4항). 나중에 공개로 바꾸면 `OAUTH_TESTING`을 지우고 아래 [공개용](#공개용-프로덕션-oauth-확인) 절차를 밟습니다.
+Google에는 테스트 사용자를 추가하는 공개 API가 없습니다(IAP OAuth Admin API는 2026-03-19에 종료됐고 내부 브랜드만 다뤘습니다). 그래서 등록기는 콘솔의 **대상(Audience)** 화면을 헤드리스 Chromium으로 조작합니다. 콘솔 화면이 바뀌면 깨질 수 있고, 운영자 Google 세션이 VM에 저장됩니다. 그 대가로 아래를 지킵니다.
+
+1. **동의 화면**: 개인용과 같이 **외부**, 게시 상태 **테스트**. 테스트 사용자는 최대 100명입니다.
+2. **등록 전용 Google 계정**: 개인 계정 대신 새 Google 계정을 하나 만들고, 이 프로젝트의 IAM에 **OAuth 구성 편집자**(`roles/oauthconfig.editor`)만 줍니다. 세션 파일이 새도 이 프로젝트의 동의 화면만 고칠 수 있습니다. 2단계 인증을 켭니다.
+3. **서버 환경 변수**(`cloud/env.example`):
+   - `OAUTH_TESTING=1`: `api/v1/config`가 `"oauthTesting":true`를 알리고 `api/v1/testers`·`api/v1/testers/status`가 열립니다.
+   - `TESTER_LIMIT`(기본 95): 서버가 받는 요청 수 상한입니다. Google 상한 100에서 직접 넣은 계정(운영자 본인 등) 수를 뺍니다. 대기 중인 요청이 20건을 넘거나 상한에 닿으면 앱에 "테스트 자리가 다 찼어요"가 뜹니다. 한 클라이언트(IP)는 하루 5건까지 새로 요청합니다.
+   - `DISCORD_WEBHOOK_URL`(선택): 새 요청, 등록 완료·실패, 세션 만료를 Discord 채널로 알립니다. 메시지에는 건수만 있고 이메일은 없습니다. 웹후크 주소는 비밀입니다.
+4. **로그인(Mac에서 한 번)**: 등록 전용 계정으로 콘솔 세션을 만들어 VM으로 옮깁니다. Google 로그인은 자동화 브라우저를 막을 때가 있어서, 설치된 Chrome으로 여는 것이 낫습니다.
+   ```bash
+   GCP_PROJECT_ID=my-project REGISTRAR_CHANNEL=chrome DATA_DIR=/tmp/reg node cloud/registrar.ts login
+   # 창에서 로그인하고 대상 화면이 열리면 /tmp/reg/registrar-state.json(600)이 생깁니다
+   scp /tmp/reg/registrar-state.json <VM>:<서버 DATA_DIR>/ && rm -r /tmp/reg
+   ```
+5. **확인(VM에서)**: `node cloud/registrar.ts check`가 대상 화면과 "Add users" 버튼을 찾습니다(아무도 추가하지 않습니다). 화면은 `DATA_DIR/registrar-check.png`(600)에 남습니다.
+6. **상시 실행(VM에서)**: 서버와 같은 `DATA_DIR`·같은 사용자로 `node cloud/registrar.ts run`을 띄웁니다. 30초(`REGISTRAR_POLL_S`)마다 대기열을 보고, 있으면 브라우저를 열어 5건씩 추가한 뒤 닫습니다. 한 건에 3번 실패하면 `failed`로 두고 Discord로 알립니다. 실패 화면은 `DATA_DIR/registrar-error.png`(600)에 남습니다.
+   - Node로: `npm ci && npx playwright install --with-deps chromium` 뒤 systemd 서비스로 `node --env-file=cloud/.env cloud/registrar.ts run`.
+   - Docker로: `docker build -f Dockerfile.registrar -t subsift-registrar .` 뒤 서버와 같은 볼륨을 붙여 `docker run -d --restart unless-stopped --env-file cloud/.env -v subsift-data:/data subsift-registrar`.
+7. **세션 만료**: 콘솔이 Google 로그인 화면으로 보내면 등록기는 Discord로 한 번 알리고 30분마다 다시 봅니다. 4번을 다시 하고 파일을 덮어씁니다. 그 사이 요청은 대기열에 남고, 앱은 "생각보다 오래 걸려요"를 보여 줍니다.
+8. **직접 처리**: `node cloud/registrar.ts list`(이메일이 나옵니다. 운영자만), `retry [이메일]`(실패를 다시 대기열로), `done <이메일>`(콘솔에서 직접 추가한 뒤 완료로 표시. 앱의 "다시 확인"이 바로 반영합니다), `remove <이메일>`(요청 삭제. 콘솔의 테스트 사용자 목록에서도 지웁니다).
+9. **앱 쪽 흐름**: 처음 "YouTube에서 구독 취소"를 누르면 Google로 보내기 전에 **"Google 계정을 등록해 주세요"** 단계가 이메일을 받습니다. 서버가 준 티켓(localStorage `subsift-tester-ticket`, 이메일은 기기에 남기지 않음)으로 4초마다 상태를 묻고, 등록되면 "Google로 로그인"을 보여 주며 그 기기는 기억합니다(localStorage `subsift-tester`). "이미 등록돼 있어요"로 건너뛸 수 있습니다. 실패하거나 자리가 차면 빌드 값 `VITE_CONTACT_URL`로 운영자 연락 버튼이 나옵니다.
+10. 테스트 사용자가 아닌 계정은 Google 화면에서 "액세스 차단됨"(403 `access_denied`)으로 막히고 앱으로 돌아오지 않습니다. 뒤로 가기로 돌아오면 앱이 기억을 지우고 다음에 등록 단계를 다시 보여 줍니다. 지인에게는 "Google에서 확인하지 않은 앱" 경고가 나오고, 등록 완료 화면이 "고급 → Subsift(으)로 이동"을 안내합니다.
+11. **끝낼 때**: 테스트를 끝내거나 지인이 요청하면 `remove`와 콘솔 목록에서 그 이메일을 지웁니다(처리방침 4항). 공개로 바꾸면 `OAUTH_TESTING`을 지우고, 등록기를 멈추고 세션 파일을 지운 뒤 아래 [공개용](#공개용-프로덕션-oauth-확인) 절차를 밟습니다.
 
 ## 3. OAuth 클라이언트
 

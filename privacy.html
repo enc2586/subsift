@@ -47,8 +47,8 @@
               데에만 써요.
             </li>
             <li>
-              일괄 구독 취소를 쓰려면 Google 계정 이메일을 운영자에게 직접 알려 줘야 해요. 테스트
-              사용자로 등록하는 데에만 써요.
+              일괄 구독 취소를 쓰려면 앱에 Google 계정 이메일을 적어 테스트 사용자로 등록해야 해요.
+              서버가 받아 등록하는 데에만 써요.
             </li>
           </ul>
         </div>
@@ -66,8 +66,9 @@
           </li>
           <li>
             테스트 사용자 등록(일괄 구독 취소를 쓸 때): Google 로그인이 테스트 단계라 운영자가
-            등록한 Google 계정만 로그인할 수 있어요. 알려 준 이메일은 Google Cloud 프로젝트의 테스트
-            사용자 목록에 넣는 데에만 쓰고, 다른 목적으로 쓰지 않아요.
+            등록한 Google 계정만 로그인할 수 있어요. 앱에 적은 이메일은 서버가 받아 Google Cloud
+            프로젝트의 테스트 사용자 목록에 자동으로 넣고 등록 상태를 알려 주는 데에만 쓰고, 다른
+            목적으로 쓰지 않아요.
           </li>
           <li>서비스 보호: 과도한 요청을 막고 하루 사용량 상한을 지켜요.</li>
         </ul>
@@ -87,15 +88,19 @@
             일괄 구독 취소를 쓸 때: 로그인 세션 쿠키, Google 액세스 토큰, 계정의 채널 ID와 구독
             목록, 계정 채널 ID를 변형한 값(HMAC)과 그날 구독 취소한 개수
           </li>
+          <li>
+            테스트 사용자로 등록할 때: 앱에 적은 Google 계정 이메일과 등록 상태(대기·완료·실패),
+            요청 시각. 등록 상태를 확인하는 무작위 값(티켓)은 서버에 변형한 값만 둬요.
+          </li>
         </ul>
         <h3>운영자에게 직접 알려 주는 것</h3>
         <ul>
-          <li>
-            일괄 구독 취소를 쓸 때: 테스트 사용자로 등록할 Google 계정 이메일(메일이나 메시지로
-            운영자에게 직접 보내요. 앱과 서버는 받지 않아요)
-          </li>
+          <li>자동 등록이 안 되거나 문의할 때 보낸 메일·메시지(보낸 이메일 주소 포함)</li>
         </ul>
-        <p>앱과 서버가 이름, 이메일 주소, 전화번호를 입력받는 일은 없어요.</p>
+        <p>
+          앱은 테스트 사용자 등록에 쓰는 Google 계정 이메일 말고는 이름, 이메일 주소, 전화번호를
+          입력받지 않아요. 운영자 알림(Discord)에는 요청 건수만 보내고 이메일은 보내지 않아요.
+        </p>
 
         <h2 id="children">3. 만 14세 미만 아동</h2>
         <p>
@@ -117,8 +122,9 @@
           </li>
           <li>계정 채널 ID의 HMAC과 구독 취소 개수: 하루 상한을 지키려고 그날 하루만 둬요.</li>
           <li>
-            테스트 사용자 이메일: 테스트가 끝나거나 삭제를 요청하면 Google Cloud 테스트 사용자
-            목록과 받은 메시지에서 지워요.
+            테스트 사용자 이메일: 서버의 등록 목록과 Google Cloud 테스트 사용자 목록에 두고,
+            테스트가 끝나거나 삭제를 요청하면 두 곳과 받은 메시지에서 모두 지워요. 등록 상태 확인용
+            티켓은 7일 뒤 지워요.
           </li>
           <li>
             Cloudflare가 전달하며 처리하는 정보: 운영자는 요청 로그를 쌓는 Cloudflare 기능을 켜지
@@ -154,8 +160,8 @@
             취소 때는 액세스 토큰으로 구독 목록 조회와 구독 취소를 요청해요.
           </li>
           <li>
-            Google LLC(Google Cloud): 테스트 사용자로 등록한 Google 계정 이메일이 OAuth 동의 화면의
-            테스트 사용자 목록에 저장돼요.
+            Google LLC(Google Cloud): 서버가 운영자의 Google Cloud 콘솔에서 테스트 사용자로 등록할
+            Google 계정 이메일을 OAuth 동의 화면의 테스트 사용자 목록에 넣어요.
           </li>
           <li>
             Google LLC(이미지 서버 yt3.ggpht.com, *.googleusercontent.com, i.ytimg.com): 채널
@@ -172,7 +178,7 @@
           </li>
           <li>
             <span class="todo">[호스팅 업체 이름]</span>: 서버(가상 머신) 운영. 채널·영상 ID 조회,
-            일괄 구독 취소 처리
+            일괄 구독 취소 처리, 테스트 사용자 등록 목록 보관
           </li>
         </ul>
 
@@ -200,7 +206,10 @@
               <tr>
                 <td>Google LLC</td>
                 <td>미국</td>
-                <td>서버가 YouTube Data API를 부를 때, 브라우저가 이미지를 불러올 때 네트워크로</td>
+                <td>
+                  서버가 YouTube Data API를 부르거나 테스트 사용자를 등록할 때, 브라우저가 이미지를
+                  불러올 때 네트워크로
+                </td>
                 <td>
                   채널·영상 ID, 액세스 토큰, 구독 취소할 채널, 접속 IP(이미지), 테스트 사용자 이메일
                 </td>
@@ -353,8 +362,8 @@
               to unsubscribe from the channels you picked.
             </li>
             <li>
-              To use bulk unsubscribe you tell the operator your Google account email yourself; it
-              is used only to register you as a test user.
+              To use bulk unsubscribe you enter your Google account email in the app to be
+              registered as a test user; the server uses it for that only.
             </li>
           </ul>
         </div>
@@ -369,8 +378,9 @@
           </li>
           <li>
             Test-user registration (for bulk unsubscribe): Google sign-in is in testing, so only
-            Google accounts the operator registered can sign in. The email you send is used only to
-            add you to the Google Cloud project's test-user list, and for nothing else.
+            Google accounts the operator registered can sign in. The email you enter is received by
+            the server and used only to add you to the Google Cloud project's test-user list
+            automatically and to tell you how that went, and for nothing else.
           </li>
           <li>Protecting the service: rate limits and a daily cap per account.</li>
         </ul>
@@ -395,15 +405,24 @@
             and subscriptions, an HMAC of the account's channel ID and how many channels it
             unsubscribed that day
           </li>
+          <li>
+            To register as a test user: the Google account email you enter, its status (pending,
+            added, failed) and when you asked. The random value (ticket) the app checks the status
+            with is kept on the server only in transformed form.
+          </li>
         </ul>
         <h3>What you tell the operator yourself</h3>
         <ul>
           <li>
-            For bulk unsubscribe: the Google account email to register as a test user (sent to the
-            operator by mail or message; the app and the server never receive it)
+            Mail or messages you send when automatic registration fails or you have a question
+            (including the address you send from)
           </li>
         </ul>
-        <p>The app and the server never ask for your name, email address or phone number.</p>
+        <p>
+          Apart from the Google account email for test-user registration, the app never asks for
+          your name, email address or phone number. Operator notices (Discord) carry request counts
+          only, never an email.
+        </p>
 
         <h2 id="en-children">3. Children</h2>
         <p>
@@ -425,8 +444,9 @@
           </li>
           <li>HMAC of the account's channel ID and the day's count: for that day only.</li>
           <li>
-            Test-user email: removed from the Google Cloud test-user list and from the messages we
-            received when the test ends or when you ask.
+            Test-user email: kept in the server's registration list and the Google Cloud test-user
+            list, and removed from both and from any messages we received when the test ends or when
+            you ask. Status tickets are deleted after 7 days.
           </li>
           <li>
             What Cloudflare processes in transit: we do not turn on Cloudflare features that store
@@ -463,8 +483,8 @@
             token.
           </li>
           <li>
-            Google LLC (Google Cloud): the Google account email registered as a test user is stored
-            in the OAuth consent screen's test-user list.
+            Google LLC (Google Cloud): the server adds the Google account email you enter to the
+            OAuth consent screen's test-user list, through the operator's Google Cloud console.
           </li>
           <li>
             Google LLC (image servers yt3.ggpht.com, *.googleusercontent.com, i.ytimg.com): your
@@ -481,7 +501,7 @@
           </li>
           <li>
             <span class="todo">[hosting provider]</span>: running the server (virtual machine) that
-            looks up IDs and runs bulk unsubscribe
+            looks up IDs, runs bulk unsubscribe and keeps the test-user registration list
           </li>
         </ul>
 
@@ -491,7 +511,8 @@
           with Cloudflare data centers: IP address, request address and headers, channel and video
           IDs, session cookie, on every request), Google LLC (United States: channel and video IDs,
           access token, channels to unsubscribe, IP address for images, test-user email, when the
-          server calls the YouTube Data API or your browser loads images) and
+          server calls the YouTube Data API or registers a test user, or your browser loads images)
+          and
           <span class="todo">[hosting provider]</span> (<span class="todo">[server country]</span>:
           what is sent to the server, on every request). Each keeps it as described in section 4 or
           in its own privacy policy. If you do not want this, do not use the service; to avoid only

@@ -86,6 +86,8 @@ export interface Setup {
   store: ReturnType<typeof openStore>
   clock: { now: number }
   logs: string[]
+  /** Operator notices (Discord), in order. */
+  notices: string[]
   /** Change before a request to act as another client. */
   peer: { address: string }
 }
@@ -97,6 +99,7 @@ export function setup(env: Record<string, string> = {}): Setup {
   const clock = { now: NOW }
   const peer = { address: '203.0.113.1' }
   const logs: string[] = []
+  const notices: string[] = []
   const app = createApp({
     config: config.app satisfies AppConfig,
     store,
@@ -104,8 +107,9 @@ export function setup(env: Record<string, string> = {}): Setup {
     now: () => clock.now,
     socketAddress: () => peer.address,
     log: (l) => logs.push(l),
+    notify: (t) => notices.push(t),
   })
-  return { app, api, store, clock, logs, peer }
+  return { app, api, store, clock, logs, notices, peer }
 }
 
 export function post(

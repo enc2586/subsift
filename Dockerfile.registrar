@@ -1,0 +1,18 @@
+# The test-user registrar (cloud/registrar.ts): a headless Chromium that adds queued test users in
+# Google Cloud Console. Runs next to the server with the same /data volume. docs/OAUTH.md
+# "지인 테스트용".
+FROM node:24-slim
+ARG PLAYWRIGHT_VERSION=1.66.0
+ENV NODE_ENV=production DATA_DIR=/data PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+WORKDIR /app
+# Only Playwright: the registrar imports nothing else outside Node.
+RUN echo '{"private":true,"type":"module"}' > package.json \
+  && npm install --ignore-scripts "playwright-core@$PLAYWRIGHT_VERSION" \
+  && npx playwright-core install --with-deps chromium \
+  && npm cache clean --force
+COPY cloud ./cloud
+COPY src/lib/cloud-api.ts ./src/lib/
+RUN mkdir -p /data && chown node:node /data
+USER node
+VOLUME /data
+CMD ["node", "cloud/registrar.ts", "run"]

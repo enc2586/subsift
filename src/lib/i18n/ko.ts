@@ -414,13 +414,34 @@ const ko = {
   'flow.authTitle': 'Google 계정으로 로그인해 주세요',
   'flow.authBody':
     'Takeout을 받은 계정을 고르고 YouTube 권한을 허용해 주세요. 채널이 여러 개면 정리할 채널을 골라 주세요.',
-  'flow.testerTitle': '테스트 사용자로 등록돼 있나요?',
+  'flow.testerTitle': 'Google 계정을 등록해 주세요',
   'flow.testerBody':
-    'Subsift는 지금 지인끼리 쓰는 테스트 버전이라, 운영자가 미리 등록한 Google 계정만 로그인할 수 있어요. 아직이면 구독을 정리할 Google 계정의 이메일을 운영자에게 알려 주세요.',
+    'Subsift는 지금 지인끼리 쓰는 테스트 버전이라, 테스트 사용자로 등록된 Google 계정만 로그인할 수 있어요. 구독을 정리할 Google 계정의 이메일을 적으면 자동으로 등록해요.',
+  'flow.testerEmail': 'Google 계정 이메일',
+  'flow.testerNote': '이메일은 테스트 사용자 등록에만 쓰고, 테스트가 끝나거나 요청하면 지워요.',
+  'flow.testerAsk': '등록 요청',
+  'flow.testerSending': '보내는 중…',
+  'flow.testerDone': '이미 등록돼 있어요',
+  'flow.testerInvalid': '이메일 주소를 다시 확인해 주세요.',
+  'flow.testerTooMany': '요청이 너무 많아요. 잠시 뒤에 다시 해 주세요.',
+  'flow.testerOffline': '서버에 연결하지 못했어요. 잠시 뒤에 다시 해 주세요.',
+  'flow.testerPendingTitle': '등록하고 있어요',
+  'flow.testerPendingBody':
+    '보통 1~2분 걸려요. 창을 닫아도 등록은 계속되고, 다시 열면 이어서 확인해요.',
+  'flow.testerChange': '다른 이메일로 하기',
+  'flow.testerAddedTitle': '등록됐어요',
   'flow.testerWarning':
     '로그인 중 "Google에서 확인하지 않은 앱"이 나오면 "고급"을 누른 뒤 "Subsift(으)로 이동"을 눌러 주세요.',
-  'flow.testerAsk': '등록 요청하기',
-  'flow.testerDone': '등록돼 있어요',
+  'flow.testerSignIn': 'Google로 로그인',
+  'flow.testerFailedTitle': '자동으로 등록하지 못했어요',
+  'flow.testerFailedBody':
+    '운영자에게 알림이 갔어요. 운영자가 직접 등록하면 "다시 확인"으로 바로 알 수 있어요.',
+  'flow.testerFullTitle': '테스트 자리가 다 찼어요',
+  'flow.testerFullBody': '지금은 더 등록할 수 없어요. 자리가 나면 운영자가 알려 드릴게요.',
+  'flow.testerSlowTitle': '생각보다 오래 걸려요',
+  'flow.testerSlowBody': '등록은 계속 진행 중이에요. 잠시 뒤에 "다시 확인"을 눌러 주세요.',
+  'flow.testerContact': '운영자에게 연락',
+  'flow.testerRecheck': '다시 확인',
   'flow.testerMailSubject': 'Subsift 테스트 사용자 등록 요청',
   'flow.testerMailBody': 'Subsift 테스트 사용자로 등록해 주세요.\n\n등록할 Google 계정 이메일: ',
   'flow.signedInAs': '로그인한 채널',
@@ -710,7 +731,7 @@ const ko = {
   'privacy.google':
     '"구독 취소"를 앱 안에서 한 번에 하려면 Google 계정으로 로그인해야 해요. 로그인하면 Google이 서버에 권한(액세스 토큰)을 주고, 서버가 내 구독 목록을 읽고 내가 고른 채널의 구독을 취소해요. 그 밖에는 쓰지 않아요. 토큰과 구독 목록은 서버 메모리에만 두고 디스크나 로그에는 남기지 않으며, 구독 취소가 끝나거나 화면을 떠나면 토큰을 폐기해요. 이 기기에는 로그인 상태를 알리는 쿠키만 남아요. 구독 취소는 확인 창에서 직접 승인해야만 실행돼요. 한 계정이 하루에 쓸 수 있는 양을 지키려고, 계정의 채널 ID를 변형한 값과 그날 구독 취소한 개수만 서버에 하루 동안 저장해요.',
   'privacy.googleTester':
-    '지금은 테스트 단계라 운영자가 Google Cloud에 테스트 사용자로 등록한 Google 계정만 로그인할 수 있어요. 등록하려고 운영자에게 직접 알려 준 이메일은 그 목록에 넣는 데에만 쓰고, 테스트가 끝나거나 요청하면 지워요. 앱과 서버는 이메일을 받지 않아요.',
+    '지금은 테스트 단계라 Google Cloud에 테스트 사용자로 등록된 Google 계정만 로그인할 수 있어요. 등록하려고 앱에 적은 이메일은 서버가 받아 그 목록에 자동으로 넣고 등록 상태를 알려 주는 데에만 쓰며, 테스트가 끝나거나 요청하면 서버와 Google Cloud 목록에서 지워요. 운영자 알림에는 이메일을 보내지 않아요.',
   'privacy.googleLimitedUse':
     'Subsift가 Google API에서 받은 정보를 쓰고 다른 앱으로 넘기는 방식은 제한적 사용(Limited Use) 요구사항을 포함한 Google API 서비스 사용자 데이터 정책을 따라요.',
   'privacy.adsTitle': '광고',

@@ -1,6 +1,7 @@
 // Environment → configuration. Bad optional settings never stop the server: they are reported as
 // warnings and the feature is turned off.
 import path from 'node:path'
+import { discordWebhook } from './discord.ts'
 import { ADS_OFF } from '../src/lib/cloud-api.ts'
 import type { AdPlacement, AdSlotConfig, AdsConfig } from '../src/lib/cloud-api.ts'
 
@@ -18,6 +19,13 @@ export interface AppConfig {
    * accounts the operator added as test users can sign in, so the app asks to be registered first.
    */
   oauthTesting: boolean
+  /**
+   * With oauthTesting: most test-user requests the server keeps (TESTER_LIMIT). Google allows 100
+   * test users in all, the operator's own included.
+   */
+  testerLimit: number
+  /** Discord webhook for operator notices (DISCORD_WEBHOOK_URL); empty = none. A secret. */
+  discordWebhook: string
   /** Channels one Google account may unsubscribe per Pacific day. */
   unsubPerDay: number
   /** Made-up YouTube and Google sign-in (YT_FAKE=1): sign-in skips Google's page. */
@@ -219,6 +227,8 @@ export function loadConfig(env: Env): { config: ServerEnvConfig; warnings: strin
       oauthClientId: fake ? 'fake' : (env.OAUTH_CLIENT_ID?.trim() ?? ''),
       oauthClientSecret: fake ? 'fake' : (env.OAUTH_CLIENT_SECRET?.trim() ?? ''),
       oauthTesting: flag(env.OAUTH_TESTING),
+      testerLimit: Math.min(100, integer(env, 'TESTER_LIMIT', 95, warnings)),
+      discordWebhook: discordWebhook(env.DISCORD_WEBHOOK_URL, warnings),
       unsubPerDay: integer(env, 'UNSUB_PER_DAY', 100, warnings),
       fake,
       supportUrl: httpsUrl(env, 'SUPPORT_URL', warnings),

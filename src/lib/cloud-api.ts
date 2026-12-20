@@ -42,6 +42,13 @@ export const CLOUD_PATHS = {
   subscriptions: 'api/v1/unsub/subscriptions',
   /** POST UnsubscribeRequest → UnsubscribeResponse */
   unsubscribe: 'api/v1/unsub/delete',
+  /**
+   * POST TesterRequest → TesterResponse. Asks to be added as a test user of the Google sign-in
+   * (CloudConfig oauthTesting); the server queues the email for the registrar (cloud/registrar.ts).
+   */
+  testers: 'api/v1/testers',
+  /** POST TesterStatusRequest → TesterResponse. Where a queued request stands. */
+  testerStatus: 'api/v1/testers/status',
   /** GET → { ok: true } (load balancer health check) */
   health: 'api/v1/health',
 } as const
@@ -120,6 +127,47 @@ export const ADS_OFF: AdsConfig = {
   slots: {},
 }
 
+/** Longest email address accepted (RFC 5321 path limit). */
+export const MAX_EMAIL_LENGTH = 254
+/** A plausible address: one @, no spaces, a dot in the domain. Google decides the rest. */
+export const EMAIL_RE = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/
+/** Tickets are 32 random bytes, base64url. */
+export const TICKET_RE = /^[A-Za-z0-9_-]{43}$/
+
+/** The address as the server keeps it (trimmed, lower case), or null when it is not one. */
+export function normalizeEmail(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  const email = raw.trim().toLowerCase()
+  return email.length <= MAX_EMAIL_LENGTH && EMAIL_RE.test(email) ? email : null
+}
+
+/** POST api/v1/testers */
+export interface TesterRequest {
+  email: string
+}
+
+/** POST api/v1/testers/status */
+export interface TesterStatusRequest {
+  ticket: string
+}
+
+/**
+ * Where a test-user request stands:
+ * - pending: queued; the registrar adds it in Google Cloud shortly
+ * - added: a test user now; Google sign-in will let this account in
+ * - failed: the registrar could not add it; the operator was told and will finish by hand
+ * - full: Google's 100-test-user cap (or the queue) is full; nothing was queued
+ * - unknown: no such ticket (expired, or removed by the operator)
+ */
+export type TesterState = 'pending' | 'added' | 'failed' | 'full' | 'unknown'
+
+export interface TesterResponse {
+  version: typeof CLOUD_API_VERSION
+  status: TesterState
+  /** Given when a request was queued or found: ask testerStatus with it. */
+  ticket?: string
+}
+
 /** GET api/v1/config */
 export interface CloudConfig {
   version: typeof CLOUD_API_VERSION
@@ -129,7 +177,8 @@ export interface CloudConfig {
   bulkUnsubscribe: boolean
   /**
    * Google sign-in is in "Testing": only accounts the operator registered as test users get in,
-   * so the app asks to be registered before sending anyone to Google. Optional for older servers.
+   * so the app asks to be registered before sending anyone to Google; the server takes the request
+   * (api/v1/testers) and adds the account. Optional for older servers.
    */
   oauthTesting?: boolean
   ads: AdsConfig

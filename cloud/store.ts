@@ -1,5 +1,7 @@
 // SQLite cache of public YouTube data and the quota ledgers. No client data is stored here: the
 // per-account unsubscribe count is keyed by an HMAC of the account's channel id, kept for a day.
+// The one exception is the test-user queue (OAUTH_TESTING): the Google account emails people ask
+// to have registered, kept until the operator removes them (cloud/registrar.ts remove).
 import { randomBytes } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import type { CachedChannel } from './channel-cache.ts'
@@ -9,6 +11,20 @@ export interface VideoRow {
   d: number | null
   /** Fetch time, Unix ms. */
   at: number
+}
+
+/** pending: waiting for the registrar. added: a test user in Google Cloud. failed: by hand. */
+export type TesterStatus = 'pending' | 'added' | 'failed'
+
+export interface TesterRow {
+  /** Lower case (normalizeEmail). */
+  email: string
+  status: TesterStatus
+  /** Unix ms. */
+  requestedAt: number
+  updatedAt: number
+  /** Registrar tries since the last request. */
+  attempts: number
 }
 
 export interface Store {
@@ -34,6 +50,21 @@ export interface Store {
   purgeAccounts(beforeDay: string): void
   /** A random 32-byte secret made once per database (e.g. the account key's HMAC key). */
   secret(name: string): Buffer
+  /** The test-user request for an email, if any. */
+  tester(email: string): TesterRow | undefined
+  /** Queues an email, or puts a failed one back in the queue; others stay as they are. */
+  queueTester(email: string, now: number): TesterRow
+  setTester(email: string, status: TesterStatus, now: number, attempts: number): void
+  /** Deletes a request and its tickets. False when there was none. */
+  removeTester(email: string): boolean
+  /** Requests by status. */
+  testerCounts(): Record<TesterStatus, number>
+  /** Requests, oldest first; only those with `status` when given. */
+  testers(status?: TesterStatus, limit?: number): TesterRow[]
+  /** A status ticket (its SHA-256, so the database alone cannot answer for anyone). */
+  addTesterTicket(hash: string, email: string, now: number): void
+  testerByTicket(hash: string): TesterRow | undefined
+  purgeTesterTickets(before: number): void
   /** Deletes data fetched before `before` and ledger rows of days before `beforeDay`. */
   purge(before: number, beforeDay: string): void
   close(): void
@@ -65,6 +96,14 @@ export function openStore(file: string): Store {
     CREATE TABLE IF NOT EXISTS secrets (
       name TEXT PRIMARY KEY, value BLOB NOT NULL
     ) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS testers (
+      email TEXT PRIMARY KEY, status TEXT NOT NULL, requested_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0
+    ) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS tester_tickets (
+      hash TEXT PRIMARY KEY, email TEXT NOT NULL, created_at INTEGER NOT NULL
+    ) WITHOUT ROWID;
+    CREATE INDEX IF NOT EXISTS tester_tickets_email ON tester_tickets (email);
     CREATE INDEX IF NOT EXISTS channels_age ON channels (fetched_at);
     CREATE INDEX IF NOT EXISTS videos_age ON videos (fetched_at);
   `)
@@ -109,6 +148,49 @@ export function openStore(file: string): Store {
   const purgeChannels = db.prepare('DELETE FROM channels WHERE fetched_at < ?')
   const purgeVideos = db.prepare('DELETE FROM videos WHERE fetched_at < ?')
   const purgeQuota = db.prepare('DELETE FROM quota WHERE day < ?')
+  const testerCols = 'email, status, requested_at, updated_at, attempts'
+  const getTester = db.prepare(`SELECT ${testerCols} FROM testers WHERE email = ?`)
+  const queueTester = db.prepare(
+    "INSERT INTO testers (email, status, requested_at, updated_at) VALUES (?1, 'pending', ?2, ?2) " +
+      "ON CONFLICT (email) DO UPDATE SET status = 'pending', requested_at = ?2, updated_at = ?2, " +
+      "attempts = 0 WHERE status = 'failed'",
+  )
+  const setTester = db.prepare(
+    'UPDATE testers SET status = ?, updated_at = ?, attempts = ? WHERE email = ?',
+  )
+  const removeTester = db.prepare('DELETE FROM testers WHERE email = ?')
+  const removeTickets = db.prepare('DELETE FROM tester_tickets WHERE email = ?')
+  const countTesters = db.prepare('SELECT status, count(*) AS n FROM testers GROUP BY status')
+  const allTesters = db.prepare(`SELECT ${testerCols} FROM testers ORDER BY requested_at LIMIT ?`)
+  const testersBy = db.prepare(
+    `SELECT ${testerCols} FROM testers WHERE status = ? ORDER BY requested_at LIMIT ?`,
+  )
+  const addTicket = db.prepare(
+    'INSERT OR REPLACE INTO tester_tickets (hash, email, created_at) VALUES (?, ?, ?)',
+  )
+  const byTicket = db.prepare(
+    `SELECT ${testerCols} FROM testers WHERE email = (SELECT email FROM tester_tickets WHERE hash = ?)`,
+  )
+  const purgeTickets = db.prepare('DELETE FROM tester_tickets WHERE created_at < ?')
+
+  type RawTester = {
+    email: string
+    status: TesterStatus
+    requested_at: number
+    updated_at: number
+    attempts: number
+  }
+  const tester = (row: unknown): TesterRow | undefined => {
+    if (!row) return undefined
+    const r = row as RawTester
+    return {
+      email: r.email,
+      status: r.status,
+      requestedAt: r.requested_at,
+      updatedAt: r.updated_at,
+      attempts: r.attempts,
+    }
+  }
 
   return {
     getChannel(id) {
@@ -162,6 +244,40 @@ export function openStore(file: string): Store {
       putSecret.run(name, randomBytes(32))
       const row = getSecret.get(name) as { value: Uint8Array }
       return Buffer.from(row.value)
+    },
+    tester(email) {
+      return tester(getTester.get(email))
+    },
+    queueTester(email, now) {
+      queueTester.run(email, now)
+      return tester(getTester.get(email))!
+    },
+    setTester(email, status, now, attempts) {
+      setTester.run(status, now, attempts, email)
+    },
+    removeTester(email) {
+      removeTickets.run(email)
+      return removeTester.run(email).changes > 0
+    },
+    testerCounts() {
+      const counts = { pending: 0, added: 0, failed: 0 }
+      for (const r of countTesters.all() as { status: TesterStatus; n: number }[]) {
+        if (r.status in counts) counts[r.status] = r.n
+      }
+      return counts
+    },
+    testers(status, limit = -1) {
+      const rows = status ? testersBy.all(status, limit) : allTesters.all(limit)
+      return rows.map((r) => tester(r)!)
+    },
+    addTesterTicket(hash, email, now) {
+      addTicket.run(hash, email, now)
+    },
+    testerByTicket(hash) {
+      return tester(byTicket.get(hash))
+    },
+    purgeTesterTickets(before) {
+      purgeTickets.run(before)
     },
     purge(before, beforeDay) {
       purgeChannels.run(before)

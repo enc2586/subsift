@@ -1,18 +1,27 @@
 /**
  * Test-user registration, for a server whose Google sign-in is in "Testing" (CloudConfig
- * oauthTesting). Google lets only the accounts the operator added as test users through, so before
- * the first sign-in the app asks people to get their Google account registered and offers a
- * ready-made request to the operator's contact (VITE_CONTACT_URL).
+ * oauthTesting). Google lets only the accounts added as test users through, so before the first
+ * sign-in the app asks for the Google account email and sends it to the server
+ * (api/v1/testers), which queues it; the server's registrar adds it in Google Cloud and the app
+ * follows along with a ticket until it is in.
  *
- * The app never reads or sends the email itself: a mailto: contact gets a draft the person
- * completes in their own mail app, any other contact just opens. Once someone says they are
- * registered, this device remembers it (localStorage) and the step is skipped; coming back from
- * Google without signing in forgets it, so the step shows again.
+ * Once an account is in (or someone says it already is), this device remembers it (localStorage)
+ * and the step is skipped; coming back from Google without signing in forgets it, so the step
+ * shows again. The email itself is kept nowhere on the device; the ticket is, so a closed step
+ * picks up where it was.
  *
- * Pure: storage goes through a `Storage`-like argument so tests run in Node.
+ * Storage and fetch come in as arguments so tests run in Node.
  */
+import { CLOUD_API_VERSION, CLOUD_PATHS, TICKET_RE } from './cloud-api'
+import type { TesterState } from './cloud-api'
+import { cloudInit, cloudUrl } from './cloud-url'
 
 export const TESTER_KEY = 'subsift-tester'
+/** localStorage: the ticket of the request in progress. */
+export const TICKET_KEY = 'subsift-tester-ticket'
+/** How often the step asks how a request stands, and for how long. */
+export const POLL_MS = 4000
+export const POLL_FOR_MS = 5 * 60_000
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
@@ -34,8 +43,77 @@ export function writeTester(store: Store, on: boolean): void {
   }
 }
 
+export function readTicket(store: Store): string {
+  try {
+    const t = store.getItem(TICKET_KEY) ?? ''
+    return TICKET_RE.test(t) ? t : ''
+  } catch {
+    return ''
+  }
+}
+
+export function writeTicket(store: Store, ticket: string): void {
+  try {
+    if (ticket) store.setItem(TICKET_KEY, ticket)
+    else store.removeItem(TICKET_KEY)
+  } catch {
+    // Private mode: the step asks for the email again next time.
+  }
+}
+
 /**
- * Where "ask to be registered" goes: a mailto: contact with the subject and body filled in, an
+ * What the server said: where the request stands (and its ticket), or why it could not answer
+ * (`invalid`: it refused the email; `rate_limited`: too many requests; `unavailable`: no answer).
+ */
+export interface TesterReply {
+  status: TesterState | 'invalid' | 'rate_limited' | 'unavailable'
+  ticket?: string
+}
+
+const STATES: TesterState[] = ['pending', 'added', 'failed', 'full', 'unknown']
+
+async function call(path: string, body: object, fetchFn: typeof fetch): Promise<TesterReply> {
+  let res: Response
+  try {
+    res = await fetchFn(
+      cloudUrl(path),
+      cloudInit({
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+        cache: 'no-store',
+      }),
+    )
+  } catch {
+    return { status: 'unavailable' }
+  }
+  if (res.status === 429) return { status: 'rate_limited' }
+  if (res.status === 400) return { status: 'invalid' }
+  try {
+    const j = (await res.json()) as Record<string, unknown> | null
+    if (!res.ok || j?.version !== CLOUD_API_VERSION) return { status: 'unavailable' }
+    const status = j.status as TesterState
+    if (!STATES.includes(status)) return { status: 'unavailable' }
+    const ticket = typeof j.ticket === 'string' && TICKET_RE.test(j.ticket) ? j.ticket : undefined
+    return ticket ? { status, ticket } : { status }
+  } catch {
+    return { status: 'unavailable' }
+  }
+}
+
+/** Asks the server to register an email as a test user. */
+export function requestTester(email: string, fetchFn: typeof fetch = fetch): Promise<TesterReply> {
+  return call(CLOUD_PATHS.testers, { email }, fetchFn)
+}
+
+/** Where the request behind a ticket stands. */
+export function testerStatus(ticket: string, fetchFn: typeof fetch = fetch): Promise<TesterReply> {
+  return call(CLOUD_PATHS.testerStatus, { ticket }, fetchFn)
+}
+
+/**
+ * Where "tell the operator" goes when the automatic registration cannot help (failed, full): a
+ * mailto: contact with the subject and body filled in, an
  * https: contact as is, nothing ('') for any other or missing contact.
  */
 export function testerRequestHref(

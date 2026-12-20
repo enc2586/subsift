@@ -27,11 +27,13 @@ import { pacificDay } from './channel-cache.ts'
 import type { FetchFn } from './youtube.ts'
 import { adFrameCsp, adFrameHtml } from './ads.ts'
 import type { AppConfig } from './config.ts'
+import type { Notify } from './discord.ts'
 import { createClientLimits } from './limits.ts'
 import { createLookup } from './lookup.ts'
 import type { Spend } from './lookup.ts'
 import { serveStatic } from './static.ts'
 import type { Store } from './store.ts'
+import { mountTesters } from './testers.ts'
 import { mountUnsub } from './unsub.ts'
 
 const MAX_BODY_BYTES = 16 * 1024
@@ -50,6 +52,8 @@ export interface AppDeps {
   /** The connection's peer address (tests replace it). */
   socketAddress?: (c: Context) => string | undefined
   log?: (line: string) => void
+  /** Operator notices (Discord); none when left out. */
+  notify?: Notify
 }
 
 type Env = { Variables: { idCount: number } }
@@ -191,6 +195,8 @@ export function createApp(deps: AppDeps): Hono<Env> {
       CLOUD_PATHS.account,
       CLOUD_PATHS.subscriptions,
       CLOUD_PATHS.unsubscribe,
+      CLOUD_PATHS.testers,
+      CLOUD_PATHS.testerStatus,
     ].map((p) => `/${p}`),
   )
   app.use('/api/*', async (c, next) => {
@@ -233,8 +239,8 @@ export function createApp(deps: AppDeps): Hono<Env> {
   }
 
   app.get(`/${CLOUD_PATHS.health}`, (c) => c.json({ ok: true }))
+  const bulkUnsubscribe = !!config.oauthClientId && !!config.oauthClientSecret
   app.get(`/${CLOUD_PATHS.config}`, (c) => {
-    const bulkUnsubscribe = !!config.oauthClientId && !!config.oauthClientSecret
     const body: CloudConfig = {
       version: CLOUD_API_VERSION,
       enrichment,
@@ -295,6 +301,20 @@ export function createApp(deps: AppDeps): Hono<Env> {
     throttle: (c) => limits.request(limits.key(clientIp(c))),
     sameOrigin,
   })
+
+  if (bulkUnsubscribe && config.oauthTesting) {
+    mountTesters(app, {
+      store,
+      limit: config.testerLimit,
+      fake: config.fake,
+      now,
+      notify: deps.notify ?? (() => {}),
+      client: (c) => limits.key(clientIp(c)),
+      throttle: (client) => limits.request(client),
+      sameOrigin,
+      bodyLimit: limit,
+    })
+  }
 
   /** The checks both lookups share; `run` gets the valid, distinct ids. */
   function lookupRoute<R extends { pending: string[]; error?: CloudErrorCode }>(
