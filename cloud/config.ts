@@ -2,7 +2,7 @@
 // warnings and the feature is turned off.
 import path from 'node:path'
 import { discordWebhook } from './discord.ts'
-import { ADS_OFF } from '../src/lib/cloud-api.ts'
+import { ADS_OFF, DELETE_COST } from '../src/lib/cloud-api.ts'
 import type { AdPlacement, AdSlotConfig, AdsConfig } from '../src/lib/cloud-api.ts'
 
 export interface AppConfig {
@@ -33,15 +33,20 @@ export interface AppConfig {
   gcpProjectId: string
   /** Channels one Google account may unsubscribe per Pacific day. */
   unsubPerDay: number
+  /**
+   * Quota units bulk unsubscribe (sign-in, listing, deletes, every account together) may spend
+   * per Pacific day (UNSUB_DAILY_UNITS, default PROJECT_QUOTA − DAILY_QUOTA).
+   */
+  unsubDailyUnits: number
   /** Made-up YouTube and Google sign-in (YT_FAKE=1): sign-in skips Google's page. */
   fake: boolean
   /** https: tip/support page shown in the app; empty = none. */
   supportUrl: string
-  /** Quota units the whole server may spend per Pacific day. */
+  /** Quota units lookups (the whole server) may spend per Pacific day. */
   dailyQuota: number
   /**
-   * The YouTube project's whole daily quota (lookups and bulk unsubscribe together); the start
-   * of the unsubscribe estimate the app shows.
+   * The YouTube project's whole daily quota (lookups and bulk unsubscribe together). Lookups stop
+   * once both together reach it.
    */
   projectQuota: number
   /** Quota units one client may spend per Pacific day. */
@@ -140,6 +145,19 @@ function integer(env: Env, name: string, fallback: number, warnings: string[]): 
   return fallback
 }
 
+/** The quota split between lookups and bulk unsubscribe (docs/HOSTING.md "할당량 계산"). */
+function quotaChecks(a: AppConfig, warnings: string[]) {
+  if (a.dailyQuota + a.unsubDailyUnits > a.projectQuota) {
+    warnings.push('DAILY_QUOTA + UNSUB_DAILY_UNITS is more than PROJECT_QUOTA')
+  }
+  if (a.oauthClientId && a.unsubPerDay * DELETE_COST > a.unsubDailyUnits) {
+    warnings.push(
+      `UNSUB_PER_DAY × ${DELETE_COST} is more than UNSUB_DAILY_UNITS: ` +
+        'one account can use up the unsubscribe share',
+    )
+  }
+}
+
 function origin(value: string | undefined): string {
   const raw = value?.trim()
   if (!raw) return ''
@@ -231,6 +249,8 @@ export function loadConfig(env: Env): { config: ServerEnvConfig; warnings: strin
   if (env.PUBLIC_ORIGIN?.trim() && !publicOrigin) warnings.push('PUBLIC_ORIGIN is not a valid URL')
   const appOrigin = appOriginOf(env, warnings)
   const fake = flag(env.YT_FAKE)
+  const dailyQuota = integer(env, 'DAILY_QUOTA', 7000, warnings)
+  const projectQuota = integer(env, 'PROJECT_QUOTA', 10_000, warnings)
   const config: ServerEnvConfig = {
     port: integer(env, 'PORT', 8787, warnings),
     host: env.HOST?.trim() || '127.0.0.1',
@@ -245,11 +265,17 @@ export function loadConfig(env: Env): { config: ServerEnvConfig; warnings: strin
       testerPasscode: env.TESTER_PASSCODE?.trim() ?? '',
       discordWebhook: discordWebhook(env.DISCORD_WEBHOOK_URL, warnings),
       gcpProjectId: gcpProjectId(env.GCP_PROJECT_ID, warnings),
-      unsubPerDay: integer(env, 'UNSUB_PER_DAY', 100, warnings),
+      unsubPerDay: integer(env, 'UNSUB_PER_DAY', 30, warnings),
+      unsubDailyUnits: integer(
+        env,
+        'UNSUB_DAILY_UNITS',
+        Math.max(0, projectQuota - dailyQuota),
+        warnings,
+      ),
       fake,
       supportUrl: httpsUrl(env, 'SUPPORT_URL', warnings),
-      dailyQuota: integer(env, 'DAILY_QUOTA', 9000, warnings),
-      projectQuota: integer(env, 'PROJECT_QUOTA', 10_000, warnings),
+      dailyQuota,
+      projectQuota,
       clientDailyUnits: integer(env, 'CLIENT_DAILY_UNITS', 1500, warnings),
       ratePerMinute: integer(env, 'RATE_PER_MINUTE', 60, warnings) || 60,
       trustProxy: trustProxyOf(env.TRUST_PROXY, warnings),
@@ -268,6 +294,7 @@ export function loadConfig(env: Env): { config: ServerEnvConfig; warnings: strin
     config.app.oauthClientSecret = ''
   }
   const a = config.app
+  quotaChecks(a, warnings)
   if (a.oauthTesting && a.oauthClientId && !a.testerPasscode) {
     warnings.push('TESTER_PASSCODE is not set: test-user requests are off')
   } else if (a.oauthTesting && a.oauthClientId && !a.discordWebhook && !a.fake) {

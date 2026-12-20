@@ -184,8 +184,9 @@ export interface CloudConfig {
 }
 
 /**
- * What is left of the operator's YouTube quota today, estimated by the server: the project's
- * quota minus what lookups and bulk unsubscribe spent. An estimate, never a promise.
+ * What bulk unsubscribe may still spend of the operator's YouTube quota today, estimated by the
+ * server: its share minus what it spent, capped by what the project has left after lookups. An
+ * estimate, never a promise.
  */
 export interface QuotaStatus {
   version: typeof CLOUD_API_VERSION

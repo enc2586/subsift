@@ -140,7 +140,11 @@ export function createApp(deps: AppDeps): Hono<Env> {
     (client: string): Spend =>
     () => {
       const day = pacificDay(now())
-      if (store.units(day) >= config.dailyQuota) return 'quota'
+      const units = store.units(day)
+      const unsub = store.unsubUnits(day)
+      // Lookups have their own share, and stop too once the project as a whole is spent.
+      if (units >= config.dailyQuota || unsub.out) return 'quota'
+      if (units + unsub.units >= config.projectQuota) return 'quota'
       if (!limits.canSpend(client)) return 'rate_limited'
       store.addUnits(day, 1)
       limits.spend(client)
@@ -264,12 +268,16 @@ export function createApp(deps: AppDeps): Hono<Env> {
     return next()
   }
 
-  /** The project's quota minus what lookups and bulk unsubscribe spent today. */
+  /**
+   * What bulk unsubscribe may still spend today: its own share minus what it spent, and never
+   * more than the project has left after lookups.
+   */
   const unitsLeft = (): number => {
     const day = pacificDay(now())
     const unsub = store.unsubUnits(day)
     if (unsub.out) return 0
-    return Math.max(0, config.projectQuota - store.units(day) - unsub.units)
+    const project = config.projectQuota - store.units(day) - unsub.units
+    return Math.max(0, Math.min(project, config.unsubDailyUnits - unsub.units))
   }
 
   app.get(`/${CLOUD_PATHS.quota}`, (c) => {

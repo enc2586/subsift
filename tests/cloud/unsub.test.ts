@@ -188,8 +188,8 @@ describe('sign-in', () => {
     expect(await account(s)).toEqual({
       version: 1,
       signedIn: true,
-      perDay: 100,
-      leftToday: 100,
+      perDay: 30,
+      leftToday: 30,
       expiresAt: NOW + 3599_000,
       channel: { id: channelId(900), title: 'Test Channel', thumbnailUrl: '' },
     })
@@ -341,7 +341,7 @@ describe('bulk unsubscribe', () => {
     const before = s.spent()
     expect(await unsub(s, channelId(2))).toEqual({
       status: 200,
-      body: { version: 1, result: 'done', leftToday: 99 },
+      body: { version: 1, result: 'done', leftToday: 29 },
     })
     expect(deletes(s).map((c) => c.url.searchParams.get('id'))).toEqual([`s-${channelId(2)}`])
     expect(s.spent() - before).toBe(50)
@@ -398,7 +398,7 @@ describe('bulk unsubscribe', () => {
   })
 
   it("stops at the project's quota, from our count or from YouTube", async () => {
-    const s = setup({ PROJECT_QUOTA: '100' })
+    const s = setup({ PROJECT_QUOTA: '100', DAILY_QUOTA: '0' })
     await s.signIn()
     await list(s)
     expect((await unsub(s, channelId(1))).body.result).toBe('done') // 3 + 50 of 100
@@ -414,7 +414,26 @@ describe('bulk unsubscribe', () => {
     expect(await unsub(t, channelId(1))).toMatchObject({ status: 503, body: { error: 'quota' } })
     expect(t.spent()).toBe(before) // refused calls cost nothing
     expect((await (await t.request('/api/v1/quota')).json()).unitsLeft).toBe(0)
-    expect((await account(t)).leftToday).toBe(100)
+    expect((await account(t)).leftToday).toBe(30)
+  })
+
+  it("keeps bulk unsubscribe within its own share of the project's quota", async () => {
+    const subs = [1, 2, 3, 4].map(channelId)
+    const s = setup({ UNSUB_DAILY_UNITS: '110', UNSUB_PER_DAY: '10' }, subs)
+    await s.signIn()
+    await list(s)
+    expect((await unsub(s, subs[0])).body.result).toBe('done') // 3 + 50 of 110
+    expect((await unsub(s, subs[1])).body.result).toBe('done') // 103 of 110
+    expect(await unsub(s, subs[2])).toMatchObject({ status: 503, body: { error: 'quota' } })
+    expect(deletes(s)).toHaveLength(2)
+    expect(s.spent()).toBeLessThanOrEqual(110)
+    // Another account shares the same share.
+    s.google.channel = { id: channelId(901), title: 'Other' }
+    await s.signIn()
+    await list(s)
+    expect((await unsub(s, subs[3])).body.error).toBe('quota')
+    expect(deletes(s)).toHaveLength(2)
+    expect(s.spent()).toBeLessThanOrEqual(110)
   })
 
   it('ends the session when Google no longer takes the token', async () => {

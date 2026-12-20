@@ -96,9 +96,9 @@ Takeout에서 "YouTube 및 YouTube Music"만 고른다. 기록(history) 형식�
 | 구독 ID 찾기 | `subscriptions.list` (`mine=true`, `maxResults=50`) | OAuth | 요청당 1 unit |
 | 구독 취소 | `subscriptions.delete` (`id`=구독 ID, 채널 ID 아님) | OAuth, `youtube` 범위 | 1건당 50 units |
 
-기본 할당량은 하루 10,000 units라서 취소는 하루 약 190건까지다 ([quota](https://developers.google.com/youtube/v3/determine_quota_cost)). 상세 분석은 구독 채널의 영상만 받는다. 구독 500개, 그 채널들에서 본 영상 5만 개라면 약 10 + 500 + 60 + 1,000 = 1,570 units로 하루 안에 끝난다. 서버는 하루 사용량을 `DAILY_QUOTA`(기본 9,000) 아래로 지키고, 넘으면 다음 날(태평양 시간 기준) 이어서 받는다. 결과는 캐시해서 다시 받지 않는다(채널 정보는 7일마다 갱신).
+기본 할당량은 하루 10,000 units라서 취소는 하루 약 190건까지다 ([quota](https://developers.google.com/youtube/v3/determine_quota_cost)). 상세 분석은 구독 채널의 영상만 받는다. 구독 500개, 그 채널들에서 본 영상 5만 개라면 약 10 + 500 + 60 + 1,000 = 1,570 units로 하루 안에 끝난다. 서버는 조회의 하루 사용량을 `DAILY_QUOTA`(기본 7,000) 아래로 지키고, 넘으면 다음 날(태평양 시간 기준) 이어서 받는다. 결과는 캐시해서 다시 받지 않는다(채널 정보는 7일마다 갱신).
 
-API 키와 OAuth 클라이언트는 서버를 띄우는 사람의 GCP 프로젝트에서 만들고, `cloud/` 서버의 환경 변수(`YT_API_KEY`, `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`)에 넣는다. 계정 하나는 하루 `UNSUB_PER_DAY`개(기본 100)까지 취소할 수 있다.
+API 키와 OAuth 클라이언트는 서버를 띄우는 사람의 GCP 프로젝트에서 만들고, `cloud/` 서버의 환경 변수(`YT_API_KEY`, `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`)에 넣는다. 계정 하나는 하루 `UNSUB_PER_DAY`개(기본 30)까지, 모든 계정을 합쳐 `UNSUB_DAILY_UNITS`(기본 `PROJECT_QUOTA − DAILY_QUOTA`) 안에서 취소할 수 있다.
 
 ## 채널별 통계 정의
 

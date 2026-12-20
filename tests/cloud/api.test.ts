@@ -244,11 +244,36 @@ describe('budgets', () => {
     expect((await videos(s, videoIds(100, 1000))).pending).toEqual([])
   })
 
+  it('lookups stop once unsubscribe spending used the project quota', async () => {
+    const s = setup({ PROJECT_QUOTA: '100', DAILY_QUOTA: '90' })
+    s.store.addUnsubUnits(pacificDay(s.clock.now), 100)
+    const before = s.api.calls.length
+    expect((await channels(s, [channelId(1)])).error).toBe('quota')
+    expect(s.api.calls.length).toBe(before)
+  })
+
+  it('lookups and unsubscribe together stay within the project quota', async () => {
+    const s = setup({ PROJECT_QUOTA: '100', DAILY_QUOTA: '90' })
+    s.store.addUnsubUnits(pacificDay(s.clock.now), 99)
+    // 100 videos are two calls; only the first fits.
+    const body = await videos(s, videoIds(100))
+    expect(body.error).toBe('quota')
+    expect(s.api.calls).toEqual(['videos'])
+    expect(spent(s) + s.store.unsubUnits(pacificDay(s.clock.now)).units).toBe(100)
+  })
+
+  it('lookups stop once bulk unsubscribe heard quotaExceeded', async () => {
+    const s = setup()
+    s.store.markOut(pacificDay(s.clock.now))
+    expect((await channels(s, [channelId(1)])).error).toBe('quota')
+    expect(s.api.calls).toEqual([])
+  })
+
   it('treats a YouTube quota error as the day being used up', async () => {
     const s = setup()
     s.api.fail = { endpoint: '*', status: 403, reason: 'quotaExceeded' }
     expect((await videos(s, videoIds(100))).error).toBe('quota')
-    expect(spent(s)).toBe(9000)
+    expect(spent(s)).toBe(7000) // the default DAILY_QUOTA
     s.api.fail = undefined
     expect((await channels(s, [channelId(1)])).error).toBe('quota')
     expect(s.api.calls).toEqual(['videos'])
@@ -418,7 +443,7 @@ describe('unsubscribe quota estimate', () => {
   }
 
   it('starts from the project quota minus what lookups and unsubscribe spent', async () => {
-    const s = setup({ PROJECT_QUOTA: '10000' })
+    const s = setup({ PROJECT_QUOTA: '10000', UNSUB_DAILY_UNITS: '10000' })
     expect(await quota(s)).toEqual({ version: 1, unitsLeft: 10_000, dailyUnits: 10_000 })
     await channels(s, [channelId(1)])
     expect((await quota(s)).unitsLeft).toBe(10_000 - spent(s))
@@ -426,6 +451,19 @@ describe('unsubscribe quota estimate', () => {
     expect((await quota(s)).unitsLeft).toBe(10_000 - spent(s) - 50)
     s.clock.now += DAY
     expect((await quota(s)).unitsLeft).toBe(10_000)
+  })
+
+  it("never goes past bulk unsubscribe's own share", async () => {
+    // Default share: PROJECT_QUOTA − DAILY_QUOTA = 3000.
+    const s = setup()
+    expect((await quota(s)).unitsLeft).toBe(3000)
+    await channels(s, [channelId(1)])
+    expect((await quota(s)).unitsLeft).toBe(3000) // lookups use their own share
+    s.store.addUnsubUnits(pacificDay(s.clock.now), 1000)
+    expect((await quota(s)).unitsLeft).toBe(2000)
+    // Lookups that ate into the project leave less, whatever the share says.
+    s.store.addUnits(pacificDay(s.clock.now), 8500)
+    expect((await quota(s)).unitsLeft).toBe(10_000 - spent(s) - 1000)
   })
 
   it('reads zero once YouTube said the quota is gone', async () => {
@@ -443,6 +481,6 @@ describe('unsubscribe quota estimate', () => {
       body: JSON.stringify({ units: 10_000, exhausted: true }),
     })
     expect(res.status).toBe(404)
-    expect((await quota(s)).unitsLeft).toBe(10_000)
+    expect((await quota(s)).unitsLeft).toBe(3000)
   })
 })

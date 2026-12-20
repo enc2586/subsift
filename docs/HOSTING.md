@@ -43,12 +43,13 @@ Node 24 이상이 필요하다. 빌드 단계 없이 TypeScript를 바로 실행
 | `TESTER_PASSCODE` | | `OAUTH_TESTING`일 때 등록 요청에 필요한 참여 코드(링크와 함께 지인에게 준다). 없으면 등록 요청을 받지 않는다. 틀리면 그 클라이언트를 5초부터 두 배씩, 최대 하루 막는다. 비밀 |
 | `DISCORD_WEBHOOK_URL` | | `OAUTH_TESTING`일 때 등록 요청(이메일과 콘솔에서 추가하는 에이전트용 프롬프트)을 보낼 Discord 웹후크. 없으면 등록 요청을 받지 않는다. 비밀 |
 | `GCP_PROJECT_ID` | | `OAUTH_TESTING`일 때 프롬프트에 넣을 Google Cloud 프로젝트 ID(선택) |
-| `UNSUB_PER_DAY` | `100` | Google 계정 하나가 하루(태평양 시간)에 구독 취소할 수 있는 채널 수 |
+| `UNSUB_PER_DAY` | `30` | Google 계정 하나가 하루(태평양 시간)에 구독 취소할 수 있는 채널 수. `UNSUB_PER_DAY × 50`이 `UNSUB_DAILY_UNITS`보다 크면 시작할 때 경고한다 |
 | `SUPPORT_URL` | 없음 | 결과 화면의 후원 링크(`https:`만). 없으면 숨긴다 |
 | `DATA_DIR` | `./data` | SQLite 파일(`cloud.sqlite`) 위치. 쓰기 권한이 필요하다 |
 | `DIST_DIR` | `dist` | 빌드한 앱 |
-| `DAILY_QUOTA` | `9000` | 서버 전체가 하루(태평양 시간)에 쓰는 할당량 |
-| `PROJECT_QUOTA` | `10000` | YouTube 프로젝트의 하루 할당량 전체(조회 + 구독 취소). 앱이 보여 주는 "오늘 약 n개까지 구독 취소할 수 있어요"의 출발점. 증설을 받았으면 그 값으로 |
+| `DAILY_QUOTA` | `7000` | 조회(썸네일·영상 길이·채널 활동)가 서버 전체에서 하루(태평양 시간)에 쓰는 할당량 |
+| `UNSUB_DAILY_UNITS` | `PROJECT_QUOTA − DAILY_QUOTA` | 일괄 구독 취소(로그인 확인, 구독 목록, 구독 취소)가 모든 계정을 합쳐 하루에 쓰는 할당량. 앱이 보여 주는 "오늘 약 n개까지 구독 취소할 수 있어요"의 출발점 |
+| `PROJECT_QUOTA` | `10000` | YouTube 프로젝트의 하루 할당량 전체(조회 + 구독 취소). 두 쪽을 합쳐 이 값에 닿으면 조회도 구독 취소도 멈춘다. `DAILY_QUOTA + UNSUB_DAILY_UNITS`가 이보다 크면 경고한다. 증설을 받았으면 그 값으로 |
 | `CLIENT_DAILY_UNITS` | `1500` | 클라이언트 하나가 하루에 쓰는 할당량 |
 | `RATE_PER_MINUTE` | `60` | 클라이언트 하나의 분당 API 요청 수. 넘으면 429 |
 | `TRUST_PROXY` | `0` | 클라이언트 주소를 어디서 읽을지. `0`은 연결 주소, `1`은 `X-Forwarded-For`의 **마지막** 값(Fly.io에서는 `Fly-Client-IP`), `cloudflare`는 `CF-Connecting-IP`(Cloudflare Tunnel 뒤에서만, 아래 "Cloudflare Pages + 백엔드 VM") |
@@ -85,13 +86,24 @@ YouTube Data API 기본 할당량은 **프로젝트당 하루 10,000 units**이�
 | 시청한 영상 길이 (`videos.list`) | 영상 50개당 1 |
 | 로그인한 계정 확인 / 구독 목록 조회 / 구독 취소 (사용자 OAuth) | 1 / 50개당 1 / **50** |
 
-- 구독 300개, 시청한 영상 1만 개인 사용자가 처음 오면 약 `6 + 300 + 36 + 200 = 540` units이다. 캐시에 없는 사용자는 **하루 16명 정도**면 9,000을 다 쓴다. 인기 채널과 영상은 캐시가 겹쳐 점점 늘어난다.
+- 구독 300개, 시청한 영상 1만 개인 사용자가 처음 오면 약 `6 + 300 + 36 + 200 = 540` units이다. 캐시에 없는 사용자는 **하루 13명 정도**면 기본 `DAILY_QUOTA` 7,000을 다 쓴다. 인기 채널과 영상은 캐시가 겹쳐 점점 늘어난다.
 - 다 쓰면 캐시에 있는 것만 답하고 `error: "quota"`를 돌려준다. 앱은 길이·활동 정보 없이 계속 동작한다.
-- **구독 취소도 같은 프로젝트의 할당량을 쓴다.** 채널 100개 취소가 5,000 units이다. 취소 기능을 켜면 `DAILY_QUOTA`를 낮춰 몫을 남기거나, 공개하기 전에 [할당량 증설](https://support.google.com/youtube/contact/yt_api_form)을 신청한다. 할당량을 늘리려고 프로젝트를 나누는 것은 YouTube API 정책 위반이다.
+- **구독 취소도 같은 프로젝트의 할당량을 쓴다.** 채널 하나 취소가 50 units이다. 그래서 서버는 프로젝트 할당량을 두 몫으로 나눈다: 조회는 `DAILY_QUOTA`까지, 일괄 구독 취소는 모든 계정을 합쳐 `UNSUB_DAILY_UNITS`(기본 `PROJECT_QUOTA − DAILY_QUOTA`)까지 쓴다. 어느 쪽이든 두 쪽을 합친 양이 `PROJECT_QUOTA`에 닿으면 멈춘다. 더 필요하면 공개하기 전에 [할당량 증설](https://support.google.com/youtube/contact/yt_api_form)을 신청한다. 할당량을 늘리려고 프로젝트를 나누는 것은 YouTube API 정책 위반이다.
+- 값을 정할 때 지킬 것: `DAILY_QUOTA + UNSUB_DAILY_UNITS ≤ PROJECT_QUOTA`, `UNSUB_PER_DAY × 50 ≤ UNSUB_DAILY_UNITS`. 어긋나면 서버가 시작할 때 경고한다.
 - `CLIENT_DAILY_UNITS`와 분당 제한은 IP 단위다. 통신사 NAT처럼 여러 사람이 한 IP를 쓰면 몫을 함께 쓰므로, 휴대폰 사용자가 많으면 값을 올린다.
-- 구독 취소도 서버가 부르므로 서버가 쓴 양을 직접 센다. `GET api/v1/quota`는 `PROJECT_QUOTA − 조회에 쓴 양 − 구독 취소에 쓴 양`이다. Google이 `quotaExceeded`를 돌려주면(조회든 구독 취소든) 그날은 0으로 본다. 서버는 남은 양이 50 units보다 적으면 구독 취소를 더 보내지 않고, 계정마다 `UNSUB_PER_DAY`개에서 멈춘다. 앱은 이 값으로 구독 취소 전에 오늘 처리할 수 있는 채널 수를 보여 준다.
+- 구독 취소도 서버가 부르므로 서버가 쓴 양을 직접 센다. `GET api/v1/quota`의 `unitsLeft`는 `UNSUB_DAILY_UNITS − 구독 취소에 쓴 양`과 `PROJECT_QUOTA − 조회에 쓴 양 − 구독 취소에 쓴 양` 중 작은 값이다. Google이 `quotaExceeded`를 돌려주면(조회든 구독 취소든) 그날은 0으로 보고 조회도 멈춘다. 서버는 남은 양이 50 units보다 적으면 구독 취소를 더 보내지 않고, 계정마다 `UNSUB_PER_DAY`개에서 멈춘다. 앱은 이 값으로 구독 취소 전에 오늘 처리할 수 있는 채널 수를 보여 준다.
 - 클라이언트 ID는 공개된 값이라 누군가 OAuth 주소를 직접 만들어 받은 토큰으로 서버를 거치지 않고 할당량을 쓸 수는 있다. Cloud Console의 `subscriptions.delete` 호출 수가 서버의 `unsub_quota`보다 많으면 그런 사용이 있다는 뜻이다([OAUTH.md](OAUTH.md) "남는 위험").
-- 서버는 **한 대만** 띄운다. 할당량 장부와 캐시가 로컬 SQLite에 있어서 여러 대면 각자 9,000까지 쓰려고 한다.
+- 서버는 **한 대만** 띄운다. 할당량 장부와 캐시가 로컬 SQLite에 있어서 여러 대면 각자 자기 몫을 다 쓰려고 한다.
+- **같은 API 프로젝트를 쓰는 서버는 하루 10,000 units 하나를 나눠 쓴다.** 개인용 Mac의 `cloud/`([DEPLOY.md](DEPLOY.md))가 운영 VM과 같은 키·OAuth 클라이언트를 쓰면 두 서버의 사용량이 한 프로젝트에 쌓이지만, 장부는 서버마다 따로라서 서로의 사용량을 모른다. 그래서 서버마다 `DAILY_QUOTA + UNSUB_DAILY_UNITS`를 자기 몫으로 정하고, 모든 서버의 몫을 더해 10,000 이하로 둔다. 예: 운영 VM `DAILY_QUOTA=6000`·`UNSUB_DAILY_UNITS=2000`(8,000), 개인용 `DAILY_QUOTA=1500`·`UNSUB_DAILY_UNITS=500`·`UNSUB_PER_DAY=10`(2,000). 다른 서버가 쓴 양은 `PROJECT_QUOTA` 검사에 잡히지 않으므로 이 나눔이 유일한 안전장치다.
+
+계정 n명이 하루에 구독 취소할 수 있는 양(로그인·목록 조회 몇 units는 뺀 대략값):
+
+| 설정 | 구독 취소 몫 | 계정 하나 | 몫을 다 쓰는 계정 수 |
+| --- | --- | --- | --- |
+| 기본값(`PROJECT_QUOTA=10000`, `DAILY_QUOTA=7000`, `UNSUB_PER_DAY=30`) | 3,000 units(약 60개) | 30개(1,500 units) | 2명 |
+| 운영 VM(`deploy/env.example`: `DAILY_QUOTA=6000`, `UNSUB_DAILY_UNITS=2000`, `UNSUB_PER_DAY=30`) | 2,000 units(약 40개) | 30개(1,500 units) | 2명(둘째 계정은 약 10개) |
+
+몫을 다 쓴 뒤 온 계정은 남은 채널이 "대기"로 남고, 다음 날(태평양 시간) 이어서 한다.
 
 ## 배포
 
@@ -164,7 +176,7 @@ subsift.example.com {
 
 - **등록 요청**(Discord): 둘째 메시지(프롬프트)를 Mac의 T3 Code에 붙여 넣어 테스트 사용자로 추가하고, 끝나면 지인에게 직접 알린다([OAUTH.md](OAUTH.md) "지인 테스트용" 4항). 처리한 메시지는 지운다.
 - **배포 확인**: `curl https://subsift.example.com/version.json`의 `commit`이 main의 짧은 SHA인지 본다. 안 바뀌었으면 VM에서 `journalctl --user -u subsift-deploy -n 50`과 `cat ~/subsift/.failed-image`.
-- **할당량**: `curl https://subsift.example.com/api/v1/quota`의 `unitsLeft`는 `PROJECT_QUOTA`에서 이 서버가 오늘(태평양 시간) 쓴 양만 뺀 값이다. 같은 프로젝트를 쓰는 다른 서버(개인용 `cloud/`)의 사용량은 Google Cloud 콘솔 → API 및 서비스 → YouTube Data API v3 → 할당량에서 본다. 자주 모자라면 `DAILY_QUOTA`·`UNSUB_PER_DAY`를 조정하고 `docker compose up -d`.
+- **할당량**: `curl https://subsift.example.com/api/v1/quota`의 `unitsLeft`는 이 서버의 구독 취소 몫(`UNSUB_DAILY_UNITS`)에서 오늘(태평양 시간) 남은 양이다. 이 서버가 쓴 양만 센다. 같은 프로젝트를 쓰는 다른 서버(개인용 `cloud/`)의 사용량은 Google Cloud 콘솔 → API 및 서비스 → YouTube Data API v3 → 할당량에서 본다. 자주 모자라면 위 "할당량 계산"의 조건 안에서 `DAILY_QUOTA`·`UNSUB_DAILY_UNITS`·`UNSUB_PER_DAY`를 조정하고 `docker compose up -d`.
 - **서버 로그**: `docker logs --tail 100 subsift`. 이메일·ID·제목은 남지 않는다.
 - **끝낼 때**: 콘솔의 테스트 사용자와 Discord 메시지를 지운다([OAUTH.md](OAUTH.md) "지인 테스트용" 8항).
 
