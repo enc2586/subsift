@@ -241,12 +241,13 @@
   }
   @keyframes open-classic {
     from {
-      transform: scaleX(0);
+      transform: scaleX(0.75);
+      opacity: 0;
     }
   }
   @keyframes pop-classic {
     from {
-      transform: scale(0);
+      transform: scale(0.8);
       opacity: 0;
     }
   }

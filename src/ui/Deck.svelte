@@ -711,8 +711,8 @@
    */
   const HOLD_HINT_MS = 5000
   /** The hint eases in and out instead of switching on and off. */
-  const LATER_IN = { duration: 450, easing: cubicOut }
-  const LATER_OUT = { duration: 320, easing: cubicOut }
+  const LATER_IN = { duration: 200, easing: cubicOut }
+  const LATER_OUT = { duration: 150, easing: cubicOut }
   let holdTimer: ReturnType<typeof setTimeout> | undefined
   let holdToast = $state('')
   /** The card the timer runs for (or the hint was shown for): at most once per card. */
@@ -950,7 +950,7 @@
     aria-valuetext={t('deck.progressText', { total: counts.total, n: counts.decided })}
   >
     {#if CLASSIC}
-      <div class="fill" style:width="{pctDone}%"></div>
+      <div class="fill" style:transform="scaleX({pctDone / 100})"></div>
     {:else}
       <div
         class="fill"
@@ -1480,11 +1480,8 @@
     min-width: 0;
     height: 1rem;
     border-radius: var(--radius-full);
-    background: var(--tint);
+    background: light-dark(var(--tint), var(--line));
     overflow: hidden;
-  }
-  :global(:root[data-theme='dark']) .track {
-    background: var(--line);
   }
   /* The fill is as wide as the track and slides in from the left on the `fill` spring (the
      duration and easing are set inline). */
@@ -2426,7 +2423,8 @@
     height: 100%;
     border-radius: 0;
     background: var(--primary);
-    transition: width var(--dur) var(--ease-out);
+    transform-origin: left;
+    transition: transform var(--dur) var(--ease-out);
     will-change: auto;
   }
   :global([data-design='classic']) .later-bar {
@@ -2438,14 +2436,10 @@
     background: var(--skip);
     font-weight: 600;
   }
-  :global([data-design='classic']) .cue {
-    animation-iteration-count: infinite;
-  }
   :global([data-design='classic']) .save {
     justify-self: auto;
     font-size: var(--text-sm);
     font-weight: inherit;
-    transition-timing-function: ease-out;
   }
   :global([data-design='classic']) .save.failed {
     font-weight: 600;
@@ -2473,7 +2467,6 @@
   }
   :global([data-design='classic']) .tools :global(.fs-ring) {
     animation-name: fs-ring-classic;
-    animation-timing-function: ease-out;
   }
   @keyframes fs-ring-classic {
     from {
@@ -2493,9 +2486,6 @@
   }
   :global([data-design='classic']) .side {
     border-left-width: 1px;
-  }
-  :global([data-design='classic']) .side.dimmed::after {
-    transition-timing-function: ease-out;
   }
   :global([data-design='classic']) .main {
     padding: var(--space-5) 0 var(--space-8);
@@ -2537,7 +2527,6 @@
   :global([data-design='classic']) .slot.fade,
   :global([data-design='classic']) .slot.appear {
     animation-duration: 160ms;
-    animation-timing-function: ease-out;
   }
 
   /* Swipe wash: fills the card with the choice's colour as it leans that way. */
@@ -2551,15 +2540,16 @@
     justify-content: center;
     gap: var(--space-3);
     border-radius: inherit;
-    color: #fff;
     pointer-events: none;
     opacity: 0;
   }
   .wash.keep {
     background: var(--keep);
+    color: var(--keep-fg);
   }
   .wash.unsub {
     background: var(--unsub);
+    color: var(--unsub-fg);
   }
   .wash.skip {
     background: var(--skip);
@@ -2612,8 +2602,8 @@
     touch-action: auto;
     /* Release eases back; the press itself is instant (below). */
     transition:
-      transform 320ms var(--ease-out),
-      background-color var(--dur) ease-out;
+      transform 160ms var(--ease-out),
+      background-color var(--dur-fast) var(--ease-out);
   }
   /* The two main actions are filled with their decision colour. */
   :global([data-design='classic']) .act.primary .disc {
@@ -2715,6 +2705,9 @@
       color: var(--fg);
       font-size: var(--text-base);
       font-weight: 600;
+      transition:
+        transform 160ms var(--ease-out),
+        background-color var(--dur-fast) var(--ease-out);
     }
     :global([data-design='classic']) .act.primary {
       color: var(--tone-fg);
@@ -2756,8 +2749,11 @@
       width: 20px;
       height: 20px;
     }
+    /* The press is instant; letting go eases back (the transition above). */
     :global([data-design='classic']) .act:active:not(:disabled) {
+      transform: scale(0.97);
       background: var(--surface-2);
+      transition: none;
     }
     :global([data-design='classic']) .act.primary:active:not(:disabled) {
       background: color-mix(in srgb, var(--tone) 82%, var(--bg));
@@ -2780,13 +2776,6 @@
   }
 
   /* First-run guide */
-  :global([data-design='classic']) .coach-scrim {
-    animation-timing-function: ease-out;
-  }
-  :global([data-design='classic']) .coach-scrim,
-  :global([data-design='classic']) .coach-top {
-    transition-timing-function: ease-out;
-  }
   /* Portrait: the panel and the card are both --surface; in dark mode the panel is a step up. */
   @media (orientation: portrait) {
     :global([data-design='classic']) .coach-panel {
@@ -2898,7 +2887,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     :global([data-design='classic']) .coach-panel.sheet {
-      animation: fade-in var(--dur) ease-out;
+      animation: fade-in var(--dur) var(--ease-out);
     }
     :global([data-design='classic']) .disc {
       transition: none !important;
@@ -2906,6 +2895,7 @@
     :global([data-design='classic']) .tools :global(.fs-ring) {
       animation: none;
     }
+    :global([data-design='classic']) .act:active:not(:disabled),
     :global([data-design='classic']) .act:active:not(:disabled) .disc {
       transform: none;
     }

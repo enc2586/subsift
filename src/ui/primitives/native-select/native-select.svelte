@@ -9,9 +9,9 @@
    * children. Not shadcn's custom Select: on a tablet the system picker is the better control.
    *
    * The browser's own arrow sits flush against the right edge, so it is hidden and replaced by
-   * a chevron. Its 16px box has 4px of empty space each side, so `right-2` puts the drawn stroke
-   * 12px from the edge, the same as the text's left padding (`px-3`); `pr-8` leaves 12px between
-   * the text and the stroke. `class` goes on the <select>; `chevron={false}` drops the arrow.
+   * a chevron. Its 16px box has 4px of empty space each side; classic's `right-2` puts the drawn
+   * stroke 12px from the edge, the same as the text's left padding (`px-3`), and `pr-8` leaves
+   * 12px between the text and the stroke. Arcade matches its Input (`px-4`). `class` goes on the <select>; `chevron={false}` drops the arrow.
    */
   let {
     ref = $bindable(null),
@@ -29,10 +29,10 @@
     bind:value
     data-slot="native-select"
     class={cn(
-      'peer min-h-10 w-full min-w-0 appearance-none rounded-sm border border-input bg-card px-3 transition-[border-color] duration-(--dur-fast) ease-out outline-none disabled:cursor-not-allowed disabled:opacity-45',
+      'peer w-full min-w-0 appearance-none transition-[border-color] duration-(--dur-fast) ease-out outline-none disabled:cursor-not-allowed disabled:opacity-45',
       CLASSIC
-        ? 'focus-visible:border-highlight focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring/55'
-        : 'focus-visible:border-blue focus-visible:bg-card focus-visible:outline-0',
+        ? 'min-h-10 rounded-sm border border-input bg-card px-3 focus-visible:border-highlight focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring/55'
+        : 'min-h-12 rounded-md border-2 border-line bg-tint px-4 font-bold focus-visible:border-blue focus-visible:bg-card focus-visible:outline-0',
       chevron && (CLASSIC ? 'pr-8' : 'pr-10'),
       className,
     )}

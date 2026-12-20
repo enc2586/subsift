@@ -278,6 +278,17 @@
     text-align: left;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
+    transition: transform 160ms var(--ease-out);
+  }
+  .stage:active {
+    transform: scale(0.97);
+    transition: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .stage:active {
+      transform: none;
+      opacity: 0.8;
+    }
   }
   .stage:focus-visible {
     outline: 3px solid var(--blue);

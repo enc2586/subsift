@@ -511,9 +511,16 @@
     background: transparent;
     color: var(--ink-3);
     cursor: pointer;
+    transition:
+      transform 160ms var(--ease-out),
+      opacity 160ms var(--ease-out),
+      background-color 160ms var(--ease-out);
   }
   .info:active {
+    transform: scale(0.97);
+    background: var(--tint);
     color: var(--ink-2);
+    transition: none;
   }
   .info:focus-visible {
     outline: 3px solid var(--blue);
@@ -580,12 +587,14 @@
     .first-rail {
       animation: none;
     }
+    .info:active {
+      transform: none;
+    }
   }
 
   /* Classic design */
   :global([data-design='classic']) .hint {
     text-wrap: wrap;
-    word-break: normal;
   }
   .hero {
     padding: 0 var(--space-1);

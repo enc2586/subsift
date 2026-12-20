@@ -563,8 +563,8 @@
     transform: translateX(1.125rem);
   }
   :global([data-design='classic']) .switch:disabled {
-    opacity: 1;
-    cursor: pointer;
+    opacity: 0.45;
+    cursor: default;
   }
   :global([data-design='classic']) .switch:focus-visible {
     outline: 2px solid var(--accent);

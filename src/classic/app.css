@@ -280,6 +280,8 @@
     color: var(--fg);
     -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;
+    word-break: keep-all;
+    overflow-wrap: break-word;
   }
   #app {
     min-height: 100dvh;

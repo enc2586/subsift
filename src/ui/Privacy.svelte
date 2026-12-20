@@ -82,6 +82,7 @@
     padding: 0 var(--space-1);
   }
   .prose p {
+    max-width: 65ch;
     margin: 0;
     padding: 0 var(--space-1);
     color: var(--ink-2);

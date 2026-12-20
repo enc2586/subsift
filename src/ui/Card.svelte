@@ -398,6 +398,7 @@
   .title {
     font-size: var(--text-26);
     line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-snug);
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -444,6 +445,7 @@
     min-width: 0;
     white-space: nowrap;
     font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
     line-height: var(--leading-compact);
     color: var(--ink-3);
   }
@@ -655,6 +657,7 @@
   .vmeta {
     margin: var(--space-half) 0 0;
     font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
     color: var(--ink-3);
     white-space: nowrap;
     overflow: hidden;

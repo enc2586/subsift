@@ -116,11 +116,14 @@
     </div>
     <div class="sift-foot">
       <div class="flex items-baseline justify-between gap-3">
-        <!-- No whitespace between the parts: the text must read "40개", not "40 개". -->
+        <!-- Inline text, and no whitespace between the parts: it must read "40개", not "40 개",
+             while a space the catalog does have ("정리할 구독 40개") stays. -->
         <span class="sift-status tnum">
-          <span class="muted">{status.before}</span><span class="sift-figure">
-            {status.figure}
-          </span><span class="muted">{status.after}</span>
+          {#if status.before}<span class="muted">{status.before}</span>{/if}{#if status.figure}<span
+              class="sift-figure"
+            >
+              {status.figure}
+            </span>{/if}{#if status.after}<span class="muted">{status.after}</span>{/if}
         </span>
         <!-- The whole tile is this button: its hit area stretches over the tile (::after). -->
         <button class="tile-action" onclick={onstart} disabled={counts.total === 0}>
@@ -512,10 +515,6 @@
   }
   /* A widget-style figure: the number large and tight, the words beside it small and muted. */
   .sift-status {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 var(--space-1);
     min-width: 0;
     font-size: var(--text-md);
     font-weight: 500;

@@ -253,13 +253,16 @@
         </button>
       </li>
     {/if}
-    <li>
-      <button class="row-action" onclick={onsettings}>
-        <Icon name="sliders" size={CLASSIC ? 20 : 22} class="lead" />
-        {t('nav.settings')}
-        {@render chev()}
-      </button>
-    </li>
+    <!-- Arcade has the gear in the top bar. -->
+    {#if CLASSIC}
+      <li>
+        <button class="row-action" onclick={onsettings}>
+          <Icon name="sliders" size={20} class="lead" />
+          {t('nav.settings')}
+          {@render chev()}
+        </button>
+      </li>
+    {/if}
     {#if onprivacy}
       <li>
         <button class="row-action" onclick={onprivacy}>
@@ -372,10 +375,10 @@
     position: relative;
     z-index: 2;
     display: flex;
-    flex: none;
+    flex: 1 1 11rem;
     flex-direction: column;
     align-items: flex-start;
-    width: 10.75rem;
+    min-width: 0;
   }
   .sift-num {
     display: flex;
@@ -413,9 +416,9 @@
     min-height: 3.25rem;
     margin-top: auto;
     padding: 0 var(--space-6);
-    border-radius: var(--radius-lg);
+    /* Flat: the tile around it is the button and carries the only lip. */
+    border-radius: var(--radius-full);
     background: var(--blue);
-    box-shadow: 0 4px 0 var(--blue-lip);
     color: var(--on-color);
     font-size: var(--text-lg);
     font-weight: 800;
@@ -425,7 +428,8 @@
   .sift-art {
     position: relative;
     display: flex;
-    flex: 1;
+    /* As wide as the fan needs, so the copy beside it cannot squeeze it. */
+    flex: 1 1 8rem;
     align-items: center;
     min-width: 0;
     margin: calc(var(--space-5) * -1) calc(var(--space-5) * -1) calc(var(--space-5) * -1) 0;
@@ -520,9 +524,19 @@
     --tile-bg: var(--tile-compare);
     --tile-line: var(--tile-compare-line);
     margin-bottom: 0;
+    transition:
+      transform 160ms var(--ease-out),
+      background-color 160ms var(--ease-out);
   }
   .tile-compare:active {
+    transform: scale(0.97);
     background: color-mix(in srgb, var(--tile-line) 40%, var(--tile-bg));
+    transition: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tile-compare:active {
+      transform: none;
+    }
   }
   .heat-art {
     display: grid;

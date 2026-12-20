@@ -399,7 +399,7 @@
     align-items: center;
     justify-content: space-between;
     /* Full-bleed: the material spans the viewport while the buttons stay on the content edge. */
-    margin: calc(-1 * max(1rem, env(safe-area-inset-top))) calc(50% - 50vw)
+    margin: calc(-1 * max(1.25rem, env(safe-area-inset-top))) calc(50% - 50vw)
       calc(var(--space-3) * -1);
     padding: max(0.25rem, env(safe-area-inset-top)) calc(50vw - 50% + 0.5rem) var(--space-1);
   }

@@ -227,8 +227,9 @@
   .score {
     margin: 0 0 var(--space-6);
     padding: var(--space-4) var(--space-5) var(--space-5);
-    border: 2px solid var(--line);
+    border: 0;
     border-radius: var(--radius-xl);
+    background: var(--tint);
   }
   .vhead {
     margin: 0 0 var(--space-3);
@@ -476,8 +477,9 @@
   :global([data-design='classic']) .verdict,
   :global([data-design='classic']) .score {
     padding: 0 0 var(--space-4);
-    border-width: 0 0 1px;
+    border-bottom: 1px solid var(--line);
     border-radius: 0;
+    background: none;
   }
   :global([data-design='classic']) .vhead {
     font-size: var(--text-lg);

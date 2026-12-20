@@ -113,7 +113,8 @@
   }
   [data-status='failed'] .rail-badge {
     background: var(--orange);
-    color: var(--ink);
+    /* Orange is bright in both themes, so the mark is the dark ink in both. */
+    color: light-dark(var(--ink), var(--on-color));
   }
   @keyframes badge-in {
     from {

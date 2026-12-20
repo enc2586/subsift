@@ -1127,10 +1127,16 @@
   .heat :global(.cell.l4) {
     fill: var(--heat-4);
   }
-  .heat :global(.cell:hover),
   .heat :global(.cell.peak) {
     stroke: var(--ink);
     stroke-width: 2px;
+  }
+  /* Only where a pointer really hovers: after a tap, touch screens keep :hover on the cell. */
+  @media (hover: hover) and (pointer: fine) {
+    .heat :global(.cell:hover) {
+      stroke: var(--ink);
+      stroke-width: 2px;
+    }
   }
   .legend {
     display: flex;
@@ -1280,6 +1286,14 @@
   .pod.p3 .pod-block {
     height: 3.25rem;
   }
+  /* The whole link presses the block, not only the block itself (data-press): the same sink. */
+  .pod:active .pod-block {
+    transform: translateY(var(--lip-h));
+    box-shadow: 0 0 0 var(--lip-c);
+    transition:
+      transform var(--press-down) var(--ease-out),
+      box-shadow var(--press-down) var(--ease-out);
+  }
   .pod:focus-visible {
     outline: 3px solid var(--blue);
     outline-offset: 4px;
@@ -1346,9 +1360,11 @@
     line-height: var(--leading-compact);
     text-decoration: none;
   }
-  .rank a:hover,
-  .videos a:hover {
-    text-decoration: underline;
+  @media (hover: hover) and (pointer: fine) {
+    .rank a:hover,
+    .videos a:hover {
+      text-decoration: underline;
+    }
   }
   .rank-count {
     color: var(--ink-2);
@@ -1620,8 +1636,10 @@
     text-decoration: none;
     font-size: var(--text-base);
   }
-  :global([data-design='classic']) .ranking a:hover {
-    text-decoration: underline;
+  @media (hover: hover) and (pointer: fine) {
+    :global([data-design='classic']) .ranking a:hover {
+      text-decoration: underline;
+    }
   }
   :global([data-design='classic']) .ranking li:not(.has-badge) .n {
     grid-column: 3;

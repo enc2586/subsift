@@ -655,6 +655,7 @@
   h2 {
     font-size: var(--text-2xl);
     line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-snug);
     overflow-wrap: anywhere;
   }
   h2:focus {
@@ -708,6 +709,21 @@
     min-height: 3rem;
     margin-bottom: var(--space-2);
     padding: var(--space-3) 0;
+    transform-origin: left;
+    transition:
+      transform 160ms var(--ease-out),
+      opacity 160ms var(--ease-out);
+  }
+  /* As wide as the sheet, so it gives less than a button would. */
+  button.desc:active {
+    transform: scale(0.985);
+    opacity: 0.6;
+    transition: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    button.desc:active {
+      transform: none;
+    }
   }
   .desc-closed {
     white-space: nowrap;
@@ -740,6 +756,10 @@
     line-height: var(--leading-compact);
     color: var(--ink-2);
   }
+  /* Nothing above it (no alert, no description): the sheet's padding is the gap. */
+  .inner > h3:first-child {
+    margin-top: 0;
+  }
 
   /* Details: figures as tiles, the first and last watch as the ends of a line. */
   .tiles {
@@ -747,6 +767,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-3);
     margin: 0;
+    font-variant-numeric: tabular-nums;
   }
   .stat {
     display: flex;
@@ -872,6 +893,7 @@
     color: #fff;
     font-size: var(--text-xs);
     font-weight: 700;
+    font-variant-numeric: tabular-nums;
     line-height: var(--leading-snug);
   }
   .vtext {
@@ -896,6 +918,7 @@
     align-items: center;
     gap: var(--space-2);
     font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
     color: var(--ink-3);
   }
 
@@ -908,18 +931,9 @@
   }
 
   /* Classic design: hairline sheet, bold sans figures, smaller grabber and thumbnails */
-  :global([data-design='classic']) .detail::backdrop {
-    animation-timing-function: ease-out;
-  }
   :global([data-design='classic']) .sheet {
     border-width: 1px 1px 0;
     border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    :global([data-design='classic']) .sheet,
-    :global([data-design='classic']) .sheet::backdrop {
-      animation-timing-function: ease-out;
-    }
   }
   :global([data-design='classic']) .grabber {
     width: 2.25rem;
@@ -951,10 +965,6 @@
   :global([data-design='classic']) .span i {
     height: 1px;
     background: var(--border-strong);
-  }
-  :global([data-design='classic']) .uploads a,
-  :global([data-design='classic']) .uploads .row {
-    transition-timing-function: ease-out;
   }
   :global([data-design='classic']) .uploads .thumb {
     border-radius: var(--radius-sm);

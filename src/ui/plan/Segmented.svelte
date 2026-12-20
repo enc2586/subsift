@@ -139,7 +139,21 @@
     user-select: none;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
-    transition: color var(--dur-fast) var(--ease-out);
+    transition:
+      color var(--dur-fast) var(--ease-out),
+      opacity 160ms var(--ease-out),
+      scale 160ms var(--ease-out);
+  }
+  /* `scale`, not `transform`: the small control's pop writes an inline transform. */
+  .opt:active {
+    scale: 0.97;
+    opacity: 0.7;
+    transition: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .opt:active {
+      scale: none;
+    }
   }
   .opt.on {
     color: var(--link);
@@ -200,7 +214,6 @@
   }
   :global([data-design='classic']) .opt:active {
     opacity: 0.6;
-    transition: none;
   }
   :global([data-design='classic']) .opt:focus-visible {
     outline: 2px solid var(--ring);

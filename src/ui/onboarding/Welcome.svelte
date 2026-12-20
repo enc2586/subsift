@@ -332,6 +332,17 @@
     margin-top: auto;
   }
 
+  /* Wide screens have height to spare: the demo takes only what it needs, and the headline, demo
+     and buttons stay together in the middle instead of drifting apart. */
+  @media (min-width: 40rem) {
+    .welcome:not(.waiting) .brand,
+    .welcome:not(.waiting) .actions {
+      margin-bottom: auto;
+    }
+    .welcome:not(.waiting) .art {
+      max-height: 27rem;
+    }
+  }
   /* Tablets, tall enough for the big title. */
   @media (min-width: 40rem) and (min-height: 60rem) {
     .hero {
@@ -452,6 +463,11 @@
   }
   :global([data-design='classic']) .more {
     margin-top: calc(var(--space-2) * -1);
+  }
+  @media (min-width: 40rem) {
+    :global([data-design='classic']) .welcome:not(.waiting) .art {
+      max-height: 20rem;
+    }
   }
   @media (max-height: 700px) {
     :global([data-design='classic']) .welcome {

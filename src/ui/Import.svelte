@@ -230,7 +230,13 @@
         <strong>{t(STAGES[progress?.stage ?? 'read'])}…</strong>
         <div class="bar" class:indet={pct == null}>
           {#if CLASSIC}
-            <div style:width={pct != null ? `${Math.min(100, pct)}%` : undefined}></div>
+            <!-- Two elements: the first known value starts in place instead of sliding from the
+                 waiting bar. -->
+            {#if pct == null}
+              <div></div>
+            {:else}
+              <div style:transform="scaleX({Math.min(100, pct) / 100})"></div>
+            {/if}
           {:else}
             <div
               style:transform={pct != null ? `translateX(${Math.min(100, pct) - 100}%)` : undefined}
@@ -595,8 +601,8 @@
     border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, var(--border-strong));
     background: color-mix(in srgb, var(--accent) 7%, var(--surface));
     transition:
-      border-color var(--dur-fast) ease-out,
-      background-color var(--dur-fast) ease-out,
+      border-color var(--dur-fast) var(--ease-out),
+      background-color var(--dur-fast) var(--ease-out),
       transform var(--dur) var(--ease-out);
   }
   /* The whole area is the button: it answers the press at once. */
@@ -614,13 +620,13 @@
     letter-spacing: var(--tracking-snug);
     line-height: inherit;
     box-shadow: var(--shadow);
-    transition: background-color var(--dur-fast) ease-out;
+    transition: background-color var(--dur-fast) var(--ease-out);
   }
   :global([data-design='classic']) .drop:active .pick {
     transform: none;
     background: color-mix(in srgb, var(--accent) 85%, var(--bg));
     box-shadow: var(--shadow);
-    transition: background-color var(--dur-fast) ease-out;
+    transition: background-color var(--dur-fast) var(--ease-out);
   }
   :global([data-design='classic']) .drop.dragging,
   :global([data-design='classic']) .drop:focus-within {
@@ -657,7 +663,8 @@
     border-radius: 0;
     background: var(--primary);
     transform: none;
-    transition: width 0.3s;
+    transform-origin: left;
+    transition: transform var(--dur) var(--ease-out);
   }
   :global([data-design='classic']) .done-head {
     display: flex;
@@ -681,7 +688,8 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    :global([data-design='classic']) .drop {
+    :global([data-design='classic']) .drop,
+    :global([data-design='classic']) .bar div {
       transition: none;
     }
     :global([data-design='classic']) .drop:active {
