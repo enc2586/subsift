@@ -51,12 +51,13 @@ Node 24 이상이 필요하다. 빌드 단계 없이 TypeScript를 바로 실행
 | `UNSUB_DAILY_UNITS` | `PROJECT_QUOTA − DAILY_QUOTA` | 일괄 구독 취소(로그인 확인, 구독 목록, 구독 취소)가 모든 계정을 합쳐 하루에 쓰는 할당량. 앱이 보여 주는 "오늘 약 n개까지 구독 취소할 수 있어요"의 출발점 |
 | `PROJECT_QUOTA` | `10000` | YouTube 프로젝트의 하루 할당량 전체(조회 + 구독 취소). 두 쪽을 합쳐 이 값에 닿으면 조회도 구독 취소도 멈춘다. `DAILY_QUOTA + UNSUB_DAILY_UNITS`가 이보다 크면 경고한다. 증설을 받았으면 그 값으로 |
 | `CLIENT_DAILY_UNITS` | `1500` | 클라이언트 하나가 하루에 쓰는 할당량 |
-| `RATE_PER_MINUTE` | `60` | 클라이언트 하나의 분당 API 요청 수. 넘으면 429 |
+| `RATE_PER_MINUTE` | `60` | 클라이언트 하나의 분당 API 요청 수. 넘으면 429. 1 이상만 받고, `0`처럼 틀린 값은 경고하고 60을 쓴다 |
 | `TRUST_PROXY` | `0` | 클라이언트 주소를 어디서 읽을지. `0`은 연결 주소, `1`은 `X-Forwarded-For`의 **마지막** 값(Fly.io에서는 `Fly-Client-IP`), `cloudflare`는 `CF-Connecting-IP`(Cloudflare Tunnel 뒤에서만, 아래 "Cloudflare Pages + 백엔드 VM") |
 | `PUBLIC_ORIGIN` | 없음 | 브라우저가 **이 서버**를 부르는 주소(경로 없이). 로그인 리디렉션 URI, 쿠키의 `Secure`, `Origin` 검사에 쓴다. 앱과 API가 한 서버면 앱 주소와 같다 |
 | `APP_ORIGIN` | 없음 | 앱을 이 서버가 아닌 곳(Cloudflare Pages)에서 내려줄 때 그 앱의 주소. 이 원본 하나에만 CORS 헤더(쿠키 포함)를 주고 POST를 받으며, 로그인 뒤 여기로 돌려보낸다. 광고 프레임을 품는 쪽도 이것이다. 있으면 이 서버는 API만 내려준다. 없으면 CORS 헤더를 보내지 않는다 |
 | `HSTS` | `0` | `1`이면 `Strict-Transport-Security`를 보낸다 |
-| `YT_FAKE` | `0` | `1`이면 가짜 데이터로 답한다. 캐시는 메모리에만 둔다. **운영에 쓰지 않는다** |
+| `YT_FAKE` | `0` | `1`이면 가짜 데이터로 답한다. 캐시는 메모리에만 둔다. **운영에 쓰지 않는다**: `NODE_ENV=production`이면 서버가 시작하지 않는다 |
+| `NODE_ENV` | 없음 | `production`이면 운영 설정 검사를 한다(아래 "VM + 리버스 프록시"의 운영 필수 값). Docker 이미지가 설정한다 |
 | `ADS_PROVIDER` | 없음 | `adsense`, `adfit`, `none` |
 | `ADS_CLIENT` | 없음 | AdSense 게시자 ID(`ca-pub-…`) |
 | `ADS_FRAME_ORIGIN` | 없음 | 광고 프레임의 원본. `https`이고 앱과 다른 호스트여야 한다 |
@@ -163,6 +164,17 @@ subsift.example.com {
 ```
 
 환경 변수는 `PUBLIC_ORIGIN=https://subsift.example.com`, `TRUST_PROXY=1`(Caddy가 `X-Forwarded-For`를 새로 쓴다), `HSTS=1`. `APP_ORIGIN`은 비운다. OAuth 리디렉션 URI는 `https://subsift.example.com/api/v1/auth/callback`이다.
+
+**운영 필수 값.** 이미지가 `NODE_ENV=production`을 설정하므로 서버가 시작할 때 아래를 검사한다. 문제는 `docker logs subsift`의 `warning:`·`error:` 줄로 보인다. `deploy/env.example`의 값은 경고 없이 통과한다(`tests/cloud/config.test.ts`).
+
+| 값 | 운영에서 | 틀리면 |
+| --- | --- | --- |
+| `YT_FAKE` | 설정하지 않는다 | 시작하지 않고 종료한다(코드 1). 컨테이너가 재시작을 되풀이하므로 health check가 실패하고 `deploy.sh`가 이전 이미지로 돌아간다 |
+| `PUBLIC_ORIGIN` | `https://` 원본 | 없거나 `http://`(이 기기의 `localhost`·`127.0.0.1` 말고)이면 경고하고 일괄 구독 취소를 끈다. 로그인 리디렉션 URI와 쿠키의 `Secure`가 이 값에서 나오고, 없으면 요청의 `Host`로 만들어져 설정 실수가 드러나지 않기 때문이다 |
+| `HSTS` | `1` | `PUBLIC_ORIGIN`이 `https://`인데 `0`이면 경고한다 |
+| `TRUST_PROXY` | `1`(Caddy 한 겹) | 검사하지 않는다. `0`이면 모든 요청이 Caddy 주소 하나로 보여 요청 제한이 서비스 전체에 걸린다 |
+| `RATE_PER_MINUTE` | 1 이상(기본 60) | `0`이나 숫자가 아니면 경고하고 60을 쓴다 |
+| `DAILY_QUOTA`·`UNSUB_DAILY_UNITS`·`UNSUB_PER_DAY` | 위 "할당량 계산"의 두 조건 | 경고한다 |
 
 **평소**
 

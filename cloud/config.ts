@@ -1,5 +1,9 @@
 // Environment → configuration. Bad optional settings never stop the server: they are reported as
-// warnings and the feature is turned off.
+// warnings and the feature is turned off. With NODE_ENV=production a few settings are checked
+// harder (productionChecks): made-up data is refused, and bulk unsubscribe needs an https
+// PUBLIC_ORIGIN.
+//
+// A new environment variable gets a row in the table test tests/cloud/config.test.ts.
 import path from 'node:path'
 import { discordWebhook } from './discord.ts'
 import { ADS_OFF, DELETE_COST } from '../src/lib/cloud-api.ts'
@@ -136,13 +140,37 @@ function gcpProjectId(raw: string | undefined, warnings: string[]): string {
   return ''
 }
 
-function integer(env: Env, name: string, fallback: number, warnings: string[]): number {
+function integer(env: Env, name: string, fallback: number, warnings: string[], min = 0): number {
   const raw = env[name]?.trim()
   if (!raw) return fallback
   const n = Number(raw)
-  if (Number.isSafeInteger(n) && n >= 0) return n
-  warnings.push(`${name} must be a non-negative integer; using ${fallback}`)
+  if (Number.isSafeInteger(n) && n >= min) return n
+  const what = min === 0 ? 'a non-negative integer' : `an integer of at least ${min}`
+  warnings.push(`${name} must be ${what}; using ${fallback}`)
   return fallback
+}
+
+const LOCAL_HTTP_RE = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/
+
+/**
+ * Settings that are fine on a laptop but wrong for the public service. Fatal problems go to
+ * `errors` (the server does not start); the rest are warnings, and a missing or plain-http
+ * PUBLIC_ORIGIN turns bulk unsubscribe off (sign-in's redirect URI and cookie flags come from it).
+ */
+function productionChecks(config: ServerEnvConfig, warnings: string[], errors: string[]) {
+  const a = config.app
+  if (config.fake) errors.push('YT_FAKE must not be set with NODE_ENV=production')
+  const o = a.publicOrigin
+  if (!o.startsWith('https:') && !LOCAL_HTTP_RE.test(o)) {
+    if (a.oauthClientId) {
+      warnings.push('PUBLIC_ORIGIN must be an https origin in production: bulk unsubscribe is off')
+      a.oauthClientId = ''
+      a.oauthClientSecret = ''
+    } else {
+      warnings.push('PUBLIC_ORIGIN must be an https origin in production')
+    }
+  }
+  if (o.startsWith('https:') && !a.hsts) warnings.push('HSTS is off for an https PUBLIC_ORIGIN')
 }
 
 /** The quota split between lookups and bulk unsubscribe (docs/HOSTING.md "할당량 계산"). */
@@ -243,8 +271,17 @@ function parseAds(env: Env, appOrigin: string, warnings: string[]): AdsConfig {
   }
 }
 
-export function loadConfig(env: Env): { config: ServerEnvConfig; warnings: string[] } {
+export interface LoadedConfig {
+  config: ServerEnvConfig
+  warnings: string[]
+  /** Settings the server must not start with (cloud/main.ts exits). */
+  errors: string[]
+}
+
+export function loadConfig(env: Env): LoadedConfig {
   const warnings: string[] = []
+  const errors: string[] = []
+  const production = env.NODE_ENV?.trim() === 'production'
   const publicOrigin = origin(env.PUBLIC_ORIGIN)
   if (env.PUBLIC_ORIGIN?.trim() && !publicOrigin) warnings.push('PUBLIC_ORIGIN is not a valid URL')
   const appOrigin = appOriginOf(env, warnings)
@@ -277,7 +314,7 @@ export function loadConfig(env: Env): { config: ServerEnvConfig; warnings: strin
       dailyQuota,
       projectQuota,
       clientDailyUnits: integer(env, 'CLIENT_DAILY_UNITS', 1500, warnings),
-      ratePerMinute: integer(env, 'RATE_PER_MINUTE', 60, warnings) || 60,
+      ratePerMinute: integer(env, 'RATE_PER_MINUTE', 60, warnings, 1),
       trustProxy: trustProxyOf(env.TRUST_PROXY, warnings),
       onFly: !!env.FLY_APP_NAME,
       publicOrigin,
@@ -293,6 +330,7 @@ export function loadConfig(env: Env): { config: ServerEnvConfig; warnings: strin
     config.app.oauthClientId = ''
     config.app.oauthClientSecret = ''
   }
+  if (production) productionChecks(config, warnings, errors)
   const a = config.app
   quotaChecks(a, warnings)
   if (a.oauthTesting && a.oauthClientId && !a.testerPasscode) {
@@ -302,5 +340,5 @@ export function loadConfig(env: Env): { config: ServerEnvConfig; warnings: strin
   } else if (a.testerPasscode && a.testerPasscode.length < 8) {
     warnings.push('TESTER_PASSCODE is short; use 8 characters or more')
   }
-  return { config, warnings }
+  return { config, warnings, errors }
 }

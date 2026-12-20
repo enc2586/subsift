@@ -18,8 +18,12 @@ const SHUTDOWN_GRACE_MS = 8000
 
 const log = (line: string) => console.log(`${new Date().toISOString()} ${line}`)
 
-const { config, warnings } = loadConfig(process.env)
+const { config, warnings, errors } = loadConfig(process.env)
 for (const w of warnings) log(`warning: ${w}`)
+if (errors.length) {
+  for (const e of errors) console.error(`error: ${e}`)
+  process.exit(1)
+}
 
 function open(): Store {
   // Made-up data must never reach the real cache.
