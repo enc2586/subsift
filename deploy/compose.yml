@@ -1,0 +1,42 @@
+# The hosted server on one VM behind a reverse proxy that is already there (docs/HOSTING.md
+# "VM + 리버스 프록시 (지금 운영)"). Copy this folder's files to the VM, next to a .env made from
+# env.example, and the deploy timer keeps the container on the image the Deploy workflow pushed.
+name: subsift
+services:
+  subsift:
+    image: ${SUBSIFT_IMAGE:-ghcr.io/enc2586/subsift:main}
+    container_name: subsift
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8787
+      DATA_DIR: /data
+      DIST_DIR: /app/dist
+    volumes:
+      - data:/data
+    networks: [proxy]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8787/api/v1/health').then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 2s
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: '3' }
+
+volumes:
+  data:
+
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:?set PROXY_NETWORK in .env to the reverse proxy's Docker network}

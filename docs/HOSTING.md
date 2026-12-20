@@ -99,9 +99,70 @@ HTTPS가 꼭 필요하다(PWA, Google 로그인). 운영에서는 `PUBLIC_ORIGIN
 
 `TRUST_PROXY=1`은 **프록시가 정확히 한 겹**이고 서버에 직접 접속할 길이 없을 때만 쓴다. CDN을 프록시 앞에 하나 더 두면 모든 사용자가 CDN 주소 하나로 묶인다. 프록시는 `Host` 헤더를 그대로 넘겨야 한다(출처 검사와 광고 호스트 구분에 쓴다).
 
+### VM + 리버스 프록시 (지금 운영)
+
+지인 테스트는 이 구성으로 연다. 앱과 API를 VM 한 대의 `cloud/`가 같은 출처로 내려주고, 그 VM에 이미 있는 Caddy가 HTTPS를 맡는다. DNS 레코드는 Cloudflare에 두되 프록시를 끈다(DNS only, 회색 구름).
+
+```
+브라우저 ── https://subsift.example.com (DNS only) ── VM의 Caddy :443 ── subsift 컨테이너 :8787 (cloud/ + dist/)
+```
+
+**Cloudflare를 앞에 두지 않는 이유.** 무료 요금제 zone은 KT(AS4766)에서 서울(ICN)이 아니라 미국(LAX·SEA) 에지로 가는 일이 잦다([커뮤니티 보고 1](https://community.cloudflare.com/t/routing-kr-kt-as4766-traffic-routed-to-lax-instead-of-icn-cache-hit-ttfb-1s/948054), [2](https://community.cloudflare.com/t/kt-korea-direct-https-is-fast-cloudflare-tunnel-remains-slow-follow-up/980188), [3](https://community.cloudflare.com/t/kt-as4766-reaches-my-pages-custom-domain-via-lax-but-the-same-site-via-pages-d/977635)). 2026-12-20에 KT 회선에서 새 연결 20번씩 잰 값(춘천 리전 VM):
+
+| 경로 | 에지 | TCP | TTFB p50 | TTFB p90 |
+| --- | --- | --- | --- | --- |
+| VM의 Caddy로 바로 | 없음 | 10 ms | 33 ms | 37 ms |
+| 사용자 도메인 zone의 에지만(`/cdn-cgi/trace`) | LAX | 120 ms | 378 ms | 386 ms |
+| Pages + 사용자 도메인 | LAX | 120 ms | 443 ms | 489 ms |
+| 같은 Pages의 `*.pages.dev` | ICN | 10 ms | 72 ms | 140 ms |
+
+Tunnel 호스트도 같은 zone의 에지로 들어오므로 둘째 줄보다 빠를 수 없다. 측정은 `curl -w '%{time_connect} %{time_starttransfer}'`를 새 연결로 반복한 것이다. 다시 잴 때는 `curl -s https://<도메인>/cdn-cgi/trace | grep colo`로 에지부터 본다.
+
+**저장소에 있는 것** (`deploy/`)
+
+| 파일 | 역할 |
+| --- | --- |
+| `.github/workflows/deploy.yml` | main에서 CI가 통과하면 arm64 이미지를 만들어 `ghcr.io/enc2586/subsift:main`(과 커밋 SHA 태그)으로 올린다. 빌드 값은 저장소 변수 `SUBSIFT_PUBLIC_ORIGIN`·`VITE_CONTACT_URL`에서 온다. VM에 접속하는 비밀은 GitHub에 없다 |
+| `deploy/compose.yml` | 컨테이너 하나. 읽기 전용 루트, 권한 없음, 데이터는 볼륨 `/data`, 리버스 프록시의 Docker 네트워크(`PROXY_NETWORK`)에만 붙고 포트를 열지 않는다. 로그는 10MB × 3 |
+| `deploy/deploy.sh` | 이미지를 받아 바뀌었으면 컨테이너를 새로 띄우고 health check를 기다린다. 90초 안에 healthy가 아니면 돌던 이미지로 돌아가고 그 이미지를 `.failed-image`에 적어 다시 시도하지 않는다 |
+| `deploy/subsift-deploy.{service,timer}` | 사용자 systemd 단위. 2분마다 `deploy.sh`를 돈다(바뀐 게 없으면 매니페스트 요청 하나) |
+| `deploy/env.example` | VM의 `.env`에 넣는 값. 나머지 설정은 `cloud/env.example` |
+
+**처음 한 번** (VM에서, 사용자는 `docker` 그룹)
+
+```bash
+mkdir -p ~/subsift && cd ~/subsift
+# 저장소의 deploy/ 파일을 여기로 복사: compose.yml deploy.sh subsift-deploy.service subsift-deploy.timer
+cp env.example .env && chmod 600 .env       # 값 채우기 (PROXY_NETWORK, PUBLIC_ORIGIN, 키, 참여 코드…)
+chmod +x deploy.sh && ./deploy.sh           # 첫 실행이 이미지를 받아 띄운다
+mkdir -p ~/.config/systemd/user && cp subsift-deploy.* ~/.config/systemd/user/
+sudo loginctl enable-linger "$USER"         # 로그인하지 않아도 타이머가 돈다
+systemctl --user daemon-reload && systemctl --user enable --now subsift-deploy.timer
+```
+
+GHCR 패키지는 공개로 둔다(GitHub → Packages → subsift → Package settings → Change visibility). 이미지에는 비밀이 없고, 공개면 VM이 로그인 없이 받는다.
+
+Caddy 사이트 블록(`log`를 넣지 않아 접근 로그가 남지 않는다. 압축과 보안 헤더는 서버가 붙인다):
+
+```caddy
+subsift.example.com {
+	reverse_proxy subsift:8787
+}
+```
+
+환경 변수는 `PUBLIC_ORIGIN=https://subsift.example.com`, `TRUST_PROXY=1`(Caddy가 `X-Forwarded-For`를 새로 쓴다), `HSTS=1`. `APP_ORIGIN`은 비운다. OAuth 리디렉션 URI는 `https://subsift.example.com/api/v1/auth/callback`이다.
+
+**평소**
+
+- main에 합치고 push하면 끝이다. CI → Deploy 워크플로(약 3분) → VM 타이머(최대 2분) 순서로 바뀐다.
+- 상태: `systemctl --user list-timers subsift-deploy.timer`, `journalctl --user -u subsift-deploy -n 50`, `docker ps --filter name=subsift`
+- 되돌리기: `.env`에 `SUBSIFT_IMAGE=ghcr.io/enc2586/subsift:<이전 커밋 SHA>`를 넣고 `./deploy.sh`. 다시 따라가려면 그 줄을 지운다.
+- 실패한 이미지를 다시 시도하려면 `rm .failed-image && ./deploy.sh`.
+- `.env`만 바꿨으면 `docker compose up -d`로 다시 띄운다(이미지가 같으면 `deploy.sh`는 아무것도 하지 않는다).
+
 ### Cloudflare Pages + 백엔드 VM
 
-공개 서비스는 이 구성으로 올린다. 사용자 도메인(아래 예에서 `app.example.com`)의 Cloudflare Pages가 정적 앱을 내려주고, API는 하위 도메인 `api.app.example.com`이 Cloudflare Tunnel을 거쳐 백엔드 VM의 `cloud/`로 받는다. 앱은 그 원본을 CORS로 부른다.
+방문자가 KT 회선에서 미국 에지로 가는 문제가 풀리면 쓸 수 있는 구성이다(위 표). 사용자 도메인(아래 예에서 `app.example.com`)의 Cloudflare Pages가 정적 앱을 내려주고, API는 하위 도메인 `api.app.example.com`이 Cloudflare Tunnel을 거쳐 백엔드 VM의 `cloud/`로 받는다. 앱은 그 원본을 CORS로 부른다.
 
 ```
 브라우저 ── https://app.example.com ── Cloudflare Pages (dist/, 보안 헤더는 dist/_headers)

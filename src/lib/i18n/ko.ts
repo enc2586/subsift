@@ -704,9 +704,9 @@ const ko = {
     '썸네일, 채널 활동, 영상 길이를 보여 주려고 시청 기록에서는 채널 ID와 영상 ID만 서버에 보내요. 언제 봤는지, 몇 번 봤는지는 보내지 않아요. 서버는 이 ID로 YouTube에 공개된 정보를 찾아서 돌려주고 그 공개 정보만 최대 30일 동안 캐시해요. 누가 어떤 ID를 물었는지는 기록하지 않아요.',
   'privacy.serverIp':
     '과도한 요청을 막으려고 접속 IP를 변형한 값을 서버 메모리에 잠시 두고 디스크나 로그에는 남기지 않아요.',
-  'privacy.relayTitle': '중간 전달 (Cloudflare)',
-  'privacy.relay':
-    '앱 파일과 서버로 가는 요청은 Cloudflare를 거쳐 전달돼요. Cloudflare는 요청을 전달하고 공격을 막으려고 접속 IP, 요청 주소, 브라우저 정보를 처리해요. 운영자는 요청 내용을 따로 쌓아 두는 Cloudflare 로그 기능을 켜지 않아요.',
+  'privacy.hostingTitle': '서버 (Oracle Cloud, 대한민국)',
+  'privacy.hosting':
+    '앱 파일과 서버는 Oracle Cloud의 대한민국(춘천) 가상 머신에서 운영자가 직접 운영해요. 중간에 다른 전달 서비스를 거치지 않아요. 서버 앞단의 접근 로그는 켜지 않고, 연결 오류 기록에 접속 IP가 남을 수 있지만 용량 상한에 닿으면 오래된 것부터 지워져요.',
   'privacy.imagesTitle': '썸네일 이미지',
   'privacy.images':
     '채널 프로필과 영상 썸네일은 브라우저가 YouTube(Google)의 이미지 서버에서 바로 불러와요. 그래서 Google은 이미지를 요청한 접속 IP와 브라우저 정보를 볼 수 있어요.',

@@ -1,0 +1,7 @@
+# systemd user unit (~/.config/systemd/user/). The folder is ~/subsift; see docs/HOSTING.md.
+[Unit]
+Description=Subsift: roll out a new server image
+
+[Service]
+Type=oneshot
+ExecStart=%h/subsift/deploy.sh

@@ -75,10 +75,16 @@ describe('privacy.html', () => {
     }
   })
 
-  it('names the relay, the processors and the image requests', () => {
-    expect(privacy).toContain('Cloudflare')
+  it('names the host, the processors and the image requests', () => {
+    expect(privacy).toContain('Oracle Cloud Infrastructure')
+    expect(privacy).toContain('Discord Inc.')
     expect(privacy).toContain('i.ytimg.com')
-    expect(privacy).toMatch(/\[호스팅 업체 이름\]/)
+  })
+
+  it('has no placeholders left in the text', () => {
+    for (const doc of [privacy, terms]) {
+      expect(doc.split('-->').slice(1).join('')).not.toContain('class="todo"')
+    }
   })
 
   it('links what Google and YouTube require', () => {

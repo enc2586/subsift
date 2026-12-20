@@ -24,7 +24,7 @@
   const SECTIONS: [PlainKey, PlainKey[]][] = [
     ['privacy.localTitle', ['privacy.local']],
     ['privacy.serverTitle', ['privacy.server', 'privacy.serverIp']],
-    ['privacy.relayTitle', ['privacy.relay']],
+    ['privacy.hostingTitle', ['privacy.hosting']],
     ['privacy.imagesTitle', ['privacy.images']],
     ['privacy.googleTitle', ['privacy.google', 'privacy.googleTester', 'privacy.googleLimitedUse']],
     ['privacy.adsTitle', ['privacy.ads']],
