@@ -82,7 +82,7 @@
     writeTester,
     writeTicket,
   } from '../lib/tester'
-  import { MAX_EMAIL_LENGTH, normalizeEmail } from '../lib/cloud-api'
+  import { MAX_EMAIL_LENGTH, MAX_PASSCODE_LENGTH, normalizeEmail } from '../lib/cloud-api'
   import { checkAccount, endingOf } from '../lib/unsub-flow'
   import type { AccountCheck, EndingView } from '../lib/unsub-flow'
   import {
@@ -125,7 +125,10 @@
   type Reg = 'form' | 'sending' | 'pending' | 'added' | 'failed' | 'full' | 'slow'
   let reg: Reg = $state('form')
   let regEmail = $state('')
+  let regCode = $state('')
   let regError = $state('')
+  /** Which field regError is about. */
+  let regErrorOn: 'email' | 'code' = $state('email')
   let pollTimer: ReturnType<typeof setTimeout> | undefined
   let pollUntil = 0
 
@@ -484,17 +487,27 @@
     e.preventDefault()
     if (reg !== 'form') return
     const email = normalizeEmail(regEmail)
-    if (!email) {
-      regError = t('flow.testerInvalid')
-      return
+    const refuse = (on: 'email' | 'code', text: string) => {
+      regErrorOn = on
+      regError = text
     }
+    if (!email) return refuse('email', t('flow.testerInvalid'))
+    if (!regCode.trim()) return refuse('code', t('flow.testerCodeMissing'))
     regError = ''
     reg = 'sending'
-    const r = await requestTester(email)
+    const r = await requestTester(email, regCode)
     if (phase !== 'register') return
     reg = 'form'
-    if (r.status === 'invalid') regError = t('flow.testerInvalid')
-    else if (r.status === 'rate_limited') regError = t('flow.testerTooMany')
+    const wait = r.retryAfter ?? 0
+    if (r.status === 'invalid') refuse('email', t('flow.testerInvalid'))
+    else if (r.status === 'bad_passcode' || r.status === 'locked') {
+      refuse(
+        'code',
+        r.status === 'bad_passcode' && wait < 60
+          ? t('flow.testerCodeWrong')
+          : t('flow.testerLocked', { wait: l().duration(Math.ceil(wait / 60) * 60) }),
+      )
+    } else if (r.status === 'rate_limited') regError = t('flow.testerTooMany')
     else if (r.status === 'unavailable' || r.status === 'unknown')
       regError = t('flow.testerOffline')
     else if (r.status === 'full') reg = 'full'
@@ -1078,8 +1091,20 @@
                 spellcheck={false}
                 maxlength={MAX_EMAIL_LENGTH}
                 placeholder="name@gmail.com"
-                aria-invalid={regError ? true : undefined}
+                aria-invalid={regError && regErrorOn === 'email' ? true : undefined}
                 aria-describedby="tester-note"
+                disabled={reg === 'sending'}
+              />
+              <label class="small mt-2" for="tester-code">{t('flow.testerCode')}</label>
+              <Input
+                id="tester-code"
+                bind:value={regCode}
+                type="text"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck={false}
+                maxlength={MAX_PASSCODE_LENGTH}
+                aria-invalid={regError && regErrorOn === 'code' ? true : undefined}
                 disabled={reg === 'sending'}
               />
               {#if regError}<p class="small text-red-ink" role="alert">{regError}</p>{/if}

@@ -1,14 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import type { TesterResponse } from '../../src/lib/cloud-api.ts'
 import { normalizeEmail } from '../../src/lib/cloud-api.ts'
-import { FAKE_ADD_MS, MAX_PENDING, REQUESTS_PER_DAY } from '../../cloud/testers.ts'
+import {
+  FAKE_ADD_MS,
+  MAX_PENDING,
+  PASSCODE_LOCK_MAX_MS,
+  PASSCODE_LOCK_MS,
+  REQUESTS_PER_DAY,
+  passcodeLockMs,
+} from '../../cloud/testers.ts'
 import { setup } from './helpers.ts'
 import type { Setup } from './helpers.ts'
 
+const CODE = 'test-passcode'
 const ON = {
   OAUTH_CLIENT_ID: 'test-client',
   OAUTH_CLIENT_SECRET: 'test-secret',
   OAUTH_TESTING: '1',
+  TESTER_PASSCODE: CODE,
 }
 
 function call(s: Setup, path: 'testers' | 'testers/status', body: unknown, origin?: string) {
@@ -19,8 +28,8 @@ function call(s: Setup, path: 'testers' | 'testers/status', body: unknown, origi
   })
 }
 
-async function ask(s: Setup, email: string) {
-  const res = await call(s, 'testers', { email })
+async function ask(s: Setup, email: string, passcode = CODE) {
+  const res = await call(s, 'testers', { email, passcode })
   return { res, body: (await res.json()) as TesterResponse }
 }
 
@@ -41,8 +50,9 @@ describe('normalizeEmail', () => {
 
 describe('test-user requests', () => {
   it('exist only with OAUTH_TESTING=1 and bulk unsubscribe set up', async () => {
-    for (const env of [{ OAUTH_TESTING: '1' }, { ...ON, OAUTH_TESTING: '0' }]) {
-      const res = await call(setup(env), 'testers', { email: 'friend@example.com' })
+    const noCode: Record<string, string> = { ...ON, TESTER_PASSCODE: '' }
+    for (const env of [{ OAUTH_TESTING: '1' }, { ...ON, OAUTH_TESTING: '0' }, noCode]) {
+      const res = await call(setup(env), 'testers', { email: 'friend@example.com', passcode: CODE })
       expect(res.status).toBe(404)
     }
   })
@@ -91,11 +101,12 @@ describe('test-user requests', () => {
 
   it('refuses bad input', async () => {
     const s = setup(ON)
-    expect((await call(s, 'testers', { email: 'not an email' })).status).toBe(400)
-    expect((await call(s, 'testers', {})).status).toBe(400)
+    expect((await call(s, 'testers', { email: 'not an email', passcode: CODE })).status).toBe(400)
+    expect((await call(s, 'testers', { passcode: CODE })).status).toBe(400)
     expect((await call(s, 'testers/status', { ticket: 'short' })).status).toBe(400)
     expect(
-      (await call(s, 'testers', { email: 'a@example.com' }, 'https://evil.example')).status,
+      (await call(s, 'testers', { email: 'a@example.com', passcode: CODE }, 'https://evil.example'))
+        .status,
     ).toBe(403)
     expect(s.store.testers()).toEqual([])
   })
@@ -131,6 +142,51 @@ describe('test-user requests', () => {
     s.clock.now += 86_400_000
     s.peer.address = '203.0.113.1'
     expect((await ask(s, 'next-day@example.com')).res.status).toBe(200)
+  })
+
+  it('locks a client out for longer after each wrong passcode', async () => {
+    const s = setup(ON)
+    const wrong = await ask(s, 'friend@example.com', 'guess')
+    expect(wrong.res.status).toBe(403)
+    expect(wrong.body).toEqual({ error: 'bad_passcode' })
+    expect(wrong.res.headers.get('retry-after')).toBe(String(PASSCODE_LOCK_MS / 1000))
+    expect(s.store.testers()).toEqual([])
+
+    // Locked: even the right passcode waits.
+    s.clock.now += PASSCODE_LOCK_MS - 1000
+    const locked = await ask(s, 'friend@example.com')
+    expect(locked.res.status).toBe(429)
+    expect(locked.body).toEqual({ error: 'locked' })
+    expect(locked.res.headers.get('retry-after')).toBe('1')
+
+    // The next wrong one doubles the wait.
+    s.clock.now += 1000
+    expect((await ask(s, 'friend@example.com', 'guess2')).res.headers.get('retry-after')).toBe(
+      String((2 * PASSCODE_LOCK_MS) / 1000),
+    )
+    s.clock.now += 2 * PASSCODE_LOCK_MS
+    expect((await ask(s, 'friend@example.com', '')).res.headers.get('retry-after')).toBe(
+      String((4 * PASSCODE_LOCK_MS) / 1000),
+    )
+    // Another client is not affected.
+    s.peer.address = '203.0.113.9'
+    expect((await ask(s, 'other@example.com')).res.status).toBe(200)
+
+    // The right passcode after the lockout clears the count.
+    s.peer.address = '203.0.113.1'
+    s.clock.now += 4 * PASSCODE_LOCK_MS
+    expect((await ask(s, 'friend@example.com')).body.status).toBe('pending')
+    expect((await ask(s, 'friend@example.com', 'guess')).res.headers.get('retry-after')).toBe(
+      String(PASSCODE_LOCK_MS / 1000),
+    )
+    // Nothing of the passcode in the logs.
+    expect(s.logs.join('\n')).not.toMatch(/guess|passcode/)
+  })
+
+  it('doubles the lockout up to a day', () => {
+    expect([1, 2, 3, 4].map(passcodeLockMs)).toEqual([5000, 10_000, 20_000, 40_000])
+    expect(passcodeLockMs(20)).toBe(PASSCODE_LOCK_MAX_MS)
+    expect(passcodeLockMs(1000)).toBe(PASSCODE_LOCK_MAX_MS)
   })
 
   it('adds requests by itself in fake mode', async () => {

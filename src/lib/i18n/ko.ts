@@ -416,8 +416,12 @@ const ko = {
     'Takeout을 받은 계정을 고르고 YouTube 권한을 허용해 주세요. 채널이 여러 개면 정리할 채널을 골라 주세요.',
   'flow.testerTitle': 'Google 계정을 등록해 주세요',
   'flow.testerBody':
-    'Subsift는 지금 지인끼리 쓰는 테스트 버전이라, 테스트 사용자로 등록된 Google 계정만 로그인할 수 있어요. 구독을 정리할 Google 계정의 이메일을 적으면 자동으로 등록해요.',
+    'Subsift는 지금 지인끼리 쓰는 테스트 버전이라, 테스트 사용자로 등록된 Google 계정만 로그인할 수 있어요. 구독을 정리할 Google 계정의 이메일과 운영자에게 받은 참여 코드를 적으면 자동으로 등록해요.',
   'flow.testerEmail': 'Google 계정 이메일',
+  'flow.testerCode': '참여 코드',
+  'flow.testerCodeMissing': '운영자에게 받은 참여 코드를 적어 주세요.',
+  'flow.testerCodeWrong': '참여 코드가 맞지 않아요. 잠시 뒤에 다시 해 주세요.',
+  'flow.testerLocked': '참여 코드를 여러 번 틀렸어요. {wait} 뒤에 다시 해 주세요.',
   'flow.testerNote': '이메일은 테스트 사용자 등록에만 쓰고, 테스트가 끝나거나 요청하면 지워요.',
   'flow.testerAsk': '등록 요청',
   'flow.testerSending': '보내는 중…',

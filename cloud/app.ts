@@ -302,10 +302,11 @@ export function createApp(deps: AppDeps): Hono<Env> {
     sameOrigin,
   })
 
-  if (bulkUnsubscribe && config.oauthTesting) {
+  if (bulkUnsubscribe && config.oauthTesting && config.testerPasscode) {
     mountTesters(app, {
       store,
       limit: config.testerLimit,
+      passcode: config.testerPasscode,
       fake: config.fake,
       now,
       notify: deps.notify ?? (() => {}),

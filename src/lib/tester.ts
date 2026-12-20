@@ -62,12 +62,17 @@ export function writeTicket(store: Store, ticket: string): void {
 }
 
 /**
- * What the server said: where the request stands (and its ticket), or why it could not answer
- * (`invalid`: it refused the email; `rate_limited`: too many requests; `unavailable`: no answer).
+ * What the server said: where the request stands (and its ticket), or why it could not answer:
+ * - invalid: it refused the email
+ * - bad_passcode: wrong passcode; locked out for `retryAfter` seconds
+ * - locked: still locked out after wrong passcodes, for `retryAfter` seconds
+ * - rate_limited: too many requests
+ * - unavailable: no answer
  */
 export interface TesterReply {
-  status: TesterState | 'invalid' | 'rate_limited' | 'unavailable'
+  status: TesterState | 'invalid' | 'bad_passcode' | 'locked' | 'rate_limited' | 'unavailable'
   ticket?: string
+  retryAfter?: number
 }
 
 const STATES: TesterState[] = ['pending', 'added', 'failed', 'full', 'unknown']
@@ -87,23 +92,33 @@ async function call(path: string, body: object, fetchFn: typeof fetch): Promise<
   } catch {
     return { status: 'unavailable' }
   }
-  if (res.status === 429) return { status: 'rate_limited' }
+  const ra = Number(res.headers.get('retry-after'))
+  const retryAfter = Number.isFinite(ra) && ra > 0 ? ra : 0
   if (res.status === 400) return { status: 'invalid' }
   try {
     const j = (await res.json()) as Record<string, unknown> | null
+    if (res.status === 403 && j?.error === 'bad_passcode')
+      return { status: 'bad_passcode', retryAfter }
+    if (res.status === 429) {
+      return { status: j?.error === 'locked' ? 'locked' : 'rate_limited', retryAfter }
+    }
     if (!res.ok || j?.version !== CLOUD_API_VERSION) return { status: 'unavailable' }
     const status = j.status as TesterState
     if (!STATES.includes(status)) return { status: 'unavailable' }
     const ticket = typeof j.ticket === 'string' && TICKET_RE.test(j.ticket) ? j.ticket : undefined
     return ticket ? { status, ticket } : { status }
   } catch {
-    return { status: 'unavailable' }
+    return { status: res.status === 429 ? 'rate_limited' : 'unavailable', retryAfter }
   }
 }
 
-/** Asks the server to register an email as a test user. */
-export function requestTester(email: string, fetchFn: typeof fetch = fetch): Promise<TesterReply> {
-  return call(CLOUD_PATHS.testers, { email }, fetchFn)
+/** Asks the server to register an email as a test user, with the operator's passcode. */
+export function requestTester(
+  email: string,
+  passcode: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<TesterReply> {
+  return call(CLOUD_PATHS.testers, { email, passcode: passcode.trim() }, fetchFn)
 }
 
 /** Where the request behind a ticket stands. */

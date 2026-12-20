@@ -40,6 +40,7 @@ Node 24 이상이 필요하다. 빌드 단계 없이 TypeScript를 바로 실행
 | `YT_API_KEY` | 없음 | YouTube Data API 키. 없으면 상세 정보만 꺼지고 앱은 동작한다. 브라우저로 보내지 않는다 |
 | `OAUTH_CLIENT_ID` / `OAUTH_CLIENT_SECRET` | 없음 | 일괄 구독 취소용 OAuth 웹 클라이언트. 둘 다 있어야 켜지고, 보안 비밀은 브라우저로 보내지 않는다([OAUTH.md](OAUTH.md)) |
 | `OAUTH_TESTING` | `0` | `1`이면 OAuth 동의 화면이 "테스트" 상태라고 앱에 알리고, 테스트 사용자 등록 요청(`api/v1/testers`)을 받는다. 등록기(`cloud/registrar.ts`)가 Google Cloud 콘솔에서 추가한다([OAUTH.md](OAUTH.md) "지인 테스트용") |
+| `TESTER_PASSCODE` | | `OAUTH_TESTING`일 때 등록 요청에 필요한 참여 코드(링크와 함께 지인에게 준다). 없으면 등록 요청을 받지 않는다. 틀리면 그 클라이언트를 5초부터 두 배씩, 최대 하루 막는다. 비밀 |
 | `TESTER_LIMIT` | `95` | `OAUTH_TESTING`일 때 받는 등록 요청 수 상한(최대 100, Google의 테스트 사용자 상한) |
 | `DISCORD_WEBHOOK_URL` | | 운영자 알림(등록 요청, 등록 완료·실패, 등록기 세션 만료). 건수만 보내고 이메일은 보내지 않는다. 비밀 |
 | `UNSUB_PER_DAY` | `100` | Google 계정 하나가 하루(태평양 시간)에 구독 취소할 수 있는 채널 수 |

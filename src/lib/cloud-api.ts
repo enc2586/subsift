@@ -127,6 +127,8 @@ export const ADS_OFF: AdsConfig = {
   slots: {},
 }
 
+/** Longest passcode accepted. */
+export const MAX_PASSCODE_LENGTH = 128
 /** Longest email address accepted (RFC 5321 path limit). */
 export const MAX_EMAIL_LENGTH = 254
 /** A plausible address: one @, no spaces, a dot in the domain. Google decides the rest. */
@@ -144,6 +146,11 @@ export function normalizeEmail(raw: unknown): string | null {
 /** POST api/v1/testers */
 export interface TesterRequest {
   email: string
+  /**
+   * The code the operator gave out (TESTER_PASSCODE). A wrong one answers 403 bad_passcode and
+   * locks the client out for twice as long as the last time (Retry-After); meanwhile 429.
+   */
+  passcode: string
 }
 
 /** POST api/v1/testers/status */

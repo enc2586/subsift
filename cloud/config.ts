@@ -24,6 +24,11 @@ export interface AppConfig {
    * test users in all, the operator's own included.
    */
   testerLimit: number
+  /**
+   * With oauthTesting: the code test-user requests must carry (TESTER_PASSCODE), handed out by
+   * the operator with the link. Empty = requests are off. A secret.
+   */
+  testerPasscode: string
   /** Discord webhook for operator notices (DISCORD_WEBHOOK_URL); empty = none. A secret. */
   discordWebhook: string
   /** Channels one Google account may unsubscribe per Pacific day. */
@@ -228,6 +233,7 @@ export function loadConfig(env: Env): { config: ServerEnvConfig; warnings: strin
       oauthClientSecret: fake ? 'fake' : (env.OAUTH_CLIENT_SECRET?.trim() ?? ''),
       oauthTesting: flag(env.OAUTH_TESTING),
       testerLimit: Math.min(100, integer(env, 'TESTER_LIMIT', 95, warnings)),
+      testerPasscode: env.TESTER_PASSCODE?.trim() ?? '',
       discordWebhook: discordWebhook(env.DISCORD_WEBHOOK_URL, warnings),
       unsubPerDay: integer(env, 'UNSUB_PER_DAY', 100, warnings),
       fake,
@@ -250,6 +256,12 @@ export function loadConfig(env: Env): { config: ServerEnvConfig; warnings: strin
     warnings.push('OAUTH_CLIENT_ID and OAUTH_CLIENT_SECRET go together: bulk unsubscribe is off')
     config.app.oauthClientId = ''
     config.app.oauthClientSecret = ''
+  }
+  const a = config.app
+  if (a.oauthTesting && a.oauthClientId && !a.testerPasscode) {
+    warnings.push('TESTER_PASSCODE is not set: test-user requests are off')
+  } else if (a.testerPasscode && a.testerPasscode.length < 8) {
+    warnings.push('TESTER_PASSCODE is short; use 8 characters or more')
   }
   return { config, warnings }
 }

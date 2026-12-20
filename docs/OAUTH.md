@@ -29,6 +29,7 @@ Google에는 테스트 사용자를 추가하는 공개 API가 없습니다(IAP 
 2. **등록 전용 Google 계정**: 개인 계정 대신 새 Google 계정을 하나 만들고, 이 프로젝트의 IAM에 **OAuth 구성 편집자**(`roles/oauthconfig.editor`)만 줍니다. 세션 파일이 새도 이 프로젝트의 동의 화면만 고칠 수 있습니다. 2단계 인증을 켭니다.
 3. **서버 환경 변수**(`cloud/env.example`):
    - `OAUTH_TESTING=1`: `api/v1/config`가 `"oauthTesting":true`를 알리고 `api/v1/testers`·`api/v1/testers/status`가 열립니다.
+   - `TESTER_PASSCODE`: 지인에게 링크와 함께 주는 참여 코드(8자 이상). 없으면 등록 요청을 받지 않습니다. 앱은 이메일과 함께 이 코드를 보내고, 틀리면 서버가 그 클라이언트(IP)를 5초, 10초, 20초…처럼 두 배씩 최대 하루까지 막습니다(막힌 동안은 맞는 코드도 429). 맞으면 횟수를 지웁니다. 틀린 기록은 메모리에만 두고, 코드는 로그에 남기지 않습니다.
    - `TESTER_LIMIT`(기본 95): 서버가 받는 요청 수 상한입니다. Google 상한 100에서 직접 넣은 계정(운영자 본인 등) 수를 뺍니다. 대기 중인 요청이 20건을 넘거나 상한에 닿으면 앱에 "테스트 자리가 다 찼어요"가 뜹니다. 한 클라이언트(IP)는 하루 5건까지 새로 요청합니다.
    - `DISCORD_WEBHOOK_URL`(선택): 새 요청, 등록 완료·실패, 세션 만료를 Discord 채널로 알립니다. 메시지에는 건수만 있고 이메일은 없습니다. 웹후크 주소는 비밀입니다.
 4. **로그인(Mac에서 한 번)**: 등록 전용 계정으로 콘솔 세션을 만들어 VM으로 옮깁니다. Google 로그인은 자동화 브라우저를 막을 때가 있어서, 설치된 Chrome으로 여는 것이 낫습니다.
@@ -43,7 +44,7 @@ Google에는 테스트 사용자를 추가하는 공개 API가 없습니다(IAP 
    - Docker로: `docker build -f Dockerfile.registrar -t subsift-registrar .` 뒤 서버와 같은 볼륨을 붙여 `docker run -d --restart unless-stopped --env-file cloud/.env -v subsift-data:/data subsift-registrar`.
 7. **세션 만료**: 콘솔이 Google 로그인 화면으로 보내면 등록기는 Discord로 한 번 알리고 30분마다 다시 봅니다. 4번을 다시 하고 파일을 덮어씁니다. 그 사이 요청은 대기열에 남고, 앱은 "생각보다 오래 걸려요"를 보여 줍니다.
 8. **직접 처리**: `node cloud/registrar.ts list`(이메일이 나옵니다. 운영자만), `retry [이메일]`(실패를 다시 대기열로), `done <이메일>`(콘솔에서 직접 추가한 뒤 완료로 표시. 앱의 "다시 확인"이 바로 반영합니다), `remove <이메일>`(요청 삭제. 콘솔의 테스트 사용자 목록에서도 지웁니다).
-9. **앱 쪽 흐름**: 처음 "YouTube에서 구독 취소"를 누르면 Google로 보내기 전에 **"Google 계정을 등록해 주세요"** 단계가 이메일을 받습니다. 서버가 준 티켓(localStorage `subsift-tester-ticket`, 이메일은 기기에 남기지 않음)으로 4초마다 상태를 묻고, 등록되면 "Google로 로그인"을 보여 주며 그 기기는 기억합니다(localStorage `subsift-tester`). "이미 등록돼 있어요"로 건너뛸 수 있습니다. 실패하거나 자리가 차면 빌드 값 `VITE_CONTACT_URL`로 운영자 연락 버튼이 나옵니다.
+9. **앱 쪽 흐름**: 처음 "YouTube에서 구독 취소"를 누르면 Google로 보내기 전에 **"Google 계정을 등록해 주세요"** 단계가 이메일과 참여 코드를 받습니다. 서버가 준 티켓(localStorage `subsift-tester-ticket`, 이메일은 기기에 남기지 않음)으로 4초마다 상태를 묻고, 등록되면 "Google로 로그인"을 보여 주며 그 기기는 기억합니다(localStorage `subsift-tester`). "이미 등록돼 있어요"로 건너뛸 수 있습니다. 실패하거나 자리가 차면 빌드 값 `VITE_CONTACT_URL`로 운영자 연락 버튼이 나옵니다.
 10. 테스트 사용자가 아닌 계정은 Google 화면에서 "액세스 차단됨"(403 `access_denied`)으로 막히고 앱으로 돌아오지 않습니다. 뒤로 가기로 돌아오면 앱이 기억을 지우고 다음에 등록 단계를 다시 보여 줍니다. 지인에게는 "Google에서 확인하지 않은 앱" 경고가 나오고, 등록 완료 화면이 "고급 → Subsift(으)로 이동"을 안내합니다.
 11. **끝낼 때**: 테스트를 끝내거나 지인이 요청하면 `remove`와 콘솔 목록에서 그 이메일을 지웁니다(처리방침 4항). 공개로 바꾸면 `OAUTH_TESTING`을 지우고, 등록기를 멈추고 세션 파일을 지운 뒤 아래 [공개용](#공개용-프로덕션-oauth-확인) 절차를 밟습니다.
 

@@ -108,11 +108,13 @@ describe('tester ticket', () => {
 describe('tester requests', () => {
   it('sends the email and reads the ticket', async () => {
     const s = server(200, { version: 1, status: 'pending', ticket: TICKET })
-    expect(await requestTester('friend@example.com', s.fetchFn)).toEqual({
+    expect(await requestTester('friend@example.com', ' code ', s.fetchFn)).toEqual({
       status: 'pending',
       ticket: TICKET,
     })
-    expect(s.calls).toEqual([{ url: 'api/v1/testers', body: { email: 'friend@example.com' } }])
+    expect(s.calls).toEqual([
+      { url: 'api/v1/testers', body: { email: 'friend@example.com', passcode: 'code' } },
+    ])
   })
 
   it('asks about a ticket', async () => {
@@ -123,18 +125,35 @@ describe('tester requests', () => {
 
   it('turns refusals and odd answers into reasons', async () => {
     const reply = async (status: number, body: unknown) =>
-      (await requestTester('friend@example.com', server(status, body).fetchFn)).status
+      (await requestTester('friend@example.com', 'code', server(status, body).fetchFn)).status
     expect(await reply(400, { error: 'bad_request' })).toBe('invalid')
     expect(await reply(429, { error: 'rate_limited' })).toBe('rate_limited')
+    expect(await reply(429, { error: 'locked' })).toBe('locked')
+    expect(await reply(403, { error: 'bad_passcode' })).toBe('bad_passcode')
+    expect(await reply(403, { error: 'forbidden_origin' })).toBe('unavailable')
     expect(await reply(404, { error: 'not_found' })).toBe('unavailable')
     expect(await reply(200, { version: 1, status: 'maybe' })).toBe('unavailable')
     expect(await reply(200, { version: 2, status: 'added' })).toBe('unavailable')
     const down = (async () => {
       throw new TypeError('offline')
     }) as unknown as typeof fetch
-    expect((await requestTester('friend@example.com', down)).status).toBe('unavailable')
+    expect((await requestTester('friend@example.com', 'code', down)).status).toBe('unavailable')
     // A malformed ticket is dropped.
     const odd = server(200, { version: 1, status: 'pending', ticket: 'short' })
-    expect(await requestTester('friend@example.com', odd.fetchFn)).toEqual({ status: 'pending' })
+    expect(await requestTester('friend@example.com', 'code', odd.fetchFn)).toEqual({
+      status: 'pending',
+    })
+  })
+
+  it('reads how long a lockout lasts', async () => {
+    const fetchFn = (async () =>
+      Response.json(
+        { error: 'bad_passcode' },
+        { status: 403, headers: { 'retry-after': '40' } },
+      )) as unknown as typeof fetch
+    expect(await requestTester('friend@example.com', 'guess', fetchFn)).toEqual({
+      status: 'bad_passcode',
+      retryAfter: 40,
+    })
   })
 })

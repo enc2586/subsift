@@ -456,8 +456,12 @@ const en = {
     'Pick the account you exported the Takeout from and allow YouTube access. If it has several channels, pick the one to sort.',
   'flow.testerTitle': 'Register your Google account',
   'flow.testerBody':
-    'Subsift is a test version shared among friends, so only Google accounts registered as test users can sign in. Enter the email of the Google account you want to sort and it gets registered automatically.',
+    'Subsift is a test version shared among friends, so only Google accounts registered as test users can sign in. Enter the email of the Google account you want to sort and the invite code from the operator, and it gets registered automatically.',
   'flow.testerEmail': 'Google account email',
+  'flow.testerCode': 'Invite code',
+  'flow.testerCodeMissing': 'Enter the invite code you got from the operator.',
+  'flow.testerCodeWrong': "That invite code isn't right. Try again in a moment.",
+  'flow.testerLocked': 'Too many wrong invite codes. Try again in {wait}.',
   'flow.testerNote':
     'Your email is used only to register you as a test user and is deleted when the test ends or when you ask.',
   'flow.testerAsk': 'Register',
