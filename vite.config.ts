@@ -7,6 +7,7 @@ import { cspMeta } from './build/csp.ts'
 import { buildApiOrigin, hosting } from './build/hosting.ts'
 import { legalPages } from './build/legal.ts'
 import { serviceWorker } from './build/pwa.ts'
+import { SITE_DESCRIPTION } from './build/site.ts'
 import { splitClassicCss } from './build/split-classic-css.ts'
 import { version } from './build/version.ts'
 
@@ -41,8 +42,7 @@ function csp(): Plugin {
  */
 function seo(): Plugin {
   const TITLE = 'Subsift'
-  const DESC =
-    '내 유튜브 시청 기록으로 구독 채널마다 얼마나 봤는지 보고, 카드를 넘기면서 안 보는 구독을 정리해요. 시청 기록 파일은 기기에서만 열어요.'
+  const DESC = SITE_DESCRIPTION
   const origin = (process.env.SUBSIFT_PUBLIC_ORIGIN ?? '').replace(/\/+$/, '')
   const valid = /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(origin)
   const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
