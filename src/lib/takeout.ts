@@ -71,7 +71,8 @@ function isNonWatch(item: RawEntry): boolean {
 /**
  * Applies the parsing rules to watch-history entries (the parsed JSON array, or the
  * output of parseHistoryHtml). Exclusion order: music → ads → nonWatch → unknownChannel;
- * every entry lands in exactly one bucket, so the counts sum to `total`.
+ * every entry lands in exactly one bucket, so the counts sum to `total`. `badDate` is not a
+ * bucket: it counts the unknownChannel entries that had no readable time.
  */
 export function parseWatchHistory(
   data: unknown,
@@ -85,6 +86,7 @@ export function parseWatchHistory(
     music: 0,
     nonWatch: 0,
     unknownChannel: 0,
+    badDate: 0,
   }
   const events: WatchEvent[] = []
 
@@ -116,6 +118,7 @@ export function parseWatchHistory(
     const watchedAt = typeof item.time === 'string' ? Date.parse(item.time) : NaN
     if (!channelId || Number.isNaN(watchedAt)) {
       counts.unknownChannel++
+      if (Number.isNaN(watchedAt)) counts.badDate++
       continue
     }
     const url = typeof item.titleUrl === 'string' ? item.titleUrl : ''

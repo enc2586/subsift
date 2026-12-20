@@ -97,6 +97,8 @@ const ko = {
     '시청 기록 파일(watch-history.json 또는 시청 기록.html)을 찾지 못했어요. 테이크아웃에서 ‘YouTube 및 YouTube Music’의 ‘기록’을 포함해 내보냈는지 확인하세요.',
   'parse.noSubs':
     '구독 정보 파일(subscriptions.csv 또는 구독정보.csv)을 찾지 못했어요. 테이크아웃에서 ‘구독정보’를 포함해 내보냈는지 확인하세요.',
+  'parse.unknownDateFormat':
+    '시청 기록의 날짜를 읽지 못했어요. 지금은 한국어와 영어 날짜만 읽을 수 있어요. 테이크아웃에서 ‘기록’ 형식을 JSON으로 바꿔 다시 내보내 주세요.',
   'parse.bothFormats':
     '시청 기록이 JSON과 HTML 두 가지로 들어 있어서, 두 번 세지 않게 JSON만 썼어요.',
 

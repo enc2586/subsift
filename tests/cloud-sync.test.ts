@@ -13,7 +13,7 @@ const VID = (n: number) => `v${String(n).padStart(10, '0')}`
 function meta(importedAt: number): ImportMeta {
   return {
     importedAt,
-    counts: { total: 1, kept: 1, ads: 0, music: 0, nonWatch: 0, unknownChannel: 0 },
+    counts: { total: 1, kept: 1, ads: 0, music: 0, nonWatch: 0, unknownChannel: 0, badDate: 0 },
     historyFormat: 'json',
     sources: { history: null, subscriptions: null },
     now: 1000,

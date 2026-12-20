@@ -105,6 +105,8 @@ const en = {
     'Couldn’t find your watch history (watch-history.json or watch-history.html). Check that the Takeout export includes “history” under “YouTube and YouTube Music”.',
   'parse.noSubs':
     'Couldn’t find your subscriptions (subscriptions.csv). Check that the Takeout export includes “subscriptions”.',
+  'parse.unknownDateFormat':
+    'Couldn’t read the dates in your watch history. Only Korean and English dates can be read for now. In Takeout, switch “history” to JSON and export again.',
   'parse.bothFormats':
     'Your watch history came in both JSON and HTML, so only the JSON was used (to avoid counting twice).',
 

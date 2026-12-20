@@ -31,8 +31,13 @@ export interface ParseCounts {
    * searches, other non-video links).
    */
   nonWatch: number
-  /** No channel (deleted/private video, or the URL had no channel ID). */
+  /** No channel (deleted/private video, or the URL had no channel ID), or no readable time. */
   unknownChannel: number
+  /**
+   * The part of unknownChannel whose time could not be read (e.g. an HTML export whose
+   * dates are in a language the parser does not know). Not a separate bucket.
+   */
+  badDate: number
 }
 
 export interface ParsedTakeout {

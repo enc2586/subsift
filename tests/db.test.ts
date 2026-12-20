@@ -36,6 +36,7 @@ function meta(n: number, eventCount = 0): ImportMeta {
       music: 0,
       nonWatch: 0,
       unknownChannel: 0,
+      badDate: 0,
     },
     historyFormat: 'json',
     sources: { history: 'h.json', subscriptions: 's.csv' },

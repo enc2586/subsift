@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { strToU8, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
-import { parseInputs, shouldKeep } from '../src/lib/parse-files'
+import { parseInputs, shouldKeep, unreadableDates } from '../src/lib/parse-files'
 import type { InputSource, Progress } from '../src/lib/parse-files'
 import { KO as KO_I18N } from '../src/lib/i18n/core'
 import type { TarPart } from './helpers/archives'
@@ -309,6 +309,64 @@ describe('synthetic inputs', () => {
       {},
     )
     expect(r.counts.total).toBe(2)
+  })
+})
+
+describe('unreadable HTML dates', () => {
+  const KO_DATE = /(\d{4})\. (\d{1,2})\. (\d{1,2})\. 오[전후] (\d{1,2}):(\d{2}):(\d{2}) KST/g
+  const html = () => new TextDecoder().decode(read('ko/watch-history.html'))
+  const dates = (text: string) => text.match(KO_DATE)?.length ?? 0
+  // Rewrites the first `limit` Korean dates of the fake history into another language's form.
+  const rewrite = (text: string, to: string, limit = Infinity) => {
+    let n = 0
+    return text.replace(KO_DATE, (m, ...g: string[]) =>
+      n++ < limit ? to.replace(/\$(\d)/g, (_, i: string) => g[Number(i) - 1]) : m,
+    )
+  }
+  const run = (text: string) =>
+    parseInputs([src('시청 기록.html', enc.encode(text)), load('ko/subscriptions.csv')], {
+      fallbackTzOffsetMinutes: 540,
+    })
+
+  it.skipIf(!haveKoHtml).each([
+    ['Japanese', '$1/$2/$3 $4:$5:$6 JST'],
+    ['German', '$3.$2.$1, $4:$5:$6 MEZ'],
+    ['French', '$3 déc. $1, $4:$5:$6 UTC+9'],
+  ])('rejects a %s export and asks for JSON', async (_, to) => {
+    await expect(run(rewrite(html(), to))).rejects.toMatchObject({
+      msg: { key: 'parse.unknownDateFormat' },
+    })
+  })
+
+  it.skipIf(!haveKoHtml)('rejects when most dates are unreadable but some are kept', async () => {
+    const text = html()
+    const most = Math.floor(dates(text) * 0.8)
+    await expect(run(rewrite(text, '$1/$2/$3 $4:$5:$6 JST', most))).rejects.toMatchObject({
+      msg: { key: 'parse.unknownDateFormat' },
+    })
+  })
+
+  it.each([
+    [{ total: 307, kept: 0, badDate: 268 }, true],
+    [{ total: 307, kept: 30, badDate: 200 }, true],
+    [{ total: 300, kept: 140, badDate: 150 }, false],
+    [{ total: 300, kept: 0, badDate: 0 }, false], // nothing kept for another reason
+    [{ total: 307, kept: 253, badDate: 5 }, false],
+    [{ total: 0, kept: 0, badDate: 0 }, false],
+  ])('unreadableDates(%o) is %s', (c, want) => {
+    const counts = { ads: 0, music: 0, nonWatch: 0, unknownChannel: c.badDate, ...c }
+    expect(unreadableDates(counts)).toBe(want)
+  })
+
+  it.skipIf(!haveKoHtml)('accepts a few unreadable dates and counts them', async () => {
+    const r = await run(rewrite(html(), '$1/$2/$3 $4:$5:$6 JST', 5))
+    expect(r.counts.badDate).toBe(5)
+    expect(r.counts.kept).toBeGreaterThan(0)
+  })
+
+  it.skipIf(!haveKoHtml)('reads the fake Korean export without date failures', async () => {
+    const r = await run(html())
+    expect(r.counts.badDate).toBe(0)
   })
 })
 

@@ -50,6 +50,7 @@ const expectedCounts = {
   music: expected.music,
   nonWatch: expected.nonWatch,
   unknownChannel: expected.unknownChannel,
+  badDate: 0, // every fake date is in a form the parser reads
 }
 
 describe('parseWatchHistory', () => {
@@ -157,7 +158,26 @@ describe('parseWatchHistory', () => {
       music: 0,
       nonWatch: 4,
       unknownChannel: 3,
+      badDate: 0,
     })
+  })
+
+  it('counts watches with an unreadable time as badDate inside unknownChannel', () => {
+    const ch = 'https://www.youtube.com/channel/UCaaaaaaaaaaaaaaaaaaaaaa'
+    const watch = (time?: string) => ({
+      header: 'YouTube',
+      title: 'Watched x',
+      titleUrl: 'https://www.youtube.com/watch?v=abcdefghijk',
+      subtitles: [{ name: 'c', url: ch }],
+      ...(time === undefined ? {} : { time }),
+    })
+    const r = parseWatchHistory([
+      watch('2026-01-02T00:00:00.000Z'),
+      watch(),
+      watch('not a date'),
+      { header: 'YouTube', title: 'Watched a video that has been removed' },
+    ])
+    expect(r.counts).toMatchObject({ total: 4, kept: 1, unknownChannel: 3, badDate: 3 })
   })
 
   it('rejects non-arrays', () => {
@@ -424,6 +444,7 @@ describe('parseHistoryHtml', () => {
       music: 1,
       nonWatch: 2,
       unknownChannel: 1,
+      badDate: 0,
     })
     expect(r.events[0].title).toBe(`Tom & Jerry's "Day"`)
   })

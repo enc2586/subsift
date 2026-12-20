@@ -134,6 +134,16 @@ async function collect(
 
 type Counts = Record<string, number>
 
+/**
+ * The HTML dates are in a form the parser does not read (a Takeout in another language):
+ * nothing was kept, or more than half of the entries lost their time. Adding date formats
+ * one language at a time never ends, so the user is sent to the JSON export instead.
+ */
+export function unreadableDates(c: ParseCounts): boolean {
+  if (c.badDate === 0) return false
+  return c.kept === 0 || c.badDate * 2 > c.total
+}
+
 function addCounts(into: Counts, from: object) {
   for (const [k, v] of Object.entries(from)) if (typeof v === 'number') into[k] = (into[k] ?? 0) + v
 }
@@ -209,7 +219,15 @@ export async function parseInputs(
   if (!subs) throw new LocalizedError(msg('parse.noSubs'))
 
   const events: WatchEvent[] = []
-  const counts: Counts = { total: 0, kept: 0, ads: 0, music: 0, nonWatch: 0, unknownChannel: 0 }
+  const counts: Counts = {
+    total: 0,
+    kept: 0,
+    ads: 0,
+    music: 0,
+    nonWatch: 0,
+    unknownChannel: 0,
+    badDate: 0,
+  }
   const historyPaths: string[] = []
   const take = (r: ReturnType<typeof parseWatchHistory>) => {
     for (const e of r.events) events.push(e)
@@ -237,6 +255,9 @@ export async function parseInputs(
   }
   jsonHistory.length = 0
   htmlHistory.length = 0
+  if (historyFormat === 'html' && unreadableDates(counts as unknown as ParseCounts)) {
+    throw new LocalizedError(msg('parse.unknownDateFormat'))
+  }
 
   report({ stage: 'subscriptions', detail: subs.path })
   const subscriptions: Subscription[] = parseSubscriptions(subs.text)

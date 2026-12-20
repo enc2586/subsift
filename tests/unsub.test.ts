@@ -61,7 +61,7 @@ const noSleep = () => Promise.resolve()
 function meta(n: number): ImportMeta {
   return {
     importedAt: 1,
-    counts: { total: 0, kept: 0, ads: 0, music: 0, nonWatch: 0, unknownChannel: 0 },
+    counts: { total: 0, kept: 0, ads: 0, music: 0, nonWatch: 0, unknownChannel: 0, badDate: 0 },
     historyFormat: 'json',
     sources: { history: 'h.json', subscriptions: 's.csv' },
     now: 100,
