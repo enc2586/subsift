@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { createGzip, gzipSync } from 'node:zlib'
+import { createGzip, deflateRawSync, gzipSync } from 'node:zlib'
 import { Zip, ZipDeflate, ZipPassThrough, strToU8, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { detectFormat, sniffFormat, walkArchive } from '../src/lib/archive'
@@ -166,7 +166,39 @@ describe('tgz', () => {
   })
 })
 
+/** One deflated local entry, sizes in the header, no central directory. */
+function rawZip(name: string, comp: Uint8Array, usize: number): Uint8Array {
+  const n = strToU8(name)
+  const h = new Uint8Array(30)
+  const v = new DataView(h.buffer)
+  v.setUint32(0, 0x04034b50, true)
+  v.setUint16(4, 20, true)
+  v.setUint16(6, 0x800, true)
+  v.setUint16(8, 8, true)
+  v.setUint32(18, comp.length, true)
+  v.setUint32(22, usize, true)
+  v.setUint16(26, n.length, true)
+  return concatParts([h, n, comp])
+}
+
 describe('zip', () => {
+  it('inflates a large entry exactly, also when the header size is wrong', async () => {
+    const text = new Uint8Array(1024 * 1024)
+    for (let i = 0; i < text.length; i++) text[i] = (i * 7919) % 251
+    const comp = new Uint8Array(deflateRawSync(text))
+    for (const usize of [text.length, 1000]) {
+      const r = await walk(rawZip(HIST_PATH, comp, usize))
+      expect(r.out.get(HIST_PATH)).toEqual(text)
+    }
+  })
+
+  it('falls back to fflate when the native decoder rejects an entry', async () => {
+    // Bytes after the deflate end: native decoders throw "junk", fflate ignores them.
+    const comp = concatParts([new Uint8Array(deflateRawSync(histBytes)), strToU8('junk')])
+    const r = await walk(rawZip(HIST_PATH, comp, histBytes.length))
+    expect(r.out.get(HIST_PATH)).toEqual(histBytes)
+  })
+
   it('walks a zip with sizes in local headers', async () => {
     const z = zipSync(
       {

@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import '../src/lib/i18n/core'
 import { cloudSync } from '../src/lib/cloud-sync.svelte'
-import { clearAll, loadImport, reopenDb, saveImport } from '../src/lib/db'
+import { clearAll, loadImport, putMeta, reopenDb, saveImport } from '../src/lib/db'
 import type { ImportMeta } from '../src/lib/db'
 import type { WatchEvent } from '../src/lib/types'
 import { ch } from './channel-fixture'
@@ -70,6 +70,23 @@ describe('cloudSync', () => {
     expect(imp?.meta.enrichment?.complete).toBe(true)
     // Nothing left to ask: a second run is a no-op.
     expect(await cloudSync.run(fakeFetch())).toBe(false)
+  })
+
+  it('still refreshes a stale channel once every lookup is complete', async () => {
+    await saveImport([ch(CH(1))], [ev], meta(1))
+    expect(await cloudSync.run(fakeFetch())).toBe(true)
+    const imp = (await loadImport())!
+    const old = imp.meta.cloudChannels![CH(1)]
+    await putMeta({
+      ...imp.meta,
+      cloudChannels: { [CH(1)]: { ...old, fetchedAt: Date.now() - 31 * 86_400_000 } },
+    })
+    let calls = 0
+    expect(await cloudSync.run(fakeFetch(async () => void calls++))).toBe(true)
+    expect(calls).toBe(1)
+    expect((await loadImport())?.meta.cloudChannels?.[CH(1)]?.fetchedAt).toBeGreaterThan(
+      Date.now() - 60_000,
+    )
   })
 
   it('never writes over a file imported while the lookups ran', async () => {
