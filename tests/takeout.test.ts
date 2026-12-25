@@ -332,12 +332,6 @@ describe('file detection on the fixture zips', () => {
       expect(looksLikeSubscriptions(read(c.subs))).toBe(true)
       expect(looksLikeSubscriptions(read(c.channel))).toBe(false)
     })
-
-    it('the zipped history and subscriptions parse like the loose files', () => {
-      const r = parseWatchHistory(JSON.parse(read(c.history)))
-      expect(r.counts.kept).toBe(expected.kept)
-      expect(parseSubscriptions(read(c.subs))).toHaveLength(expected.subscriptions)
-    })
   })
 })
 

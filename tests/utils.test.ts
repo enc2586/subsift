@@ -10,9 +10,9 @@ describe('cn', () => {
     expect(cn('px-2', 'px-4')).toBe('px-4')
   })
 
-  it('knows the custom radius scale', () => {
-    expect(cn('rounded-md', 'rounded-xl')).toBe('rounded-xl')
-    expect(cn('rounded-xs', 'rounded-lg')).toBe('rounded-lg')
+  it('knows the custom type scale: a size replaces a size and is not taken for a color', () => {
+    expect(cn('text-sm', 'text-22')).toBe('text-22')
+    expect(cn('text-22', 'text-muted-foreground')).toBe('text-22 text-muted-foreground')
   })
 
   it('knows the custom shadow scale', () => {
@@ -20,10 +20,9 @@ describe('cn', () => {
     expect(cn('shadow-side', 'shadow-lg')).toBe('shadow-lg')
   })
 
-  it('knows the custom colors', () => {
-    expect(cn('bg-card', 'bg-keep')).toBe('bg-keep')
-    expect(cn('text-muted-foreground', 'text-highlight')).toBe('text-highlight')
-    expect(cn('border-input', 'border-unsub/45')).toBe('border-unsub/45')
+  it('knows the custom line heights and letter spacing', () => {
+    expect(cn('leading-snug', 'leading-compact')).toBe('leading-compact')
+    expect(cn('tracking-snug', 'tracking-wide')).toBe('tracking-wide')
   })
 
   it('keeps size and color text utilities apart', () => {

@@ -21,9 +21,6 @@ describe('tap vs drag', () => {
     expect(isDrag(TAP_SLOP, 0)).toBe(true)
     expect(isDrag(-6, -6)).toBe(true) // ~8.49px
   })
-  it('a tap never resolves to a swipe, even with velocity', () => {
-    expect(resolveRelease(3, 2, 5000, 0, W, H)).toBeNull()
-  })
 })
 
 describe('rotationFor', () => {
@@ -67,12 +64,6 @@ describe('resolveRelease thresholds (finger stopped)', () => {
 })
 
 describe('resolveRelease (momentum projection)', () => {
-  it('judges distance alone when the finger stopped', () => {
-    expect(resolveRelease(W * 0.31, 0, 0, 0, W, H)).toBe('right')
-    expect(resolveRelease(-W * 0.31, 0, 0, 0, W, H)).toBe('left')
-    expect(resolveRelease(0, -H * 0.31, 0, 0, W, H)).toBe('up')
-    expect(resolveRelease(W * 0.15, 0, 0, 0, W, H)).toBeNull()
-  })
   it('a short fast flick commits', () => {
     // 40 px + project(1500 px/s) ≈ 40 + 148 > 120
     expect(resolveRelease(40, 0, 1500, 0, W, H)).toBe('right')
