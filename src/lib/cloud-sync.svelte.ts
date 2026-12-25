@@ -41,13 +41,13 @@ class CloudSync {
    */
   async run(fetchFn: FetchFn = fetch): Promise<boolean> {
     if (this.running) return false
-    const imp = await loadImport()
-    if (!imp) return false
     this.running = true
     this.status = ''
     this.progress = null
     const abort = (this.#abort = new AbortController())
     try {
+      const imp = await loadImport()
+      if (!imp || abort.signal.aborted) return false
       const cache = {
         channels: { ...imp.meta.cloudChannels },
         durations: { ...imp.meta.videoDurations },
@@ -60,6 +60,7 @@ class CloudSync {
         return false
       }
       const events = await loadEvents()
+      if (abort.signal.aborted) return false
       const plan = planLookups(ids, events, cache)
       if (plan.channels.length === 0 && plan.videos.length === 0) {
         return false
@@ -84,6 +85,7 @@ class CloudSync {
         title: c.title,
       }))
       const settings = await getSettings()
+      if (abort.signal.aborted) return false
       const asOf = Math.max(0, ...Object.values(channels).map((c) => c.fetchedAt))
       const stats = computeStats(events, subs, {
         thresholds: settings.thresholds,
@@ -112,7 +114,7 @@ class CloudSync {
       })
       return true
     } catch {
-      this.status = msg('cloud.saveFailed')
+      if (!abort.signal.aborted) this.status = msg('cloud.saveFailed')
       return false
     } finally {
       if (this.#abort === abort) {

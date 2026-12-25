@@ -1,6 +1,8 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import { ease, reduced } from '$lib/motion'
+  import { buildRollCells, createRoller, ROLL_REPEAT } from '$lib/roll'
+  import type { RollCell } from '$lib/roll'
   import type { SpringName } from '$lib/spring'
 
   /**
@@ -24,91 +26,38 @@
     class?: string
   } = $props()
 
-  const REPEAT = 3
-  const DIGITS = Array.from({ length: REPEAT * 10 }, (_, n) => n % 10)
-  type Cell = { ch: string; digit: boolean; idx: number; animate: boolean }
-
-  const initial = (n: number): Cell[] => build(format(n))
-  function build(text: string): Cell[] {
-    return [...text].map((ch) => ({
-      ch,
-      digit: ch >= '0' && ch <= '9',
-      idx: ch >= '0' && ch <= '9' ? Number(ch) : 0,
-      animate: false,
-    }))
-  }
+  const DIGITS = Array.from({ length: ROLL_REPEAT * 10 }, (_, n) => n % 10)
 
   // svelte-ignore state_referenced_locally
-  let cells = $state<Cell[]>(initial(from ?? value))
-  // svelte-ignore state_referenced_locally
-  let shown = from ?? value
+  let cells = $state<RollCell[]>(buildRollCells(format(from ?? value)))
   // svelte-ignore state_referenced_locally
   let text = $state(format(value))
   let root = $state<HTMLElement>()
   const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()))
 
-  const shape = (t: string) => t.replace(/[0-9]/g, '0')
-
-  async function roll(next: number, counting: boolean) {
-    const label = format(next)
-    text = label
-    if (reduced()) {
-      const changed = next !== shown
-      shown = next
-      cells = build(label)
-      if (changed) root?.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 150 })
-      return
-    }
-    const up = next >= shown
-    const startText = format(shown)
-    if (counting || shape(startText) !== shape(label)) {
-      cells = build(startText.length === label.length ? startText : shape(label))
-      await tick()
-      await frame()
-    }
-    shown = next
-    const targets = [...label].filter((ch) => ch >= '0' && ch <= '9').map(Number)
-    const digits = cells.filter((c) => c.digit)
-    // Normalise the start position first (no animation) so there is room to roll the right way.
-    let wrapped = false
-    digits.forEach((c) => {
-      if (up && c.idx >= 10) {
-        c.idx %= 10
-        c.animate = false
-        wrapped = true
-      } else if (!up && c.idx < 10) {
-        c.idx += 10 * (REPEAT - 1)
-        c.animate = false
-        wrapped = true
-      }
-    })
-    if (wrapped) {
-      await tick()
-      await frame()
-    }
-    digits.forEach((c, i) => {
-      const d = targets[i]
-      if (d === undefined) return
-      // The leftmost digit moves least; each place to the right spins one more turn (at most two).
-      const extra = counting ? Math.min(2, i) : 0
-      let to = up ? c.idx + ((d - c.idx + 10) % 10) + extra * 10 : c.idx - ((c.idx - d + 10) % 10)
-      to = Math.max(0, Math.min(REPEAT * 10 - 1, to))
-      if (to !== c.idx) {
-        c.idx = to
-        c.animate = true
-      }
-    })
-  }
+  const roller = createRoller({
+    // svelte-ignore state_referenced_locally
+    initial: from ?? value,
+    format: (n) => format(n),
+    reduced,
+    getCells: () => cells,
+    setCells: (next) => (cells = next),
+    setText: (next) => (text = next),
+    onReducedChange: () => root?.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 150 }),
+    waitTick: tick,
+    waitFrame: frame,
+  })
 
   let first = true
   $effect(() => {
     const v = value
     if (first) {
       first = false
-      if (from !== undefined && from !== v) roll(v, true)
-      return
+      if (from !== undefined && from !== v) void roller.roll(v, true)
+    } else {
+      void roller.roll(v, false)
     }
-    roll(v, false)
+    return () => roller.cancel()
   })
 
   const easing = $derived(ease(spring))

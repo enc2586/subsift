@@ -43,6 +43,7 @@ const MAX_STATES = 20_000
 const MAX_SESSIONS = 5000
 /** subscriptions.list runs per sign-in (each costs a unit per 50 subscriptions). */
 const MAX_LISTS = 5
+const TIMEOUT_MS = 10_000
 
 interface Session {
   token: string
@@ -86,6 +87,8 @@ class OutOfQuota extends Error {}
 
 export function mountUnsub<E extends Env>(app: Hono<E>, d: UnsubDeps): void {
   const { config, store, now } = d
+  const ytFetch: FetchFn = (input, init) =>
+    d.fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(TIMEOUT_MS) })
   const backTo = backToApp(config.appOrigin)
   const states = new Map<string, { verifier: string; at: number }>()
   const sessions = new Map<string, Session>()
@@ -227,7 +230,7 @@ export function mountUnsub<E extends Env>(app: Hono<E>, d: UnsubDeps): void {
     let channel: MyChannel | null
     store.addUnsubUnits(day(), 1)
     try {
-      channel = await fetchMyChannel(token.accessToken, d.fetch)
+      channel = await fetchMyChannel(token.accessToken, ytFetch)
     } catch (e) {
       if (e instanceof YtError) d.log(`youtube error: sign-in (${e.status} ${e.reason})`)
       if (e instanceof YtError && classifyError(e) === 'quota') store.markOut(day())
@@ -290,7 +293,7 @@ export function mountUnsub<E extends Env>(app: Hono<E>, d: UnsubDeps): void {
     if (sess.lists >= MAX_LISTS) return fail(c, 429, 'rate_limited')
     sess.lists++
     try {
-      const subs = await fetchMySubscriptions(sess.token, d.fetch, () => {
+      const subs = await fetchMySubscriptions(sess.token, ytFetch, () => {
         if (d.unitsLeft() < 1) throw new OutOfQuota()
         store.addUnsubUnits(day(), 1)
       })
@@ -334,7 +337,7 @@ export function mountUnsub<E extends Env>(app: Hono<E>, d: UnsubDeps): void {
     store.addAccountDeletes(today, sess.account, 1)
     store.addUnsubUnits(today, DELETE_COST)
     try {
-      await deleteSubscription(sess.token, subscriptionId, d.fetch)
+      await deleteSubscription(sess.token, subscriptionId, ytFetch)
       sess.subs.delete(channelId)
       return answer('done')
     } catch (e) {

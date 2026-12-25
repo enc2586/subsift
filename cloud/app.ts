@@ -66,6 +66,8 @@ function peerAddress(c: Context): string | undefined {
   }
 }
 
+const LOCAL_HOST_RE = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/
+
 /** Host header, lower case, without a default port. */
 function requestHost(c: Context): string {
   const host = c.req.header('host') ?? new URL(c.req.url).host
@@ -74,13 +76,20 @@ function requestHost(c: Context): string {
 
 /**
  * Browsers send Origin with every POST; a different site's page must not use this API. Allowed:
- * this server's own host, PUBLIC_ORIGIN, and APP_ORIGIN (the app hosted elsewhere).
+ * this server's own origin (scheme and host), PUBLIC_ORIGIN, and APP_ORIGIN (the app hosted
+ * elsewhere).
  */
-function originAllowed(origin: string | undefined, host: string, allowed: string[]): boolean {
+function originAllowed(
+  origin: string | undefined,
+  host: string,
+  protocol: 'http:' | 'https:',
+  allowed: string[],
+): boolean {
   if (origin === undefined) return true
   if (allowed.some((o) => o && origin === o)) return true
   try {
-    return new URL(origin).host.toLowerCase() === host
+    const u = new URL(origin)
+    return u.protocol === protocol && u.host.toLowerCase() === host
   } catch {
     return false // "null" (sandboxed frames, files) and garbage
   }
@@ -260,9 +269,25 @@ export function createApp(deps: AppDeps): Hono<Env> {
     onError: (c) => c.json({ error: 'too_large' }, 413),
   })
 
+  const requestProtocol = (c: Context, host: string): 'http:' | 'https:' => {
+    if (config.hsts) return 'https:'
+    if (config.publicOrigin) {
+      const pub = new URL(config.publicOrigin)
+      if (pub.host.toLowerCase() === host) return pub.protocol as 'http:' | 'https:'
+    }
+    if (new URL(c.req.url).protocol === 'https:') return 'https:'
+    return LOCAL_HOST_RE.test(host) ? 'http:' : 'https:'
+  }
+
   const sameOrigin = async (c: Context, next: () => Promise<void>) => {
     const origin = c.req.header('origin')
-    if (!originAllowed(origin, requestHost(c), [config.publicOrigin, config.appOrigin])) {
+    const host = requestHost(c)
+    if (
+      !originAllowed(origin, host, requestProtocol(c, host), [
+        config.publicOrigin,
+        config.appOrigin,
+      ])
+    ) {
       return c.json({ error: 'forbidden_origin' }, 403)
     }
     return next()
@@ -293,8 +318,7 @@ export function createApp(deps: AppDeps): Hono<Env> {
   const serverOrigin = (c: Context): string => {
     if (config.publicOrigin) return config.publicOrigin
     const host = requestHost(c)
-    const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host)
-    return `${local ? 'http' : 'https'}://${host}`
+    return `${LOCAL_HOST_RE.test(host) ? 'http' : 'https'}://${host}`
   }
 
   mountUnsub(app, {

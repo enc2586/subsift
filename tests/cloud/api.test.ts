@@ -387,16 +387,40 @@ describe('client address', () => {
 })
 
 describe('origin check', () => {
-  it('accepts the same host or PUBLIC_ORIGIN and rejects other sites', async () => {
+  it('accepts the same origin (scheme and host) or PUBLIC_ORIGIN and rejects downgrades and other sites', async () => {
     const s = setup({ PUBLIC_ORIGIN: 'https://subsift.example.com' })
-    const status = async (origin: string, host = 'internal:8787') =>
+    const status = async (origin: string, host = 'localhost:8787') =>
       (await post(s, 'videos', { ids: [] }, { origin, host })).status
     expect(await status('https://subsift.example.com')).toBe(200)
-    expect(await status('http://internal:8787')).toBe(200)
+    expect(await status('http://subsift.example.com', 'subsift.example.com')).toBe(403)
+    expect(await status('http://localhost:8787')).toBe(200)
+    expect(await status('ftp://localhost:8787')).toBe(403)
     expect(await status('https://app.example.org', 'app.example.org:443')).toBe(200)
+    expect(await status('http://app.example.org', 'app.example.org:443')).toBe(403)
     expect(await status('https://evil.example')).toBe(403)
     expect(await status('null')).toBe(403)
     expect((await post(s, 'videos', { ids: [] })).status).toBe(200)
+
+    // Without PUBLIC_ORIGIN (e.g. Tailscale): non-loopback hosts require https.
+    const ts = setup({ PUBLIC_ORIGIN: '' })
+    const tsStatus = async (origin: string, host: string) =>
+      (await post(ts, 'videos', { ids: [] }, { origin, host })).status
+    expect(await tsStatus('https://box.tailnet.ts.net:8443', 'box.tailnet.ts.net:8443')).toBe(200)
+    expect(await tsStatus('http://box.tailnet.ts.net:8443', 'box.tailnet.ts.net:8443')).toBe(403)
+    expect(await tsStatus('http://127.0.0.1:4180', '127.0.0.1:4180')).toBe(200)
+
+    // With HSTS enabled, plain http is rejected even on loopback.
+    const hsts = setup({ PUBLIC_ORIGIN: 'https://subsift.example.com', HSTS: '1' })
+    expect(
+      (
+        await post(
+          hsts,
+          'videos',
+          { ids: [] },
+          { origin: 'http://localhost:8787', host: 'localhost:8787' },
+        )
+      ).status,
+    ).toBe(403)
   })
 })
 
