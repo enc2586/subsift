@@ -1,13 +1,28 @@
 name: CI
+
+# Branches are checked through their pull request; pushing to main runs it again, and Deploy waits
+# for that run.
 on:
   push:
-    branches-ignore: ['pr-assets-*']
+    branches: [main]
   pull_request:
+
 permissions:
   contents: read
+
+# A newer push to a pull request cancels the run for the older one. Runs on main are never cancelled.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   check:
+    name: ${{ matrix.task }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [lint, check, test]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,7 +30,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: node scripts/check-sensitive.mjs --all
-      - run: npm run lint
-      - run: npm run check
-      - run: npm test
+      - if: matrix.task == 'lint'
+        run: node scripts/check-sensitive.mjs --all
+      - run: npm run ${{ matrix.task }}
