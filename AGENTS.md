@@ -82,7 +82,7 @@ cd "$SP/pr-assets" && git add *.png && git commit -m "Screenshots for <짧은-�
 ```
 
 - 가짜 데이터로 찍은 것만 올린다. public 저장소라 누구나 볼 수 있다.
-- CI는 `pr-assets-*` 브랜치를 건너뛴다(`.github/workflows/ci.yml`).
+- CI는 PR과 main에서만 돌아서 `pr-assets-*` 브랜치에는 돌지 않는다(`.github/workflows/ci.yml`).
 - PR이 합쳐지거나 닫히면 `git worktree remove "$SP/pr-assets"`, `git branch -d pr-assets-<짧은-이름>`(거부되면 사용자에게 알린다), `git push origin --delete pr-assets-<짧은-이름>`으로 지운다.
 
 ### 합치기
@@ -116,7 +116,7 @@ node --env-file=cloud/.env cloud/main.ts   # 개인용: cloud/.env에 PORT=4180 
 ```
 
 - **작업 중**: 고친 모듈의 Vitest(`npx vitest run tests/<파일>`).
-- **작업을 끝냈다고 하기 전**: test, check, lint, prettier, `npx vite build`. 화면을 고쳤으면 "보여 주기"대로 스크린샷이나 검토용 서버로 확인한다. push하면 CI(`.github/workflows/ci.yml`)가 같은 검사를 돌린다.
+- **작업을 끝냈다고 하기 전**: test, check, lint, prettier, `npx vite build`. 화면을 고쳤으면 "보여 주기"대로 스크린샷이나 검토용 서버로 확인한다. PR과 main push에서는 CI(`.github/workflows/ci.yml`)가 민감 파일 검사, lint, check, test를 돌린다(PR이 없는 브랜치 push에서는 돌지 않는다).
 - e2e·Playwright 테스트를 쓰거나 돌리지 않는다. 브라우저는 스크린샷을 찍을 때만 쓴다. 로직은 순수 모듈로 빼서 Vitest로 확인한다.
 - 내 변경과 무관해 보이는 실패는 다시 돌리기 전에 main에서 같은 테스트를 돌려 원래 깨져 있는지 본다(`git worktree add <scratch 경로> main`).
 
