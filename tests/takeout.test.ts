@@ -491,7 +491,8 @@ describe('parseHistoryHtml', () => {
     )
     expect(r.counts.kept).toBe(150_000)
     expect(r.events[7].title).toBe('Video & 7')
-    expect(ms).toBeLessThan(3000)
+    // Only catches quadratic blow-ups: a loaded CI runner already needs well over half of 3 s.
+    expect(ms).toBeLessThan(10_000)
   }, 30_000)
 })
 

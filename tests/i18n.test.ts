@@ -26,13 +26,9 @@ function placeholders(m: Message): Set<string> {
 }
 
 describe('catalogs', () => {
-  // Type level: `en.ts` is `satisfies Catalog`, so a missing or extra key fails `npm run check`.
-  // Runtime: the same, plus placeholders, for catalogs built some other way.
+  // `en.ts` is `satisfies Catalog`, so `npm run check` covers missing and extra keys and a plural
+  // without `other`. These tests cover what the types cannot.
   const koKeys = Object.keys(ko).sort()
-
-  it('en has exactly the ko keys', () => {
-    expect(Object.keys(en).sort()).toEqual(koKeys)
-  })
 
   it('every key is used: it appears as a quoted literal outside the catalogs', () => {
     // Keys are always written whole (t('a.b'), or tables of full keys), never built from parts.
@@ -54,11 +50,10 @@ describe('catalogs', () => {
     expect(bad).toEqual([])
   })
 
-  it('plural forms always have `other`, and count with {n}', () => {
+  it('plural forms count with {n}', () => {
     for (const cat of [ko, en] as Catalog[]) {
       for (const [key, m] of Object.entries(cat)) {
         if (typeof m === 'string') continue
-        expect(m.other, key).toBeTypeOf('string')
         expect(placeholders(m).has('n'), key).toBe(true)
       }
     }
