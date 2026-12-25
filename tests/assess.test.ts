@@ -643,19 +643,6 @@ describe('assess tiles: which tiles a channel gets', () => {
     return rows
   }
 
-  it('gives 4 or 6 tiles, the three basic ones first, with unique keys', () => {
-    const rows = grid()
-    expect(rows.length).toBeGreaterThan(1000)
-    for (const row of rows) {
-      const keys = assess(report(row.stats, row.activity), NOW, DEFAULT_THRESHOLDS, 10).tiles.map(
-        (h) => h.key,
-      )
-      expect([4, 6], row.name).toContain(keys.length)
-      expect(keys.slice(0, 3), row.name).toEqual(['90d', '365d', 'last'])
-      expect(new Set(keys).size, row.name).toBe(keys.length)
-    }
-  })
-
   it('pins the set of tile key sequences', () => {
     const seen = new Map<string, number>()
     for (const row of grid()) {

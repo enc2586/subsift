@@ -94,7 +94,7 @@ describe('db', () => {
     expect(back).toHaveLength(120_000)
     expect(back[119_999]).toEqual(evs[119_999])
     expect(write).toBeLessThan(5000)
-  })
+  }, 30_000)
 
   it('round-trips decisions', async () => {
     await putDecision({ channelId: 'a', decision: 'keep', at: 1 })

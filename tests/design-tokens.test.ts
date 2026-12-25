@@ -120,7 +120,10 @@ describe('design tokens in <style> blocks', () => {
 })
 
 describe('design tokens in Tailwind classes', () => {
-  const files = sources(SRC).filter((f) => f.endsWith('.svelte') || f.endsWith('.ts'))
+  // Classes also live in .ts files (tv() variants, class tables), which sources() leaves out.
+  const files = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
+    .filter((f) => f.endsWith('.svelte') || f.endsWith('.ts'))
+    .map((f) => `${SRC}${f}`)
 
   it('has no arbitrary type, tracking, leading or radius values', () => {
     const bad: string[] = []

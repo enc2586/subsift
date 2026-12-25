@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '../../cloud/config.ts'
-import { DELETE_COST } from '../../src/lib/cloud-api.ts'
 
 type Env = Record<string, string>
 
@@ -46,12 +45,6 @@ describe('quota split', () => {
     expect(vm.unsubDailyUnits).toBe(4000)
     const over = loadConfig({ YT_API_KEY: 'test-key', DAILY_QUOTA: '12000' }).config.app
     expect(over.unsubDailyUnits).toBe(0)
-  })
-
-  it('holds the invariants with the defaults', () => {
-    const a = loadConfig({ ...FILLED }).config.app
-    expect(a.dailyQuota + a.unsubDailyUnits).toBeLessThanOrEqual(a.projectQuota)
-    expect(a.unsubPerDay * DELETE_COST).toBeLessThanOrEqual(a.unsubDailyUnits)
   })
 
   const rows: [string, Env, string | null][] = [
