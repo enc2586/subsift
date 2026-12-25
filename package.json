@@ -10,8 +10,10 @@
     "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json",
     "lint": "eslint .",
     "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "verify": "npm run guard -- --all && npm run format:check && npm run lint && npm run check && npm test && npm run build",
     "worktree:setup": "node scripts/worktree-setup.ts",
     "fixtures": "node scripts/make-fixtures.ts",
     "fixtures:big": "node scripts/make-fixtures.ts --big",
@@ -19,6 +21,9 @@
     "prepare": "git config core.hooksPath .githooks || true",
     "cloud": "node cloud/main.ts",
     "cloud:dev": "node --watch cloud/main.ts"
+  },
+  "engines": {
+    "node": ">=24"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

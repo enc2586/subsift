@@ -49,7 +49,8 @@ console.error(
   [
     `Blocked: ${filePath} is in the main checkout (${main}).`,
     'Agents edit only in their own worktree. Create one and continue there:',
-    '  git worktree add ~/.t3/worktrees/subsift/<name> -b t3/<name> main',
+    '  git fetch origin',
+    '  git worktree add ~/.t3/worktrees/subsift/<name> -b t3/<name> origin/main',
     '  cd ~/.t3/worktrees/subsift/<name> && npm run worktree:setup',
     'Do not work around this with shell writes. Only if the user explicitly asked for edits in the',
     'main checkout in this thread: touch .git/allow-agent-root-edits (remove it when done).',
