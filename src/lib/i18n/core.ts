@@ -11,11 +11,10 @@
  * already formatted as strings.
  */
 import ko from './ko'
-import { compactKo, count, MONTH_DAYS } from '../format'
+import { compactKo, MONTH_DAYS } from '../format'
 import { isMsg, LocalizedError, setErrorText } from './msg'
 import type { Msg } from './msg'
 
-export { isMsg, LocalizedError, msg } from './msg'
 export type { Msg } from './msg'
 
 export const LOCALES = ['ko', 'en'] as const
@@ -79,15 +78,11 @@ export function boldParts(text: string): { text: string; bold: boolean }[] {
 
 export interface I18n {
   readonly locale: Locale
-  /** BCP 47 tag for Intl and `<html lang>`. */
-  readonly tag: string
   readonly t: Translate
   /** Translates a `Msg` (or passes plain strings through). */
   text(m: Msg | string): string
   /** Text for an error: catalog text for a `LocalizedError`, else its message. */
   error(e: unknown): string
-  /** Integer with grouping: 12345 → "12,345". */
-  count(n: number): string
   /** Locale-formatted number param (grouping, up to one decimal). */
   num(n: number): string
   /** Large counts like YouTube shows them: "1.2만" / "1.2K". */
@@ -166,7 +161,6 @@ export function createI18n(locale: Locale, catalog: Catalog): I18n {
 
   const self: I18n = {
     locale,
-    tag,
     t,
     text,
     error(e) {
@@ -174,7 +168,6 @@ export function createI18n(locale: Locale, catalog: Catalog): I18n {
       if (isMsg(e)) return text(e)
       return e instanceof Error ? e.message : String(e)
     },
-    count,
     num,
     compact(n) {
       if (compactFmt === null) return compactKo(n)

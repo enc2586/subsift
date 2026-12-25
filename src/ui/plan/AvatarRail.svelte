@@ -162,17 +162,17 @@
       transparent
     );
   }
-  .track {
+  :global([data-design='classic']) .track {
     display: flex;
     width: max-content;
     /* The last profile's overlap is not part of the loop distance. */
     padding-inline-end: calc(36px - 24px);
   }
-  .moving .track {
+  :global([data-design='classic']) .moving .track {
     padding-inline-end: 0;
     animation: drift var(--loop) linear infinite;
   }
-  .moving .track.reverse {
+  :global([data-design='classic']) .moving .track.reverse {
     animation-direction: reverse;
   }
   @keyframes drift {
@@ -180,11 +180,11 @@
       transform: translate3d(calc(-1 * var(--set)), 0, 0);
     }
   }
-  .rail:global([data-paused]) .track {
+  :global([data-design='classic']) .rail:global([data-paused]) .track {
     animation-play-state: paused;
   }
   @media (hover: hover) {
-    .rail:hover .track {
+    :global([data-design='classic']) .rail:hover .track {
       animation-play-state: paused;
     }
   }

@@ -1,15 +1,8 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import {
-  boldParts,
-  createI18n,
-  detectLocale,
-  isLocale,
-  KO,
-  LocalizedError,
-  msg,
-} from '../src/lib/i18n/core'
+import { boldParts, createI18n, detectLocale, isLocale, KO } from '../src/lib/i18n/core'
 import type { Catalog, Message, MessageKey } from '../src/lib/i18n/core'
+import { LocalizedError, msg } from '../src/lib/i18n/msg'
 import ko from '../src/lib/i18n/ko'
 import en from '../src/lib/i18n/en'
 

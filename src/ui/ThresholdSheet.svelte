@@ -7,7 +7,7 @@
   import type { Suggestion } from '../lib/types'
   import { Button } from '$ui/primitives/button'
   import { Input } from '$ui/primitives/input'
-  import { SUGGESTION_KEY } from './Card.svelte'
+  import { SUGGESTION_KEY } from '../lib/assess'
   import Icon from './Icon.svelte'
   import Slider from './Slider.svelte'
   import { CLASSIC } from '../lib/design'

@@ -14,11 +14,11 @@
   import { computeInsights, LATE_NIGHT_END_HOUR } from '../lib/insights'
   import type { ChannelCount, Insights } from '../lib/insights'
   import { count, pct, ymd } from '../lib/format'
-  import { formatLean, LEAN_KEY } from '../lib/format-split'
   import { CLASSIC } from '../lib/design'
   import { errorText, l, locale, t } from '../lib/i18n.svelte'
   import { kick, play } from '../lib/motion'
-  import type { ChannelReport, FormatCounts } from '../lib/types'
+  import type { ChannelReport } from '../lib/types'
+  import { ytChannelUrl, ytWatchUrl } from '../lib/youtube-links'
   import Header from './Header.svelte'
   import { Badge } from '$ui/primitives/badge'
   import { Card } from '$ui/primitives/card'
@@ -132,7 +132,6 @@
   const hasFormats = $derived(!!ins && ins.formats.all.short + ins.formats.all.long > 0)
 
   const name = (c: ChannelCount) => c.title ?? t('insights.noName')
-  const channelUrl = (id: string) => `https://www.youtube.com/channel/${encodeURIComponent(id)}`
   const period = $derived(
     ins
       ? `${ymd(ins.firstAt)} ~ ${ymd(ins.lastAt)} · ${t('unit.days', { n: ins.days })} · ${t('insights.includesAll')}`
@@ -225,8 +224,6 @@
     node.querySelectorAll('.seg').forEach((el, i) => grow('scaleX', el, i * 60))
   }
 
-  const unknown = (total: number, f: FormatCounts) => total - f.short - f.long
-
   /** Section headings and the cards under them. */
   const H2 = CLASSIC ? undefined : 'font-display text-22 leading-snug'
   const BLOCK = CLASSIC ? 'block p-5' : 'block p-4'
@@ -238,7 +235,7 @@
     <Avatar id={c.channelId} title={name(c)} size="2rem" />
     <div class="rank-main">
       <div class="rank-line">
-        <a href={channelUrl(c.channelId)} target="_blank" rel="noopener noreferrer">{name(c)}</a>
+        <a href={ytChannelUrl(c.channelId)} target="_blank" rel="noopener noreferrer">{name(c)}</a>
         {#if !c.subscribed}<Badge>{t('insights.notSubscribed')}</Badge>{/if}
       </div>
       <span class="meter" aria-hidden="true">
@@ -252,7 +249,7 @@
 <!-- Classic: name and count on one line, a thin proportion rule under it. -->
 {#snippet classicRankRow(c: ChannelCount, max: number, badge: boolean)}
   <li class:has-badge={badge && !c.subscribed}>
-    <a href={channelUrl(c.channelId)} target="_blank" rel="noopener noreferrer">
+    <a href={ytChannelUrl(c.channelId)} target="_blank" rel="noopener noreferrer">
       {name(c)}
     </a>
     {#if badge && !c.subscribed}<Badge>{t('insights.notSubscribed')}</Badge>{/if}
@@ -502,7 +499,7 @@
         {#each podium as p (p.c.channelId)}
           <a
             class="pod p{p.rank}"
-            href={channelUrl(p.c.channelId)}
+            href={ytChannelUrl(p.c.channelId)}
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -536,51 +533,15 @@
     <h2 class={H2}>{t('insight.formats')}</h2>
     <Card class={BLOCK}>
       {@const rows = [
-        { label: t('hl.year'), f: ins.formats.last365d, total: ins.watches365d },
-        { label: t('hl.total'), f: ins.formats.all, total: ins.watches },
+        { label: t('hl.year'), ...ins.formats.last365d, total: ins.watches365d },
+        { label: t('hl.total'), ...ins.formats.all, total: ins.watches },
       ]}
       {#if CLASSIC}
-        <FormatSplit rows={rows.map((r) => ({ label: r.label, ...r.f, total: r.total }))} />
+        <FormatSplit {rows} />
       {:else}
-        {@const lead = rows.find((r) => r.f.short + r.f.long > 0)}
-        {#if lead}
-          {@const lean = formatLean(lead.f)}
-          {#if lean}
-            <p class="lean">
-              {t('split.headline', { label: lead.label, lean: t(LEAN_KEY[lean]) })}
-            </p>
-          {/if}
-          <ul class="splits wait" {@attach reveal(playSplit)}>
-            {#each rows as r (r.label)}
-              {@const known = r.f.short + r.f.long}
-              <li>
-                <div class="split-top">
-                  <span class="split-label">{r.label}</span>
-                  {#if known > 0}
-                    <span class="split-ratio tnum">
-                      {t('split.ratio', { pct: pct(r.f.short / known) })}
-                    </span>
-                  {/if}
-                </div>
-                <span class="split-bar" aria-hidden="true">
-                  {#if r.f.short > 0}<i class="seg s" style:flex={r.f.short}></i>{/if}
-                  {#if r.f.long > 0}<i class="seg l" style:flex={r.f.long}></i>{/if}
-                </span>
-                <span class="split-legend tnum">
-                  <span><i class="dot s"></i>{t('split.short', { n: r.f.short })}</span>
-                  <span><i class="dot l"></i>{t('split.long', { n: r.f.long })}</span>
-                  {#if unknown(r.total, r.f) > 0}
-                    <span class="muted">
-                      {t('split.unknown', { n: unknown(r.total, r.f) })}
-                    </span>
-                  {/if}
-                </span>
-              </li>
-            {/each}
-          </ul>
-        {:else}
-          <p class="muted">{t('split.noLengths')}</p>
-        {/if}
+        <div class="wait" {@attach reveal(playSplit)}>
+          <FormatSplit {rows} card />
+        </div>
       {/if}
     </Card>
   </section>
@@ -614,11 +575,7 @@
       <ol class="list videos">
         {#each ins.topVideos as v (v.videoId)}
           <li>
-            <a
-              href="https://www.youtube.com/watch?v={encodeURIComponent(v.videoId)}"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
+            <a href={ytWatchUrl(v.videoId)} target="_blank" rel="noopener noreferrer">
               {v.title || t('common.untitled')}
             </a>
             <span class="muted">
@@ -1396,71 +1353,6 @@
   }
   .videos .muted {
     font-size: var(--text-sm);
-  }
-
-  /* Short-form vs long-form: two bars, orange and blue */
-  .lean {
-    margin: 0 0 var(--space-4);
-    font-size: var(--text-base);
-    font-weight: 700;
-    line-height: var(--leading-snug);
-    text-wrap: balance;
-  }
-  .splits {
-    display: grid;
-    gap: var(--space-5);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .split-top {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--space-3);
-    font-size: var(--text-sm);
-    font-weight: 700;
-  }
-  .split-ratio {
-    color: var(--ink-2);
-  }
-  .split-bar {
-    display: flex;
-    gap: var(--space-1);
-    height: 1rem;
-    margin-top: var(--space-2);
-  }
-  .seg {
-    display: block;
-    min-width: 0.5rem;
-    border-radius: var(--radius-full);
-    transform-origin: 0 50%;
-  }
-  .seg.s,
-  .dot.s {
-    background: var(--orange);
-  }
-  .seg.l,
-  .dot.l {
-    background: var(--blue);
-  }
-  .split-legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1) var(--space-4);
-    margin-top: var(--space-2);
-    color: var(--ink-2);
-    font-size: var(--text-sm);
-    font-weight: 600;
-  }
-  .split-legend > span {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-  .dot {
-    width: 0.625rem;
-    height: 0.625rem;
-    border-radius: 50%;
   }
 
   /* The other numbers: label and value on a line, the detail under it */

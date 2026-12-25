@@ -17,11 +17,60 @@ import type { Plugin } from 'vite'
 export const CLASSIC_PREFIX = '[data-design=classic]'
 
 /** At-rules whose body is rules, so the split goes inside them. */
-const GROUPING = /^@(media|supports|container|layer|starting-style|scope|document)\b/
+const GROUPING = /^@(media|supports|container|layer|starting-style|scope|document)\b/i
+
+/** Keyframes at-rule header (including vendor-prefixed forms). */
+const KEYFRAMES = /^@(?:-(?:webkit|moz|o)-)?keyframes\s+(?:"([^"]+)"|'([^']+)'|([^\s{]+))/i
+
+/** Advances past a quoted string starting at `i`, handling backslash escapes. */
+function scanString(css: string, i: number): number {
+  const quote = css[i]
+  i++
+  while (i < css.length && css[i] !== quote) {
+    if (css[i] === '\\') i++
+    i++
+  }
+  return i
+}
+
+/** Strips CSS comments outside quoted strings. */
+function stripComments(css: string): string {
+  let out = ''
+  for (let i = 0; i < css.length; i++) {
+    const c = css[i]
+    if (c === '"' || c === "'") {
+      const end = scanString(css, i)
+      out += css.slice(i, end + 1)
+      i = end
+    } else if (c === '/' && css[i + 1] === '*') {
+      const end = css.indexOf('*/', i + 2)
+      i = end < 0 ? css.length : end + 1
+    } else {
+      out += c
+    }
+  }
+  return out
+}
+
+/** Index of the first `{` outside comments and quoted strings, or -1. */
+function findBlockOpen(piece: string): number {
+  for (let i = 0; i < piece.length; i++) {
+    const c = piece[i]
+    if (c === '"' || c === "'") {
+      i = scanString(piece, i)
+    } else if (c === '/' && piece[i + 1] === '*') {
+      const end = piece.indexOf('*/', i + 2)
+      i = end < 0 ? piece.length : end + 1
+    } else if (c === '{') {
+      return i
+    }
+  }
+  return -1
+}
 
 /**
  * Splits CSS text into top-level pieces: `selector{…}` rules, `@x{…}` blocks and `@x …;`
- * statements, skipping over strings and comments.
+ * statements, skipping over strings (including backslash escapes) and comments.
  */
 export function topLevel(css: string): string[] {
   const out: string[] = []
@@ -30,8 +79,7 @@ export function topLevel(css: string): string[] {
   for (let i = 0; i < css.length; i++) {
     const c = css[i]
     if (c === '"' || c === "'") {
-      const end = css.indexOf(c, i + 1)
-      i = end < 0 ? css.length : end
+      i = scanString(css, i)
     } else if (c === '/' && css[i + 1] === '*') {
       const end = css.indexOf('*/', i + 2)
       i = end < 0 ? css.length : end + 1
@@ -52,12 +100,24 @@ export function topLevel(css: string): string[] {
   return out
 }
 
-/** Selectors of a rule's prelude, split on top-level commas. */
-function selectors(prelude: string): string[] {
+/** Selectors of a rule's prelude, split on top-level commas, ignoring comments and quoted strings. */
+export function selectors(prelude: string): string[] {
   const out: string[] = []
   let depth = 0
   let cur = ''
-  for (const ch of prelude) {
+  for (let i = 0; i < prelude.length; i++) {
+    const ch = prelude[i]
+    if (ch === '/' && prelude[i + 1] === '*') {
+      const end = prelude.indexOf('*/', i + 2)
+      i = end < 0 ? prelude.length : end + 1
+      continue
+    }
+    if (ch === '"' || ch === "'") {
+      const end = scanString(prelude, i)
+      cur += prelude.slice(i, end + 1)
+      i = end
+      continue
+    }
     if (ch === '(' || ch === '[') depth++
     else if (ch === ')' || ch === ']') depth--
     if (ch === ',' && depth === 0) {
@@ -69,24 +129,23 @@ function selectors(prelude: string): string[] {
   return out.map((s) => s.trim())
 }
 
-/** Cuts the classic-only rules out of `css`: `kept` stays, `moved` goes to the classic entry. */
-export function splitClassic(css: string): { kept: string; moved: string } {
+function splitRules(css: string): { kept: string; moved: string } {
   let kept = ''
   let moved = ''
   for (const piece of topLevel(css)) {
-    const open = piece.indexOf('{')
+    const open = findBlockOpen(piece)
     if (open < 0 || !piece.endsWith('}')) {
       kept += piece
       continue
     }
     const prelude = piece.slice(0, open)
-    const head = prelude.trim()
+    const head = stripComments(prelude).trim()
     if (head.startsWith('@')) {
       if (!GROUPING.test(head)) {
         kept += piece
         continue
       }
-      const inner = splitClassic(piece.slice(open + 1, -1))
+      const inner = splitRules(piece.slice(open + 1, -1))
       if (inner.kept.trim()) kept += `${prelude}{${inner.kept}}`
       if (inner.moved.trim()) moved += `${prelude}{${inner.moved}}`
       continue
@@ -95,6 +154,77 @@ export function splitClassic(css: string): { kept: string; moved: string } {
     else kept += piece
   }
   return { kept, moved }
+}
+
+function keyframeName(head: string): string | null {
+  const m = KEYFRAMES.exec(head)
+  return m ? (m[1] ?? m[2] ?? m[3] ?? null) : null
+}
+
+function withoutKeyframes(css: string): string {
+  let out = ''
+  for (const piece of topLevel(css)) {
+    const open = findBlockOpen(piece)
+    if (open < 0 || !piece.endsWith('}')) {
+      out += piece
+      continue
+    }
+    const prelude = piece.slice(0, open)
+    const head = stripComments(prelude).trim()
+    if (KEYFRAMES.test(head)) continue
+    if (head.startsWith('@') && GROUPING.test(head)) {
+      const inner = withoutKeyframes(piece.slice(open + 1, -1))
+      if (inner.trim()) out += `${prelude}{${inner}}`
+      continue
+    }
+    out += piece
+  }
+  return out
+}
+
+function moveKeyframes(
+  css: string,
+  shouldMove: (name: string) => boolean,
+): { kept: string; moved: string } {
+  let kept = ''
+  let moved = ''
+  for (const piece of topLevel(css)) {
+    const open = findBlockOpen(piece)
+    if (open < 0 || !piece.endsWith('}')) {
+      kept += piece
+      continue
+    }
+    const prelude = piece.slice(0, open)
+    const head = stripComments(prelude).trim()
+    const name = keyframeName(head)
+    if (name !== null) {
+      if (shouldMove(name)) moved += piece
+      else kept += piece
+      continue
+    }
+    if (head.startsWith('@') && GROUPING.test(head)) {
+      const inner = moveKeyframes(piece.slice(open + 1, -1), shouldMove)
+      if (inner.kept.trim()) kept += `${prelude}{${inner.kept}}`
+      if (inner.moved.trim()) moved += `${prelude}{${inner.moved}}`
+      continue
+    }
+    kept += piece
+  }
+  return { kept, moved }
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const hasIdent = (css: string, name: string) =>
+  new RegExp(`(?<![\\w-])${escapeRe(name)}(?![\\w-])`).test(css)
+
+/** Cuts the classic-only rules and classic-only @keyframes out of `css`. */
+export function splitClassic(css: string): { kept: string; moved: string } {
+  const { kept, moved } = splitRules(css)
+  if (!moved || !/@(?:-(?:webkit|moz|o)-)?keyframes\b/i.test(kept)) return { kept, moved }
+  const keptRefs = stripComments(withoutKeyframes(kept))
+  const movedRefs = stripComments(withoutKeyframes(moved))
+  const kf = moveKeyframes(kept, (name) => hasIdent(movedRefs, name) && !hasIdent(keptRefs, name))
+  return { kept: kf.kept, moved: moved + kf.moved }
 }
 
 /** `assets/App-AbC123.css` with a new hash for `source`, in the same shape. */

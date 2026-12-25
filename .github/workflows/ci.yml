@@ -32,4 +32,8 @@ jobs:
       - run: npm ci
       - if: matrix.task == 'lint'
         run: node scripts/check-sensitive.mjs --all
+      - if: matrix.task == 'lint'
+        run: npm run format:check
       - run: npm run ${{ matrix.task }}
+      - if: matrix.task == 'check'
+        run: npm run build

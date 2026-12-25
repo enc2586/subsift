@@ -381,7 +381,7 @@
     gap: var(--space-6);
     padding-block: var(--space-8);
   }
-  .brand-mark {
+  :global([data-design='classic']) .brand-mark {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -390,7 +390,7 @@
     font-weight: 650;
     letter-spacing: var(--tracking-tight);
   }
-  .brand-mark img {
+  :global([data-design='classic']) .brand-mark img {
     border-radius: var(--radius-md);
   }
   :global([data-design='classic']) .boot-note {

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   EMPTY_PROGRESS,
+  GUIDE_STEPS,
   LAST_STEP,
   ONBOARDING_KEY,
-  WAIT_STEP,
   WAIT_TTL_MS,
   clampStep,
   guideSteps,
@@ -18,19 +18,9 @@ import {
   visitStep,
   homeScreenTip,
 } from '../src/lib/onboarding'
-import type { ProgressStore } from '../src/lib/onboarding'
+import { memoryStorage, throwingStorage } from './helpers/storage'
 
-function fakeStore(
-  init: Record<string, string> = {},
-): ProgressStore & { map: Map<string, string> } {
-  const map = new Map(Object.entries(init))
-  return {
-    map,
-    getItem: (k) => map.get(k) ?? null,
-    setItem: (k, v) => void map.set(k, String(v)),
-    removeItem: (k) => void map.delete(k),
-  }
-}
+const WAIT_STEP = GUIDE_STEPS.indexOf('email')
 
 describe('parseProgress', () => {
   it('returns empty progress for missing or corrupt input', () => {
@@ -99,7 +89,7 @@ describe('since', () => {
 
 describe('storage helpers', () => {
   it('save, load and clear', () => {
-    const s = fakeStore()
+    const s = memoryStorage()
     expect(loadProgress(s)).toEqual(EMPTY_PROGRESS)
     saveProgress({ step: 2, exportRequestedAt: null }, s)
     expect(s.map.get(ONBOARDING_KEY)).toBe('{"step":2,"exportRequestedAt":null}')
@@ -109,17 +99,7 @@ describe('storage helpers', () => {
   })
 
   it('survives missing or throwing storage', () => {
-    const broken: ProgressStore = {
-      getItem: () => {
-        throw new Error('blocked')
-      },
-      setItem: () => {
-        throw new Error('quota')
-      },
-      removeItem: () => {
-        throw new Error('blocked')
-      },
-    }
+    const broken = throwingStorage()
     expect(loadProgress(broken)).toEqual(EMPTY_PROGRESS)
     expect(() => saveProgress(EMPTY_PROGRESS, broken)).not.toThrow()
     expect(() => clearProgress(broken)).not.toThrow()

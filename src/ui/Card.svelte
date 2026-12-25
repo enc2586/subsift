@@ -1,30 +1,3 @@
-<script lang="ts" module>
-  import type { Suggestion } from '../lib/types'
-  import type { MessageKey } from '../lib/i18n.svelte'
-
-  export const SUGGESTION_KEY = {
-    never: 'suggest.never',
-    stale: 'suggest.stale',
-    inactive: 'suggest.inactive',
-    rare: 'suggest.rare',
-    neutral: 'suggest.neutral',
-    frequent: 'suggest.frequent',
-  } as const satisfies Record<Suggestion, MessageKey>
-
-  /**
-   * The card's one word on a channel: how it was watched (the group), coloured by the
-   * recommendation. Demo cards use it too.
-   */
-  export const TAG_KEY = {
-    never: 'card.tag.never',
-    stale: 'card.tag.stale',
-    inactive: 'card.tag.inactive',
-    rare: 'card.tag.rare',
-    neutral: 'card.tag.neutral',
-    frequent: 'card.tag.frequent',
-  } as const satisfies Record<Suggestion, MessageKey>
-</script>
-
 <script lang="ts">
   import Icon from './Icon.svelte'
   import { Badge } from '$ui/primitives/badge'
@@ -33,13 +6,28 @@
   import type { UploadedVideo } from '../lib/analysis'
   import { cardReasons, dormancyAlert, RECOMMEND_KEY } from '../lib/assess'
   import type { Assessment, Verdict } from '../lib/assess'
-  import type { ChannelReport } from '../lib/types'
+  import type { ChannelReport, Suggestion } from '../lib/types'
   import { CLASSIC } from '../lib/design'
   import { avatarColor, clock, hueOf, initial } from '../lib/format'
   import { l, t } from '../lib/i18n.svelte'
+  import type { MessageKey } from '../lib/i18n.svelte'
   import { formatLean } from '../lib/format-split'
+  import { formatUploadMeta, ytThumbUrl } from '../lib/youtube-links'
   import Sparkline from './Sparkline.svelte'
   import Timeline from './Timeline.svelte'
+
+  /**
+   * The card's one word on a channel: how it was watched (the group), coloured by the
+   * recommendation.
+   */
+  const TAG_KEY = {
+    never: 'card.tag.never',
+    stale: 'card.tag.stale',
+    inactive: 'card.tag.inactive',
+    rare: 'card.tag.rare',
+    neutral: 'card.tag.neutral',
+    frequent: 'card.tag.frequent',
+  } as const satisfies Record<Suggestion, MessageKey>
 
   interface Props {
     report: ChannelReport
@@ -78,19 +66,11 @@
 
   /** Upload dates are relative to today, not to the latest watch in the history. */
   const today = Date.now()
-  const uploadMeta = (v: UploadedVideo) =>
-    v.viewCount === undefined
-      ? l().relative(v.publishedAt, today)
-      : t('card.uploadMeta', {
-          views: l().compact(v.viewCount),
-          ago: l().relative(v.publishedAt, today),
-        })
   const failedThumbs = new SvelteSet<string>()
   /** The newest watches that still have a video: a thumbnail each. */
   const watched = $derived(
     remoteImages ? report.stats.recentVideos.filter((v) => v.videoId).slice(0, 3) : [],
   )
-  const ytThumb = (id: string) => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/mqdefault.jpg`
   const s = $derived(report.stats)
   /** The channel itself stopped uploading (or has nothing left): said before any number. */
   const dormant = $derived(dormancyAlert(report.activity, l(), !!report.gone || missing))
@@ -303,7 +283,7 @@
             <div class="thumb">
               {#if !failedThumbs.has(`w:${v.videoId}`)}
                 <img
-                  src={ytThumb(v.videoId!)}
+                  src={ytThumbUrl(v.videoId!)}
                   alt=""
                   loading="lazy"
                   referrerpolicy="no-referrer"
@@ -344,7 +324,7 @@
             </div>
             <p class="vtitle" title={v.title}>{v.title}</p>
             <p class="vmeta">
-              {uploadMeta(v)}
+              {formatUploadMeta(v, l(), today)}
             </p>
           </li>
         {/each}

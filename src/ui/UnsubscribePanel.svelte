@@ -61,7 +61,8 @@
   import type { MyChannel, QuotaStatus } from '../lib/cloud-api'
   import type { UnsubQueueItem } from '../lib/db'
   import type { DeckState } from '../lib/deck.svelte'
-  import { normalizeUrl, exportFileName, unsubDoneText } from '../lib/export'
+  import { exportFileName, unsubDoneText } from '../lib/export'
+  import { safeChannelUrl } from '../lib/youtube-links'
   import { downloadText, shareLink } from '../lib/download'
   import { SHEET } from '../lib/spring'
   import { SpringValue } from '../lib/spring-value.svelte'
@@ -239,11 +240,7 @@
 
   const titleOf = (id: string) => byId.get(id)?.title ?? id
   const thumbOf = (id: string) => channelInfo.get(id)?.thumbnailUrl
-  const channelUrl = (id: string) => {
-    const u = byId.get(id)?.url
-    const n = u ? normalizeUrl(u) : ''
-    return /^https:\/\//i.test(n) ? n : `https://www.youtube.com/channel/${encodeURIComponent(id)}`
-  }
+  const channelUrl = (id: string) => safeChannelUrl(id, byId.get(id)?.url)
   const statusOf = (id: string) =>
     working === id ? ('working' as const) : (rows.get(id)?.status ?? 'pending')
 

@@ -7,13 +7,13 @@ import type { ChannelInfo } from './db'
  * lookups, mirrored in IndexedDB (`channelInfo`).
  */
 class ChannelInfoStore {
-  readonly map = new SvelteMap<string, ChannelInfo>()
+  #map = new SvelteMap<string, ChannelInfo>()
   #loaded: Promise<void> | null = null
 
   load(): Promise<void> {
     this.#loaded ??= (async () => {
       const all = await (await getDb()).getAll('channelInfo')
-      for (const i of all) this.map.set(i.channelId, i)
+      for (const i of all) this.#map.set(i.channelId, i)
     })()
     return this.#loaded
   }
@@ -25,16 +25,16 @@ class ChannelInfoStore {
     const db = await getDb()
     const tx = db.transaction('channelInfo', 'readwrite')
     await Promise.all([...infos.map((i) => tx.store.put(i)), tx.done])
-    for (const i of infos) this.map.set(i.channelId, i)
+    for (const i of infos) this.#map.set(i.channelId, i)
   }
 
   get(channelId: string): ChannelInfo | undefined {
-    return this.map.get(channelId)
+    return this.#map.get(channelId)
   }
 
   /** After "delete all data": the DB is gone, drop in-memory state too. */
   reset(): void {
-    this.map.clear()
+    this.#map.clear()
     this.#loaded = null
   }
 }

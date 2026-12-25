@@ -5,9 +5,8 @@
 import 'fake-indexeddb/auto'
 import { openDB } from 'idb'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ImportMeta } from '../src/lib/db'
 import type { DeckState } from '../src/lib/deck.svelte'
-import { ch } from './channel-fixture'
+import { ch, makeMeta } from './channel-fixture'
 
 class FakeChannel {
   static open = new Set<FakeChannel>()
@@ -27,20 +26,6 @@ class FakeChannel {
   }
   close(): void {
     FakeChannel.open.delete(this)
-  }
-}
-
-function meta(n: number): ImportMeta {
-  return {
-    importedAt: 1,
-    counts: { total: 0, kept: 0, ads: 0, music: 0, nonWatch: 0, unknownChannel: 0, badDate: 0 },
-    historyFormat: 'json',
-    sources: { history: 'h.json', subscriptions: 's.csv' },
-    now: 100,
-    firstAt: 1,
-    totalWatches365d: 0,
-    subscriptionCount: n,
-    eventCount: 0,
   }
 }
 
@@ -117,7 +102,7 @@ beforeEach(async () => {
   vi.stubGlobal('BroadcastChannel', FakeChannel)
   const setup = await modules()
   await setup.db.clearAll()
-  await setup.db.saveImport(IDS.map(ch), [], meta(IDS.length))
+  await setup.db.saveImport(IDS.map(ch), [], makeMeta(IDS.length))
   A = await openTab()
   B = await openTab()
   FakeChannel.queue = []
@@ -223,7 +208,7 @@ describe('two tabs on one IndexedDB', () => {
     expect(await stored()).toBeNull()
 
     // Importing again starts clean: no decision or history comes back from before.
-    await A.db.saveImport(IDS.map(ch), [], meta(IDS.length))
+    await A.db.saveImport(IDS.map(ch), [], makeMeta(IDS.length))
     expect(await stored()).toEqual({ decisions: {}, history: 0, imported: true })
   })
 })

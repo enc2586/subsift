@@ -2,5 +2,6 @@ dist
 .claude
 node_modules
 tests/fixtures
+private
 docs
 package-lock.json

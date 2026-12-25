@@ -6,7 +6,6 @@ export function enrichmentToInfo(channelId: string, e: ChannelEnrichment): Chann
   return {
     channelId,
     found: e.found,
-    fetchedAt: e.fetchedAt,
     ...(e.thumbnailUrl ? { thumbnailUrl: e.thumbnailUrl } : {}),
     ...(e.subscriberCount !== undefined ? { subscriberCount: e.subscriberCount } : {}),
     ...(e.handle ? { handle: e.handle } : {}),

@@ -15,7 +15,7 @@ import {
 } from '../src/lib/sift-plan'
 import { DEFAULT_THRESHOLDS, computeStats } from '../src/lib/stats'
 import type { Subscription, Suggestion, WatchEvent } from '../src/lib/types'
-import { ch } from './channel-fixture'
+import { ch, rec, uc } from './channel-fixture'
 
 const of = (id: string, suggestion: Suggestion) => ({ ...ch(id), suggestion })
 const channels = [
@@ -27,11 +27,6 @@ const channels = [
   of('m2', 'neutral'),
   of('f1', 'frequent'),
 ]
-const rec = (channelId: string, decision: DecisionRecord['decision']): DecisionRecord => ({
-  channelId,
-  decision,
-  at: 1,
-})
 
 describe('presetOf', () => {
   it('names the presets and calls anything else custom', () => {
@@ -104,9 +99,8 @@ describe('planDecisions', () => {
 describe('short histories', () => {
   const DAY = 86_400_000
   const NOW = Date.UTC(2026, 11, 1)
-  const id = (i: number) => `UC${String(i).padStart(22, '0')}`
   const subs = (n: number): Subscription[] =>
-    Array.from({ length: n }, (_, i) => ({ channelId: id(i), url: '', title: `c${i}` }))
+    Array.from({ length: n }, (_, i) => ({ channelId: uc(i), url: '', title: `c${i}` }))
   const countBy = (records: DecisionRecord[]) => {
     const out: Partial<Record<DecisionRecord['decision'], number>> = {}
     for (const r of records) out[r.decision] = (out[r.decision] ?? 0) + 1
@@ -141,7 +135,7 @@ describe('short histories', () => {
   // 1000 subscriptions, 30 of them watched once each in the last 60 days.
   const events: WatchEvent[] = Array.from({ length: 30 }, (_, i) => ({
     videoId: null,
-    channelId: id(i),
+    channelId: uc(i),
     watchedAt: NOW - i * 2 * DAY,
     isShorts: false,
     title: 'v',

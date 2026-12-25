@@ -15,10 +15,10 @@
   import { channelInfo } from '../../lib/channel-info.svelte'
   import { getSettings } from '../../lib/db'
   import { CLASSIC } from '../../lib/design'
-  import { normalizeUrl } from '../../lib/export'
   import { buzz } from '../../lib/haptics'
   import { t } from '../../lib/i18n.svelte'
   import type { ChannelReport } from '../../lib/types'
+  import { safeChannelUrl } from '../../lib/youtube-links'
   import Icon from '../Icon.svelte'
   import { reducedMotion } from '../onboarding/motion.svelte'
   import { leave } from '../result/motion'
@@ -46,14 +46,6 @@
     bulk?: boolean
   } = $props()
 
-  /** Only plain https links from untrusted file data become hrefs. */
-  const urlOf = (ch: ChannelReport) => {
-    const n = normalizeUrl(ch.url)
-    return /^https:\/\//i.test(n)
-      ? n
-      : `https://www.youtube.com/channel/${encodeURIComponent(ch.channelId)}`
-  }
-
   const todo = $derived(channels.filter((c) => isUnsub(c.channelId)))
   const openedCount = $derived(todo.filter((c) => opened.has(c.channelId)).length)
   const next = $derived(todo.find((c) => !opened.has(c.channelId)) ?? null)
@@ -75,7 +67,7 @@
     variant={seen ? 'ghost' : 'secondary'}
     size="icon"
     class="{cls} {seen ? 'text-muted-foreground' : ''}"
-    href={urlOf(ch)}
+    href={safeChannelUrl(ch.channelId, ch.url)}
     target="_blank"
     rel="noopener noreferrer"
     aria-label={t(seen ? 'manual.reopenLabel' : 'manual.openLabel', { title: ch.title })}
@@ -98,7 +90,7 @@
       block
       size="lg"
       class="gap-2"
-      href={urlOf(next)}
+      href={safeChannelUrl(next.channelId, next.url)}
       target="_blank"
       rel="noopener noreferrer"
       onclick={() => onopen(next.channelId)}
@@ -219,11 +211,11 @@
     font-size: inherit;
     font-weight: inherit;
   }
-  .list > .m-row {
+  :global([data-design='classic']) .list > .m-row {
     gap: var(--space-2);
     padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
   }
-  .m-pick {
+  :global([data-design='classic']) .m-pick {
     flex: 1;
     min-width: 0;
     min-height: 56px;
@@ -236,48 +228,48 @@
     text-align: left;
     transition: background-color var(--dur-fast) var(--ease-out);
   }
-  .m-pick:active {
+  :global([data-design='classic']) .m-pick:active {
     background: var(--surface-2);
     transition: none;
   }
-  :global(.m-avatar) {
+  :global([data-design='classic']) :global(.m-avatar) {
     --avatar-font: var(--text-lg);
     transition: opacity var(--dur) var(--ease-out);
   }
-  .kept :global(.m-avatar) {
+  :global([data-design='classic']) .kept :global(.m-avatar) {
     opacity: 0.4;
   }
-  .m-info {
+  :global([data-design='classic']) .m-info {
     display: flex;
     flex-direction: column;
     gap: var(--space-half);
     min-width: 0;
   }
-  .m-title {
+  :global([data-design='classic']) .m-title {
     font-weight: 500;
     word-break: keep-all;
     overflow-wrap: anywhere;
   }
   /* 구독 취소 is the default here, so it stays neutral; only 유지 is marked. Old and new mark
      crossfade in one cell. */
-  .m-state {
+  :global([data-design='classic']) .m-state {
     display: grid;
     justify-items: start;
     color: var(--muted);
     font-size: var(--text-sm);
     font-weight: 500;
   }
-  .m-mark {
+  :global([data-design='classic']) .m-mark {
     grid-area: 1 / 1;
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
   }
-  .m-mark.keep {
+  :global([data-design='classic']) .m-mark.keep {
     color: var(--keep);
   }
   @media (prefers-reduced-motion: reduce) {
-    :global(.m-avatar) {
+    :global([data-design='classic']) :global(.m-avatar) {
       transition: none;
     }
   }

@@ -43,6 +43,7 @@
   import Card from './Card.svelte'
   import CardDetail from './CardDetail.svelte'
   import ChannelInsight from './ChannelInsight.svelte'
+  import { reducedMotion } from './onboarding/motion.svelte'
 
   interface ChannelExtra {
     thumbnailUrl?: string
@@ -364,16 +365,7 @@
 
   const VERB = { right: 'verdict.keep', left: 'verdict.unsub', up: 'decision.skip' } as const
 
-  const reducedMq =
-    typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null
-  let reducedMotion = $state(reducedMq?.matches ?? false)
-  $effect(() => {
-    if (!reducedMq) return
-    const on = () => (reducedMotion = reducedMq.matches)
-    reducedMq.addEventListener('change', on)
-    return () => reducedMq.removeEventListener('change', on)
-  })
-  const reduced = (): boolean => reducedMotion
+  const reduced = (): boolean => reducedMotion.current
 
   const topEl = (): HTMLElement | null =>
     stageEl?.querySelector<HTMLElement>('.slot[data-top]') ?? null
@@ -481,7 +473,7 @@
   // ---- transforms ---------------------------------------------------------------------------
 
   const riseT = $derived.by(() => {
-    void reducedMotion
+    void reducedMotion.current
     return ease('rise')
   })
 
@@ -536,7 +528,9 @@
     }
   })
   /** While the guide shows, the resting top card acts out each swipe (not with reduced motion). */
-  const demo = $derived(coach && !reducedMotion && !dragging && !springing && x === 0 && y === 0)
+  const demo = $derived(
+    coach && !reducedMotion.current && !dragging && !springing && x === 0 && y === 0,
+  )
 
   function showCoach() {
     help = false
@@ -894,7 +888,7 @@
   ]
 
   const fillT = $derived.by(() => {
-    void reducedMotion
+    void reducedMotion.current
     return ease('fill')
   })
   const pctDone = $derived(counts.total > 0 ? (counts.decided / counts.total) * 100 : 0)
@@ -1120,7 +1114,7 @@
             inert={!top}
             style:z-index={10 - i}
             style:transform={top ? cardTransform(x, y) : behindTransform(i)}
-            style:transition={dragging || springing || (!CLASSIC && reducedMotion)
+            style:transition={dragging || springing || (!CLASSIC && reducedMotion.current)
               ? 'none'
               : CLASSIC
                 ? undefined
@@ -2387,7 +2381,7 @@
     min-height: 56px;
     padding-bottom: 0;
   }
-  .meta {
+  :global([data-design='classic']) .meta {
     flex: 1;
     min-width: 0;
     display: flex;
@@ -2400,7 +2394,7 @@
     line-height: inherit;
     color: var(--muted);
   }
-  .fraction b {
+  :global([data-design='classic']) .fraction b {
     color: var(--fg);
     font-size: var(--text-lg);
     font-weight: 650;
@@ -2530,7 +2524,7 @@
   }
 
   /* Swipe wash: fills the card with the choice's colour as it leans that way. */
-  .wash {
+  :global([data-design='classic']) .wash {
     position: absolute;
     inset: 0;
     z-index: 1;
@@ -2543,15 +2537,15 @@
     pointer-events: none;
     opacity: 0;
   }
-  .wash.keep {
+  :global([data-design='classic']) .wash.keep {
     background: var(--keep);
     color: var(--keep-fg);
   }
-  .wash.unsub {
+  :global([data-design='classic']) .wash.unsub {
     background: var(--unsub);
     color: var(--unsub-fg);
   }
-  .wash.skip {
+  :global([data-design='classic']) .wash.skip {
     background: var(--skip);
     color: var(--skip-fg);
   }
@@ -2562,10 +2556,10 @@
     aspect-ratio: 1;
     stroke-width: 1.75;
   }
-  .wash :global(path) {
+  :global([data-design='classic']) .wash :global(path) {
     vector-effect: none;
   }
-  .wash-label {
+  :global([data-design='classic']) .wash-label {
     font-size: clamp(2rem, 8vw, 3rem);
     font-weight: 700;
     line-height: var(--leading-tight);
@@ -2725,7 +2719,7 @@
     :global([data-design='classic']) .act.skip .cap {
       display: none;
     }
-    .long-labels .act.primary .disc {
+    :global([data-design='classic']) .long-labels .act.primary .disc {
       display: none;
     }
     /* The disc is only an icon holder here; the whole button is the face. */
@@ -2786,17 +2780,17 @@
       background: var(--border);
     }
   }
-  .slot.demo .wash.unsub {
+  :global([data-design='classic']) .slot.demo .wash.unsub {
     animation: demo-wash-unsub 7.2s 0.8s var(--ease-out) infinite both;
   }
-  .slot.demo .wash.keep {
+  :global([data-design='classic']) .slot.demo .wash.keep {
     animation: demo-wash-keep 7.2s 0.8s var(--ease-out) infinite both;
   }
-  .slot.demo .wash.skip {
+  :global([data-design='classic']) .slot.demo .wash.skip {
     animation: demo-wash-skip 7.2s 0.8s var(--ease-out) infinite both;
   }
   /* With the bottom sheet over the card's lower part, the demo's mark sits in the part in view. */
-  .coach-sheet .slot.demo .wash {
+  :global([data-design='classic']) .coach-sheet .slot.demo .wash {
     justify-content: flex-start;
     padding-top: 5rem;
   }

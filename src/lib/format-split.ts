@@ -30,3 +30,38 @@ export const LEAN_KEY = {
   long: 'format.leanLong',
   even: 'format.leanEven',
 } as const satisfies Record<'short' | 'long' | 'even', MessageKey>
+
+export interface FormatSplitRow extends FormatCounts {
+  label: string
+  total: number
+}
+
+export interface SummarizedFormatSplitRow extends FormatSplitRow {
+  known: number
+  unknown: number
+  shortRatio: number | null
+}
+
+export interface FormatSplitSummary {
+  lead: SummarizedFormatSplitRow
+  lean: 'short' | 'long' | 'even'
+  rows: SummarizedFormatSplitRow[]
+}
+
+/** Summarizes format split rows; returns null when no row has a classified watch. */
+export function summarizeFormatSplit(rows: readonly FormatSplitRow[]): FormatSplitSummary | null {
+  const enriched: SummarizedFormatSplitRow[] = rows.map((r) => {
+    const known = r.short + r.long
+    return {
+      ...r,
+      known,
+      unknown: Math.max(0, r.total - known),
+      shortRatio: known > 0 ? r.short / known : null,
+    }
+  })
+  const lead = enriched.find((r) => r.known > 0)
+  if (!lead) return null
+  const lean = formatLean(lead)
+  if (!lean) return null
+  return { lead, lean, rows: enriched }
+}

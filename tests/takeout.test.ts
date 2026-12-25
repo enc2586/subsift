@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest'
 import {
   channelIdFromUrl,
   decodeEntities,
-  HTML_SNIFF_CHARS,
   kindFromName,
   looksLikeSubscriptions,
   looksLikeWatchHistory,
@@ -609,7 +608,7 @@ describe('HTML file detection', () => {
     for (const loc of ['ko', 'en']) {
       const body = text(`${loc}/watch-history.html`)
       const i = body.indexOf('<body>')
-      const head = (body.slice(0, i) + css + body.slice(i)).slice(0, HTML_SNIFF_CHARS)
+      const head = (body.slice(0, i) + css + body.slice(i)).slice(0, 512 * 1024)
       expect(looksLikeWatchHistoryHtml(head)).toBe(true)
     }
   })

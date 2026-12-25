@@ -14,9 +14,7 @@ import type {
   Suggestion,
   WatchEvent,
 } from '../src/lib/types'
-
-/** Fake channel ID: 'UC' + 22 chars. */
-const cid = (c: string): string => 'UC' + c.repeat(22)
+import { cid } from './channel-fixture'
 
 const sub = (c: string, title: string): Subscription => ({
   channelId: cid(c),

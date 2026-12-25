@@ -8,24 +8,11 @@ import {
   writeSent,
   writeTester,
 } from '../src/lib/tester'
-
-function memory(): Storage {
-  const m = new Map<string, string>()
-  return {
-    get length() {
-      return m.size
-    },
-    clear: () => m.clear(),
-    getItem: (k) => m.get(k) ?? null,
-    key: (i) => [...m.keys()][i] ?? null,
-    removeItem: (k) => void m.delete(k),
-    setItem: (k, v) => void m.set(k, v),
-  }
-}
+import { memoryStorage, throwingStorage } from './helpers/storage'
 
 describe('tester flag', () => {
   it('remembers and forgets registration', () => {
-    const s = memory()
+    const s = memoryStorage()
     expect(readTester(s)).toBe(false)
     writeTester(s, true)
     expect(s.getItem(TESTER_KEY)).toBe('1')
@@ -35,17 +22,7 @@ describe('tester flag', () => {
   })
 
   it('survives storage that throws', () => {
-    const broken = {
-      getItem: () => {
-        throw new Error('blocked')
-      },
-      setItem: () => {
-        throw new Error('blocked')
-      },
-      removeItem: () => {
-        throw new Error('blocked')
-      },
-    }
+    const broken = throwingStorage()
     expect(readTester(broken)).toBe(false)
     expect(() => writeTester(broken, true)).not.toThrow()
   })
@@ -62,7 +39,7 @@ function server(status: number, body: unknown) {
 
 describe('sent flag', () => {
   it('remembers that a request went out, not the email', () => {
-    const s = memory()
+    const s = memoryStorage()
     expect(readSent(s)).toBe(false)
     writeSent(s, true)
     expect(s.getItem(SENT_KEY)).toBe('1')
