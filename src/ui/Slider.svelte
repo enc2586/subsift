@@ -87,7 +87,11 @@
     width = CLASSIC ? w || 1 : Math.max(1, w - KNOB - 4)
     drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, p0: pos(value), live: false }
     pressed = true
-    track.setPointerCapture(e.pointerId)
+    try {
+      track.setPointerCapture(e.pointerId)
+    } catch {
+      // Synthetic/inactive pointer: dragging still works while over the track.
+    }
   }
 
   function move(e: PointerEvent) {
@@ -192,6 +196,7 @@
     onpointermove={move}
     onpointerup={up}
     onpointercancel={up}
+    onlostpointercapture={up}
     onkeydown={key}
   >
     <div class="fill"></div>

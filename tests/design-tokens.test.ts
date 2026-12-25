@@ -104,18 +104,36 @@ describe('design tokens in <style> blocks', () => {
     expect(fmt(bad)).toEqual([])
   })
 
+  const SPACE =
+    /^(0|auto|revert)$|^-?\d+(\.\d+)?(%|vw|vh|dvh|svh|cqw)$|^var\(--space-(half|1|2|3|4|5|6|8|10|12|16)\)$/
+  const COMPUTED_LEN = /^(calc|clamp|min|max|env)\(/
+  const isSpacingValue = (value: string) =>
+    topLevel(value).every((v) => SPACE.test(v) || COMPUTED_LEN.test(v))
+
   it('padding, margin and gap use --space-* (or 0, auto, %, viewport units, computed)', () => {
-    const SPACE =
-      /^(0|auto|revert)$|^-?\d+(\.\d+)?(%|vw|vh|dvh|svh|cqw)$|^var\(--space-(half|1|2|3|4|5|6|8|10|12|16)\)$/
-    const COMPUTED_LEN = /^(calc|clamp|min|max|env|var)\(/
-    // A one-off that has no step: the deck's top inset clears the fixed header and bar.
-    const ALLOWED = new Set(['ui/Deck.svelte: padding-top: 5rem'])
+    const ALLOWED = new Set([
+      // A one-off that has no step: the deck's top inset clears the fixed header and bar.
+      'ui/Deck.svelte: padding-top: 5rem',
+      // Card.svelte's --pad and --gap hold --space-* (Arcade) or fluid clamp() values (Classic).
+      'ui/Card.svelte: gap: var(--gap)',
+      'ui/Card.svelte: padding: var(--pad)',
+      'ui/Card.svelte: padding: var(--space-2) var(--pad)',
+    ])
     const bad = declarations(/^(padding|margin|gap|row-gap|column-gap)(-[a-z-]+)?$/)
       .filter((h) => !ALLOWED.has(`${h.file}: ${h.prop}: ${h.value}`))
-      .filter((h) => {
-        return topLevel(h.value).some((v) => !SPACE.test(v) && !COMPUTED_LEN.test(v))
-      })
+      .filter((h) => !isSpacingValue(h.value))
     expect(fmt(bad)).toEqual([])
+  })
+
+  it('rejects off-scale or unknown var() tokens in spacing checks', () => {
+    expect(isSpacingValue('var(--space-4)')).toBe(true)
+    expect(isSpacingValue('0 calc(var(--space-3) * -1) auto')).toBe(true)
+    expect(isSpacingValue('max(var(--space-2), env(safe-area-inset-top))')).toBe(true)
+    expect(isSpacingValue('var(--space-7)')).toBe(false)
+    expect(isSpacingValue('var(--space-99)')).toBe(false)
+    expect(isSpacingValue('var(--custom-pad)')).toBe(false)
+    expect(isSpacingValue('0 var(--space-7)')).toBe(false)
+    expect(isSpacingValue('13px')).toBe(false)
   })
 })
 

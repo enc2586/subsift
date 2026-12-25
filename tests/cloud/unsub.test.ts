@@ -16,6 +16,7 @@ interface GoogleCall {
   method: string
   body: string
   auth: string | null
+  signal: AbortSignal | undefined
 }
 
 /** Google's token endpoint and the YouTube calls of the flow, with `subs` subscriptions. */
@@ -28,6 +29,8 @@ function fakeGoogle(subs: string[]) {
     /** Status YouTube answers every subscriptions.delete with (204 = fine). */
     deleteStatus: 204,
     deleteReason: '',
+    /** When set, YouTube API calls reject with this error (simulates network/timeout failure). */
+    ytThrow: null as unknown,
     fetch: (async (input, init) => {
       const url = new URL(String(input))
       const call: GoogleCall = {
@@ -35,12 +38,14 @@ function fakeGoogle(subs: string[]) {
         method: init?.method ?? 'GET',
         body: init?.body ? String(init.body) : '',
         auth: new Headers(init?.headers).get('Authorization'),
+        signal: init?.signal ?? undefined,
       }
       g.calls.push(call)
       if (url.host === 'oauth2.googleapis.com' && url.pathname === '/token') {
         return Response.json({ access_token: TOKEN, expires_in: 3599, scope: g.scope })
       }
       if (url.host === 'oauth2.googleapis.com') return new Response(null, { status: 200 })
+      if (g.ytThrow) throw g.ytThrow
       const endpoint = url.pathname.split('/').pop()
       if (endpoint === 'channels') {
         return Response.json({
@@ -459,6 +464,24 @@ describe('bulk unsubscribe', () => {
       status: 403,
       body: { error: 'forbidden', reason: 'subscriptionForbidden' },
     })
+  })
+
+  it('passes an AbortSignal timeout on every YouTube API call and refunds on timeout', async () => {
+    const s = setup()
+    await s.signIn()
+    await list(s)
+    await unsub(s, channelId(1))
+    const ytCalls = s.google.calls.filter((c) => c.url.host === 'www.googleapis.com')
+    expect(ytCalls.length).toBeGreaterThanOrEqual(4) // channels, 2x subscriptions, delete
+    for (const c of ytCalls) expect(c.signal).toBeInstanceOf(AbortSignal)
+
+    const beforeSpent = s.spent()
+    const beforeLeft = (await account(s)).leftToday
+    s.google.ytThrow = new DOMException('The operation was aborted due to timeout', 'TimeoutError')
+    expect(await unsub(s, channelId(2))).toMatchObject({ status: 502, body: { error: 'backend' } })
+    expect(s.spent()).toBe(beforeSpent)
+    expect((await account(s)).leftToday).toBe(beforeLeft)
+    expect((await list(s)).status).toBe(502)
   })
 
   it('signs out: revokes the token and forgets the session', async () => {

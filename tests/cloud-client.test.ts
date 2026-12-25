@@ -1,6 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { ChannelEnrichment } from '../src/lib/analysis'
-import { cloudUnreachable, getCloudConfig, planLookups, runLookups } from '../src/lib/cloud'
+import {
+  cloudUnreachable,
+  getCloudConfig,
+  planLookups,
+  realSleep,
+  runLookups,
+} from '../src/lib/cloud'
 import type { WatchEvent } from '../src/lib/types'
 
 const json = (body: unknown, status = 200) =>
@@ -178,6 +184,33 @@ describe('rate limit retry', () => {
     expect(waits).toEqual([3000])
     expect(r.error).toBeUndefined()
     expect(r.durations[vid(1)]).toBe(5)
+  })
+})
+
+describe('realSleep', () => {
+  it('returns immediately without attaching a listener when the signal is already aborted', async () => {
+    const ctl = new AbortController()
+    ctl.abort()
+    const add = vi.spyOn(ctl.signal, 'addEventListener')
+    await realSleep(60_000, ctl.signal)
+    expect(add).not.toHaveBeenCalled()
+  })
+
+  it('removes its abort listener when the timer finishes normally', async () => {
+    const ctl = new AbortController()
+    const add = vi.spyOn(ctl.signal, 'addEventListener')
+    const remove = vi.spyOn(ctl.signal, 'removeEventListener')
+    await realSleep(5, ctl.signal)
+    expect(add).toHaveBeenCalledTimes(1)
+    expect(remove).toHaveBeenCalledTimes(1)
+    expect(remove).toHaveBeenCalledWith('abort', add.mock.calls[0][1])
+  })
+
+  it('resolves promptly when aborted mid-sleep', async () => {
+    const ctl = new AbortController()
+    const p = realSleep(60_000, ctl.signal)
+    ctl.abort()
+    await p
   })
 })
 

@@ -249,8 +249,8 @@ function parseAds(env: Env, appOrigin: string, warnings: string[]): AdsConfig {
     return off('ADS_PROVIDER must be adsense, adfit or none')
   }
   const rawFrame = env.ADS_FRAME_ORIGIN?.trim().replace(/\/$/, '') ?? ''
-  if (!HTTPS_ORIGIN_RE.test(rawFrame)) return off('ADS_FRAME_ORIGIN must be an https origin')
-  const frameOrigin = new URL(rawFrame).origin
+  const frameOrigin = HTTPS_ORIGIN_RE.test(rawFrame) ? origin(rawFrame) : ''
+  if (!frameOrigin) return off('ADS_FRAME_ORIGIN must be an https origin')
   if (!appOrigin) return off('PUBLIC_ORIGIN is required (who may embed the ad frame)')
   // The frame must be another origin, or ad scripts could read the app's data.
   if (new URL(frameOrigin).host === new URL(appOrigin).host) {

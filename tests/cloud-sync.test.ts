@@ -103,4 +103,29 @@ describe('cloudSync', () => {
     expect(imp?.channels.map((c) => c.channelId)).toEqual([CH(2)])
     expect(imp?.meta.cloudChannels).toBeUndefined()
   })
+
+  it('honours stop() called while loadImport() is still pending', async () => {
+    await saveImport([ch(CH(1))], [ev], meta(1))
+    let calls = 0
+    const pending = cloudSync.run(fakeFetch(async () => void calls++))
+    // running and abort controller must already be armed before loadImport() settles
+    expect(cloudSync.running).toBe(true)
+    cloudSync.stop()
+    expect(cloudSync.running).toBe(false)
+    expect(await pending).toBe(false)
+    expect(calls).toBe(0)
+    expect((await loadImport())?.meta.cloudChannels).toBeUndefined()
+  })
+
+  it('ignores a second run() started before the first finishes loadImport()', async () => {
+    await saveImport([ch(CH(1))], [ev], meta(1))
+    let calls = 0
+    const fetchFn = fakeFetch(async () => void calls++)
+    const first = cloudSync.run(fetchFn)
+    const second = cloudSync.run(fetchFn)
+    expect(await second).toBe(false)
+    expect(await first).toBe(true)
+    // One channels call and one videos call from the single run.
+    expect(calls).toBe(2)
+  })
 })
