@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { computeInsights } from '../src/lib/insights'
 import type { WatchEvent } from '../src/lib/types'
+import { cid } from './channel-fixture'
 
 const H = 3_600_000
 const DAY = 24 * H
 // Monday 2024-06-03 00:00 UTC
 const MON = Date.UTC(2024, 5, 3)
 
-const cid = (c: string) => `UC${c.repeat(22)}`
 const ev = (t: number, ch: string, videoId: string | null, extra: Partial<WatchEvent> = {}) => ({
   videoId,
   channelId: cid(ch),

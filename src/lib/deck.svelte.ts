@@ -155,10 +155,6 @@ export class DeckState {
     return this.#unsubscribed.has(channelId)
   }
 
-  get unsubscribedIds(): ReadonlySet<string> {
-    return this.#unsubscribed
-  }
-
   /**
    * Called by the unsubscribe runner as each row becomes 'done' (it is persisted there, and other
    * tabs are told: they lock it on reload()).

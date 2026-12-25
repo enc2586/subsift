@@ -3,8 +3,8 @@ import { SHORTS_MAX_SECONDS } from '../src/lib/analysis'
 import type { ChannelEnrichment } from '../src/lib/analysis'
 import { computeStats, DAY, DEFAULT_THRESHOLDS, sortChannels, suggest } from '../src/lib/stats'
 import type { Subscription, WatchEvent } from '../src/lib/types'
+import { cid } from './channel-fixture'
 
-const cid = (c: string): string => 'UC' + c.repeat(22)
 const sub = (c: string): Subscription => ({
   channelId: cid(c),
   title: `Channel ${c}`,

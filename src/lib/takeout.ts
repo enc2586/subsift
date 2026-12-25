@@ -250,9 +250,6 @@ const BR_RE = /<br\s*\/?>/i
 const LINK_RE = /<a\s[^>]*?href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/i
 const DETAILS_LABEL_RE = /^(?:details|세부\s*정보|詳細|detalles|détails)\s*:?$/i
 
-/** How much of an HTML file `looksLikeWatchHistoryHtml` wants (the file opens with ~140 KB of CSS). */
-export const HTML_SNIFF_CHARS = 512 * 1024
-
 const NAMED_ENTITIES: Record<string, string> = {
   amp: '&',
   lt: '<',
@@ -574,9 +571,9 @@ export function parseHistoryHtml(
 }
 
 /**
- * Content sniff for the start of an HTML file (pass at least HTML_SNIFF_CHARS; the entries
- * come after ~140 KB of CSS): Takeout activity cells whose links are mostly videos.
- * Search history (results?search_query= links) is rejected.
+ * Content sniff for the start of an HTML file (pass at least 512 KB; the entries come after
+ * ~140 KB of CSS): Takeout activity cells whose links are mostly videos. Search history
+ * (results?search_query= links) is rejected.
  */
 export function looksLikeWatchHistoryHtml(head: string): boolean {
   const first = head.indexOf(ENTRY_MARK)

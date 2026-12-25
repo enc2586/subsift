@@ -1,7 +1,7 @@
 import { cubicOut } from 'svelte/easing'
 import { fade, scale } from 'svelte/transition'
 import type { TransitionConfig } from 'svelte/transition'
-import { ease, reduced } from '../../lib/motion'
+import { ease } from '../../lib/motion'
 import type { SpringName } from '../../lib/spring'
 import { reducedMotion } from '../onboarding/motion.svelte'
 
@@ -49,6 +49,3 @@ export function glide(
     fill: 'backwards',
   })
 }
-
-/** Under reduced motion the scene skips the shake and the fall (docs/DESIGN.md "움직임"). */
-export const sceneReduced = (): boolean => reduced()

@@ -1,45 +1,44 @@
 <script lang="ts">
   import { pct } from '../lib/format'
-  import { formatLean, LEAN_KEY } from '../lib/format-split'
+  import { LEAN_KEY, summarizeFormatSplit } from '../lib/format-split'
+  import type { FormatSplitRow } from '../lib/format-split'
   import { t } from '../lib/i18n.svelte'
-  import type { FormatCounts } from '../lib/types'
 
   interface Props {
     /** The first row with a classified watch decides the headline. */
-    rows: (FormatCounts & { label: string; total: number })[]
+    rows: FormatSplitRow[]
+    /** Compact card style used inside Insights (arcade). */
+    card?: boolean
   }
 
-  let { rows }: Props = $props()
+  let { rows, card = false }: Props = $props()
 
-  const lead = $derived(rows.find((r) => r.short + r.long > 0))
-  const lean = $derived(lead ? formatLean(lead) : null)
-  const unknown = (r: Props['rows'][number]) => r.total - r.short - r.long
+  const summary = $derived(summarizeFormatSplit(rows))
 </script>
 
-<div class="split">
-  {#if lead && lean}
-    <p class="headline">{t('split.headline', { label: lead.label, lean: t(LEAN_KEY[lean]) })}</p>
+<div class="split" class:card>
+  {#if summary}
+    <p class="headline">
+      {t('split.headline', { label: summary.lead.label, lean: t(LEAN_KEY[summary.lean]) })}
+    </p>
     <ul>
-      {#each rows as r (r.label)}
-        {@const known = r.short + r.long}
+      {#each summary.rows as r (r.label)}
         <li>
           <div class="top">
             <span class="label">{r.label}</span>
-            {#if known > 0}
-              <span class="ratio">{t('split.ratio', { pct: pct(r.short / known) })}</span>
+            {#if r.shortRatio !== null}
+              <span class="ratio">{t('split.ratio', { pct: pct(r.shortRatio) })}</span>
             {/if}
           </div>
           <span class="bar" aria-hidden="true">
-            {#if known > 0}
-              <span class="s" style:width="{(r.short / known) * 100}%"></span>
-              <span class="l" style:width="{(r.long / known) * 100}%"></span>
-            {/if}
+            {#if r.short > 0}<span class="seg s" style:flex={r.short}></span>{/if}
+            {#if r.long > 0}<span class="seg l" style:flex={r.long}></span>{/if}
           </span>
           <span class="nums">
-            <span><i class="s"></i>{t('split.short', { n: r.short })}</span>
-            <span><i class="l"></i>{t('split.long', { n: r.long })}</span>
-            {#if unknown(r) > 0}<span class="muted">
-                {t('split.unknown', { n: unknown(r) })}
+            <span><i class="dot s"></i>{t('split.short', { n: r.short })}</span>
+            <span><i class="dot l"></i>{t('split.long', { n: r.long })}</span>
+            {#if r.unknown > 0}<span class="muted">
+                {t('split.unknown', { n: r.unknown })}
               </span>{/if}
           </span>
         </li>
@@ -56,6 +55,9 @@
     font-size: var(--text-md);
     font-variant-numeric: tabular-nums;
   }
+  .split.card {
+    margin: 0;
+  }
   .headline {
     margin: 0 0 var(--space-5);
     font-family: var(--font-display);
@@ -63,6 +65,13 @@
     line-height: var(--leading-snug);
     font-weight: 400;
     text-wrap: balance;
+  }
+  .card .headline {
+    margin: 0 0 var(--space-4);
+    font-family: inherit;
+    font-size: var(--text-base);
+    font-weight: 700;
+    line-height: var(--leading-snug);
   }
   ul {
     list-style: none;
@@ -81,13 +90,25 @@
     align-items: baseline;
     gap: var(--space-3);
   }
+  .card .top {
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
   .label {
     font-size: var(--text-sm);
     color: var(--muted);
   }
+  .card .label {
+    color: inherit;
+  }
   .ratio {
     font-size: var(--text-base);
     font-weight: 800;
+  }
+  .card .ratio {
+    font-size: var(--text-sm);
+    font-weight: 700;
+    color: var(--ink-2);
   }
   .nums {
     display: flex;
@@ -95,22 +116,33 @@
     gap: var(--space-1) var(--space-4);
     font-size: var(--text-sm);
   }
-  i {
+  .card .nums {
+    color: var(--ink-2);
+    font-weight: 600;
+  }
+  .card .nums > span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .dot {
     display: inline-block;
     width: 0.5rem;
     height: 0.5rem;
     margin-right: var(--space-2);
     border-radius: 50%;
   }
-  i.s {
-    background: var(--orange);
-  }
-  i.l {
-    background: var(--blue);
+  .card .dot {
+    width: 0.625rem;
+    height: 0.625rem;
+    margin-right: 0;
   }
   .muted,
   .note {
     color: var(--muted);
+  }
+  .card .note {
+    font-size: var(--text-base);
   }
   .bar {
     display: flex;
@@ -120,13 +152,26 @@
     border-radius: var(--radius-full);
     background: var(--tint);
   }
-  .bar .s {
-    background: var(--orange);
-    border-radius: var(--radius-full);
+  .card .bar {
+    overflow: visible;
+    border-radius: 0;
+    background: none;
   }
-  .bar .l {
-    background: var(--blue);
+  .seg {
+    display: block;
     border-radius: var(--radius-full);
+    transform-origin: 0 50%;
+  }
+  .card .seg {
+    min-width: 0.5rem;
+  }
+  .seg.s,
+  .dot.s {
+    background: var(--orange);
+  }
+  .seg.l,
+  .dot.l {
+    background: var(--blue);
   }
 
   /* Classic design */
@@ -144,14 +189,15 @@
     gap: var(--space-half);
     height: 0.75rem;
   }
-  :global([data-design='classic']) .s {
+  :global([data-design='classic']) .seg.s,
+  :global([data-design='classic']) .dot.s {
     background: var(--short);
   }
-  :global([data-design='classic']) .l {
+  :global([data-design='classic']) .seg.l,
+  :global([data-design='classic']) .dot.l {
     background: var(--long);
   }
-  :global([data-design='classic']) .bar .s,
-  :global([data-design='classic']) .bar .l {
+  :global([data-design='classic']) .seg {
     border-radius: 0;
   }
 </style>

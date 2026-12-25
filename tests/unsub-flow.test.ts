@@ -16,6 +16,7 @@ import {
   takeSignInReturn,
 } from '../src/lib/auth'
 import type { FetchFn } from '../src/lib/auth'
+import { memoryStorage } from './helpers/storage'
 
 const subs = (...ids: string[]) => new Set(ids)
 const range = (n: number, p = 'UC') => Array.from({ length: n }, (_, i) => `${p}${i}`)
@@ -164,21 +165,6 @@ describe('endingOf', () => {
     expect(endingOf(run({ outcome: 'aborted', done: 1, remaining: 3 })).ending).toBe('stopped')
   })
 })
-
-/** A Storage in memory. */
-function memoryStorage(): Storage {
-  const m = new Map<string, string>()
-  return {
-    get length() {
-      return m.size
-    },
-    clear: () => m.clear(),
-    getItem: (k) => m.get(k) ?? null,
-    key: (i) => [...m.keys()][i] ?? null,
-    removeItem: (k) => void m.delete(k),
-    setItem: (k, v) => void m.set(k, v),
-  }
-}
 
 function fakeLocation(url: string) {
   const u = new URL(url)

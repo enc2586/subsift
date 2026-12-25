@@ -10,14 +10,12 @@
  */
 import { getDb } from './db'
 import { announce } from './tab-sync'
-import { activeI18n, KO } from './i18n/core'
+import { activeI18n } from './i18n/core'
 import type { I18n } from './i18n/core'
 import type { UnsubQueueItem } from './db'
 import { deleteSubscription, YouTubeApiError } from './youtube-oauth'
 import type { FetchFn } from './youtube-oauth'
 
-/** Korean text of the "already unsubscribed" note; rows store it in the language of the run. */
-export const NOTE_NOT_SUBSCRIBED = KO.t('unsub.notSubscribed')
 const notSubscribed = () => activeI18n().t('unsub.notSubscribed')
 export const MAX_ATTEMPTS = 3
 
@@ -78,22 +76,6 @@ export async function resetFailed(channelIds: string[]): Promise<void> {
     )
   }
   await Promise.all([...writes, tx.done])
-}
-
-export interface QueueCounts {
-  pending: number
-  done: number
-  failed: number
-  total: number
-}
-
-export function countQueue(rows: Iterable<UnsubQueueItem>): QueueCounts {
-  const c: QueueCounts = { pending: 0, done: 0, failed: 0, total: 0 }
-  for (const r of rows) {
-    c[r.status]++
-    c.total++
-  }
-  return c
 }
 
 /** Pending rows ordered like `order` (decision order); rows not in `order` go last. */

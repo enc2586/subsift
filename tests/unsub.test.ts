@@ -1,11 +1,10 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { clearAll, getDb, getDecisions, historySize, reopenDb, saveImport } from '../src/lib/db'
-import type { ImportMeta, UnsubQueueItem } from '../src/lib/db'
+import { clearAll, getDb, getDecisions, reopenDb, saveImport } from '../src/lib/db'
+import type { UnsubQueueItem } from '../src/lib/db'
 import { DeckState } from '../src/lib/deck.svelte'
+import { KO } from '../src/lib/i18n/core'
 import {
-  NOTE_NOT_SUBSCRIBED,
-  countQueue,
   getQueue,
   orderedIds,
   prepareQueue,
@@ -21,7 +20,7 @@ import {
   listMySubscriptions,
 } from '../src/lib/youtube-oauth'
 import type { FetchFn } from '../src/lib/youtube-oauth'
-import { ch } from './channel-fixture'
+import { ch, makeMeta } from './channel-fixture'
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), {
@@ -57,20 +56,6 @@ function mockFetch(handler: (c: Call, n: number) => Response | Promise<Response>
 
 const channelOf = (c: Call) => (c.body as { channelId?: string } | undefined)?.channelId
 const noSleep = () => Promise.resolve()
-
-function meta(n: number): ImportMeta {
-  return {
-    importedAt: 1,
-    counts: { total: 0, kept: 0, ads: 0, music: 0, nonWatch: 0, unknownChannel: 0, badDate: 0 },
-    historyFormat: 'json',
-    sources: { history: 'h.json', subscriptions: 's.csv' },
-    now: 100,
-    firstAt: 1,
-    totalWatches365d: 0,
-    subscriptionCount: n,
-    eventCount: 0,
-  }
-}
 
 const statusOf = async () =>
   Object.fromEntries((await getQueue()).map((r) => [r.channelId, r.status]))
@@ -148,7 +133,7 @@ describe('prepareQueue', () => {
     // a stays done even though it is no longer listed; c (pending) is dropped; d is added.
     expect(await statusOf()).toEqual({ a: 'done', b: 'failed', d: 'pending' })
     await prepareQueue(['b', 'd'])
-    expect(countQueue(await getQueue())).toEqual({ pending: 1, done: 1, failed: 1, total: 3 })
+    expect(await statusOf()).toEqual({ a: 'done', b: 'failed', d: 'pending' })
 
     await resetFailed(['b', 'a'])
     expect(await statusOf()).toEqual({ a: 'done', b: 'pending', d: 'pending' })
@@ -188,8 +173,9 @@ describe('runQueue', () => {
     expect(res).toMatchObject({ outcome: 'completed', done: 2, failed: 0 })
     expect(calls).toHaveLength(1) // zz is not in the list: no request at all
     const rows = new Map((await getQueue()).map((r) => [r.channelId, r]))
-    expect(rows.get('a')).toMatchObject({ status: 'done', error: NOTE_NOT_SUBSCRIBED })
-    expect(rows.get('zz')).toMatchObject({ status: 'done', error: NOTE_NOT_SUBSCRIBED })
+    const note = KO.t('unsub.notSubscribed')
+    expect(rows.get('a')).toMatchObject({ status: 'done', error: note })
+    expect(rows.get('zz')).toMatchObject({ status: 'done', error: note })
   })
 
   it('retries transient errors with exponential backoff, then succeeds', async () => {
@@ -292,7 +278,7 @@ describe('runQueue', () => {
 describe('DeckState with unsubscribed channels', () => {
   const ids = ['a', 'b', 'c', 'd']
   const setup = async () => {
-    await saveImport(ids.map(ch), [], meta(4))
+    await saveImport(ids.map(ch), [], makeMeta(4))
     const deck = await DeckState.load()
     if (!deck) throw new Error('no deck')
     return deck
@@ -325,7 +311,7 @@ describe('DeckState with unsubscribed channels', () => {
     expect(reloaded.decisionOf('b')).toBeUndefined()
     expect((await reloaded.undo())?.channelId).toBe('a')
     expect(reloaded.canUndo).toBe(false)
-    expect(await historySize()).toBe(0)
+    expect(await (await getDb()).count('history')).toBe(0)
   })
 
   it('markUnsubscribed locks a channel live; importDecisions keeps its unsub', async () => {

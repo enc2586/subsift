@@ -19,8 +19,8 @@ import type {
   MonthlyHistory,
   WatchEvent,
 } from '../src/lib/types'
+import { cid } from './channel-fixture'
 
-const cid = (c: string): string => 'UC' + c.repeat(22)
 const sub = (c: string) => ({ channelId: cid(c), title: c, url: '' })
 const ev = (c: string, watchedAt: number, videoId: string | null = null): WatchEvent => ({
   channelId: cid(c),
@@ -179,7 +179,7 @@ describe('assess', () => {
       10,
     )
     expect(a.verdict).toBe('unsub')
-    expect(a.reasons.find((r) => r.pinned)?.text).toContain('찾을 수 없음')
+    expect(a.reasons.find((r) => r.dormant)?.text).toContain('찾을 수 없음')
   })
 
   it('stale + passion long gone + inactive channel → unsubscribe, numbers in the reasons', () => {
@@ -382,7 +382,7 @@ describe('highlights', () => {
     expect(a.highlights[0]).toMatchObject({ key: 'inactive', value: '2년째 없음', tone: 'bad' })
     const none = assess(report(baseStats({ totalWatches: 3 }), act({ lastUploadAt: null })), NOW)
     expect(none.highlights.find((h) => h.key === 'inactive')?.value).toBe('영상 없음')
-    expect(none.reasons.find((r) => r.pinned)).toMatchObject({
+    expect(none.reasons.find((r) => r.dormant)).toMatchObject({
       text: '채널에 공개 영상 없음',
       points: -2,
     })
@@ -574,7 +574,7 @@ const SEQUENCES = [
   '90d,365d,last,rise,watch-time,peak',
   '90d,365d,last,watch-time',
 ]
-const DIGEST = '377b326b41f89ed6245752fcd13aa055dc0d6576c32678d11f11bfdb885db645'
+const DIGEST = 'd2d5cfe5f22cdec1a1f7407e17ae4975bf259ba6447d8ef8c4b45f9a12cc401c'
 
 describe('assess tiles: which tiles a channel gets', () => {
   const activities: (ChannelReport['activity'] | undefined)[] = [

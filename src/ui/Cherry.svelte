@@ -39,7 +39,7 @@
   const EASE_IN_OUT = 'cubic-bezier(0.77, 0, 0.175, 1)'
 
   /** One blink: the eyes squash to 10% and back in 140ms. */
-  export function blink() {
+  function blink() {
     if (!eyes || reduced()) return
     eyes.animate(
       [

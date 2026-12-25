@@ -33,7 +33,7 @@
   import { sortChannels } from '../../lib/stats'
   import type { SortMode } from '../../lib/stats'
   import type { Suggestion } from '../../lib/types'
-  import { SUGGESTION_KEY } from '../Card.svelte'
+  import { SUGGESTION_KEY } from '../../lib/assess'
   import Header from '../Header.svelte'
   import Icon from '../Icon.svelte'
   import type { IconName } from '../Icon.svelte'
@@ -602,7 +602,6 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .hint,
-    .outcome,
     .first-rail {
       animation: none;
     }
@@ -615,7 +614,7 @@
   :global([data-design='classic']) .hint {
     text-wrap: wrap;
   }
-  .hero {
+  :global([data-design='classic']) .hero {
     padding: 0 var(--space-1);
   }
   :global([data-design='classic']) .of {
@@ -623,7 +622,7 @@
     letter-spacing: var(--tracking-wide);
     line-height: inherit;
   }
-  .hero h2 {
+  :global([data-design='classic']) .hero h2 {
     margin: 0 0 var(--space-4);
     font-size: clamp(1.625rem, 5.5vw, 2.125rem);
     font-weight: 700;
@@ -717,7 +716,7 @@
     outline: 2px solid var(--ring);
     outline-offset: -8px;
   }
-  .outcome {
+  :global([data-design='classic']) .outcome {
     margin-left: auto;
     display: inline-flex;
     align-items: center;
@@ -727,11 +726,16 @@
     color: var(--muted);
     animation: hint-in var(--dur) var(--ease-out);
   }
-  .outcome.unsub {
+  :global([data-design='classic']) .outcome.unsub {
     color: var(--unsub);
   }
-  .outcome.keep {
+  :global([data-design='classic']) .outcome.keep {
     color: var(--keep);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global([data-design='classic']) .outcome {
+      animation: none;
+    }
   }
   :global([data-design='classic']) .pick {
     flex: 0 1 auto;

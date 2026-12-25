@@ -42,11 +42,6 @@ export interface ImportMeta {
 }
 
 export interface Settings {
-  /**
-   * Unused since sign-in moved to the server (the server holds the OAuth client). Kept so older
-   * stored settings keep their shape.
-   */
-  oauthClientId: string
   includeMusic: boolean
   thresholds: Thresholds
   sortMode: SortMode
@@ -66,7 +61,6 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  oauthClientId: '',
   includeMusic: false,
   thresholds: { ...DEFAULT_THRESHOLDS },
   sortMode: 'suggestion',
@@ -90,7 +84,6 @@ export interface HistoryEntry {
 /** unsubQueue rows are written in M5. */
 export interface UnsubQueueItem {
   channelId: string
-  subscriptionId?: string
   status: 'pending' | 'done' | 'failed'
   error?: string
   /** Unix ms of the last attempt. */
@@ -109,7 +102,6 @@ export interface ChannelInfo {
   recentUploads?: UploadedVideo[]
   /** False when the API returned no item (channel deleted/terminated). */
   found: boolean
-  fetchedAt: number
 }
 
 const DB_NAME = 'subsift'
@@ -263,16 +255,6 @@ export async function getDecisions(): Promise<Map<string, DecisionRecord>> {
   return new Map(all.map((r) => [r.channelId, r]))
 }
 
-export async function putDecision(r: DecisionRecord): Promise<void> {
-  const db = await getDb()
-  await db.put('decisions', r)
-}
-
-export async function deleteDecision(channelId: string): Promise<void> {
-  const db = await getDb()
-  await db.delete('decisions', channelId)
-}
-
 /**
  * Writes decisions in one transaction; `replace` removes all existing ones first, `dropHistory`
  * empties the undo history in the same transaction. All or nothing. Channels unsubscribed on
@@ -395,29 +377,6 @@ export async function putChannels(channels: ChannelReport[]): Promise<void> {
   await Promise.all([...channels.map((c) => tx.store.put(c)), tx.done])
 }
 
-export async function pushHistory(e: HistoryEntry): Promise<void> {
-  const db = await getDb()
-  const rest = { ...e }
-  delete rest.id
-  await db.add('history', rest)
-}
-
-/** Removes and returns the most recent history entry (LIFO). */
-export async function popHistory(): Promise<HistoryEntry | null> {
-  const db = await getDb()
-  const tx = db.transaction('history', 'readwrite')
-  const cursor = await tx.store.openCursor(null, 'prev')
-  const entry = cursor ? cursor.value : null
-  if (cursor) await cursor.delete()
-  await tx.done
-  return entry
-}
-
-export async function historySize(): Promise<number> {
-  const db = await getDb()
-  return db.count('history')
-}
-
 /** History entries this tab may undo (see undoLast; `live` is liveTabs()). */
 export async function undoableCount(live: ReadonlySet<string> | null): Promise<number> {
   const db = await getDb()
@@ -432,11 +391,12 @@ export async function undoableCount(live: ReadonlySet<string> | null): Promise<n
 
 export async function getSettings(): Promise<Settings> {
   const db = await getDb()
-  const s: Partial<Settings> & { apiKey?: unknown } = {
+  const s: Partial<Settings> & { apiKey?: unknown; oauthClientId?: unknown } = {
     ...(await db.get('settings', SETTINGS_KEY)),
   }
-  // Older versions stored a YouTube API key here; it is dropped on the next save.
+  // Older versions stored a YouTube API key and OAuth client ID here; dropped on the next save.
   delete s.apiKey
+  delete s.oauthClientId
   return {
     ...DEFAULT_SETTINGS,
     ...s,

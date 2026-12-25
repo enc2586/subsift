@@ -22,7 +22,7 @@
   import ThresholdSheet from './ThresholdSheet.svelte'
   import { shownValue, THRESHOLD_FIELDS } from '../lib/threshold-fields'
   import type { ThresholdField } from '../lib/threshold-fields'
-  import { SUGGESTION_KEY } from './Card.svelte'
+  import { SUGGESTION_KEY } from '../lib/assess'
   import type { Suggestion } from '../lib/types'
   import { Button } from '$ui/primitives/button'
   import { NativeSelect } from '$ui/primitives/native-select'

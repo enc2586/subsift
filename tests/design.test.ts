@@ -1,18 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearDesign, DESIGN_KEY, getDesign, isDesign, setDesign } from '../src/lib/design'
+import { memoryStorage, throwingStorage } from './helpers/storage'
 
 describe('design choice', () => {
   let store: Map<string, string>
   let reload: ReturnType<typeof vi.fn>
 
   beforeEach(() => {
-    store = new Map()
+    const storage = memoryStorage()
+    store = storage.map
     reload = vi.fn()
-    vi.stubGlobal('localStorage', {
-      getItem: (k: string) => store.get(k) ?? null,
-      setItem: (k: string, v: string) => void store.set(k, v),
-      removeItem: (k: string) => void store.delete(k),
-    })
+    vi.stubGlobal('localStorage', storage)
     vi.stubGlobal('location', { reload })
   })
   afterEach(() => {
@@ -51,17 +49,7 @@ describe('design choice', () => {
   })
 
   it('works when storage is blocked', () => {
-    vi.stubGlobal('localStorage', {
-      getItem: () => {
-        throw new Error('blocked')
-      },
-      setItem: () => {
-        throw new Error('blocked')
-      },
-      removeItem: () => {
-        throw new Error('blocked')
-      },
-    })
+    vi.stubGlobal('localStorage', throwingStorage())
     expect(getDesign()).toBe('classic')
     setDesign('arcade')
     expect(reload).not.toHaveBeenCalled()

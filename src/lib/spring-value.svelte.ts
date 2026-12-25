@@ -20,10 +20,6 @@ export class SpringValue {
     this.#params = params
   }
 
-  get target(): number {
-    return this.#s.target
-  }
-
   set(target: number, instant = false): void {
     if (instant || typeof requestAnimationFrame !== 'function') {
       this.stop()

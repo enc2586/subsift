@@ -81,5 +81,4 @@ export function cspHeader(opts: CspOptions = {}): string {
   return serialize({ ...cspDirectives(opts), ...HEADER_ONLY_DIRECTIVES })
 }
 
-export const CSP_META = cspMeta()
 export const CSP_HEADER = cspHeader()

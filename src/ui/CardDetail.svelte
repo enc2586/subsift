@@ -6,15 +6,16 @@
   import { onMount } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import type { UploadedVideo } from '../lib/analysis'
-  import { dormancyAlert } from '../lib/assess'
+  import { dormancyAlert, SUGGESTION_KEY } from '../lib/assess'
   import type { Assessment } from '../lib/assess'
   import type { ChannelReport } from '../lib/types'
   import { CLASSIC } from '../lib/design'
   import { avatarColor, clock, hueOf, initial, pct, ymd } from '../lib/format'
   import { l, t } from '../lib/i18n.svelte'
+  import { reduced } from '../lib/motion'
   import { advance, MOMENTUM, project, releaseVelocity, rubberband, SPRINGS } from '../lib/spring'
   import type { Sample, SpringParams, SpringState } from '../lib/spring'
-  import { SUGGESTION_KEY } from './Card.svelte'
+  import { formatUploadMeta, ytThumbUrl, ytWatchUrl } from '../lib/youtube-links'
   import ChannelInsight from './ChannelInsight.svelte'
 
   interface Props {
@@ -49,15 +50,7 @@
   let uploadsShown = $state(PAGE)
   let watchedShown = $state(PAGE)
   const failedThumbs = new SvelteSet<string>()
-  const ytThumb = (id: string) => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/mqdefault.jpg`
   const today = Date.now()
-  const uploadMeta = (v: UploadedVideo) =>
-    v.viewCount === undefined
-      ? l().relative(v.publishedAt, today)
-      : t('card.uploadMeta', {
-          views: l().compact(v.viewCount),
-          ago: l().relative(v.publishedAt, today),
-        })
 
   let dialog: HTMLDialogElement
   let titleEl: HTMLHeadingElement
@@ -122,10 +115,8 @@
    * down to dismiss; wide screens a centred modal.
    */
   const SHEET_QUERY = '(orientation: portrait), (max-width: 639px), (max-height: 559px)'
-  const mm = (q: string) => typeof matchMedia === 'function' && matchMedia(q).matches
-  const asSheet = mm(SHEET_QUERY)
-  const reduced = mm('(prefers-reduced-motion: reduce)')
-  const animated = asSheet && !reduced
+  const asSheet = typeof matchMedia === 'function' && matchMedia(SHEET_QUERY).matches
+  const animated = asSheet && !reduced()
 
   /** Sheet offset from its resting place (px, down is positive). Starts below the screen. */
   let y = $state(animated ? (typeof innerHeight === 'number' ? innerHeight : 1000) : 0)
@@ -424,11 +415,7 @@
       <ul class="uploads">
         {#each uploads.slice(0, uploadsShown) as v, i (v.id)}
           <li class:more={i >= PAGE} style:--i={i % PAGE}>
-            <a
-              href="https://www.youtube.com/watch?v={encodeURIComponent(v.id)}"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
+            <a href={ytWatchUrl(v.id)} target="_blank" rel="noopener noreferrer">
               <span class="thumb">
                 {#if v.thumbnailUrl}
                   <img src={v.thumbnailUrl} alt="" loading="lazy" referrerpolicy="no-referrer" />
@@ -440,7 +427,7 @@
               <span class="vtext">
                 <span class="vtitle">{v.title || t('common.untitled')}</span>
                 <span class="vmeta">
-                  {uploadMeta(v)}
+                  {formatUploadMeta(v, l(), today)}
                 </span>
               </span>
             </a>
@@ -471,9 +458,7 @@
             <svelte:element
               this={v.videoId ? 'a' : 'div'}
               class="row"
-              href={v.videoId
-                ? `https://www.youtube.com/watch?v=${encodeURIComponent(v.videoId)}`
-                : undefined}
+              href={v.videoId ? ytWatchUrl(v.videoId) : undefined}
               target={v.videoId ? '_blank' : undefined}
               rel={v.videoId ? 'noopener noreferrer' : undefined}
             >
@@ -481,7 +466,7 @@
                 {@const id = v.videoId}
                 <span class="thumb">
                   <img
-                    src={ytThumb(id)}
+                    src={ytThumbUrl(id)}
                     alt=""
                     loading="lazy"
                     referrerpolicy="no-referrer"

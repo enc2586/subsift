@@ -36,8 +36,6 @@ export function deviceGuideSteps(): readonly GuideStep[] {
   return guideSteps(typeof navigator === 'undefined' ? undefined : navigator.languages)
 }
 export const LAST_STEP = GUIDE_STEPS.length - 1
-/** Reaching this step means the user has (most likely) pressed "내보내기 생성". */
-export const WAIT_STEP = GUIDE_STEPS.indexOf('email')
 
 /** After this long a remembered export is stale: Google's download links expire after a week. */
 export const WAIT_TTL_MS = 14 * 24 * 60 * 60 * 1000

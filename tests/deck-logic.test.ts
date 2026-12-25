@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { DecisionRecord } from '../src/lib/db'
 import { buildQueue, countDecisions, mergeQueue } from '../src/lib/deck-logic'
-import { ch } from './channel-fixture'
-
-const rec = (channelId: string, decision: DecisionRecord['decision'], at: number) => ({
-  channelId,
-  decision,
-  at,
-})
+import { ch, rec } from './channel-fixture'
 
 describe('buildQueue', () => {
   const sorted = ['a', 'b', 'c', 'd', 'e'].map(ch)

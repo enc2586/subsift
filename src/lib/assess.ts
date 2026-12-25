@@ -5,7 +5,7 @@
 
 import { DAY, DEFAULT_THRESHOLDS, INACTIVE_DAYS } from './stats'
 import type { Thresholds } from './stats'
-import type { ChannelActivity, ChannelReport, MonthlyHistory } from './types'
+import type { ChannelActivity, ChannelReport, MonthlyHistory, Suggestion } from './types'
 import { MONTH_DAYS, pct } from './format'
 import { KO } from './i18n/core'
 import type { I18n, MessageKey } from './i18n/core'
@@ -25,12 +25,19 @@ export const RECOMMEND_KEY = {
   hold: VERDICT_KEY.hold,
 } as const satisfies Record<Verdict, MessageKey>
 
+export const SUGGESTION_KEY = {
+  never: 'suggest.never',
+  stale: 'suggest.stale',
+  inactive: 'suggest.inactive',
+  rare: 'suggest.rare',
+  neutral: 'suggest.neutral',
+  frequent: 'suggest.frequent',
+} as const satisfies Record<Suggestion, MessageKey>
+
 export interface Reason {
   /** Points: > 0 speaks for keeping, < 0 for unsubscribing, 0 = context only. */
   points: number
   text: string
-  /** Always shown on the card, above the other reasons. */
-  pinned?: boolean
   /** About the channel going quiet (gone, no videos, no uploads): the card's alert says it. */
   dormant?: boolean
 }
@@ -140,8 +147,8 @@ export function assess(
   const a = r.activity
   const { t: tr, relative: relativeKo } = l
   const reasons: Reason[] = []
-  const add = (points: number, text: string, pinned?: boolean, dormant?: boolean) =>
-    reasons.push({ points, text, ...(pinned ? { pinned } : {}), ...(dormant ? { dormant } : {}) })
+  const add = (points: number, text: string, dormant?: boolean) =>
+    reasons.push({ points, text, ...(dormant ? { dormant } : {}) })
 
   const peak = peakOf(s.history)
   const passion = passionOf(s.history)
@@ -208,12 +215,12 @@ export function assess(
 
   // The channel side (when enriched via YouTube API).
   if (r.gone) {
-    add(-4, tr('assess.gone'), true, true)
+    add(-4, tr('assess.gone'), true)
   } else if (a) {
     const inactive = a.lastUploadAt === null || a.lastUploadAt < a.asOf - INACTIVE_DAYS * DAY
-    if (a.lastUploadAt === null) add(-2, tr('assess.noVideos'), true, true)
+    if (a.lastUploadAt === null) add(-2, tr('assess.noVideos'), true)
     else if (inactive)
-      add(-2, tr('assess.lastUpload', { ago: relativeKo(a.lastUploadAt, a.asOf) }), false, true)
+      add(-2, tr('assess.lastUpload', { ago: relativeKo(a.lastUploadAt, a.asOf) }), true)
     if (!inactive && a.recentTotal !== undefined && a.recentTotal >= 3) {
       const w = a.recentWatched ?? 0
       if (w === 0) add(-1, tr('assess.recentNone', { n: a.recentTotal }))

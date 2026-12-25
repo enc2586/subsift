@@ -4,49 +4,25 @@ import {
   DEFAULT_SETTINGS,
   clearAll,
   reopenDb,
-  deleteDecision,
   getDb,
   getDecisions,
   getSettings,
-  historySize,
   loadEvents,
   loadImport,
-  popHistory,
-  pushHistory,
-  putDecision,
   putSettings,
+  recordDecision,
   saveImport,
+  undoLast,
 } from '../src/lib/db'
-import type { ImportMeta } from '../src/lib/db'
 import { DeckState } from '../src/lib/deck.svelte'
 import type { WatchEvent } from '../src/lib/types'
 import { unsubLinksText } from '../src/lib/export'
 import { DEFAULT_THRESHOLDS } from '../src/lib/stats'
 import { RECOMMENDED_PLAN } from '../src/lib/sift-plan'
-import { ch } from './channel-fixture'
+import { ch, makeMeta, rec } from './channel-fixture'
 import { failNextWrite, resetWriteFailures } from './helpers/idb-failure'
 
-function meta(n: number, eventCount = 0): ImportMeta {
-  return {
-    importedAt: 1,
-    counts: {
-      total: eventCount,
-      kept: eventCount,
-      ads: 0,
-      music: 0,
-      nonWatch: 0,
-      unknownChannel: 0,
-      badDate: 0,
-    },
-    historyFormat: 'json',
-    sources: { history: 'h.json', subscriptions: 's.csv' },
-    now: 100,
-    firstAt: 1,
-    totalWatches365d: eventCount,
-    subscriptionCount: n,
-    eventCount,
-  }
-}
+const historyCount = async () => (await getDb()).count('history')
 
 const events = (n: number): WatchEvent[] =>
   Array.from({ length: n }, (_, i) => ({
@@ -75,7 +51,7 @@ describe('db', () => {
   it('saves and loads an import', async () => {
     const chs = [ch('a'), ch('b')]
     const evs = events(12_345)
-    await saveImport(chs, evs, meta(2, evs.length))
+    await saveImport(chs, evs, makeMeta(2, evs.length))
     const loaded = await loadImport()
     expect(loaded?.channels.map((c) => c.channelId).sort()).toEqual(['a', 'b'])
     expect(loaded?.meta.eventCount).toBe(12_345)
@@ -85,7 +61,7 @@ describe('db', () => {
   it('writes and reads 120k events quickly', async () => {
     const evs = events(120_000)
     let t = performance.now()
-    await saveImport([ch('a')], evs, meta(1, evs.length))
+    await saveImport([ch('a')], evs, makeMeta(1, evs.length))
     const write = performance.now() - t
     t = performance.now()
     const back = await loadEvents()
@@ -96,43 +72,51 @@ describe('db', () => {
     expect(write).toBeLessThan(5000)
   }, 30_000)
 
-  it('round-trips decisions', async () => {
-    await putDecision({ channelId: 'a', decision: 'keep', at: 1 })
-    await putDecision({ channelId: 'b', decision: 'skip', at: 2 })
-    await putDecision({ channelId: 'a', decision: 'unsub', at: 3 })
-    await deleteDecision('b')
+  it('records, updates and removes decisions', async () => {
+    const a1 = rec('a', 'keep', 1)
+    const b1 = rec('b', 'skip', 2)
+    const a2 = rec('a', 'unsub', 3)
+    await recordDecision('a', a1, { channelId: 'a', prev: null, next: a1 })
+    await recordDecision('b', b1, { channelId: 'b', prev: null, next: b1 })
+    await recordDecision('a', a2, { channelId: 'a', prev: a1, next: a2 })
+    await recordDecision('b', null, { channelId: 'b', prev: b1, next: null })
     const d = await getDecisions()
     expect([...d.keys()]).toEqual(['a'])
-    expect(d.get('a')).toEqual({ channelId: 'a', decision: 'unsub', at: 3 })
+    expect(d.get('a')).toEqual(a2)
   })
 
-  it('history is LIFO', async () => {
-    const r = (id: string, at: number) => ({ channelId: id, decision: 'keep' as const, at })
-    await pushHistory({ channelId: 'a', prev: null, next: r('a', 1) })
-    await pushHistory({ channelId: 'b', prev: r('b', 1), next: r('b', 2) })
-    await pushHistory({ channelId: 'c', prev: null, next: r('c', 3) })
-    expect(await historySize()).toBe(3)
-    expect((await popHistory())?.channelId).toBe('c')
-    expect((await popHistory())?.channelId).toBe('b')
-    expect((await popHistory())?.channelId).toBe('a')
-    expect(await popHistory()).toBeNull()
-    expect(await historySize()).toBe(0)
+  it('undoLast restores decisions in LIFO order', async () => {
+    const a = rec('a', 'keep', 1)
+    const b1 = rec('b', 'keep', 1)
+    const b2 = rec('b', 'unsub', 2)
+    const c = rec('c', 'keep', 3)
+    await recordDecision('a', a, { channelId: 'a', prev: null, next: a })
+    await recordDecision('b', b1, { channelId: 'b', prev: null, next: b1 })
+    await recordDecision('b', b2, { channelId: 'b', prev: b1, next: b2 })
+    await recordDecision('c', c, { channelId: 'c', prev: null, next: c })
+    expect(await historyCount()).toBe(4)
+    expect((await undoLast(() => false)).entry?.channelId).toBe('c')
+    expect((await undoLast(() => false)).entry?.channelId).toBe('b')
+    expect((await getDecisions()).get('b')).toEqual(b1)
+    expect((await undoLast(() => false)).entry?.channelId).toBe('b')
+    expect((await undoLast(() => false)).entry?.channelId).toBe('a')
+    expect((await undoLast(() => false)).entry).toBeNull()
+    expect(await historyCount()).toBe(0)
+    expect((await getDecisions()).size).toBe(0)
   })
 
   it('saveImport keeps decisions for present channels and drops the rest', async () => {
-    await saveImport([ch('a'), ch('b'), ch('c')], [], meta(3))
-    const keep = { channelId: 'a', decision: 'keep' as const, at: 1 }
-    const gone = { channelId: 'c', decision: 'unsub' as const, at: 2 }
-    await putDecision(keep)
-    await putDecision(gone)
-    await pushHistory({ channelId: 'a', prev: null, next: keep })
-    await pushHistory({ channelId: 'c', prev: null, next: gone })
+    await saveImport([ch('a'), ch('b'), ch('c')], [], makeMeta(3))
+    const keep = rec('a', 'keep', 1)
+    const gone = rec('c', 'unsub', 2)
+    await recordDecision('a', keep, { channelId: 'a', prev: null, next: keep })
+    await recordDecision('c', gone, { channelId: 'c', prev: null, next: gone })
 
-    await saveImport([ch('a'), ch('b')], events(10), meta(2, 10))
+    await saveImport([ch('a'), ch('b')], events(10), makeMeta(2, 10))
     const d = await getDecisions()
     expect([...d.keys()]).toEqual(['a'])
-    expect(await historySize()).toBe(1)
-    expect((await popHistory())?.channelId).toBe('a')
+    expect(await historyCount()).toBe(1)
+    expect((await undoLast(() => false)).entry?.channelId).toBe('a')
     expect((await loadImport())?.channels).toHaveLength(2)
     expect(await loadEvents()).toHaveLength(10)
   })
@@ -145,37 +129,46 @@ describe('db', () => {
   })
 
   it('fills fields added later into settings saved by an older version', async () => {
-    const old: Partial<typeof DEFAULT_SETTINGS> = { ...DEFAULT_SETTINGS, oauthClientId: 'c' }
+    const old: Partial<typeof DEFAULT_SETTINGS> = { ...DEFAULT_SETTINGS, sortMode: 'name' }
     delete old.haptics
     await (await getDb()).put('settings', old as typeof DEFAULT_SETTINGS, 'settings')
     const s = await getSettings()
     expect(s.haptics).toBe(DEFAULT_SETTINGS.haptics)
-    expect(s.oauthClientId).toBe('c')
+    expect(s.sortMode).toBe('name')
   })
 
-  it('drops the API key that older versions stored', async () => {
-    const old = { ...DEFAULT_SETTINGS, apiKey: 'test-key', sortMode: 'name' as const }
+  it('drops the API key and OAuth client ID that older versions stored', async () => {
+    const old = {
+      ...DEFAULT_SETTINGS,
+      apiKey: 'test-key',
+      oauthClientId: 'old-client',
+      sortMode: 'name' as const,
+    }
     await (await getDb()).put('settings', old as typeof DEFAULT_SETTINGS, 'settings')
     const s = await getSettings()
     expect(s).toEqual({ ...DEFAULT_SETTINGS, sortMode: 'name' })
     expect('apiKey' in s).toBe(false)
+    expect('oauthClientId' in s).toBe(false)
   })
 
   it('clearAll empties everything', async () => {
-    await saveImport([ch('a')], events(10), meta(1, 10))
-    await putDecision({ channelId: 'a', decision: 'keep', at: 1 })
-    await pushHistory({ channelId: 'a', prev: null, next: null })
+    await saveImport([ch('a')], events(10), makeMeta(1, 10))
+    const a1 = rec('a', 'keep', 1)
+    await recordDecision('a', a1, { channelId: 'a', prev: null, next: a1 })
     await putSettings({ ...DEFAULT_SETTINGS, sortMode: 'name' })
     await clearAll()
     // Nothing reopens (and so recreates) the database until a new import...
-    await expect(putDecision({ channelId: 'a', decision: 'keep', at: 2 })).rejects.toThrow()
+    const a2 = rec('a', 'keep', 2)
+    await expect(
+      recordDecision('a', a2, { channelId: 'a', prev: null, next: a2 }),
+    ).rejects.toThrow()
     expect((await indexedDB.databases()).map((d) => d.name)).not.toContain('subsift')
     // ...or until asked to.
     reopenDb()
     expect(await loadImport()).toBeNull()
     expect(await loadEvents()).toEqual([])
     expect((await getDecisions()).size).toBe(0)
-    expect(await historySize()).toBe(0)
+    expect(await historyCount()).toBe(0)
     expect(await getSettings()).toEqual(DEFAULT_SETTINGS)
   })
 })
@@ -183,7 +176,7 @@ describe('db', () => {
 describe('DeckState', () => {
   const ids = ['a', 'b', 'c', 'd']
   const setup = async () => {
-    await saveImport(ids.map(ch), [], meta(4))
+    await saveImport(ids.map(ch), [], makeMeta(4))
     const deck = await DeckState.load()
     if (!deck) throw new Error('no deck')
     return deck
@@ -232,7 +225,7 @@ describe('DeckState', () => {
     expect(deck.canUndo).toBe(false)
     expect(await deck.undo()).toBeNull()
     expect(deck.counts.decided).toBe(0)
-    expect(await historySize()).toBe(0)
+    expect(await historyCount()).toBe(0)
   })
 
   it('resumes at the same card after reload and undo still works', async () => {
@@ -280,16 +273,11 @@ describe('DeckState', () => {
 describe('DeckState import/export/thresholds', () => {
   const ids = ['a', 'b', 'c', 'd']
   const setup = async (chs = ids.map(ch)) => {
-    await saveImport(chs, [], meta(chs.length))
+    await saveImport(chs, [], makeMeta(chs.length))
     const deck = await DeckState.load()
     if (!deck) throw new Error('no deck')
     return deck
   }
-  const rec = (id: string, decision: 'keep' | 'unsub' | 'skip', at: number) => ({
-    channelId: id,
-    decision,
-    at,
-  })
 
   it('importDecisions merges, counts ignored, persists, clears history', async () => {
     const deck = await setup()
@@ -302,7 +290,7 @@ describe('DeckState import/export/thresholds', () => {
     )
     expect(res).toEqual({ applied: 2, ignored: 1 })
     expect(deck.canUndo).toBe(false)
-    expect(await historySize()).toBe(0)
+    expect(await historyCount()).toBe(0)
     expect(deck.decisionOf('a')?.decision).toBe('keep')
     expect(deck.decisionOf('b')?.decision).toBe('keep')
     expect(deck.current?.channelId).toBe('d')
@@ -339,7 +327,7 @@ describe('DeckState import/export/thresholds', () => {
       return c
     }
     const chs = [mk('a', 1, now - 1), mk('b', 3, now - 2), mk('c', 5, now - 3), mk('d', 2, now - 4)]
-    await saveImport(chs, [], { ...meta(4), now })
+    await saveImport(chs, [], makeMeta(4, 0, { now }))
     const deck = await DeckState.load()
     if (!deck) throw new Error('no deck')
     expect(deck.channels.map((c) => c.suggestion)).toEqual(['rare', 'rare', 'neutral', 'neutral'])
@@ -389,7 +377,7 @@ describe('DeckState import/export/thresholds', () => {
 describe('DeckState when a write fails', () => {
   const ids = ['a', 'b', 'c', 'd']
   const loadDeck = async () => {
-    await saveImport(ids.map(ch), [], meta(4))
+    await saveImport(ids.map(ch), [], makeMeta(4))
     const deck = await DeckState.load()
     if (!deck) throw new Error('no deck')
     return deck
@@ -400,7 +388,7 @@ describe('DeckState when a write fails', () => {
   const expectSameAsDb = async (deck: DeckState) => {
     const db = await getDecisions()
     expect(new Map(deck.decisions)).toEqual(db)
-    expect(deck.canUndo).toBe((await historySize()) > 0)
+    expect(deck.canUndo).toBe((await historyCount()) > 0)
     const fresh = await DeckState.load()
     expect(fresh?.counts).toEqual(deck.counts)
   }
@@ -412,7 +400,7 @@ describe('DeckState when a write fails', () => {
     expect(deck.decisions.get('a')).toBeUndefined()
     expect((await getDecisions()).get('a')).toBeUndefined()
     expect(deck.canUndo).toBe(false)
-    expect(await historySize()).toBe(0)
+    expect(await historyCount()).toBe(0)
     await expectSameAsDb(deck)
   })
 
@@ -423,7 +411,7 @@ describe('DeckState when a write fails', () => {
     expect(deck.decisionOf('a')).toBeUndefined()
     expect((await getDecisions()).get('a')).toBeUndefined()
     expect(deck.canUndo).toBe(false)
-    expect(await historySize()).toBe(0)
+    expect(await historyCount()).toBe(0)
   })
 
   it('a failed swipe brings the card back and later swipes still save', async () => {
@@ -460,7 +448,7 @@ describe('DeckState when a write fails', () => {
     await deck.decide('unsub') // b
     failNextWrite(full(), 'decisions')
     await expect(deck.undo()).rejects.toThrow('full')
-    expect(await historySize()).toBe(2)
+    expect(await historyCount()).toBe(2)
     expect((await getDecisions()).get('b')?.decision).toBe('unsub')
     expect(deck.decisionOf('b')?.decision).toBe('unsub')
     expect(deck.canUndo).toBe(true)
@@ -481,7 +469,7 @@ describe('DeckState when a write fails', () => {
       expect([...deck.decisions.keys()]).toEqual(['a'])
       expect([...(await getDecisions()).keys()]).toEqual(['a'])
       expect(deck.canUndo).toBe(true)
-      expect(await historySize()).toBe(1)
+      expect(await historyCount()).toBe(1)
       await expectSameAsDb(deck)
     })
   }
@@ -512,8 +500,9 @@ describe('DeckState when a write fails', () => {
   it('reload picks up decisions written to the database by someone else', async () => {
     const deck = await loadDeck()
     await deck.decide('keep') // a
-    await putDecision({ channelId: 'c', decision: 'unsub', at: 9 })
-    await deleteDecision('a')
+    const db = await getDb()
+    await db.put('decisions', rec('c', 'unsub', 9))
+    await db.delete('decisions', 'a')
     await deck.reload()
     expect(deck.decisionOf('a')).toBeUndefined()
     expect(deck.decisionOf('c')?.decision).toBe('unsub')

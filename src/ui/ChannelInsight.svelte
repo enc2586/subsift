@@ -4,6 +4,7 @@
   import type { ChannelReport } from '../lib/types'
   import { pct, ymd } from '../lib/format'
   import { l, t } from '../lib/i18n.svelte'
+  import { ytWatchUrl } from '../lib/youtube-links'
   import FormatSplit from './FormatSplit.svelte'
   import Timeline from './Timeline.svelte'
   import { Badge } from '$ui/primitives/badge'
@@ -150,11 +151,7 @@
         {#each s.recentVideos as v, i (i)}
           <li>
             {#if v.videoId}
-              <a
-                href="https://www.youtube.com/watch?v={encodeURIComponent(v.videoId)}"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
+              <a href={ytWatchUrl(v.videoId)} target="_blank" rel="noopener noreferrer">
                 {v.title || t('common.untitled')}
               </a>
             {:else}
