@@ -499,6 +499,44 @@ function concat(parts: Uint8Array[], total: number): Uint8Array {
   return out
 }
 
+/**
+ * Raw-deflate decode of one zip entry. The native DecompressionStream is about 8× faster than
+ * fflate in Chrome (a 91 MB history.html: 302 → 37 ms). Engines without 'deflate-raw', and
+ * entries the native decoder rejects (e.g. junk after the deflate end, which fflate ignores), fall
+ * back to fflate, so results match the old decoder.
+ */
+async function inflateRaw(comp: Uint8Array, usize: number): Promise<Uint8Array> {
+  type Bytes = TransformStream<Uint8Array, Uint8Array>
+  let ds: Bytes | null = null
+  try {
+    ds = new DecompressionStream('deflate-raw') as unknown as Bytes
+  } catch {
+    // No DecompressionStream, or no 'deflate-raw' (Chrome < 103, Safari < 16.4).
+  }
+  if (!ds) return inflateSync(comp, { out: new Uint8Array(usize) })
+  try {
+    const reader = new Blob([comp as BlobPart]).stream().pipeThrough(ds).getReader()
+    let out = new Uint8Array(usize)
+    let o = 0
+    for (;;) {
+      const r = await reader.read()
+      if (r.done) break
+      const c = r.value
+      if (o + c.length > out.length) {
+        // The header's size was wrong: grow instead of failing.
+        const grown = new Uint8Array(Math.max(out.length * 2, o + c.length))
+        grown.set(out.subarray(0, o))
+        out = grown
+      }
+      out.set(c, o)
+      o += c.length
+    }
+    return o === out.length ? out : out.subarray(0, o)
+  } catch {
+    return inflateSync(comp, { out: new Uint8Array(usize) })
+  }
+}
+
 async function* walkZip(
   src: ByteSource,
   keep: KeepFn,
@@ -552,7 +590,7 @@ async function* walkZip(
     }
 
     if (kept && comp) {
-      const bytes = method === 0 ? comp : inflateSync(comp, { out: new Uint8Array(usize) })
+      const bytes = method === 0 ? comp : await inflateRaw(comp, usize)
       // Let the compressed copy go before suspending at yield.
       // eslint-disable-next-line no-useless-assignment
       comp = null

@@ -48,12 +48,18 @@ class CloudSync {
     this.progress = null
     const abort = (this.#abort = new AbortController())
     try {
-      const events = await loadEvents()
       const cache = {
         channels: { ...imp.meta.cloudChannels },
         durations: { ...imp.meta.videoDurations },
       }
       const ids = imp.channels.map((c) => c.channelId)
+      // Every video was looked up already (lengths never expire, and a new import writes new
+      // meta): only stale channels can be due, and finding them needs no events. Spares reading
+      // and sorting the whole history on each app start.
+      if (imp.meta.enrichment?.complete && planLookups(ids, [], cache).channels.length === 0) {
+        return false
+      }
+      const events = await loadEvents()
       const plan = planLookups(ids, events, cache)
       if (plan.channels.length === 0 && plan.videos.length === 0) {
         return false
